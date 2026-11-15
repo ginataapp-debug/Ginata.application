@@ -319,6 +319,52 @@ def test_demo_seed_is_explicit_and_does_not_change_existing_users(auth_env, monk
         assert host.id == original_id and host.is_active
 
 
+@pytest.mark.parametrize("verification_required", [False, True])
+def test_profile_email_change_invalidates_password_reset(auth_env, monkeypatch, verification_required):
+    from backend.app.api.v1 import account
+
+    client, factory, smtp = auth_env
+    client.app.include_router(account.router, prefix="/api/v1")
+    token = signup(client).json()["token"]
+    assert resend(client).status_code == 200
+    with factory() as db:
+        db.scalar(select(HostUser)).is_verified = True
+        db.commit()
+    monkeypatch.setattr(settings, "REQUIRE_EMAIL_VERIFICATION", verification_required)
+    assert client.post("/api/v1/auth/password/forgot", json={"email": EMAIL}).status_code == 200
+    code = otp(smtp)
+    wrong = "000000" if code != "000000" else "000001"
+    assert client.post("/api/v1/auth/password/reset", json={
+        "email": EMAIL, "code": wrong, "new_password": "new-password-123",
+    }).status_code == 400
+    # An unchanged email must not clear a live challenge.
+    assert client.patch("/api/v1/auth/profile", headers=headers(token), json={"email": EMAIL}).status_code == 200
+    with factory() as db:
+        host = db.scalar(select(HostUser))
+        assert host.reset_code_hash and host.reset_code_salt and host.reset_expires_at
+        assert host.reset_attempts == 1
+        assert db.scalar(select(HostEmailVerification)).consumed_at is None
+
+    changed = client.patch("/api/v1/auth/profile", headers=headers(token), json={
+        "email": "new@example.com", "current_password": PASSWORD,
+    })
+    assert changed.status_code == 200
+    assert changed.json()["is_verified"] is False
+    for email in (EMAIL, "new@example.com"):
+        assert client.post("/api/v1/auth/password/reset", json={
+            "email": email, "code": code, "new_password": "new-password-123",
+        }).status_code == 400
+    with factory() as db:
+        host = db.scalar(select(HostUser))
+        assert host.reset_code_hash is None
+        assert host.reset_code_salt is None
+        assert host.reset_expires_at is None
+        assert host.reset_attempts == 0
+        assert verify_password(PASSWORD, host.salt, host.password_hash)
+        assert db.scalar(select(HostEmailVerification)).consumed_at is not None
+        assert len(db.scalars(select(HostSession)).all()) == (0 if verification_required else 1)
+
+
 def test_verification_flag_and_email_changes_cannot_bypass_confirmation(auth_env, monkeypatch):
     client, factory, smtp = auth_env
     token = signup(client).json()["token"]

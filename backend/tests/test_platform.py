@@ -1,14 +1,16 @@
 from datetime import timedelta
 from unittest.mock import Mock
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from sqlalchemy import select, create_engine, inspect, text
+from sqlalchemy import select, create_engine, delete, event, inspect, text
+from sqlalchemy.exc import IntegrityError
 from backend.tests.test_auth import auth_env, signup, headers, PASSWORD, EMAIL, otp, now
 from backend.app.api.v1 import account, subscription, operations, properties, finances, guest_forms, reservations
-from backend.app.core.config import settings
+from backend.app.core.config import _normalize_redirect_url, settings
 from backend.app.core.migrations import run_migrations
 from backend.app.core.database import Base
-from backend.app.models.models import HostUser, Organization, Subscription, Property, OperationalTask
+from backend.app.models.models import HostUser, HostSession, Organization, Subscription, DocumentTemplate, Property, OperationalTask
 
 
 @pytest.fixture
@@ -26,7 +28,9 @@ def platform_env(auth_env, monkeypatch):
 def google_mock(monkeypatch, email=EMAIL, user_id="11111111-1111-4111-8111-111111111111"):
     response = Mock(status_code=200)
     response.json.return_value = {"user": {"id": user_id, "email": email, "email_confirmed_at": "2026-11-12", "identities": [{"provider": "google"}], "user_metadata": {"full_name": "Google Host"}}}
-    monkeypatch.setattr(account.httpx, "post", Mock(return_value=response))
+    upstream = Mock(return_value=response)
+    monkeypatch.setattr(account.httpx, "post", upstream)
+    return upstream
 
 
 GOOGLE_BODY = {"code": "test-code", "code_verifier": "a" * 64}
@@ -46,6 +50,7 @@ def test_google_config_authorize_and_new_account(platform_env, monkeypatch):
         json={"redirect_to": production_redirect, "code_challenge": "a" * 43},
     )
     assert production_response.status_code == 200
+    assert parse_qs(urlsplit(production_response.json()["url"]).query)["redirect_to"] == [production_redirect]
     app_redirect_response = client.post(
         "/api/v1/auth/google/authorize-url",
         json={
@@ -54,13 +59,16 @@ def test_google_config_authorize_and_new_account(platform_env, monkeypatch):
         },
     )
     assert app_redirect_response.status_code == 200
+    assert parse_qs(urlsplit(app_redirect_response.json()["url"]).query)["redirect_to"] == ["https://ginata-application.pages.dev/app/"]
+    assert all("123159d9" not in url for url in settings.AUTH_REDIRECT_URLS + settings.CORS_ALLOWED_ORIGINS)
     assert client.post(
         "/api/v1/auth/google/authorize-url",
         json={"redirect_to": "https://123159d9.ginata-application.pages.dev/app", "code_challenge": "a" * 43},
-    ).status_code == 200
+    ).status_code == 400
     assert client.post("/api/v1/auth/google/authorize-url", json={"redirect_to": "https://evil.example.test", "code_challenge": "a" * 43}).status_code == 400
+    monkeypatch.setattr(settings, "REQUIRE_EMAIL_VERIFICATION", True)
     created = client.post("/api/v1/auth/google", json=GOOGLE_BODY)
-    assert created.status_code == 200, created.text
+    assert created.status_code == 200
     assert created.json()["account_created"]
     assert created.json()["host"]["google_linked"]
     assert not created.json()["host"]["has_password"]
@@ -69,7 +77,79 @@ def test_google_config_authorize_and_new_account(platform_env, monkeypatch):
     assert client.get(
         "/api/v1/subscription", headers=headers("supabase-access-token")
     ).status_code == 401
-    assert client.post("/api/v1/auth/google", json=GOOGLE_BODY).json()["account_created"] is False
+    second = client.post("/api/v1/auth/google", json=GOOGLE_BODY)
+    assert second.status_code == 200
+    assert second.json()["account_created"] is False
+    assert second.json()["token"] != created.json()["token"]
+    for response in (created, second):
+        assert response.json()["host"]["is_verified"] is True
+        assert client.get("/api/v1/auth/me", headers=headers(response.json()["token"])).status_code == 200
+
+
+@pytest.mark.parametrize("redirect_to,expected", [
+    ("https://ginata-application.pages.dev", "https://ginata-application.pages.dev/"),
+    ("https://ginata-application.pages.dev/", "https://ginata-application.pages.dev/"),
+    ("https://ginata-application.pages.dev/app", "https://ginata-application.pages.dev/app/"),
+    ("https://ginata-application.pages.dev/app/", "https://ginata-application.pages.dev/app/"),
+    ("http://localhost:3000/app", "http://localhost:3000/app/"),
+    ("http://127.0.0.1:3000/app/", "http://127.0.0.1:3000/app/"),
+    ("com.ginata.app://login-callback", "com.ginata.app://login-callback"),
+])
+def test_google_authorize_emits_canonical_redirect(platform_env, redirect_to, expected):
+    client, _, _ = platform_env
+    response = client.post("/api/v1/auth/google/authorize-url", json={
+        "redirect_to": redirect_to, "code_challenge": "a" * 43,
+    })
+    assert response.status_code == 200
+    assert parse_qs(urlsplit(response.json()["url"]).query) == {
+        "provider": ["google"], "redirect_to": [expected],
+        "code_challenge": ["a" * 43], "code_challenge_method": ["s256"],
+    }
+
+
+@pytest.mark.parametrize("url,expected", [
+    ("http://localhost:3000", "http://localhost:3000/"),
+    ("https://example.test/app?next=/", "https://example.test/app/?next=/"),
+    ("https://example.test/app#callback/", "https://example.test/app/#callback/"),
+    ("https://example.test/oauth/callback/", "https://example.test/oauth/callback/"),
+    ("https://example.test/oauth/callback", "https://example.test/oauth/callback"),
+    ("https://example.test/oauth/callback/?next=/", "https://example.test/oauth/callback/?next=/"),
+    ("com.ginata.app://login-callback/", "com.ginata.app://login-callback/"),
+])
+def test_redirect_normalization_preserves_other_paths(url, expected):
+    assert _normalize_redirect_url(url) == expected
+
+
+@pytest.mark.parametrize("redirect_to", [
+    "https://123159d9.ginata-application.pages.dev/app/",
+    "https://feature-login.ginata-application.pages.dev/",
+    "https://FEATURE.ginata-application.pages.dev/app/",
+    "https://feature.ginata-application.pages.dev.:443/app/",
+    "https://ginata-application.pages.dev/app/?redirect_to=https://evil.example.test/",
+    "https://ginata-application.pages.dev/app/#callback/",
+])
+def test_google_authorize_rejects_preview_and_polluted_legacy_allowlist(platform_env, monkeypatch, redirect_to):
+    client, _, _ = platform_env
+    monkeypatch.setattr(settings, "AUTH_REDIRECT_URLS", [_normalize_redirect_url(redirect_to)])
+    response = client.post("/api/v1/auth/google/authorize-url", json={
+        "redirect_to": redirect_to, "code_challenge": "a" * 43,
+    })
+    assert response.status_code == 400
+    assert "url" not in response.json()
+
+
+def test_google_authorize_preserves_exact_custom_callback(platform_env, monkeypatch):
+    client, _, _ = platform_env
+    callback = "https://example.test/oauth/callback/"
+    monkeypatch.setattr(settings, "AUTH_REDIRECT_URLS", [callback])
+    accepted = client.post("/api/v1/auth/google/authorize-url", json={
+        "redirect_to": callback, "code_challenge": "a" * 43,
+    })
+    assert accepted.status_code == 200
+    assert parse_qs(urlsplit(accepted.json()["url"]).query)["redirect_to"] == [callback]
+    assert client.post("/api/v1/auth/google/authorize-url", json={
+        "redirect_to": callback.rstrip("/"), "code_challenge": "a" * 43,
+    }).status_code == 400
 
 
 def test_google_link_unverified_verified_and_conflict(platform_env, monkeypatch):
@@ -92,6 +172,169 @@ def test_google_link_unverified_verified_and_conflict(platform_env, monkeypatch)
     linked = client.post("/api/v1/auth/google", json=GOOGLE_BODY)
     assert linked.status_code == 200
     assert not linked.json()["account_created"]
+
+
+@pytest.mark.parametrize("primary_email,verified,active,required,status,expected_verified", [
+    (EMAIL, False, True, True, 200, True),
+    (EMAIL, False, True, False, 200, True),
+    ("new@example.com", False, True, True, 403, False),
+    ("new@example.com", False, True, False, 200, False),
+    ("new@example.com", True, True, True, 200, True),
+    (EMAIL, False, False, True, 403, False),
+])
+def test_linked_google_identity_verification(platform_env, monkeypatch, primary_email, verified, active, required, status, expected_verified):
+    client, factory, _ = platform_env
+    signup(client, email=primary_email)
+    upstream = google_mock(monkeypatch, email=" HOST@EXAMPLE.COM ")
+    with factory() as db:
+        host = db.scalar(select(HostUser))
+        host.supabase_user_id = "11111111-1111-4111-8111-111111111111"
+        host.is_verified, host.is_active = verified, active
+        db.execute(delete(HostSession))
+        db.commit()
+    monkeypatch.setattr(settings, "REQUIRE_EMAIL_VERIFICATION", required)
+    response = client.post("/api/v1/auth/google", json=GOOGLE_BODY)
+    assert response.status_code == status
+    upstream.assert_called_once()
+    if status == 200:
+        assert not response.json()["account_created"]
+        assert client.get("/api/v1/auth/me", headers=headers(response.json()["token"])).status_code == 200
+    else:
+        assert "token" not in response.json()
+        if active:
+            assert response.json()["detail"]["verification_required"] is True
+            assert response.json()["detail"]["code"] == "verification_required"
+    with factory() as db:
+        host = db.scalar(select(HostUser))
+        assert host.email == primary_email
+        assert host.is_verified is expected_verified
+        assert len(db.scalars(select(HostSession)).all()) == (1 if status == 200 else 0)
+
+
+@pytest.mark.parametrize("invalid_field,invalid_value", [("email_confirmed_at", None), ("identities", [{"provider": "email"}])])
+def test_google_requires_verified_upstream_identity(platform_env, monkeypatch, invalid_field, invalid_value):
+    client, factory, _ = platform_env
+    signup(client)
+    upstream = google_mock(monkeypatch)
+    upstream.return_value.json.return_value["user"][invalid_field] = invalid_value
+    with factory() as db:
+        db.scalar(select(HostUser)).supabase_user_id = "11111111-1111-4111-8111-111111111111"
+        db.execute(delete(HostSession))
+        db.commit()
+    monkeypatch.setattr(settings, "REQUIRE_EMAIL_VERIFICATION", True)
+    assert client.post("/api/v1/auth/google", json=GOOGLE_BODY).status_code == 400
+    with factory() as db:
+        assert db.scalar(select(HostUser)).is_verified is False
+        assert db.scalar(select(HostSession)) is None
+
+
+@pytest.mark.parametrize("winner_email,identity,verified,active,status,error_code", [
+    ("changed@example.com", "same", True, True, 200, None),
+    (EMAIL, None, True, True, 200, None),
+    (EMAIL, "same", False, True, 200, None),
+    (EMAIL, None, False, True, 409, "link_required"),
+    (EMAIL, "other", True, True, 409, "google_account_conflict"),
+    (EMAIL, "same", True, False, 403, None),
+    ("changed@example.com", "same", False, True, 403, "verification_required"),
+])
+def test_google_creation_collision_rolls_back_and_rechecks_winner(platform_env, monkeypatch, winner_email, identity, verified, active, status, error_code):
+    client, factory, _ = platform_env
+    winner = signup(client, email=winner_email).json()
+    user_id = "11111111-1111-4111-8111-111111111111"
+    with factory() as db:
+        host = db.scalar(select(HostUser))
+        host.supabase_user_id = {"same": user_id, "other": "22222222-2222-4222-8222-222222222222", None: None}[identity]
+        host.is_verified, host.is_active = verified, active
+        db.commit()
+    upstream = google_mock(monkeypatch)
+    monkeypatch.setattr(settings, "REQUIRE_EMAIL_VERIFICATION", True)
+
+    # Only pre-insert reads are simulated; uniqueness failure and rollback use real SQL.
+    scalar = factory.class_.scalar
+    rollback = factory.class_.rollback
+    missed_reads, rollbacks, collisions = [], [], []
+
+    def miss_initial_reads(db, statement, *args, **kwargs):
+        if len(missed_reads) < 2:
+            assert statement.column_descriptions[0]["entity"] is HostUser
+            missed_reads.append(True)
+            return None
+        return scalar(db, statement, *args, **kwargs)
+
+    def record_rollback(db):
+        rollbacks.append(True)
+        return rollback(db)
+
+    @event.listens_for(factory.kw["bind"], "handle_error")
+    def record_collision(context):
+        collisions.append(str(context.original_exception))
+
+    monkeypatch.setattr(factory.class_, "scalar", miss_initial_reads)
+    monkeypatch.setattr(factory.class_, "rollback", record_rollback)
+    response = client.post("/api/v1/auth/google", json=GOOGLE_BODY)
+    assert response.status_code == status
+    assert len(missed_reads) == 2
+    assert len(rollbacks) == 1
+    assert len(collisions) == 1
+    assert collisions[0] in {
+        "UNIQUE constraint failed: host_users.email",
+        "UNIQUE constraint failed: host_users.supabase_user_id",
+    }
+    upstream.assert_called_once()  # Never re-exchange the single-use PKCE code.
+    if status == 200:
+        assert response.json()["host"]["id"] == winner["host"]["id"]
+        assert response.json()["organization_id"] == winner["organization_id"]
+        assert response.json()["account_created"] is False
+        assert response.json()["token"] != winner["token"]
+        for token in (response.json()["token"], winner["token"]):
+            assert client.get("/api/v1/auth/me", headers=headers(token)).status_code == 200
+    else:
+        assert "token" not in response.json()
+        if error_code:
+            assert response.json()["detail"]["code"] == error_code
+    with factory() as db:
+        # No orphan organization, template, trial or session from the loser.
+        for model in (HostUser, Organization, DocumentTemplate, Subscription):
+            assert len(db.scalars(select(model)).all()) == 1
+        host = db.scalar(select(HostUser))
+        assert host.email == winner_email
+        assert host.is_verified is (True if status == 200 else verified)
+        assert host.supabase_user_id == (user_id if status == 200 else {"same": user_id, "other": "22222222-2222-4222-8222-222222222222", None: None}[identity])
+        assert len(db.scalars(select(HostSession)).all()) == (2 if status == 200 else 1)
+
+
+def test_google_creation_does_not_retry_unrelated_integrity_errors(platform_env, monkeypatch):
+    client, factory, _ = platform_env
+    upstream = google_mock(monkeypatch)
+
+    @event.listens_for(factory.class_, "before_flush")
+    def break_required_field(db, *_):
+        for host in db.new:
+            if isinstance(host, HostUser):
+                host.full_name = None
+
+    try:
+        with pytest.raises(IntegrityError):
+            client.post("/api/v1/auth/google", json=GOOGLE_BODY)
+    finally:
+        event.remove(factory.class_, "before_flush", break_required_field)
+    upstream.assert_called_once()
+    with factory() as db:
+        for model in (HostUser, Organization, DocumentTemplate, Subscription, HostSession):
+            assert db.scalar(select(model)) is None
+
+
+@pytest.mark.parametrize("sqlstate,constraint,expected", [
+    ("23505", "ix_host_users_email", True),
+    ("23505", "host_users_email_key", True),
+    ("23505", "host_users_supabase_user_id_key", True),
+    ("23505", "uq_host_supabase_id", True),
+    ("23505", "host_sessions_token_hash_key", False),
+    ("23503", "host_users_organization_id_fkey", False),
+])
+def test_google_collision_recognizes_only_postgres_identity_constraints(sqlstate, constraint, expected):
+    original = Mock(sqlstate=sqlstate, pgcode=sqlstate, diag=Mock(constraint_name=constraint))
+    assert account._google_identity_collision(IntegrityError(None, None, original)) is expected
 
 
 def test_password_recovery_and_logout_all(platform_env):

@@ -2,6 +2,12 @@
 <html>
 <head>
   <base href="$FLUTTER_BASE_HREF">
+  <script>
+    if (location.hostname.endsWith('.ginata-application.pages.dev')) {
+      location.replace('https://ginata-application.pages.dev/app/' + location.search + location.hash);
+    }
+  </script>
+  <meta name="referrer" content="no-referrer">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">

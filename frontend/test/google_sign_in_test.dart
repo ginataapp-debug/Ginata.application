@@ -59,7 +59,7 @@ void main() {
       AuthService.googleWebRedirectUri(
         Uri.parse('https://ginata-application.pages.dev/'),
       ),
-      'https://ginata-application.pages.dev/',
+      'https://ginata-application.pages.dev/app/',
     );
     expect(
       AuthService.googleWebRedirectUri(
@@ -70,6 +70,40 @@ void main() {
       'https://ginata-application.pages.dev/app/',
     );
   });
+
+  test(
+    'preview and non-local domains use the permanent production callback',
+    () {
+      for (final url in [
+        'https://123159d9.ginata-application.pages.dev/?mode=signup',
+        'https://latest.ginata-application.pages.dev/app/?code=old',
+        'https://ginata-application.pages.dev/app',
+      ]) {
+        expect(
+          AuthService.googleWebRedirectUri(Uri.parse(url)),
+          AuthService.productionGoogleRedirectUri,
+        );
+      }
+      expect(
+        AuthService.googleWebRedirectUri(
+          Uri.parse('http://localhost:3000/app/?mode=signup'),
+        ),
+        'http://localhost:3000/app/',
+      );
+    },
+  );
+
+  test(
+    'callback without the original verifier reports a restart, not success',
+    () async {
+      final result = await AuthService.handleGoogleCallback(
+        Uri.parse('${AuthService.productionGoogleRedirectUri}?code=orphaned'),
+      );
+      expect(result?['success'], isFalse);
+      expect(result?['message'], contains('start again'));
+      expect(await AuthService.getToken(), isEmpty);
+    },
+  );
 
   test('Google callback exchanges PKCE code for a Ginata session', () async {
     final requests = <http.Request>[];
@@ -177,7 +211,7 @@ void main() {
   );
 
   test(
-    'untrusted callback is ignored and expired code reports failure',
+    'untrusted callback is rejected without consuming the original attempt',
     () async {
       final requests = <http.Request>[];
       final client = MockClient((request) async {
@@ -204,12 +238,11 @@ void main() {
       await AuthService.beginGoogleSignIn(
         redirectUri: 'https://ginata.example.test/',
       );
-      expect(
-        await AuthService.handleGoogleCallback(
-          Uri.parse('https://attacker.example.test/?code=untrusted'),
-        ),
-        isNull,
+      final untrusted = await AuthService.handleGoogleCallback(
+        Uri.parse('https://attacker.example.test/?code=untrusted'),
       );
+      expect(untrusted?['success'], isFalse);
+      expect(requests, hasLength(1));
       final result = await AuthService.handleGoogleCallback(
         Uri.parse('https://ginata.example.test/?code=expired-code'),
       );

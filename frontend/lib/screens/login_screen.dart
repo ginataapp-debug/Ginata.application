@@ -89,6 +89,7 @@ class _LoginScreenState extends State<LoginScreen>
       final opened = await launchUrl(
         Uri.parse(result['url']!.toString()),
         mode: LaunchMode.externalApplication,
+        webOnlyWindowName: '_self',
       );
       if (!opened) {
         await AuthService.cancelGoogleSignIn();
@@ -518,98 +519,53 @@ class _LoginScreenState extends State<LoginScreen>
         body: SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final isWide = constraints.maxWidth >= 900;
+              // Short landscape views need the full width for the form.
+              final isWide =
+                  constraints.maxWidth >= 1100 && constraints.maxHeight >= 600;
+              final compact = constraints.maxHeight < 700;
+              final reduceMotion = MediaQuery.disableAnimationsOf(context);
               return FadeTransition(
-                opacity: _fadeAnimation,
+                opacity: reduceMotion
+                    ? const AlwaysStoppedAnimation(1)
+                    : _fadeAnimation,
                 child: SlideTransition(
-                  position: _slideAnimation,
+                  position: reduceMotion
+                      ? const AlwaysStoppedAnimation(Offset.zero)
+                      : _slideAnimation,
                   child: isWide
                       ? Center(
                           child: ConstrainedBox(
-                            constraints: BoxConstraints(
+                            constraints: const BoxConstraints(
                               maxWidth: 1240,
-                              minHeight: constraints.maxHeight,
+                              maxHeight: 960,
                             ),
                             child: Container(
-                              margin: const EdgeInsets.all(28),
+                              margin: const EdgeInsets.all(24),
                               clipBehavior: Clip.antiAlias,
                               decoration: BoxDecoration(
                                 color: GinataColors.surface,
-                                borderRadius: BorderRadius.circular(30),
+                                borderRadius: BorderRadius.circular(28),
                                 border: Border.all(
                                   color: const Color(0x1C003329),
                                 ),
                                 boxShadow: [
                                   BoxShadow(
                                     color: GinataColors.primary.withValues(
-                                      alpha: 0.08,
+                                      alpha: 0.06,
                                     ),
                                     blurRadius: 48,
-                                    offset: const Offset(0, 20),
+                                    offset: const Offset(0, 16),
                                   ),
                                 ],
                               ),
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  Expanded(flex: 11, child: _buildStoryPanel()),
+                                  Expanded(child: _buildStoryPanel()),
                                   Expanded(
-                                    flex: 10,
-                                    child: SingleChildScrollView(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 48,
-                                        vertical: 40,
-                                      ),
-                                      child: ConstrainedBox(
-                                        constraints: BoxConstraints(
-                                          minHeight: constraints.maxHeight - 80,
-                                        ),
-                                        child: Center(
-                                          child: ConstrainedBox(
-                                            constraints: const BoxConstraints(
-                                              maxWidth: 440,
-                                            ),
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.min,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.stretch,
-                                              children: [
-                                                _buildDesktopBrand(),
-                                                const SizedBox(height: 48),
-                                                Text(
-                                                  _authMode == 0
-                                                      ? 'Welcome back'
-                                                      : 'Make room for better hosting',
-                                                  style: const TextStyle(
-                                                    color: GinataColors
-                                                        .textPrimary,
-                                                    fontSize: 30,
-                                                    height: 1.12,
-                                                    fontWeight: FontWeight.w700,
-                                                    letterSpacing: -1.1,
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 10),
-                                                Text(
-                                                  _authMode == 0
-                                                      ? 'Your stays are in good hands. Sign in to pick up where you left off.'
-                                                      : 'Create your host account and bring every stay into one considered workspace.',
-                                                  style: const TextStyle(
-                                                    color: GinataColors
-                                                        .textSecondary,
-                                                    fontSize: 14,
-                                                    height: 1.55,
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 28),
-                                                _buildCard(),
-                                                const SizedBox(height: 18),
-                                                _buildFooter(),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                      ),
+                                    child: _buildFormPane(
+                                      isWide: true,
+                                      compact: compact,
                                     ),
                                   ),
                                 ],
@@ -617,57 +573,111 @@ class _LoginScreenState extends State<LoginScreen>
                             ),
                           ),
                         )
-                      : SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
-                          child: Center(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 440),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  _buildHeader(),
-                                  const SizedBox(height: 28),
-                                  Text(
-                                    _authMode == 0
-                                        ? 'Your properties, in good hands.'
-                                        : 'A better home for your hosting.',
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      color: GinataColors.textPrimary,
-                                      fontSize: 25,
-                                      height: 1.15,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: -0.8,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    _authMode == 0
-                                        ? 'Sign in to your calm, connected host workspace.'
-                                        : 'One thoughtful workspace for every stay.',
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      color: GinataColors.textSecondary,
-                                      fontSize: 14,
-                                      height: 1.45,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 24),
-                                  _buildCard(),
-                                  const SizedBox(height: 18),
-                                  _buildFooter(),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
+                      : _buildFormPane(isWide: false, compact: compact),
                 ),
               );
             },
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildFormPane({required bool isWide, required bool compact}) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final horizontal = isWide
+            ? 32.0
+            : (constraints.maxWidth < 380 ? 16.0 : 24.0);
+        final vertical = compact ? 20.0 : 36.0;
+        return SingleChildScrollView(
+          key: const ValueKey('login-form-scroll'),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: EdgeInsets.symmetric(
+            horizontal: horizontal,
+            vertical: vertical,
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: (constraints.maxHeight - vertical * 2).clamp(
+                0.0,
+                double.infinity,
+              ),
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (isWide) _buildDesktopBrand() else _buildHeader(),
+                    SizedBox(height: compact ? 24 : 32),
+                    Text(
+                      isWide
+                          ? (_authMode == 0
+                                ? 'Welcome back'
+                                : 'Make room for better hosting')
+                          : (_authMode == 0
+                                ? 'Your properties, in good hands.'
+                                : 'A better home for your hosting.'),
+                      textAlign: isWide ? TextAlign.start : TextAlign.center,
+                      style: TextStyle(
+                        color: GinataColors.primary,
+                        fontSize: isWide ? 32 : (compact ? 26 : 28),
+                        height: 1.15,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.8,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      isWide
+                          ? (_authMode == 0
+                                ? 'Your stays are in good hands. Sign in to pick up where you left off.'
+                                : 'Create your host account and bring every stay into one considered workspace.')
+                          : (_authMode == 0
+                                ? 'Sign in to your calm, connected host workspace.'
+                                : 'One thoughtful workspace for every stay.'),
+                      textAlign: isWide ? TextAlign.start : TextAlign.center,
+                      style: const TextStyle(
+                        color: GinataColors.textSecondary,
+                        fontSize: 15,
+                        height: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Theme(
+                      data: Theme.of(context).copyWith(
+                        inputDecorationTheme: Theme.of(context)
+                            .inputDecorationTheme
+                            .copyWith(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 18,
+                              ),
+                              labelStyle: const TextStyle(
+                                fontSize: 14,
+                                color: GinataColors.textSecondary,
+                              ),
+                              hintStyle: const TextStyle(
+                                fontSize: 14,
+                                color: GinataColors.textMuted,
+                              ),
+                              errorMaxLines: 3,
+                            ),
+                      ),
+                      child: _buildCard(inset: !isWide),
+                    ),
+                    const SizedBox(height: 20),
+                    _buildFooter(),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -694,30 +704,33 @@ class _LoginScreenState extends State<LoginScreen>
             ),
           ),
           const SizedBox(width: 14),
-          const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'GINATA',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: GinataColors.primary,
-                  letterSpacing: 4.2,
+          const Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'GINATA',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: GinataColors.primary,
+                    letterSpacing: 3.4,
+                  ),
                 ),
-              ),
-              SizedBox(height: 3),
-              Text(
-                'THE HOST WORKSPACE',
-                style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w600,
-                  color: GinataColors.textMuted,
-                  letterSpacing: 1.6,
+                SizedBox(height: 4),
+                Text(
+                  'THE HOST WORKSPACE',
+                  style: TextStyle(
+                    fontSize: 10,
+                    height: 1.4,
+                    fontWeight: FontWeight.w600,
+                    color: GinataColors.secondary,
+                    letterSpacing: 1.1,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -725,29 +738,36 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   Widget _buildDesktopBrand() {
-    return Row(
+    return Wrap(
+      spacing: 20,
+      runSpacing: 12,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Image.asset(
-          'assets/images/brand_mark.png',
-          width: 40,
-          height: 40,
-          errorBuilder: (context, error, stackTrace) => const Icon(
-            Icons.park_outlined,
-            size: 36,
-            color: GinataColors.primary,
-          ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset(
+              'assets/images/brand_mark.png',
+              width: 40,
+              height: 40,
+              errorBuilder: (context, error, stackTrace) => const Icon(
+                Icons.park_outlined,
+                size: 36,
+                color: GinataColors.primary,
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Text(
+              'GINATA',
+              style: TextStyle(
+                color: GinataColors.primary,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 3.2,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 10),
-        const Text(
-          'GINATA',
-          style: TextStyle(
-            color: GinataColors.primary,
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 3.2,
-          ),
-        ),
-        const Spacer(),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
@@ -818,153 +838,164 @@ class _LoginScreenState extends State<LoginScreen>
         ),
         Padding(
           padding: const EdgeInsets.all(36),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              key: const ValueKey('login-story-scroll'),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 46,
+                          height: 46,
+                          padding: const EdgeInsets.all(7),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF2F2E9),
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                          child: Image.asset(
+                            'assets/images/brand_mark.png',
+                            errorBuilder: (context, error, stackTrace) =>
+                                const Icon(
+                                  Icons.park_outlined,
+                                  color: GinataColors.primary,
+                                ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        const Text(
+                          'GINATA',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 3.6,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 44),
                     Container(
-                      width: 46,
-                      height: 46,
-                      padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF2F2E9),
-                        borderRadius: BorderRadius.circular(15),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
                       ),
-                      child: Image.asset(
-                        'assets/images/brand_mark.png',
-                        errorBuilder: (context, error, stackTrace) =>
-                            const Icon(
-                              Icons.park_outlined,
-                              color: GinataColors.primary,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(30),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.12),
+                        ),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.auto_awesome_outlined,
+                            color: Color(0xFFE1C38B),
+                            size: 15,
+                          ),
+                          SizedBox(width: 7),
+                          Flexible(
+                            child: Text(
+                              'MADE FOR THE WAY YOU HOST',
+                              style: TextStyle(
+                                color: Color(0xFFF0E8D7),
+                                fontSize: 10,
+                                height: 1.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1,
+                              ),
                             ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(height: 26),
                     const Text(
-                      'GINATA',
+                      'A more\nthoughtful stay\nstarts here.',
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 3.6,
+                        fontSize: 44,
+                        height: 1.1,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    const Text(
+                      'Bring your properties, guests, and the little details of great hosting into one beautifully clear place.',
+                      style: TextStyle(
+                        color: Color(0xFFD4E2D9),
+                        fontSize: 15,
+                        height: 1.65,
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+                    Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.09),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.12),
+                        ),
+                      ),
+                      child: const Row(
+                        children: [
+                          _StoryIcon(icon: Icons.calendar_month_outlined),
+                          SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Every stay, in rhythm',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                SizedBox(height: 4),
+                                Text(
+                                  'Bookings, guest details, and finances together.',
+                                  style: TextStyle(
+                                    color: Color(0xFFD4E2D9),
+                                    fontSize: 13,
+                                    height: 1.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.arrow_outward_rounded,
+                            color: Color(0xFFE1C38B),
+                            size: 17,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'DESIGNED FOR INDEPENDENT HOSTS',
+                      style: TextStyle(
+                        color: Color(0xFFCADACF),
+                        fontSize: 10,
+                        height: 1.5,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 1.3,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 44),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(30),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.12),
-                    ),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.auto_awesome_outlined,
-                        color: Color(0xFFE1C38B),
-                        size: 15,
-                      ),
-                      SizedBox(width: 7),
-                      Text(
-                        'MADE FOR THE WAY YOU HOST',
-                        style: TextStyle(
-                          color: Color(0xFFF0E8D7),
-                          fontSize: 9,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 26),
-                const Text(
-                  'A more\nthoughtful stay\nstarts here.',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 40,
-                    height: 1.08,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -1.8,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                const Text(
-                  'Bring your properties, guests, and the little details of great hosting into one beautifully clear place.',
-                  style: TextStyle(
-                    color: Color(0xFFD4E2D9),
-                    fontSize: 15,
-                    height: 1.65,
-                  ),
-                ),
-                const SizedBox(height: 28),
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.09),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.12),
-                    ),
-                  ),
-                  child: const Row(
-                    children: [
-                      _StoryIcon(icon: Icons.calendar_month_outlined),
-                      SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Every stay, in rhythm',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            SizedBox(height: 4),
-                            Text(
-                              'Bookings, guest details, and finances together.',
-                              style: TextStyle(
-                                color: Color(0xFFD4E2D9),
-                                fontSize: 11,
-                                height: 1.4,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(
-                        Icons.arrow_outward_rounded,
-                        color: Color(0xFFE1C38B),
-                        size: 17,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'DESIGNED FOR INDEPENDENT HOSTS',
-                  style: TextStyle(
-                    color: Color(0xFFAEC7B8),
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.5,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -972,123 +1003,49 @@ class _LoginScreenState extends State<LoginScreen>
     );
   }
 
-  Widget _buildCard() {
+  Widget _buildCard({bool inset = true}) {
     return Container(
-      decoration: BoxDecoration(
-        color: GinataColors.surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0x12101828)),
-        boxShadow: [
-          BoxShadow(
-            color: GinataColors.primary.withValues(alpha: 0.055),
-            blurRadius: 26,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.all(22),
+      decoration: inset
+          ? BoxDecoration(
+              color: GinataColors.surface,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: const Color(0x12101828)),
+              boxShadow: [
+                BoxShadow(
+                  color: GinataColors.primary.withValues(alpha: 0.055),
+                  blurRadius: 26,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            )
+          : null,
+      padding: inset ? const EdgeInsets.all(16) : EdgeInsets.zero,
       child: Form(
         key: _formKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Mode Switcher Tab
+            // Tabs grow with text size rather than clipping translated/scaled text.
             Container(
-              height: 44,
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
-                color: GinataColors.surfaceSubdued,
-                borderRadius: BorderRadius.circular(12),
+                color: const Color(0xFFF0F3ED),
+                borderRadius: BorderRadius.circular(14),
               ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () {
-                        if (_authMode != 0) {
-                          setState(() => _authMode = 0);
-                        }
-                      },
-                      child: Container(
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: _authMode == 0
-                              ? Colors.white
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(10),
-                          boxShadow: _authMode == 0
-                              ? [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.05),
-                                    blurRadius: 4,
-                                    offset: const Offset(0, 1),
-                                  ),
-                                ]
-                              : null,
-                        ),
-                        child: Text(
-                          'Sign In',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: _authMode == 0
-                                ? FontWeight.bold
-                                : FontWeight.w500,
-                            color: _authMode == 0
-                                ? GinataColors.primary
-                                : GinataColors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () {
-                        if (_authMode != 1) {
-                          setState(() => _authMode = 1);
-                        }
-                      },
-                      child: Container(
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: _authMode == 1
-                              ? Colors.white
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(10),
-                          boxShadow: _authMode == 1
-                              ? [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.05),
-                                    blurRadius: 4,
-                                    offset: const Offset(0, 1),
-                                  ),
-                                ]
-                              : null,
-                        ),
-                        child: Text(
-                          'Create Account',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: _authMode == 1
-                                ? FontWeight.bold
-                                : FontWeight.w500,
-                            color: _authMode == 1
-                                ? GinataColors.primary
-                                : GinataColors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: _buildModeTab('Sign In', 0)),
+                    Expanded(child: _buildModeTab('Create Account', 1)),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 20),
 
-            SizedBox(
-              height: 50,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 52),
               child: OutlinedButton.icon(
                 onPressed: _isLoading ? null : _handleGoogleSignIn,
                 icon: Container(
@@ -1108,8 +1065,15 @@ class _LoginScreenState extends State<LoginScreen>
                     ),
                   ),
                 ),
-                label: const Text('Continue with Google'),
+                label: const Text(
+                  'Continue with Google',
+                  textAlign: TextAlign.center,
+                ),
                 style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 14,
+                  ),
                   foregroundColor: GinataColors.textPrimary,
                   side: BorderSide(
                     color: const Color(0xFF172B24).withValues(alpha: 0.14),
@@ -1118,7 +1082,7 @@ class _LoginScreenState extends State<LoginScreen>
                     borderRadius: BorderRadius.circular(14),
                   ),
                   textStyle: const TextStyle(
-                    fontSize: 13,
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -1141,15 +1105,18 @@ class _LoginScreenState extends State<LoginScreen>
                 Expanded(
                   child: Divider(color: Colors.black.withValues(alpha: 0.1)),
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Text(
-                    'OR CONTINUE WITH EMAIL',
-                    style: TextStyle(
-                      color: GinataColors.textMuted.withValues(alpha: 0.9),
-                      fontSize: 9,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1,
+                Flexible(
+                  flex: 4,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Text(
+                      'or continue with email',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: GinataColors.textSecondary,
+                        fontSize: 12,
+                        height: 1.4,
+                      ),
                     ),
                   ),
                 ),
@@ -1232,6 +1199,11 @@ class _LoginScreenState extends State<LoginScreen>
                 hintText: '••••••••',
                 prefixIcon: const Icon(Icons.lock_outline, size: 20),
                 suffixIcon: IconButton(
+                  tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
                   icon: Icon(
                     _obscurePassword
                         ? Icons.visibility_outlined
@@ -1258,6 +1230,14 @@ class _LoginScreenState extends State<LoginScreen>
                 alignment: Alignment.centerRight,
                 child: TextButton(
                   onPressed: _isLoading ? null : _showPasswordReset,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    foregroundColor: GinataColors.primary,
+                    textStyle: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   child: const Text('Forgot password?'),
                 ),
               ),
@@ -1288,8 +1268,8 @@ class _LoginScreenState extends State<LoginScreen>
             const SizedBox(height: 22),
 
             // Submit Button
-            SizedBox(
-              height: 48,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 52),
               child: ElevatedButton(
                 onPressed: _isLoading ? null : _handleSubmit,
                 style: ElevatedButton.styleFrom(
@@ -1312,6 +1292,7 @@ class _LoginScreenState extends State<LoginScreen>
                         _authMode == 0
                             ? 'Sign In to Host Portal'
                             : 'Create Host Account',
+                        textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.bold,
@@ -1321,6 +1302,34 @@ class _LoginScreenState extends State<LoginScreen>
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildModeTab(String label, int mode) {
+    final selected = _authMode == mode;
+    return Semantics(
+      selected: selected,
+      child: TextButton(
+        onPressed: () {
+          if (_authMode != mode) setState(() => _authMode = mode);
+        },
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+          backgroundColor: selected ? Colors.white : Colors.transparent,
+          foregroundColor: selected
+              ? GinataColors.primary
+              : GinataColors.textSecondary,
+          textStyle: TextStyle(
+            fontSize: 14,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(11),
+          ),
+        ),
+        child: Text(label, textAlign: TextAlign.center),
       ),
     );
   }
@@ -1342,7 +1351,8 @@ class _LoginScreenState extends State<LoginScreen>
                 : 'Password protected with PBKDF2-SHA256 hashing',
             textAlign: TextAlign.center,
             style: const TextStyle(
-              fontSize: 11,
+              fontSize: 12,
+              height: 1.5,
               color: GinataColors.textSecondary,
             ),
           ),

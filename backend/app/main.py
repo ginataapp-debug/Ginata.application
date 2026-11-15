@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 from contextlib import suppress
 from datetime import timezone, datetime, date, timedelta
 from decimal import Decimal
@@ -181,6 +182,7 @@ def root_index():
         "platform": "Ginata Property Management",
         "currency": "KES",
         "status": "operational",
+        "revision": os.getenv("RENDER_GIT_COMMIT", ""),
         "api_v1": "/api/v1",
         "docs": "/docs",
         "design_system": "Forest Green & Warm Cream",

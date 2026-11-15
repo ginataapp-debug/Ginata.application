@@ -31,7 +31,7 @@ document.addEventListener('keydown', event => {
     menuToggle.focus();
   }
 });
-window.matchMedia('(min-width: 681px)').addEventListener('change', closeMenu);
+window.matchMedia('(min-width: 1001px)').addEventListener('change', closeMenu);
 const updateHeader = () => header.classList.toggle('scrolled', window.scrollY > 16);
 window.addEventListener('scroll', updateHeader, { passive: true });
 updateHeader();

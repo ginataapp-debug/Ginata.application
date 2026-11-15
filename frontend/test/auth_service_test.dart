@@ -86,6 +86,82 @@ void main() {
   });
 
   test(
+    'stored token restores through me even without the preference flag',
+    () async {
+      secureValues['auth_token'] = 'persisted-session';
+      final previousClient = AuthService.client;
+      AuthService.client = MockClient((request) async {
+        expect(request.url.path, '/api/v1/auth/me');
+        expect(request.headers['authorization'], 'Bearer persisted-session');
+        return _json({
+          'id': 'host-1',
+          'email': 'host@example.com',
+          'full_name': 'Test Host',
+          'organization_id': 'organization-1',
+          'is_active': true,
+          'is_verified': true,
+        });
+      });
+      addTearDown(() => AuthService.client = previousClient);
+      expect(await AuthService.isLoggedIn(), isTrue);
+      expect(await AuthService.validateSession(), SessionValidation.valid);
+      expect(await AuthService.getHostOrgId(), 'organization-1');
+      expect(
+        (await SharedPreferences.getInstance()).getString('auth_token'),
+        isNull,
+      );
+    },
+  );
+
+  test('expired session is cleared and cannot restore', () async {
+    secureValues['auth_token'] = 'expired-session';
+    SharedPreferences.setMockInitialValues({
+      'is_logged_in': true,
+      'host_org_id': 'old-org',
+    });
+    final previousClient = AuthService.client;
+    AuthService.client = MockClient(
+      (_) async => _json({'detail': 'Session expired'}, status: 401),
+    );
+    addTearDown(() => AuthService.client = previousClient);
+    expect(await AuthService.validateSession(), SessionValidation.invalid);
+    expect(await AuthService.getToken(), isEmpty);
+    expect(await AuthService.isLoggedIn(), isFalse);
+    expect(
+      (await SharedPreferences.getInstance()).getString('host_org_id'),
+      isNull,
+    );
+  });
+
+  test('temporary backend failure preserves the session for retry', () async {
+    secureValues['auth_token'] = 'persisted-session';
+    final previousClient = AuthService.client;
+    AuthService.client = MockClient(
+      (_) async => http.Response('Unavailable', 503),
+    );
+    addTearDown(() => AuthService.client = previousClient);
+    expect(await AuthService.validateSession(), SessionValidation.unavailable);
+    expect(await AuthService.getToken(), 'persisted-session');
+  });
+
+  test(
+    'logout revokes only the presented session and clears local storage',
+    () async {
+      secureValues['auth_token'] = 'device-session';
+      final previousClient = AuthService.client;
+      AuthService.client = MockClient((request) async {
+        expect(request.url.path, '/api/v1/auth/logout');
+        expect(request.headers['authorization'], 'Bearer device-session');
+        return _json({'success': true});
+      });
+      addTearDown(() => AuthService.client = previousClient);
+      await AuthService.logout();
+      expect(await AuthService.getToken(), isEmpty);
+      expect(await AuthService.isLoggedIn(), isFalse);
+    },
+  );
+
+  test(
     'login surfaces rejected credentials without creating a session',
     () async {
       final client = MockClient(

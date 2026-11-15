@@ -93,6 +93,183 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final size in const [
+    Size(320, 568),
+    Size(375, 812),
+    Size(768, 1024),
+    Size(900, 700),
+    Size(1099, 800),
+    Size(1100, 600),
+    Size(1440, 900),
+    Size(1440, 480),
+  ]) {
+    testWidgets('login and signup fit ${size.width} x ${size.height}', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildGinataTheme(),
+          home: LoginScreen(onLoginSuccess: () {}),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final split = size.width >= 1100 && size.height >= 600;
+      expect(
+        find.byKey(const ValueKey('login-story-scroll')),
+        split ? findsOneWidget : findsNothing,
+      );
+      final google = find.widgetWithText(
+        OutlinedButton,
+        'Continue with Google',
+      );
+      expect(tester.widget<OutlinedButton>(google).onPressed, isNotNull);
+      expect(tester.getSize(google).height, greaterThanOrEqualTo(52));
+      final signup = find.widgetWithText(TextButton, 'Create Account');
+      expect(tester.getSize(signup).height, greaterThanOrEqualTo(48));
+      final email = find.widgetWithText(TextFormField, 'Host Email Address *');
+      final bounds = tester.getRect(email);
+      expect(bounds.left, greaterThanOrEqualTo(0));
+      expect(bounds.right, lessThanOrEqualTo(size.width));
+      // At the old 900px breakpoint, the double form padding made this tiny.
+      if (size.width >= 768) expect(bounds.width, greaterThanOrEqualTo(360));
+      expect(tester.takeException(), isNull);
+
+      final signIn = find.widgetWithText(
+        ElevatedButton,
+        'Sign In to Host Portal',
+      );
+      await tester.ensureVisible(signIn);
+      await tester.pumpAndSettle();
+      expect(signIn.hitTestable(), findsOneWidget);
+      await tester.tap(signIn);
+      await tester.pumpAndSettle();
+      expect(find.text('Please enter your email'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.ensureVisible(signup);
+      await tester.pumpAndSettle();
+      await tester.tap(signup);
+      await tester.pumpAndSettle();
+      expect(find.byType(TextFormField), findsNWidgets(5));
+      final create = find.widgetWithText(ElevatedButton, 'Create Host Account');
+      await tester.ensureVisible(create);
+      await tester.pumpAndSettle();
+      expect(create.hitTestable(), findsOneWidget);
+      await tester.tap(create);
+      await tester.pumpAndSettle();
+      expect(find.text('Please confirm your password'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('large text and keyboard keep login and recovery reachable', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildGinataTheme(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(1.6)),
+          child: child!,
+        ),
+        home: LoginScreen(onLoginSuccess: () {}),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final email = find.widgetWithText(TextFormField, 'Host Email Address *');
+    await tester.ensureVisible(email);
+    await tester.enterText(email, 'host@example.com');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+    await tester.pumpAndSettle();
+    final password = find.widgetWithText(TextFormField, 'Password *');
+    await tester.ensureVisible(password);
+    await tester.enterText(password, 'a-private-password');
+    await tester.ensureVisible(find.byTooltip('Show password'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Show password'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<TextField>(
+            find.descendant(of: password, matching: find.byType(TextField)),
+          )
+          .obscureText,
+      isFalse,
+    );
+    expect(tester.takeException(), isNull);
+
+    // Closing the keyboard and opening recovery must preserve the entered email.
+    tester.view.resetViewInsets();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    final forgot = find.widgetWithText(TextButton, 'Forgot password?');
+    await tester.ensureVisible(forgot);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(forgot).height, greaterThanOrEqualTo(48));
+    await tester.tap(forgot);
+    await tester.pumpAndSettle();
+    expect(find.text('Reset your password'), findsOneWidget);
+    final resetEmail = find.widgetWithText(TextField, 'Account email');
+    expect(
+      tester.widget<TextField>(resetEmail).controller!.text,
+      'host@example.com',
+    );
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+
+    final signup = find.widgetWithText(TextButton, 'Create Account');
+    await tester.ensureVisible(signup);
+    await tester.pumpAndSettle();
+    await tester.tap(signup);
+    await tester.pumpAndSettle();
+    final create = find.widgetWithText(ElevatedButton, 'Create Host Account');
+    await tester.ensureVisible(create);
+    await tester.pumpAndSettle();
+    expect(create.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'reduced-motion login is visible without its entrance transition',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: LoginScreen(onLoginSuccess: () {}),
+          ),
+        ),
+      );
+      final login = find.byType(LoginScreen);
+      final fade = tester.widget<FadeTransition>(
+        find.descendant(of: login, matching: find.byType(FadeTransition)).first,
+      );
+      final slide = tester.widget<SlideTransition>(
+        find
+            .descendant(of: login, matching: find.byType(SlideTransition))
+            .first,
+      );
+      expect(fade.opacity.value, 1);
+      expect(slide.position.value, Offset.zero);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('app opens with the splash and then the host portal', (
     tester,
   ) async {

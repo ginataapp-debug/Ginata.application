@@ -1,7 +1,7 @@
 import logging
 import secrets
 from datetime import timedelta
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from uuid import UUID
 
 import httpx
@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.app.api.deps import get_current_host, bearer_scheme
@@ -65,38 +66,81 @@ def auth_config():
 def authorize_google(req: GoogleAuthorize):
     if not settings.SUPABASE_URL or not settings.SUPABASE_ANON_KEY:
         raise HTTPException(503, "Google sign-in is not configured yet")
-    redirect_to = _normalize_redirect_url(req.redirect_to)
-    if redirect_to not in settings.AUTH_REDIRECT_URLS:
+    try:
+        redirect_to = _normalize_redirect_url(req.redirect_to)
+        parsed = urlsplit(redirect_to)
+    except ValueError as exc:
+        raise HTTPException(400, "This sign-in redirect is not allowed") from exc
+    # Ignore legacy preview entries: PKCE storage is tied to the production origin.
+    preview = (parsed.hostname or "").rstrip(".").endswith(".ginata-application.pages.dev")
+    if preview or parsed.query or parsed.fragment or redirect_to not in settings.AUTH_REDIRECT_URLS:
         raise HTTPException(400, "This sign-in redirect is not allowed")
     return {"url": f"{settings.SUPABASE_URL}/auth/v1/authorize?" + urlencode({"provider": "google", "redirect_to": redirect_to, "code_challenge": req.code_challenge, "code_challenge_method": "s256"})}
+
+
+def _google_host(db: Session, user_id: str, email: str):
+    """Resolve an already verified upstream identity without trusting email alone."""
+    host = db.scalar(select(HostUser).where(HostUser.supabase_user_id == user_id).with_for_update())
+    if host is None:
+        host = db.scalar(select(HostUser).where(HostUser.email == email).with_for_update())
+        if host and host.supabase_user_id and host.supabase_user_id != user_id:
+            conflict("google_account_conflict", "This Ginata account is linked to another Google identity.")
+        if host and not host.is_verified:
+            conflict("link_required", "Sign in with your password first, then link Google from Account settings.")
+    if host:
+        if not host.is_active:
+            raise HTTPException(403, "This account has been deactivated")
+        if host.email.strip().lower() == email:
+            host.is_verified = True
+        if settings.REQUIRE_EMAIL_VERIFICATION and not host.is_verified:
+            raise HTTPException(403, {
+                "code": "verification_required", "verification_required": True,
+                "message": "Confirm your Ginata account email before signing in.",
+            })
+        host.supabase_user_id, host.google_email = user_id, email
+    return host
+
+
+def _google_identity_collision(exc: IntegrityError) -> bool:
+    # Only retry the identity uniqueness constraints, not unrelated DB failures.
+    original = exc.orig
+    if getattr(original, "sqlstate", None) == "23505" or getattr(original, "pgcode", None) == "23505":
+        return getattr(getattr(original, "diag", None), "constraint_name", None) in {
+            "ix_host_users_email", "host_users_email_key",
+            "host_users_supabase_user_id_key", "uq_host_supabase_id",
+        }
+    return str(original) in {
+        "UNIQUE constraint failed: host_users.email",
+        "UNIQUE constraint failed: host_users.supabase_user_id",
+    }
 
 
 @router.post("/google", response_model=HostAuthResponse)
 def sign_in_google(req: GoogleExchange, db: Session = Depends(get_db)):
     user = google_user(req)
     email = user["email"].strip().lower()
-    host = db.scalar(select(HostUser).where(HostUser.supabase_user_id == user["id"]).with_for_update())
+    host = _google_host(db, user["id"], email)
     created = False
     if host is None:
-        host = db.scalar(select(HostUser).where(HostUser.email == email).with_for_update())
-        if host and host.supabase_user_id and host.supabase_user_id != user["id"]:
-            conflict("google_account_conflict", "This Ginata account is linked to another Google identity.")
-        if host and not host.is_verified:
-            conflict("link_required", "Sign in with your password first, then link Google from Account settings.")
-        if host is None:
-            name = str((user.get("user_metadata") or {}).get("full_name") or email.split("@")[0])[:200]
-            org = Organization(name=f"{name}'s Estates", email=email, country="Kenya", currency="KES")
-            db.add(org)
+        name = str((user.get("user_metadata") or {}).get("full_name") or email.split("@")[0])[:200]
+        org = Organization(name=f"{name}'s Estates", email=email, country="Kenya", currency="KES")
+        db.add(org)
+        db.flush()
+        _create_default_template(db, org)
+        start_trial(db, org.id)
+        host = HostUser(organization_id=org.id, email=email, full_name=name, password_hash="", salt="", is_active=True, is_verified=True, supabase_user_id=user["id"], google_email=email)
+        db.add(host)
+        try:
             db.flush()
-            _create_default_template(db, org)
-            start_trial(db, org.id)
-            host = HostUser(organization_id=org.id, email=email, full_name=name, password_hash="", salt="", is_active=True, is_verified=True)
-            db.add(host)
             created = True
-        host.supabase_user_id = user["id"]
-    if not host.is_active:
-        raise HTTPException(403, "This account has been deactivated")
-    host.google_email = email
+        except IntegrityError as exc:
+            # Roll back provisioning; the single-use PKCE code cannot be exchanged again.
+            db.rollback()
+            if not _google_identity_collision(exc):
+                raise
+            host = _google_host(db, user["id"], email)
+            if host is None:
+                raise
     db.flush()
     token = _issue_session(db, host)
     db.commit()

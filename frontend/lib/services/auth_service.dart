@@ -29,8 +29,15 @@ class AuthService {
   static const String androidGoogleRedirectUri =
       'com.ginata.app://login-callback';
 
-  static String googleWebRedirectUri(Uri currentUri) =>
-      Uri.parse('${currentUri.origin}${currentUri.path}').toString();
+  static const productionGoogleRedirectUri =
+      'https://ginata-application.pages.dev/app/';
+
+  static String googleWebRedirectUri(Uri currentUri) {
+    if (currentUri.host == 'localhost' || currentUri.host == '127.0.0.1') {
+      return Uri.parse('${currentUri.origin}${currentUri.path}').toString();
+    }
+    return productionGoogleRedirectUri;
+  }
 
   static String _base64UrlNoPadding(List<int> bytes) =>
       base64Url.encode(bytes).replaceAll('=', '');
@@ -112,11 +119,21 @@ class AuthService {
 
     final verifier = await _secureStorage.read(key: _keyGoogleCodeVerifier);
     final redirectValue = await _secureStorage.read(key: _keyGoogleRedirectUri);
-    if (verifier == null || redirectValue == null) return null;
+    if (verifier == null || redirectValue == null) {
+      return {
+        'success': false,
+        'message':
+            'This Google sign-in attempt is no longer available in this browser. Please start again from Ginata.',
+      };
+    }
 
     final expectedRedirect = Uri.tryParse(redirectValue);
     if (expectedRedirect == null || !_matchesRedirect(uri, expectedRedirect)) {
-      return null;
+      return {
+        'success': false,
+        'message':
+            'Google returned to a different Ginata address. Please start sign-in again from the production website.',
+      };
     }
 
     await _clearGoogleSignInAttempt();
@@ -548,7 +565,7 @@ class AuthService {
         !token.startsWith('local-') &&
         token != 'offline-token') {
       try {
-        await http
+        await client
             .post(
               Uri.parse('$_baseUrl/auth/logout'),
               headers: {
@@ -578,9 +595,8 @@ class AuthService {
   }
 
   static Future<bool> isLoggedIn() async {
-    final prefs = await SharedPreferences.getInstance();
     final token = await getToken();
-    return (prefs.getBool(_keyLoggedIn) ?? false) && token.isNotEmpty;
+    return token.isNotEmpty;
   }
 
   static Future<String> getToken() async {

@@ -30,3 +30,5 @@ flutter build web \
   --base-href /app/ \
   --dart-define=API_URL=https://ginata-backend.onrender.com/api/v1 \
   --output "${OUTPUT_DIR}/app"
+
+python3 -c 'import json, pathlib, subprocess, sys; pathlib.Path(sys.argv[1], "deployment.json").write_text(json.dumps({"revision": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()}))' "$OUTPUT_DIR"

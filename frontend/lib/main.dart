@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'theme/ginata_theme.dart';
 import 'services/auth_service.dart';
+import 'services/oauth_callback_url.dart'
+    if (dart.library.js_interop) 'services/oauth_callback_url_web.dart';
 import 'services/api_service.dart';
 import 'services/notification_center.dart';
 import 'screens/login_screen.dart';
@@ -54,6 +56,7 @@ class _AppEntryPointState extends State<AppEntryPoint> {
   SessionValidation? _sessionValidation;
   String? _googleAuthMessage;
   StreamSubscription<Uri>? _deepLinkSubscription;
+  Uri? _lastGoogleCallback;
 
   @override
   void initState() {
@@ -148,17 +151,43 @@ class _AppEntryPointState extends State<AppEntryPoint> {
   }
 
   Future<void> _handleGoogleCallback(Uri uri) async {
-    final result = await AuthService.handleGoogleCallback(uri);
-    if (result == null || !mounted) return;
-    if (result['success'] == true) {
+    if (!uri.queryParameters.containsKey('code') &&
+        !uri.queryParameters.containsKey('error')) {
+      return;
+    }
+    if (_lastGoogleCallback == uri) return;
+    _lastGoogleCallback = uri;
+    try {
+      final result = await AuthService.handleGoogleCallback(uri);
+      if (result == null || !mounted) return;
+      if (result['success'] != true) {
+        setState(() {
+          _googleAuthMessage =
+              result['message']?.toString() ??
+              'Google sign-in failed. Please try again.';
+        });
+      }
       await _checkAuth();
-    } else {
-      setState(() {
-        _googleAuthMessage =
-            result['message']?.toString() ??
-            'Google sign-in failed. Please try again.';
-        _sessionValidation = SessionValidation.invalid;
-      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _googleAuthMessage =
+              'Could not restore Google sign-in in this browser. Please allow site storage and try again.';
+          _sessionValidation = SessionValidation.invalid;
+        });
+      }
+    } finally {
+      if (kIsWeb) {
+        final query = Map<String, String>.from(uri.queryParameters)
+          ..remove('code')
+          ..remove('error')
+          ..remove('error_code')
+          ..remove('error_description')
+          ..remove('state');
+        clearOAuthCallbackUrl(
+          Uri(path: uri.path, queryParameters: query.isEmpty ? null : query),
+        );
+      }
     }
   }
 
@@ -173,13 +202,14 @@ class _AppEntryPointState extends State<AppEntryPoint> {
     if (mounted) setState(() => _splashComplete = true);
   }
 
-  void _onLoginSuccess() {
+  Future<void> _onLoginSuccess() async {
     if (mounted) {
       setState(() {
-        _sessionValidation = SessionValidation.valid;
+        _sessionValidation = null;
         _splashComplete = true;
       });
     }
+    await _checkAuth();
   }
 
   Future<void> _signOut() async {

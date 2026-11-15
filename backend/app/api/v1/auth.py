@@ -367,6 +367,8 @@ def update_host_profile(
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email is already in use.")
             host.email = clean_email
             host.is_verified = False
+            host.reset_code_hash, host.reset_code_salt, host.reset_expires_at = None, None, None
+            host.reset_attempts = 0
             db.execute(update(HostEmailVerification).where(
                 HostEmailVerification.host_id == host.id, HostEmailVerification.consumed_at.is_(None),
             ).values(consumed_at=_now()))
