@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -77,7 +77,7 @@ def create_task(req: TaskCreate, db: Session = Depends(get_db), org_id: str = De
         res = owned(db, Reservation, req.reservation_id, org_id)
         if req.property_id and req.property_id != res.property_id:
             raise HTTPException(400, "Reservation belongs to another property")
-    task = OperationalTask(organization_id=org_id, **req.model_dump(), completed_at=datetime.utcnow() if req.status == "done" else None)
+    task = OperationalTask(organization_id=org_id, **req.model_dump(), completed_at=datetime.now(timezone.utc).replace(tzinfo=None) if req.status == "done" else None)
     db.add(task)
     db.commit()
     return task_response(db, task)
@@ -91,7 +91,7 @@ def update_task(task_id: str, req: TaskUpdate, db: Session = Depends(get_db), or
             raise HTTPException(400, "Task fields cannot be cleared")
         setattr(task, name, value)
     if "status" in req.model_fields_set:
-        task.completed_at = datetime.utcnow() if task.status == "done" else None
+        task.completed_at = datetime.now(timezone.utc).replace(tzinfo=None) if task.status == "done" else None
     db.commit()
     return task_response(db, task)
 
@@ -110,7 +110,7 @@ def check_in(reservation_id: str, db: Session = Depends(get_db), org_id: str = D
         raise HTTPException(404, "Reservation not found")
     if res.reservation_status != "confirmed":
         raise HTTPException(409, "Only a confirmed reservation can be checked in")
-    res.reservation_status, res.checked_in_at = "checked_in", datetime.utcnow()
+    res.reservation_status, res.checked_in_at = "checked_in", datetime.now(timezone.utc).replace(tzinfo=None)
     log_audit_event(db, org_id, "reservation", res.id, "checked_in", "Host", {})
     db.commit()
     return res
@@ -123,7 +123,7 @@ def check_out(reservation_id: str, db: Session = Depends(get_db), org_id: str = 
         raise HTTPException(404, "Reservation not found")
     if res.reservation_status not in ("confirmed", "checked_in"):
         raise HTTPException(409, "Only a confirmed or checked-in reservation can be checked out")
-    res.reservation_status, res.checked_out_at = "checked_out", datetime.utcnow()
+    res.reservation_status, res.checked_out_at = "checked_out", datetime.now(timezone.utc).replace(tzinfo=None)
     existing = db.scalar(select(OperationalTask).where(OperationalTask.organization_id == org_id, OperationalTask.reservation_id == res.id, OperationalTask.source == "checkout"))
     if not existing:
         db.add(OperationalTask(organization_id=org_id, property_id=res.property_id, reservation_id=res.id, title=f"Clean {res.property.name}"[:255], kind="cleaning", source="checkout", due_date=date.today()))

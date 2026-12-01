@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
 from sqlalchemy import select, func
@@ -15,14 +15,14 @@ PLANS["founding"] = dict(PLANS["pro"])
 
 
 def start_trial(db, org_id):
-    sub = Subscription(organization_id=org_id, plan="trial", status="trialing", trial_ends_at=datetime.utcnow() + timedelta(days=settings.TRIAL_DAYS))
+    sub = Subscription(organization_id=org_id, plan="trial", status="trialing", trial_ends_at=datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=settings.TRIAL_DAYS))
     db.add(sub)
     return sub
 
 
 def get_subscription(db, org_id):
     sub = db.get(Subscription, org_id)
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     if sub is None:
         org = db.get(Organization, org_id)
         cutoff = datetime.fromisoformat(settings.SUBSCRIPTION_GRANDFATHER_BEFORE)
@@ -55,7 +55,7 @@ def check_property_limit(db, org_id):
 
 def subscription_response(db, org_id):
     sub, plan = get_subscription(db, org_id)
-    days = max(0, (sub.trial_ends_at - datetime.utcnow()).days + 1) if sub.trial_ends_at else None
+    days = max(0, (sub.trial_ends_at - datetime.now(timezone.utc).replace(tzinfo=None)).days + 1) if sub.trial_ends_at else None
     return {
         "plan": plan, "plan_name": plan.title(), "status": "expired" if plan != sub.plan else sub.status,
         "trial_ends_at": sub.trial_ends_at, "current_period_end": sub.current_period_end,

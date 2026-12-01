@@ -1,253 +1,192 @@
-# Ginata Property Management — Full Capabilities
+# Ginata Property Management: Product Overview, Gaps, and Upgrade Priorities
 
-> **Last Updated:** October 19, 2026  
-> **Version:** 2.0 — Post-iCal Sync & Finances  
-> **Currency:** KES (Kenyan Shilling)  
-> **Tax Policy:** 0.00% VAT (Direct Rate, No KRA PIN)
+**Last consolidated:** 15 November 2026
+**Product:** Flutter host app and FastAPI backend
+**Currency currently supported:** KES
+**Evidence note:** This overview reflects the checked-in application source and the pre-launch audit dated 12 November 2026. Production items marked “unverified” were not confirmed against live customer data or deployment settings. Feature presence in source does not by itself mean the feature is enabled or production-ready.
 
----
+## Executive summary
 
-## 1. Property Portfolio Management
+Ginata is a property-host operations app for managing a rental portfolio, reservations, guest check-ins, day-to-day tasks, finances, and guest documents. It has a responsive Flutter interface, a FastAPI API, organization-scoped records, authentication, subscription entitlements, and integrations for calendar feeds and Google Forms.
 
-### 1.1 Add / Edit / Delete Properties
-- Create **unlimited properties** (houses, villas, apartments, cottages) for direct and manual host inventory.
-- Not dependent on Airbnb or Booking.com — ideal for **walk-in, phone, and direct bookings**.
-- Each property has: **Name, City, Country, Physical Address, Nightly Rate (KES), Cleaning Fee (KES)**.
-- All properties default to **0.00% VAT** (Direct Rate — No VAT applied).
+The application has broad working functionality, but it is not yet a complete channel manager or payment platform. In particular, live guest messaging and payment collection are not integrated, email delivery for documents is simulated, and several production deployment settings still need verification. The 12 November audit found the backend healthy and the local release UI and automated test suites passing, but did not sign off a complete live end-to-end release.
 
-### 1.2 Cover Image Support
-- **Live Image Preview** in the property creation/edit dialog.
-- Paste any public image URL (Unsplash, Google Drive, etc.) and see it rendered instantly before saving.
-- Cover image displayed as a hero banner on each property card in the portfolio view.
+## What the app can do
 
-### 1.3 Search & Filter
-- Full-text search across property name, city, and country.
-- Active estate count badge always visible.
+### Host account and access
 
----
+- Sign up and sign in with email and password.
+- Confirm an account with an emailed one-time code when verification is enabled.
+- Request a password reset, change a password, validate an existing session, and sign out.
+- Use optional Google sign-in when the identity-provider configuration is enabled.
+- Edit the host profile and organization contact details.
+- Scope application data and API operations to the authenticated host's organization.
+- View a subscription plan, trial/expiry state, property usage, and feature entitlements.
 
-## 2. Airbnb & Booking.com iCal Calendar Synchronization
+**Important:** Email verification and recovery depend on working production SMTP configuration. Google sign-in existed in code but was reported disabled by the live auth configuration during the 12 November audit.
 
-### 2.1 Import Feeds (OTA → Ginata)
-- **Paste Airbnb iCal Feed URL** into any property.
-- **Paste Booking.com iCal Feed URL** into any property.
-- Click **"Sync Channels Now"** to import blocked dates from external calendars.
-- Visual **sync badges** (Airbnb red, Booking.com navy) on each property card show sync status.
+### Properties and portfolio
 
-### 2.2 Export Feed (Ginata → OTA)
-- Each property auto-generates a **Ginata `.ics` export feed URL**.
-- Copy the URL and paste it into Airbnb or Booking.com's "Other Calendars" section.
-- Prevents double-bookings across all platforms.
+- Create, view, edit, search, and delete properties.
+- Store property name, address, city/country, nightly rate, cleaning fee, currency, tax rate, description, amenities, capacity, bedroom/bathroom counts, and gallery/cover image information.
+- Create or maintain units associated with a property.
+- Upload supported image files (JPEG, PNG, WebP, or GIF; up to 5 MB) or use image URLs.
+- Store images in Supabase Storage when configured, with a local-server storage fallback.
+- Track per-property inventory items and their quantities, categories, condition, location, replacement cost, and notes; inventory items can be created, updated, and deleted through the API.
+- Apply plan-based property limits: Free is limited to one property, Starter to three, and Pro has no configured limit. Trial and founding plans inherit Pro entitlements.
 
-### 2.3 Sync Modal
-- Per-property **Sync iCal** button opens a dedicated dialog.
-- Shows the export feed URL with a copy-to-clipboard button.
-- Input fields for Airbnb and Booking.com import URLs.
-- One-click **Sync Channels Now** button.
+### Calendar connections and availability
 
----
+- View a unified reservation calendar and per-property calendar data.
+- Create an iCalendar export feed for a property's bookings/availability to subscribe to from another calendar platform.
+- Import Airbnb, Booking.com, and Google Calendar iCalendar feeds as external blocks.
+- Sync feeds manually and run due calendar syncs from the backend worker.
+- Detect date conflicts when creating reservations; the booking flow supports reviewing a conflict and an authorized override.
 
-## 3. Reservation & Booking Management
+**iCalendar limits:** The importer accepts HTTPS feeds from approved provider domains, caps feed size and event count, and handles ordinary events, but recurring iCalendar entries (RRULE/RDATE) are not supported. A sync failure can leave that feed's previous blocks in place; inspect sync status/errors rather than assuming every feed refreshed. This is calendar-block exchange, not a direct OTA reservations or rate-management API.
 
-### 3.1 Manual Booking Creation
-- Full-featured booking dialog: guest name, phone, email, check-in/out dates, number of guests, number of nights.
-- Automatic **nightly rate × nights + cleaning fee** calculation.
-- **Conflict detection**: prevents overlapping bookings for the same property/dates.
-- Supports **booking source** selection: Direct, Airbnb, Booking.com, Referral, Walk-in.
+### Reservations and stays
 
-### 3.2 Agent Referral & Commission System
-- Toggle **"Has Agent Referral"** on any direct booking.
-- Enter **Agent Name**, **Agent Phone**, and **Commission Percentage**.
-- System auto-calculates:
-  - **Agent Commission Amount (KES)** = Total × Commission %
-  - **Net Host Payout (KES)** = Total − Commission
-- Agent badge (purple) displayed on reservation cards: `AGENT: Name (X%)`.
+- Create, view, search, edit, confirm, and cancel reservations.
+- Record guest contact information, property, check-in/check-out, guest count, rates, fees, payment totals, and booking source.
+- Calculate totals from reservation pricing and track amounts paid and balance due.
+- Check for overlapping stays and view reservations on the calendar.
+- Track agent/broker referrals and calculate commission and host net amount where configured.
+- Record check-in and check-out lifecycle events.
+- Generate a guest registration link for a reservation.
+- Review a reservation's financial timeline and create an invoice.
+- Automatically create a cleaning task at check-out if one does not already exist for that reservation.
 
-### 3.3 Reservation Lifecycle
-- Status tracking: **Confirmed**, **Checked In**, **Checked Out**, **Cancelled**.
-- Edit existing reservations (dates, guest info, amounts).
-- Record **partial and full payments** with M-Pesa, Bank Transfer, Cash, and Card.
-- Balance tracking: Paid vs. Outstanding.
+### Guest records and guest check-in
 
-### 3.4 Unified Calendar View
-- Month-view calendar showing all bookings across all properties.
-- Color-coded by property and booking status.
-- Click-to-book on empty dates.
+- Keep guest profiles and find guests by name, email, or phone.
+- View guest reservation history, upcoming/previous stay information, and spending totals; edit guest details and notes.
+- Create a tokenized check-in form link for a reservation, view its submission, review it, and revoke its token.
+- The built-in public guest page currently collects guest name, email, phone, estimated arrival time, and special requests.
+- Use honeypot-based bot detection, submission rate limiting, form-link expiry, and review states.
+- Connect an eligible Google account and link a Google Form to receive and sync responses.
+- Poll Google Forms in the backend and support Google push notifications when configured.
+- Inspect imported Google responses and assign a response to a reservation.
 
----
+**Guest-form limits:** Google OAuth credentials and Google Forms access must be configured for live use. The built-in public form is not a full identity-verification workflow: passport/ID capture, signature capture, and automated notification of each submission are not complete end-to-end product workflows.
 
-## 4. Finances & Property Expenses
+### Daily operations and notifications
 
-### 4.1 Financial Dashboard
-- **Net Host Profit** (KES): Gross Revenue − Agent Commissions − House Expenses.
-- **Collected Cash** (KES): Total payments received.
-- **Gross Bookings** (KES): Sum of all reservation totals.
-- **Agent Commissions Paid** (KES): Sum of all agent referral commissions.
-- **House Expenses** (KES): Sum of all property operating expenses.
+- See today's arrivals, departures, in-house stays, and due/open tasks in the dashboard and Stay Tracker.
+- Filter the tracker to today's activity, the next seven days, or outstanding balances.
+- Create, edit, filter, assign, and delete operational tasks. Supported kinds include cleaning, maintenance, inspection, restock, and other; tasks can have a due date, priority, assignee, and status.
+- Mark reservations checked in or checked out.
+- View in-app notifications, unread counts, and mark one or all as read.
 
-### 4.2 Expense Recording
-- Record expenses per property with:
-  - **Expense Description** (e.g., "Master Bedroom AC repair & gas refill")
-  - **Category**: Maintenance, Utilities, Cleaning, Supplies, Staff, HOA & Security, Wifi & Tech, Other
-  - **Amount (KES)**
-  - **Fundi / Vendor Name**
-  - **Payment Method**: M-Pesa, Bank Transfer, Cash, Card
-  - **Receipt / M-Pesa Reference** (e.g., MPESA QWE492)
-  - **Date**
+**Operations limit:** Tasks can be managed manually and checkout creates a cleaning task, but there is no complete workforce/cleaner scheduling, automatic back-to-back turnover planning, or external push-notification service.
 
-### 4.3 Expense Filtering
-- Filter by **property** (dropdown of all estates).
-- Filter by **category** (chip selector).
-- View **House Financial Profiles** — per-property cards showing rate and quick filter access.
+### Finance, payments, and reporting
 
-### 4.4 Expense Ledger
-- Scrollable list of all expenses with category icons, property names, vendor names, references, and dates.
-- Delete individual expense records with confirmation dialog.
-- "No VAT Applied • Direct Rates" label always visible.
+- Record property expenses with date, category, amount, vendor, payment method, receipt/reference, and notes; edit, filter, and delete expenses.
+- View a financial summary including gross booking revenue, collected revenue, balances due, agent commissions, expenses, and calculated operating profit.
+- Filter finance data by property and category.
+- Export the expense ledger as CSV when the plan permits it.
+- Record manual payments, allocate payments, track balances, and create receipts.
+- Record payment methods such as M-Pesa, bank transfer, cash, or card as bookkeeping information.
 
----
+**Payment limit:** Payment records are manual bookkeeping. There is no integrated M-Pesa, card, bank, or payment-gateway collection/verification; a payment method entry does not prove that funds were received. Host confirmation is manual.
 
-## 5. Unified Guest Inbox & Messages
+### Invoices, receipts, and document archive
 
-### 5.1 Multi-Channel Thread Management
-- View conversations across: **WhatsApp**, **Airbnb**, **Booking.com**, **SMS**, **Direct**.
-- Channel-colored avatars and badges for instant identification.
-- Filter threads by channel using chip selector.
+- Create and edit reservation invoices; issue invoices and create credit notes.
+- Generate invoices as PDF, DOCX, or CSV and receipts as PDF.
+- Maintain invoice numbering, line items, payment/balance data, and document versions.
+- Customize document layouts, typography, colors, header, footer, tax notes, and payment instructions.
+- Preview a document design and apply it to regenerate archived PDFs.
+- Browse and download generated documents from the archive.
+- Create secure document links with expiration and revocation.
+- Record document delivery attempts and audit events.
 
-### 5.2 Chat Interface
-- Two-pane layout (wide screen) or stacked view (mobile).
-- Chat-style message bubbles: host messages (forest green, right-aligned), guest messages (cream, left-aligned).
-- Timestamps on each message.
-- Real-time send/receive with text input and send button.
-- Keyboard enter-to-send support.
+**Delivery limit:** The email branch currently simulates a successful send after basic address validation; it does not connect to SMTP or a transactional email provider. The WhatsApp branch records a sent state/direct-link workflow but does not call the WhatsApp Business API. A “sent” attempt must not be treated as proof the guest received a document.
 
-### 5.3 New Conversation
-- "New Message" button opens a dialog to start a thread.
-- Specify: **Channel**, **Guest Full Name**, **Phone/Contact**, **Initial Message**.
-- Auto-sends the first message upon thread creation.
+### Guest communications
 
----
+- Maintain reusable, active/inactive message templates.
+- Create, edit, personalize, copy, and use template variables for common guest messages.
+- Prepare messages for channels such as WhatsApp, Airbnb, Booking.com, SMS, and direct communication.
 
-## 6. Property Inventory Tracking
+**Messaging limit:** The current Messages area is a template and copy/paste workflow, not a live multi-channel inbox. Message thread storage/API exists, but there is no verified end-to-end provider delivery/receive integration for WhatsApp, SMS, Airbnb, or Booking.com.
 
-### 6.1 Per-Property Inventory Management
-- **Inventory** button on each property card opens a full-featured modal.
-- Track items with: **Name**, **Category** (Furniture, Linen, Electronics, Kitchenware, Bath & Amenities, Decor, Other), **Quantity**, **Condition** (Excellent, Good, Fair, Damaged, Needs Replacement), **Room Location**, **Replacement Cost (KES)**, **Notes / Serial No.**
+### Dashboard, navigation, and design
 
-### 6.2 Condition Badges
-- Color-coded condition indicators: Green (Excellent), Teal (Good), Amber (Fair), Red (Damaged/Needs Replacement).
+- View portfolio and stay summaries, financial highlights, today's schedule, and quick navigation to common actions.
+- Navigate among Home, Estates, Calendar, Stays, and the More menu for Finance, Messages, Guest Check-ins, Invoice Studio, Host Profile/Brand Studio, Stay Tracker, Notifications, and Sign Out.
+- Use the Ginata forest-green and warm-cream visual system, branded splash/login screens, and responsive Flutter layouts.
+- Run as a Flutter web app and Android app. The audit installed the Android APK on a phone and viewed the live dashboard; iOS and other desktop platform releases were not verified.
 
-### 6.3 CRUD Operations
-- Add items via accordion form.
-- Delete items individually.
-- View item count and full list per property.
+## Current architecture and tested behavior
 
----
+- Flutter client communicates with a FastAPI REST API.
+- SQLAlchemy persistence supports SQLite for local use and PostgreSQL/Supabase configuration for deployment.
+- Backend routes enforce authentication and organization ownership for host data.
+- Subscription entitlements gate property counts, Google Forms, iCal sync, and finance export.
+- Images can use Supabase Storage; generated documents are stored by the backend and tracked in the database.
+- Audit events are recorded for selected business operations.
+- Background processes poll Google Forms and run due iCalendar synchronizations. These workers run in each backend process; multiple replicas require a distributed lock or equivalent coordination.
+- The 12 November 2026 pre-launch audit reported: Flutter tests 14 passed; Flutter analysis clean; backend auth/platform/Google suites 42 passed; isolated integration suite 18 passed. These are the audit's results, not a new test run for this document.
 
-## 7. Guest Check-In Forms (Digital)
+## Missing, partial, or not production-verified
 
-### 7.1 Shareable Form Links
-- Generate unique check-in form URLs per property.
-- Send via WhatsApp, SMS, or email.
-- Guests fill in: name, nationality, passport/ID, phone, email, arrival details, special requests.
+| Area | What is missing or uncertain |
+|---|---|
+| Production web launch | The 12 November audit found the documented Vercel URL returned 404, the checked Ginata domains did not resolve, and a preflight from the documented web origin failed. Confirm the actual host, DNS, deployment, and CORS before announcing web availability. |
+| Complete production sign-off | Live backend health/routes were reachable, but authenticated workflows and deployed commit identity were not fully verified. No production database write or full live end-to-end test was performed. |
+| Email services | SMTP delivery, verification, and password recovery must be configured and tested with a controlled mailbox. Document email delivery is presently simulated in application code. |
+| Google sign-in | The live auth config returned disabled during the audit. Enable and test the provider/redirects if Google sign-in is a launch requirement. |
+| Google Forms | Real Google credentials, form permissions, live response flow, and push/poll behavior still need verification. |
+| Storage and database operations | Confirm live Supabase migrations/schema, database role, RLS/grants, private bucket and service-role configuration, backup, and restore procedure. Source code alone does not establish production settings. |
+| Messaging | No provider-backed inbound/outbound WhatsApp or SMS; no Airbnb/Booking.com messaging API integration. |
+| Payments | No actual payment checkout, M-Pesa API, card processing, bank reconciliation, automated webhook reconciliation, or independently verified payment receipt. |
+| Team accounts | No team invitation flow, role-based staff permissions, or cleaner/manager workforce portal. Organization scoping is not equivalent to a team/RBAC product. |
+| Reporting and insights | No date-range P&L, monthly financial charts/reports, occupancy, ADR, RevPAR, forecast, or agent performance analytics. |
+| Property operations | No complete turnover assignment/scheduling pipeline, cleaner notifications, maintenance lifecycle, or recurring task automation. |
+| Calendar capabilities | No recurring iCalendar events; no direct OTA reservation/rate API, drag-to-reschedule workflow, or full week/day scheduling system. Validate manual sync and conflict rules against real feeds. |
+| Guest identity and feedback | No complete passport/ID image capture and verification, digital signature/agreement workflow, post-stay review collection, or feedback analytics. |
+| Pricing | No seasonal/weekend pricing rules, minimum-stay rules, dynamic pricing, or automatic discounts. |
+| Notifications | In-app notifications exist, but push/email/SMS alert delivery and production event coverage are not verified. |
+| Subscription commerce | Plan limits and manual administrative subscription updates exist. There is no self-service checkout, recurring billing, or automated payment lifecycle. |
+| Platform release support | Android APK was smoke-checked only at dashboard level. Authenticated mobile workflows, iOS distribution, public web host, stores, and desktop builds need separate release validation. |
+| Data governance and resilience | Confirm retention/export/deletion processes, backup/restore drills, monitoring/alerting, and production incident procedures. The audit did not verify these operations. |
 
-### 7.2 Form Submission Management
-- View all submissions with status: Pending, Matched, Reviewed.
-- Match form submissions to existing reservations.
-- Google Sheets sync integration.
+## Recommended upgrades, in order
 
-### 7.3 Spam Protection
-- Honeypot field for bot detection.
-- Rate limiting on form submissions.
+### P0 - Finish launch verification
 
----
+1. Publish the Flutter web build at the confirmed HTTPS origin, configure exact CORS origins, and verify DNS, TLS, and browser preflight.
+2. Confirm the deployed backend commit and environment settings; check production Supabase schema/migrations, RLS/grants, storage bucket access, and backups.
+3. Configure and test SMTP verification/recovery using a dedicated test account; decide whether Google sign-in is required and enable it only after provider/redirect validation.
+4. Run authenticated web and Android smoke tests for account recovery, properties, booking conflict/check-in/out, guests/forms, expenses/payments, documents, notifications, and logout. Avoid real customer writes during smoke testing.
+5. Keep one backend replica while in-process polling is used, or add a shared lock/worker service before scaling.
 
-## 8. Invoice Studio & Document Generation
+### P1 - Make integrations truthful and operational
 
-### 8.1 Invoice Generation
-- Generate professional PDF invoices for any reservation.
-- Includes: guest details, property, dates, nightly rate, cleaning fee, total, payments, balance.
-- Zero VAT (0.00%) on all invoices.
-- Sequential invoice numbering.
+1. Replace simulated invoice email with a real provider, delivery status/webhook handling, retries, and clear UI success/failure states.
+2. Integrate WhatsApp Business and/or a Kenya-appropriate SMS provider for explicit outbound/inbound messaging; keep Airbnb/Booking.com manual unless an authorized API becomes available.
+3. Integrate real payment providers (for example M-Pesa) with signed webhooks, idempotency, reconciliation, and clear separation between recorded and verified payments.
+4. Add durable background jobs, retry queues, observability, and cross-replica coordination for calendar and Google Forms sync.
+5. Move generated files and uploads to production-grade private/object storage with lifecycle, access, and backup policies; test restore.
 
-### 8.2 Receipt Generation
-- Generate payment receipts for partial and full payments.
-- M-Pesa reference tracking.
-- Secure download links with expiry.
+### P2 - Complete host and operations workflows
 
-### 8.3 Document Archive
-- View all generated documents (invoices, receipts).
-- Download and share capabilities.
-- Audit logging for all document generation.
+1. Add role-based team access and invitations for owners, managers, and operations staff.
+2. Add staff/cleaner assignments, turnover schedules, task reminders, and notification delivery.
+3. Improve guest check-in with configurable form fields, secure ID/image handling, agreement/signature capture, and submission alerts.
+4. Expand calendar operations (week/day views, editable blocked dates, easier rescheduling) and clarify sync errors per provider.
+5. Add financial period filters, monthly P&L exports, and per-property income/expense visualizations.
 
----
+### P3 - Grow the product
 
-## 9. Host Profile & Settings
+1. Add occupancy, ADR, RevPAR, revenue/expense trends, forecasts, and agent performance reporting.
+2. Add configurable seasonal/weekend rates, minimum stays, and pricing rules.
+3. Add post-stay reviews and guest feedback.
+4. Finish iOS/store release and broader real-device accessibility, responsiveness, and offline/recovery checks.
+5. Add self-service subscription checkout/billing only after plan definitions, pricing, and support operations are finalized.
 
-### 9.1 Organization Profile
-- Edit: Organization Name, Host Name, Phone, Email, Address.
-- Branding settings for invoices and forms.
+## Operational references
 
-### 9.2 Template Customization
-- Customize invoice and receipt templates.
-- Set default nightly rates, cleaning fees, and check-in/out times.
-
----
-
-## 10. Home Dashboard
-
-### 10.1 Live Financial Metrics
-- **Net Host Profit**, **Collected Cash**, **Active Reservations**, **Portfolio Size** — all pulled from live backend data.
-- Real-time sync status indicator.
-
-### 10.2 Quick Access Shortcuts
-- Horizontally scrollable shortcut buttons to every section: New Stay, Estates & Inventory, Calendar, Stays & Agents, Finances & Expenses, Guest Messages, Guest Forms, Invoice Studio.
-
-### 10.3 Today's Schedule
-- Upcoming check-ins and check-outs from live reservation data.
-- Turnover progress tracking.
-- Portfolio spotlight banner.
-
----
-
-## 11. App Branding
-
-### 11.1 Logo & Favicon
-- Ginata logo set as web favicon and app icon.
-- Logo displayed in the app bar on every screen.
-
-### 11.2 Splash Screen
-- Elegant forest-green (#003329) loading splash screen with animated spinner and Ginata brand mark.
-
-### 11.3 Design System
-- **Forest Green** primary (#003329)
-- **Sage** secondary (#466557)
-- **Warm Cream** canvas (#FCF8F1)
-- **Brass Gold** accents (#B89758)
-- Consistent typography, spacing, and component styling across all screens.
-
----
-
-## 12. Navigation
-
-- **9-tab bottom navigation bar** with horizontal scroll:
-  Home | Estates | Calendar | Stays | Finances | Messages | Forms | Studio | Profile
-- Floating pill-style navigation bar with selection indicator dot.
-- IndexedStack for instant tab switching without rebuilds.
-
----
-
-## 13. Backend API
-
-- **FastAPI** backend with SQLAlchemy ORM and SQLite database.
-- Full REST API covering:
-  - Properties CRUD + iCal feed export + channel sync
-  - Reservations CRUD + conflict detection + agent commission calculation
-  - Expenses CRUD + financial summary P&L
-  - Messages threads + messages
-  - Guest forms + spam protection
-  - Invoices + receipts + secure download
-  - Organization profile
-  - Property inventory CRUD
-- 12 automated tests — all passing.
-- Audit logging for all mutations.
+The detailed pre-launch evidence and outstanding production checks are recorded in [PRE_LAUNCH_AUDIT.md](./PRE_LAUNCH_AUDIT.md). Deployment instructions are in [LAUNCH_GUIDE.md](./LAUNCH_GUIDE.md), and Supabase setup details are in [SUPABASE_PRODUCTION_SETUP.md](./SUPABASE_PRODUCTION_SETUP.md). This file is the consolidated product overview; those files remain implementation and verification references.

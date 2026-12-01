@@ -180,7 +180,7 @@ def create_invoice_from_reservation(
                 unit_price=Decimal("0.00"),
                 tax_rate=Decimal("0.00"),
                 tax_amount=Decimal("0.00"),
-                discount_amount=res.discount_amount,
+                discount_amount=Decimal("0.00"),
                 total_amount=-res.discount_amount
             )
             db.add(li_disc)

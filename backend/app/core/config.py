@@ -86,8 +86,3 @@ class Settings(BaseModel):
     )
 
 settings = Settings()
-
-# Ensure directories exist
-settings.DOCUMENTS_DIR.mkdir(parents=True, exist_ok=True)
-settings.UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
-settings.STATIC_DIR.mkdir(parents=True, exist_ok=True)

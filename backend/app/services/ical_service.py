@@ -2,7 +2,7 @@ import http.client
 import ipaddress
 import socket
 import ssl
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
 from sqlalchemy import select, delete, or_
@@ -19,6 +19,19 @@ def validate_feed_url(url):
         raise ValueError("Calendar feeds must use HTTPS without credentials")
     if not any(host == domain or host.endswith("." + domain) for domain in ("airbnb.com", "booking.com", "calendar.google.com")):
         raise ValueError("Use a calendar export URL from Airbnb, Booking.com or Google Calendar")
+    # SSRF protection: resolve hostname and verify it's not a private/internal IP
+    try:
+        addresses = list(dict.fromkeys(info[4][0] for info in socket.getaddrinfo(parsed.hostname, 443, type=socket.SOCK_STREAM)))
+        if not addresses:
+            raise ValueError("Calendar host could not be resolved")
+        for ip in addresses:
+            ip_obj = ipaddress.ip_address(ip)
+            # Block private, loopback, link-local, and reserved addresses
+            if (ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or
+                ip_obj.is_reserved or ip_obj.is_multicast or ip_obj.is_unspecified):
+                raise ValueError("Calendar host must resolve to a public, global IP address (not private/internal)")
+    except (ValueError, OSError):
+        raise ValueError("Calendar host could not be resolved or is not a valid public address")
     return parsed
 
 
@@ -101,15 +114,16 @@ def sync_property(db, prop):
             db.delete(block)
             result["removed"] += 1
     if result["success"]:
-        prop.last_synced_at = datetime.utcnow()
+        prop.last_synced_at = datetime.now(timezone.utc).replace(tzinfo=None)
         result["last_synced_at"] = prop.last_synced_at
     db.commit()
     return result
 
 
 def run_due_calendar_syncs(factory):
+    from datetime import timezone
     with factory() as db:
-        due = db.scalars(select(Property).where(or_(Property.airbnb_ical_url.is_not(None), Property.booking_com_ical_url.is_not(None)), or_(Property.last_synced_at.is_(None), Property.last_synced_at < datetime.utcnow() - timedelta(minutes=15)))).all()
+        due = db.scalars(select(Property).where(or_(Property.airbnb_ical_url.is_not(None), Property.booking_com_ical_url.is_not(None)), or_(Property.last_synced_at.is_(None), Property.last_synced_at < datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=15)))).all()
         for prop in due:
             _, plan = get_subscription(db, prop.organization_id)
             if PLANS[plan]["ical_sync"]:

@@ -113,11 +113,25 @@ def get_logo_path(custom_logo_url: Optional[str] = None) -> Optional[str]:
             if parsed.path.startswith("/api/v1/media/") and (not parsed.netloc or custom_logo_url.startswith(settings.PUBLIC_API_BASE_URL + "/api/v1/media/")):
                 data, _ = read_image(parsed.path.rsplit("/", 1)[-1])
                 return io.BytesIO(data)
-            path = settings.UPLOADS_DIR / custom_logo_url.removeprefix("/uploads/") if custom_logo_url.startswith("/uploads/") else Path(custom_logo_url)
-            path = path.resolve()
-            if path.is_relative_to(settings.UPLOADS_DIR.resolve()) and path.is_file():
-                validate_image(path.read_bytes())
-                return str(path)
+            # Path traversal protection: validate path components before resolving
+            if custom_logo_url.startswith("/uploads/"):
+                # Strip uploads prefix and normalize, but reject path traversal sequences
+                relative_path = custom_logo_url.removeprefix("/uploads/")
+                # Reject any .. or absolute paths that escape the uploads directory
+                if ".." in relative_path.split("/") or relative_path.startswith("/"):
+                    raise ValueError("Invalid logo path: path traversal detected")
+                path = settings.UPLOADS_DIR / relative_path
+            else:
+                path = Path(custom_logo_url)
+            # Resolve and verify the path stays within UPLOADS_DIR
+            resolved = path.resolve()
+            uploads_resolved = settings.UPLOADS_DIR.resolve()
+            if not str(resolved).startswith(str(uploads_resolved) + "/") and resolved != uploads_resolved:
+                raise ValueError("Invalid logo path: path escapes uploads directory")
+            if not resolved.is_file():
+                raise ValueError("Logo file not found")
+            validate_image(resolved.read_bytes())
+            return str(resolved)
         except (OSError, ValueError, HTTPException):
             pass
     static_logo = settings.STATIC_DIR / "logo.png"

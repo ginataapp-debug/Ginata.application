@@ -163,6 +163,10 @@ async def _google_forms_poller():
 @app.on_event("startup")
 async def on_startup():
     seed_database()
+    # Ensure required directories exist
+    settings.DOCUMENTS_DIR.mkdir(parents=True, exist_ok=True)
+    settings.UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+    settings.STATIC_DIR.mkdir(parents=True, exist_ok=True)
     if settings.GOOGLE_FORMS_POLL_SECONDS > 0:
         app.state.google_forms_poller = asyncio.create_task(_google_forms_poller())
 
