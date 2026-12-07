@@ -19,6 +19,10 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
   List<dynamic> _properties = [];
   bool _isLoading = true;
   String _searchQuery = '';
+  String _statusFilter = 'all';
+  String _typeFilter = 'all';
+  String _sortBy = 'newest';
+  String _viewMode = 'list';
 
   @override
   void initState() {
@@ -37,9 +41,17 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
   }
 
   List<dynamic> get _filteredProperties {
-    if (_searchQuery.trim().isEmpty) return _properties;
-    final q = _searchQuery.toLowerCase();
-    return _properties.where((p) {
+    final q = _searchQuery.trim().toLowerCase();
+    final matches = _properties.where((p) {
+      if (_statusFilter != 'all' &&
+          '${p['status'] ?? 'active'}'.toLowerCase() != _statusFilter) {
+        return false;
+      }
+      if (_typeFilter != 'all' &&
+          '${p['property_type'] ?? 'villa'}'.toLowerCase() != _typeFilter) {
+        return false;
+      }
+      if (q.isEmpty) return true;
       final name = (p['name'] ?? '').toString().toLowerCase();
       final city = (p['city'] ?? '').toString().toLowerCase();
       final country = (p['country'] ?? '').toString().toLowerCase();
@@ -58,6 +70,34 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
         amenities,
       ].any((value) => value.contains(q));
     }).toList();
+
+    double price(dynamic p) =>
+        double.tryParse('${p['default_nightly_rate'] ?? 0}') ?? 0;
+    switch (_sortBy) {
+      case 'name':
+        matches.sort(
+          (a, b) => '${a['name'] ?? ''}'.toLowerCase().compareTo(
+            '${b['name'] ?? ''}'.toLowerCase(),
+          ),
+        );
+      case 'price_low':
+        matches.sort((a, b) => price(a).compareTo(price(b)));
+      case 'price_high':
+        matches.sort((a, b) => price(b).compareTo(price(a)));
+      case 'oldest':
+        matches.sort(
+          (a, b) => '${a['created_at'] ?? ''}'.compareTo(
+            '${b['created_at'] ?? ''}',
+          ),
+        );
+      default:
+        matches.sort(
+          (a, b) => '${b['created_at'] ?? ''}'.compareTo(
+            '${a['created_at'] ?? ''}',
+          ),
+        );
+    }
+    return matches;
   }
 
   void _openPropertyDialog({Map<String, dynamic>? property}) async {
@@ -78,6 +118,13 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
     final imageUrlCtrl = TextEditingController(text: property?['image_url']?.toString() ?? '');
     final airbnbIcalCtrl = TextEditingController(text: property?['airbnb_ical_url']?.toString() ?? '');
     final bookingIcalCtrl = TextEditingController(text: property?['booking_com_ical_url']?.toString() ?? '');
+    String selectedType = property?['property_type']?.toString() ?? 'villa';
+    String selectedStatus = property?['status']?.toString() ?? 'active';
+    final propertyId = '${property?['id'] ?? ''}';
+    final List<String> galleryUrls = ((property?['gallery_urls'] as List?) ?? const [])
+        .map((value) => '$value')
+        .where((value) => value.isNotEmpty)
+        .toList();
 
     final saved = await showDialog<bool>(
       context: context,
@@ -85,11 +132,149 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
       builder: (dialogCtx) {
         bool isSubmitting = false;
         bool isUploadingImage = false;
+        bool isGalleryBusy = false;
         String? errorText;
         String previewUrl = imageUrlCtrl.text.trim();
 
         return StatefulBuilder(
           builder: (ctx, setDialogState) {
+            Future<void> uploadGalleryImage() async {
+              try {
+                final picked = await FilePicker.pickFile(type: FileType.image);
+                if (picked == null) return;
+                setDialogState(() => isGalleryBusy = true);
+                final bytes = await picked.readAsBytes();
+                final result = await ApiService.uploadPropertyGalleryImage(
+                  propertyId,
+                  bytes,
+                  picked.name,
+                );
+                final urls = ((result['gallery_urls'] as List?) ?? const [])
+                    .map((value) => '$value')
+                    .toList();
+                final cover = '${result['cover_url'] ?? ''}';
+                setDialogState(() {
+                  galleryUrls
+                    ..clear()
+                    ..addAll(urls);
+                  if (cover.isNotEmpty) {
+                    imageUrlCtrl.text = cover;
+                    previewUrl = cover;
+                  }
+                  isGalleryBusy = false;
+                });
+              } catch (e) {
+                setDialogState(() {
+                  isGalleryBusy = false;
+                  errorText = 'Gallery upload failed: ${e.toString().replaceAll('Exception: ', '')}';
+                });
+              }
+            }
+
+            Future<void> removeGalleryImage(String url) async {
+              final confirmed = await showDialog<bool>(
+                context: ctx,
+                builder: (confirmCtx) => AlertDialog(
+                  title: const Text('Remove this photo?'),
+                  content: const Text(
+                    'The photo is removed from this property. If it was uploaded '
+                    'by your organisation it is also deleted from storage.',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(confirmCtx, false),
+                      child: const Text('Cancel'),
+                    ),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: GinataColors.alertTerracotta,
+                      ),
+                      onPressed: () => Navigator.pop(confirmCtx, true),
+                      child: const Text('Remove photo'),
+                    ),
+                  ],
+                ),
+              );
+              if (confirmed != true) return;
+              try {
+                setDialogState(() => isGalleryBusy = true);
+                final result = await ApiService.deletePropertyGalleryImage(
+                  propertyId,
+                  url,
+                );
+                final urls = ((result['gallery_urls'] as List?) ?? const [])
+                    .map((value) => '$value')
+                    .toList();
+                final cover = '${result['cover_url'] ?? ''}';
+                setDialogState(() {
+                  galleryUrls
+                    ..clear()
+                    ..addAll(urls);
+                  if (imageUrlCtrl.text.trim() == url) {
+                    imageUrlCtrl.text = cover;
+                    previewUrl = cover;
+                  }
+                  isGalleryBusy = false;
+                });
+              } catch (e) {
+                setDialogState(() {
+                  isGalleryBusy = false;
+                  errorText = 'Could not remove photo: ${e.toString().replaceAll('Exception: ', '')}';
+                });
+              }
+            }
+
+            Future<void> setGalleryCover(String url) async {
+              try {
+                setDialogState(() => isGalleryBusy = true);
+                await ApiService.setPropertyCoverImage(propertyId, url);
+                setDialogState(() {
+                  imageUrlCtrl.text = url;
+                  previewUrl = url;
+                  isGalleryBusy = false;
+                });
+              } catch (e) {
+                setDialogState(() {
+                  isGalleryBusy = false;
+                  errorText = 'Could not set cover: ${e.toString().replaceAll('Exception: ', '')}';
+                });
+              }
+            }
+
+            Future<void> moveGalleryImage(int index, int delta) async {
+              final target = index + delta;
+              if (target < 0 || target >= galleryUrls.length) return;
+              final previous = List<String>.from(galleryUrls);
+              setDialogState(() {
+                final item = galleryUrls.removeAt(index);
+                galleryUrls.insert(target, item);
+                isGalleryBusy = true;
+              });
+              try {
+                final result = await ApiService.reorderPropertyGallery(
+                  propertyId,
+                  List<String>.from(galleryUrls),
+                );
+                final urls = ((result['gallery_urls'] as List?) ?? const [])
+                    .map((value) => '$value')
+                    .toList();
+                setDialogState(() {
+                  galleryUrls
+                    ..clear()
+                    ..addAll(urls);
+                  isGalleryBusy = false;
+                });
+              } catch (e) {
+                setDialogState(() {
+                  galleryUrls
+                    ..clear()
+                    ..addAll(previous);
+                  isGalleryBusy = false;
+                  errorText = 'Could not reorder photos: ${e.toString().replaceAll('Exception: ', '')}';
+                });
+              }
+            }
+
             return AlertDialog(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
               title: Row(
@@ -146,7 +331,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                                   fit: StackFit.expand,
                                   children: [
                                     Image.network(
-                                      previewUrl,
+                                      ApiService.mediaUrl(previewUrl),
                                       fit: BoxFit.cover,
                                       errorBuilder: (_, _, _) => const Center(
                                         child: Icon(Icons.broken_image_outlined, color: Colors.grey, size: 36),
@@ -251,6 +436,177 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                       ),
                       const SizedBox(height: 14),
 
+                      if (isEditing) ...[
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'Photo gallery',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: GinataColors.primary,
+                                ),
+                              ),
+                            ),
+                            TextButton.icon(
+                              onPressed: isGalleryBusy ? null : uploadGalleryImage,
+                              icon: isGalleryBusy
+                                  ? const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    )
+                                  : const Icon(Icons.add_photo_alternate_outlined, size: 17),
+                              label: const Text('Add photo'),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        if (galleryUrls.isEmpty)
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: GinataColors.surfaceSubdued,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Text(
+                              'No gallery photos yet. Add up to 12 photos, then choose '
+                              'a cover. Guests only see the photos you upload.',
+                              style: TextStyle(
+                                fontSize: 11,
+                                height: 1.4,
+                                color: GinataColors.textSecondary,
+                              ),
+                            ),
+                          )
+                        else
+                          SizedBox(
+                            height: 116,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              itemCount: galleryUrls.length,
+                              separatorBuilder: (_, _) => const SizedBox(width: 8),
+                              itemBuilder: (context, index) {
+                                final url = galleryUrls[index];
+                                final isCover = imageUrlCtrl.text.trim() == url;
+                                return SizedBox(
+                                  width: 132,
+                                  child: Column(
+                                    children: [
+                                      Expanded(
+                                        child: Stack(
+                                          fit: StackFit.expand,
+                                          children: [
+                                            ClipRRect(
+                                              borderRadius: BorderRadius.circular(9),
+                                              child: Image.network(
+                                                ApiService.mediaUrl(url),
+                                                fit: BoxFit.cover,
+                                                errorBuilder: (_, _, _) => Container(
+                                                  color: GinataColors.surfaceContainer,
+                                                  child: const Icon(
+                                                    Icons.broken_image_outlined,
+                                                    size: 22,
+                                                    color: GinataColors.textMuted,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                            if (isCover)
+                                              Positioned(
+                                                top: 4,
+                                                left: 4,
+                                                child: Container(
+                                                  padding: const EdgeInsets.symmetric(
+                                                    horizontal: 6,
+                                                    vertical: 2,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: GinataColors.primary,
+                                                    borderRadius: BorderRadius.circular(5),
+                                                  ),
+                                                  child: const Text(
+                                                    'COVER',
+                                                    style: TextStyle(
+                                                      fontSize: 8,
+                                                      fontWeight: FontWeight.bold,
+                                                      color: Colors.white,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          IconButton(
+                                            tooltip: 'Move left',
+                                            visualDensity: VisualDensity.compact,
+                                            padding: EdgeInsets.zero,
+                                            constraints: const BoxConstraints.tightFor(width: 26, height: 26),
+                                            iconSize: 16,
+                                            onPressed: (isGalleryBusy || index == 0)
+                                                ? null
+                                                : () => moveGalleryImage(index, -1),
+                                            icon: const Icon(Icons.chevron_left),
+                                          ),
+                                          IconButton(
+                                            tooltip: 'Use as cover',
+                                            visualDensity: VisualDensity.compact,
+                                            padding: EdgeInsets.zero,
+                                            constraints: const BoxConstraints.tightFor(width: 26, height: 26),
+                                            iconSize: 16,
+                                            onPressed: (isGalleryBusy || isCover)
+                                                ? null
+                                                : () => setGalleryCover(url),
+                                            icon: Icon(
+                                              Icons.star,
+                                              color: isCover
+                                                  ? GinataColors.brassGold
+                                                  : GinataColors.textMuted,
+                                            ),
+                                          ),
+                                          IconButton(
+                                            tooltip: 'Move right',
+                                            visualDensity: VisualDensity.compact,
+                                            padding: EdgeInsets.zero,
+                                            constraints: const BoxConstraints.tightFor(width: 26, height: 26),
+                                            iconSize: 16,
+                                            onPressed: (isGalleryBusy || index == galleryUrls.length - 1)
+                                                ? null
+                                                : () => moveGalleryImage(index, 1),
+                                            icon: const Icon(Icons.chevron_right),
+                                          ),
+                                          IconButton(
+                                            tooltip: 'Remove photo',
+                                            visualDensity: VisualDensity.compact,
+                                            padding: EdgeInsets.zero,
+                                            constraints: const BoxConstraints.tightFor(width: 26, height: 26),
+                                            iconSize: 16,
+                                            onPressed: isGalleryBusy
+                                                ? null
+                                                : () => removeGalleryImage(url),
+                                            icon: const Icon(
+                                              Icons.delete_outline,
+                                              color: GinataColors.alertTerracotta,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        const SizedBox(height: 14),
+                      ],
+
                       TextField(
                         controller: nameCtrl,
                         decoration: const InputDecoration(
@@ -283,6 +639,56 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                           labelText: 'Physical Address / Street',
                           hintText: 'e.g. Mbagathi Ridge, Gate 4',
                         ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              initialValue: selectedType,
+                              decoration: const InputDecoration(
+                                labelText: 'Property type',
+                              ),
+                              items: const [
+                                DropdownMenuItem(value: 'villa', child: Text('Villa')),
+                                DropdownMenuItem(value: 'apartment', child: Text('Apartment')),
+                                DropdownMenuItem(value: 'townhouse', child: Text('Townhouse')),
+                                DropdownMenuItem(value: 'cottage', child: Text('Cottage')),
+                                DropdownMenuItem(value: 'bungalow', child: Text('Bungalow')),
+                                DropdownMenuItem(value: 'penthouse', child: Text('Penthouse')),
+                                DropdownMenuItem(value: 'studio', child: Text('Studio')),
+                                DropdownMenuItem(value: 'guesthouse', child: Text('Guesthouse')),
+                                DropdownMenuItem(value: 'hotel', child: Text('Hotel')),
+                                DropdownMenuItem(value: 'other', child: Text('Other')),
+                              ],
+                              onChanged: (value) {
+                                if (value != null) {
+                                  setDialogState(() => selectedType = value);
+                                }
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              initialValue: selectedStatus,
+                              decoration: const InputDecoration(
+                                labelText: 'Listing status',
+                              ),
+                              items: const [
+                                DropdownMenuItem(value: 'active', child: Text('Active')),
+                                DropdownMenuItem(value: 'inactive', child: Text('Inactive')),
+                                DropdownMenuItem(value: 'maintenance', child: Text('Maintenance')),
+                                DropdownMenuItem(value: 'archived', child: Text('Archived')),
+                              ],
+                              onChanged: (value) {
+                                if (value != null) {
+                                  setDialogState(() => selectedStatus = value);
+                                }
+                              },
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 12),
                       TextField(
@@ -475,6 +881,8 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                               'address': addressCtrl.text.trim(),
                               'city': cityCtrl.text.trim(),
                               'country': countryCtrl.text.trim(),
+                              'property_type': selectedType,
+                              'status': selectedStatus,
                               'description': descriptionCtrl.text.trim().isEmpty ? null : descriptionCtrl.text.trim(),
                               'amenities': amenities,
                               'bedrooms': bedrooms,
@@ -836,6 +1244,39 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
+                      Tooltip(
+                        message: _viewMode == 'list'
+                            ? 'Switch to compact grid'
+                            : 'Switch to list',
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () => setState(
+                            () => _viewMode = _viewMode == 'list'
+                                ? 'grid'
+                                : 'list',
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: GinataColors.outlineVariant.withValues(
+                                  alpha: 0.5,
+                                ),
+                              ),
+                            ),
+                            child: Icon(
+                              _viewMode == 'list'
+                                  ? Icons.grid_view_rounded
+                                  : Icons.view_agenda_outlined,
+                              size: 18,
+                              color: GinataColors.primary,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                         decoration: BoxDecoration(
@@ -858,6 +1299,84 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                   ),
                 ),
                 const Divider(height: 1),
+
+                // Filter & sort bar
+                SizedBox(
+                  height: 46,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                    children: [
+                      _filterDropdown(
+                        icon: Icons.circle,
+                        value: _statusFilter,
+                        hint: 'Status',
+                        items: const {
+                          'all': 'All statuses',
+                          'active': 'Active',
+                          'inactive': 'Inactive',
+                          'maintenance': 'Maintenance',
+                          'archived': 'Archived',
+                        },
+                        onChanged: (value) =>
+                            setState(() => _statusFilter = value),
+                      ),
+                      const SizedBox(width: 8),
+                      _filterDropdown(
+                        icon: Icons.home_work_outlined,
+                        value: _typeFilter,
+                        hint: 'Type',
+                        items: const {
+                          'all': 'All types',
+                          'villa': 'Villa',
+                          'apartment': 'Apartment',
+                          'townhouse': 'Townhouse',
+                          'cottage': 'Cottage',
+                          'bungalow': 'Bungalow',
+                          'penthouse': 'Penthouse',
+                          'studio': 'Studio',
+                          'guesthouse': 'Guesthouse',
+                          'hotel': 'Hotel',
+                          'other': 'Other',
+                        },
+                        onChanged: (value) =>
+                            setState(() => _typeFilter = value),
+                      ),
+                      const SizedBox(width: 8),
+                      _filterDropdown(
+                        icon: Icons.sort,
+                        value: _sortBy,
+                        hint: 'Sort',
+                        items: const {
+                          'newest': 'Newest first',
+                          'oldest': 'Oldest first',
+                          'name': 'Name A–Z',
+                          'price_low': 'Rate: low to high',
+                          'price_high': 'Rate: high to low',
+                        },
+                        onChanged: (value) =>
+                            setState(() => _sortBy = value),
+                      ),
+                      if (_statusFilter != 'all' ||
+                          _typeFilter != 'all' ||
+                          _sortBy != 'newest') ...[
+                        const SizedBox(width: 8),
+                        ActionChip(
+                          avatar: const Icon(Icons.clear, size: 14),
+                          label: const Text(
+                            'Reset',
+                            style: TextStyle(fontSize: 11),
+                          ),
+                          onPressed: () => setState(() {
+                            _statusFilter = 'all';
+                            _typeFilter = 'all';
+                            _sortBy = 'newest';
+                          }),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
 
                 // Properties List / Cards
                 Expanded(
@@ -884,6 +1403,8 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                             ],
                           ),
                         )
+                      : _viewMode == 'grid'
+                      ? _buildCompactGrid()
                       : ListView.separated(
                           padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
                           itemCount: _filteredProperties.length,
@@ -893,6 +1414,9 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                             final nightlyRateKes = GinataFormatters.formatKES(prop['default_nightly_rate']);
                             final cleaningFeeKes = GinataFormatters.formatKES(prop['cleaning_fee']);
                             final imageUrl = prop['image_url']?.toString();
+                            final propertyType = prop['property_type']?.toString() ?? 'villa';
+                            final propertyStatus = prop['status']?.toString() ?? 'active';
+                            final galleryCount = (prop['gallery_urls'] as List?)?.length ?? 0;
                             final description = prop['description']?.toString().trim() ?? '';
                             final amenities = (prop['amenities'] is List
                                     ? prop['amenities'] as List
@@ -937,7 +1461,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                                           ClipRRect(
                                             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
                                             child: Image.network(
-                                              imageUrl,
+                                              ApiService.mediaUrl(imageUrl),
                                               fit: BoxFit.cover,
                                               errorBuilder: (context, error, stackTrace) => Container(
                                                 color: GinataColors.secondaryContainer.withValues(alpha: 0.3),
@@ -1053,6 +1577,34 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
+                                        Wrap(
+                                          spacing: 6,
+                                          runSpacing: 6,
+                                          children: [
+                                            _buildTag(
+                                              propertyType.replaceAll('_', ' ').toUpperCase(),
+                                              GinataColors.primary,
+                                              icon: Icons.home_work_outlined,
+                                            ),
+                                            _buildTag(
+                                              propertyStatus.toUpperCase(),
+                                              switch (propertyStatus) {
+                                                'active' => GinataColors.successSage,
+                                                'maintenance' => GinataColors.warningOchre,
+                                                'archived' => GinataColors.textMuted,
+                                                _ => GinataColors.secondary,
+                                              },
+                                              icon: Icons.circle,
+                                            ),
+                                            if (galleryCount > 0)
+                                              _buildTag(
+                                                '$galleryCount PHOTOS',
+                                                GinataColors.secondary,
+                                                icon: Icons.photo_library_outlined,
+                                              ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 10),
                                         if (description.isNotEmpty) ...[
                                           Text(
                                             description,
@@ -1255,6 +1807,251 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                 ),
               ],
             ),
+    );
+  }
+
+  Widget _buildCompactGrid() {
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 430,
+        mainAxisExtent: 128,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+      ),
+      itemCount: _filteredProperties.length,
+      itemBuilder: (context, index) =>
+          _compactPropertyCard(_filteredProperties[index]),
+    );
+  }
+
+  Widget _compactPropertyCard(dynamic prop) {
+    final imageUrl = prop['image_url']?.toString() ?? '';
+    final status = '${prop['status'] ?? 'active'}';
+    final type = '${prop['property_type'] ?? 'villa'}';
+    final location = [
+      '${prop['city'] ?? ''}',
+      '${prop['country'] ?? ''}',
+    ].where((value) => value.trim().isNotEmpty).join(', ');
+    final rate = GinataFormatters.formatKES(prop['default_nightly_rate']);
+    final statusColor = switch (status) {
+      'active' => GinataColors.successSage,
+      'maintenance' => GinataColors.warningOchre,
+      'archived' => GinataColors.textMuted,
+      _ => GinataColors.secondary,
+    };
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => _openPropertyDialog(property: prop),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0x18174A3F)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Row(
+            children: [
+              SizedBox(
+                width: 108,
+                height: double.infinity,
+                child: imageUrl.isEmpty
+                    ? Container(
+                        color: GinataColors.surfaceSubdued,
+                        child: const Icon(
+                          Icons.home_work_outlined,
+                          size: 26,
+                          color: GinataColors.secondary,
+                        ),
+                      )
+                    : Image.network(
+                        ApiService.mediaUrl(imageUrl),
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          color: GinataColors.surfaceSubdued,
+                          child: const Icon(
+                            Icons.broken_image_outlined,
+                            size: 22,
+                            color: GinataColors.textMuted,
+                          ),
+                        ),
+                      ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(11, 9, 4, 9),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${prop['name'] ?? 'Property'}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: GinataColors.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        location.isEmpty ? 'No location yet' : location,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          color: GinataColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 3,
+                        children: [
+                          _buildTag(
+                            type.replaceAll('_', ' ').toUpperCase(),
+                            GinataColors.primary,
+                            icon: Icons.home_work_outlined,
+                          ),
+                          _buildTag(
+                            status.toUpperCase(),
+                            statusColor,
+                            icon: Icons.circle,
+                          ),
+                        ],
+                      ),
+                      const Spacer(),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '$rate / night',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: GinataColors.primary,
+                              ),
+                            ),
+                          ),
+                          PopupMenuButton<String>(
+                            tooltip: 'Property actions',
+                            padding: EdgeInsets.zero,
+                            iconSize: 18,
+                            onSelected: (value) {
+                              if (value == 'edit') {
+                                _openPropertyDialog(property: prop);
+                              } else if (value == 'delete') {
+                                _confirmDelete(prop);
+                              }
+                            },
+                            itemBuilder: (context) => const [
+                              PopupMenuItem(
+                                value: 'edit',
+                                child: Text('Open property'),
+                              ),
+                              PopupMenuItem(
+                                value: 'delete',
+                                child: Text('Delete property'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _filterDropdown({
+    required IconData icon,
+    required String value,
+    required String hint,
+    required Map<String, String> items,
+    required ValueChanged<String> onChanged,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: value == 'all' || value == 'newest'
+              ? GinataColors.outlineVariant.withValues(alpha: 0.5)
+              : GinataColors.primary.withValues(alpha: 0.5),
+        ),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: value,
+          isDense: true,
+          icon: const Icon(
+            Icons.arrow_drop_down,
+            size: 18,
+            color: GinataColors.primary,
+          ),
+          style: const TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: GinataColors.primary,
+          ),
+          items: [
+            for (final entry in items.entries)
+              DropdownMenuItem(
+                value: entry.key,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: 13, color: GinataColors.textSecondary),
+                    const SizedBox(width: 6),
+                    Text(entry.value),
+                  ],
+                ),
+              ),
+          ],
+          onChanged: (next) {
+            if (next != null) onChanged(next);
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTag(String text, Color color, {IconData? icon}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color.withValues(alpha: 0.22)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 9, color: color),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.5,
+              color: color,
+            ),
+          ),
+        ],
+      ),
     );
   }
 

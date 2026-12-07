@@ -203,4 +203,80 @@ class ApiService {
   static Future<Map<String, dynamic>> fetchGuest(String id) => _map('GET', '/guests/$id');
   static Future<Map<String, dynamic>> updateGuest(String id, Map<String, dynamic> data) => _map('PATCH', '/guests/$id', body: data);
   static Future<List<dynamic>> fetchExternalBlocks({String? start, String? end}) => _list('/properties/external-blocks', query: {'start': ?start, 'end': ?end});
+  static Future<Map<String, dynamic>> deleteAccount({String? password}) => _map('POST', '/auth/account/delete', body: {'confirm': 'DELETE', 'password': ?password});
+  static Future<Map<String, dynamic>> logoutAllDevices() => _map('POST', '/auth/logout-all');
+  static String mediaUrl(dynamic value) {
+    final text = value?.toString() ?? '';
+    if (text.isEmpty) return '';
+    final uri = Uri.tryParse(text);
+    if (uri != null && uri.hasScheme) return text;
+    return Uri.parse(baseUrl).resolve(text).toString();
+  }
+
+  // --- Subscription & billing (DB-driven plans; prices are never hardcoded) ---
+  static Future<Map<String, dynamic>> fetchSubscriptionDetails() => _map('GET', '/subscription');
+  static Future<List<dynamic>> fetchSubscriptionPlans() => _list('/subscription/plans');
+  static Future<Map<String, dynamic>> startProTrial() => _map('POST', '/subscription/trial');
+  static Future<Map<String, dynamic>> getPlanChangeQuote({required String plan, required String billingPeriod}) => _map('POST', '/subscription/change', body: {'plan': plan, 'billing_period': billingPeriod});
+  static Future<Map<String, dynamic>> downgradeToStarter() => _map('POST', '/subscription/downgrade');
+  static Future<Map<String, dynamic>> selectActiveProperties(List<String> keepPropertyIds) => _map('POST', '/subscription/properties/select-active', body: {'keep_property_ids': keepPropertyIds});
+  static Future<Map<String, dynamic>> cancelSubscriptionAutoRenew() => _map('POST', '/subscription/cancel');
+  static Future<Map<String, dynamic>> submitManualSubscriptionPayment({required String plan, required String billingPeriod, required String phoneNumber, required String receiptReference}) => _map('POST', '/subscription/manual-payment', body: {'plan': plan, 'billing_period': billingPeriod, 'phone_number': phoneNumber, 'receipt_reference': receiptReference});
+  static Future<List<dynamic>> fetchSubscriptionPayments() => _list('/subscription/payments');
+  static Future<Map<String, dynamic>> initiateSubscriptionStkPush({required String plan, required String billingPeriod, required String phoneNumber}) => _map('POST', '/daraja/stk-push/initiate', body: {'plan': plan, 'billing_period': billingPeriod, 'phone_number': phoneNumber});
+  static Future<Map<String, dynamic>> fetchDarajaStatus() => _map('GET', '/daraja/status');
+
+  // --- Property gallery ---
+  static Future<Map<String, dynamic>> uploadPropertyGalleryImage(String propertyId, List<int> bytes, String filename) => upload('/properties/$propertyId/gallery', bytes, filename);
+  static Future<Map<String, dynamic>> deletePropertyGalleryImage(String propertyId, String imageUrl) => _map('DELETE', '/properties/$propertyId/gallery', query: {'image_url': imageUrl});
+  static Future<Map<String, dynamic>> reorderPropertyGallery(String propertyId, List<String> imageUrls) => _map('POST', '/properties/$propertyId/gallery/reorder', body: {'image_urls': imageUrls});
+  static Future<Map<String, dynamic>> setPropertyCoverImage(String propertyId, String imageUrl) => _map('POST', '/properties/$propertyId/gallery/cover', body: {'image_url': imageUrl});
+
+  // --- Organization branding & staff ---
+  static Future<Map<String, dynamic>> fetchBranding() => _map('GET', '/organization/branding');
+  static Future<Map<String, dynamic>> uploadOrganizationLogo(List<int> bytes, String filename) => upload('/organization/logo', bytes, filename);
+  static Future<void> removeOrganizationLogo() async { await request('DELETE', '/organization/logo'); }
+  static Future<Map<String, dynamic>> fetchStaff() => _map('GET', '/organization/staff');
+  static Future<Map<String, dynamic>> inviteStaffMember({required String email, required String fullName, required String role, required List<String> permissions}) => _map('POST', '/organization/staff/invite', body: {'email': email, 'full_name': fullName, 'role': role, 'permissions': permissions});
+  static Future<Map<String, dynamic>> updateStaffMember(String hostId, Map<String, dynamic> data) => _map('PATCH', '/organization/staff/$hostId', body: data);
+  static Future<void> deactivateStaffMember(String hostId) async { await request('DELETE', '/organization/staff/$hostId'); }
+  static Future<void> revokeStaffInvite(String inviteId) async { await request('DELETE', '/organization/staff/invites/$inviteId'); }
+
+  // --- Financial reports ---
+  static Future<Map<String, dynamic>> fetchFinancialReport({String period = 'monthly', String? startDate, String? endDate, String? propertyId}) => _map('GET', '/finances/reports', query: {'period': period, 'start_date': ?startDate, 'end_date': ?endDate, 'property_id': ?propertyId});
+  static Future<Uint8List> downloadFinancialReport({String format = 'csv', String period = 'monthly', String? startDate, String? endDate, String? propertyId}) async {
+    final uri = Uri.parse('$baseUrl/finances/reports/export').replace(queryParameters: {'format': format, 'period': period, 'start_date': ?startDate, 'end_date': ?endDate, 'property_id': ?propertyId});
+    return (await _response('GET', uri)).bodyBytes;
+  }
+
+  // --- Super Admin dashboard ---
+  static Future<Map<String, dynamic>> fetchAdminDashboard() => _map('GET', '/admin/dashboard');
+  static Future<Map<String, dynamic>> fetchAdminBootstrapStatus() => _map('GET', '/admin/bootstrap');
+  static Future<List<dynamic>> fetchAdminOrganizations({String? search, String? status}) => _list('/admin/organizations', query: {'search': ?search, 'status': ?status});
+  static Future<Map<String, dynamic>> fetchAdminOrganization(String orgId) => _map('GET', '/admin/organizations/$orgId');
+  static Future<List<dynamic>> fetchAdminUsers({String? search, String? orgId}) => _list('/admin/users', query: {'search': ?search, 'org_id': ?orgId});
+  static Future<List<dynamic>> fetchAdminSubscriptions() => _list('/admin/subscriptions');
+  static Future<Map<String, dynamic>> updateAdminSubscription(Map<String, dynamic> data) => _map('PUT', '/admin/subscriptions', body: data);
+  static Future<List<dynamic>> fetchAdminPayments({String? status, String? orgId}) => _list('/admin/payments', query: {'status': ?status, 'org_id': ?orgId});
+  static Future<List<dynamic>> fetchAdminAuditLogs({String? orgId, int limit = 200}) => _list('/admin/audit-logs', query: {'org_id': ?orgId, 'limit': '$limit'});
+  static Future<Map<String, dynamic>> adminOrganizationAction(String orgId, String action, String reason, {int? days}) => _map('POST', '/admin/organizations/$orgId/action', body: {'organization_id': orgId, 'action': action, 'reason': reason, 'days': ?days});
+  static Future<List<dynamic>> fetchAdminProperties({String? orgId, String? status, String? search}) => _list('/admin/properties', query: {'org_id': ?orgId, 'status': ?status, 'search': ?search});
+  static Future<Map<String, dynamic>> fetchAdminRevenue({String? startDate, String? endDate}) => _map('GET', '/admin/revenue', query: {'start_date': ?startDate, 'end_date': ?endDate});
+  static Future<Uint8List> downloadAdminRevenueCsv({String? startDate, String? endDate}) async {
+    final uri = Uri.parse('$baseUrl/admin/revenue/export').replace(queryParameters: {'start_date': ?startDate, 'end_date': ?endDate});
+    return (await _response('GET', uri)).bodyBytes;
+  }
+  static Future<List<dynamic>> fetchAdminPlans() => _list('/admin/plans');
+  static Future<Map<String, dynamic>> createAdminPlan(Map<String, dynamic> data) => _map('POST', '/admin/plans', body: data);
+  static Future<Map<String, dynamic>> updateAdminPlan(String planId, Map<String, dynamic> data) => _map('PUT', '/admin/plans/$planId', body: data);
+  static Future<void> deleteAdminPlan(String planId) async { await request('DELETE', '/admin/plans/$planId'); }
+  static Future<List<dynamic>> fetchAdminSettings() => _list('/admin/settings');
+  static Future<Map<String, dynamic>> updateAdminSetting(String key, dynamic value, {String? description}) => _map('PUT', '/admin/settings/$key', body: {'value': value, 'description': ?description});
+  static Future<void> deleteAdminSetting(String key) async { await request('DELETE', '/admin/settings/$key'); }
+  static Future<Map<String, dynamic>> fetchAdminReports() => _map('GET', '/admin/reports');
+  static Future<List<dynamic>> fetchAdminManualPayments({String? status}) => _list('/admin/payments/manual', query: {'status': ?status});
+  static Future<Map<String, dynamic>> verifyAdminManualPayment(String paymentId, {required String decision, required String reason, num? approvedAmount}) => _map('POST', '/admin/payments/$paymentId/verify', body: {'decision': decision, 'reason': reason, 'approved_amount': ?approvedAmount});
+  static Future<Map<String, dynamic>> extendAdminTrial(String orgId, {int days = 7}) => _map('POST', '/admin/subscriptions/$orgId/trial/extend', query: {'days': '$days'});
+  static Future<Map<String, dynamic>> revokeAdminTrial(String orgId) => _map('POST', '/admin/subscriptions/$orgId/trial/revoke');
+  static Future<Uint8List> downloadAdminOrganizationExport(String orgId) async => (await _response('GET', Uri.parse('$baseUrl/admin/organizations/$orgId/export'))).bodyBytes;
 }

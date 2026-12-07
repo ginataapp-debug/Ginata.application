@@ -19,9 +19,10 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
   List<dynamic> _reservations = [];
   bool _isLoading = true;
 
-  String _activeView = 'Month'; // 'Month' (default, interactive) or 'Timeline'
+  String _activeView = 'Month'; // Month, Week, Day or Timeline
   String _selectedChannel = 'all';
   String _selectedPropertyId = 'all';
+  String _selectedStatus = 'all';
   DateTime _anchorDate = DateTime.now();
 
   // Interactive Date Range Selection
@@ -50,7 +51,12 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
 
   List<dynamic> get _filteredReservations {
     return _reservations.where((r) {
-      if (r['reservation_status'] == 'cancelled') return false;
+      final status = '${r['reservation_status'] ?? 'confirmed'}';
+      if (_selectedStatus == 'all') {
+        if (status == 'cancelled') return false;
+      } else if (status != _selectedStatus) {
+        return false;
+      }
       if (_selectedChannel != 'all' && r['booking_source'] != _selectedChannel) {
         return false;
       }
@@ -467,110 +473,132 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                 // Clean Single Navigation & Header Card
                 _buildHeaderControlBar(),
 
-                // Calendar Body (Month View or Horizontal Timeline)
+                // Calendar Body (Month, Week, Day or Timeline)
                 Expanded(
-                  child: _activeView == 'Month' ? _buildMonthView() : _buildTimelineView(),
+                  child: switch (_activeView) {
+                    'Month' => _buildMonthView(),
+                    'Week' => _buildTimelineView(dayCount: 7),
+                    'Day' => _buildTimelineView(dayCount: 1),
+                    _ => _buildTimelineView(),
+                  },
                 ),
               ],
             ),
     );
   }
 
+  void _shiftCalendarAnchor(int direction) {
+    setState(() {
+      switch (_activeView) {
+        case 'Month':
+          _anchorDate = DateTime(
+            _anchorDate.year,
+            _anchorDate.month + direction,
+            1,
+          );
+        case 'Day':
+          _anchorDate = _anchorDate.add(Duration(days: direction));
+        default:
+          _anchorDate = _anchorDate.add(Duration(days: 7 * direction));
+      }
+    });
+  }
+
   Widget _buildHeaderControlBar() {
-    final monthStr = DateFormat('MMMM yyyy').format(_anchorDate);
+    final DateTime weekStart = _anchorDate.subtract(
+      Duration(days: _anchorDate.weekday % 7),
+    );
+    final headerLabel = switch (_activeView) {
+      'Month' => DateFormat('MMMM yyyy').format(_anchorDate),
+      'Week' =>
+        '${DateFormat('d MMM').format(weekStart)} – '
+            '${DateFormat('d MMM yyyy').format(weekStart.add(const Duration(days: 6)))}',
+      'Day' => DateFormat('EEE, d MMM yyyy').format(_anchorDate),
+      _ => DateFormat('MMMM yyyy').format(_anchorDate),
+    };
 
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Column(
         children: [
-          // Row 1: Month/Year Selector + Today button + View Switcher
+          // Row 1: Date selector + Today button + View switcher
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // Date Switcher
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.chevron_left, size: 22, color: GinataColors.primary),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    onPressed: () => setState(() {
-                      if (_activeView == 'Month') {
-                        _anchorDate = DateTime(_anchorDate.year, _anchorDate.month - 1, 1);
-                      } else {
-                        _anchorDate = _anchorDate.subtract(const Duration(days: 7));
-                      }
-                    }),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    monthStr,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: GinataColors.primary),
-                  ),
-                  const SizedBox(width: 6),
-                  IconButton(
-                    icon: const Icon(Icons.chevron_right, size: 22, color: GinataColors.primary),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    onPressed: () => setState(() {
-                      if (_activeView == 'Month') {
-                        _anchorDate = DateTime(_anchorDate.year, _anchorDate.month + 1, 1);
-                      } else {
-                        _anchorDate = _anchorDate.add(const Duration(days: 7));
-                      }
-                    }),
-                  ),
-                  const SizedBox(width: 8),
-                  InkWell(
-                    onTap: () => setState(() {
-                      _anchorDate = DateTime.now();
-                      _selectedDate = DateTime.now();
-                    }),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: GinataColors.secondaryContainer.withValues(alpha: 0.4),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Text('Today', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: GinataColors.primary)),
-                    ),
-                  ),
-                ],
-              ),
-
-              // View Switcher (Month vs Timeline)
-              Container(
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  color: GinataColors.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(12),
-                ),
+              Expanded(
                 child: Row(
-                  children: ['Month', 'Timeline'].map((v) {
-                    final isSel = _activeView == v;
-                    return InkWell(
-                      onTap: () => setState(() => _activeView = v),
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: isSel ? GinataColors.primary : Colors.transparent,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          v,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
-                            color: isSel ? Colors.white : GinataColors.textSecondary,
-                          ),
-                        ),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.chevron_left, size: 22, color: GinataColors.primary),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      onPressed: () => _shiftCalendarAnchor(-1),
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        headerLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: GinataColors.primary),
                       ),
-                    );
-                  }).toList(),
+                    ),
+                    const SizedBox(width: 6),
+                    IconButton(
+                      icon: const Icon(Icons.chevron_right, size: 22, color: GinataColors.primary),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      onPressed: () => _shiftCalendarAnchor(1),
+                    ),
+                    const SizedBox(width: 6),
+                    InkWell(
+                      onTap: () => setState(() {
+                        _anchorDate = DateTime.now();
+                        _selectedDate = DateTime.now();
+                      }),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: GinataColors.secondaryContainer.withValues(alpha: 0.4),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text('Today', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: GinataColors.primary)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              PopupMenuButton<String>(
+                tooltip: 'Choose calendar view',
+                initialValue: _activeView,
+                onSelected: (value) => setState(() => _activeView = value),
+                itemBuilder: (context) => const [
+                  PopupMenuItem(value: 'Month', child: Text('Month view')),
+                  PopupMenuItem(value: 'Week', child: Text('Week view')),
+                  PopupMenuItem(value: 'Day', child: Text('Day view')),
+                  PopupMenuItem(value: 'Timeline', child: Text('14-day timeline')),
+                ],
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: GinataColors.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.calendar_view_month_outlined, size: 14, color: GinataColors.primary),
+                      const SizedBox(width: 5),
+                      Text(
+                        _activeView,
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: GinataColors.primary),
+                      ),
+                      const Icon(Icons.arrow_drop_down, size: 16, color: GinataColors.primary),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -642,7 +670,49 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
           ),
           const SizedBox(height: 6),
 
-          // Row 3: Compact Channel Color Legend
+          // Row 3: Booking status filters
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final entry in const {
+                  'all': 'Active',
+                  'confirmed': 'Confirmed',
+                  'checked_in': 'In house',
+                  'checked_out': 'Checked out',
+                  'draft': 'Draft',
+                  'cancelled': 'Cancelled',
+                }.entries) ...[
+                  ChoiceChip(
+                    label: Text(
+                      entry.value,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: _selectedStatus == entry.key
+                            ? FontWeight.bold
+                            : FontWeight.w500,
+                        color: _selectedStatus == entry.key
+                            ? Colors.white
+                            : GinataColors.primary,
+                      ),
+                    ),
+                    selected: _selectedStatus == entry.key,
+                    selectedColor: GinataColors.primary,
+                    backgroundColor: GinataColors.surfaceSubdued,
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    onSelected: (_) =>
+                        setState(() => _selectedStatus = entry.key),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+
+          // Row 4: Compact Channel Color Legend
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -1064,9 +1134,13 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
   // ==========================================
   // HORIZONTALLY SCROLLABLE TIMELINE VIEW
   // ==========================================
-  Widget _buildTimelineView() {
-    final startDay = _anchorDate.subtract(const Duration(days: 2));
-    final days = List.generate(14, (i) => startDay.add(Duration(days: i)));
+  Widget _buildTimelineView({int dayCount = 14}) {
+    final startDay = switch (dayCount) {
+      1 => _anchorDate,
+      7 => _anchorDate.subtract(Duration(days: _anchorDate.weekday % 7)),
+      _ => _anchorDate.subtract(const Duration(days: 2)),
+    };
+    final days = List.generate(dayCount, (i) => startDay.add(Duration(days: i)));
 
     if (_filteredProperties.isEmpty) {
       return Center(
@@ -1129,7 +1203,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                   ),
                   const SizedBox(width: 8),
                   InkWell(
-                    onTap: () => _openBookingForPropertyDate(propId, DateTime.now()),
+                    onTap: () => _openBookingForPropertyDate(propId, startDay),
                     borderRadius: BorderRadius.circular(8),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -1151,7 +1225,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
               ),
               const SizedBox(height: 12),
 
-              // Horizontally Scrollable 14-Day Timeline Tape
+              // Horizontally Scrollable day tape
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 physics: const BouncingScrollPhysics(),

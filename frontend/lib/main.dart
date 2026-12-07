@@ -9,8 +9,14 @@ import 'services/oauth_callback_url.dart'
     if (dart.library.js_interop) 'services/oauth_callback_url_web.dart';
 import 'services/api_service.dart';
 import 'services/notification_center.dart';
+import 'screens/admin_dashboard_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/intro_screen.dart';
+import 'screens/organization_settings_screen.dart';
+import 'screens/reports_screen.dart';
 import 'screens/splash_screen.dart';
+import 'screens/staff_management_screen.dart';
+import 'screens/subscription_screen.dart';
 import 'screens/server_unavailable_screen.dart';
 import 'screens/home_dashboard_screen.dart';
 import 'screens/unified_calendar_screen.dart';
@@ -53,6 +59,8 @@ class AppEntryPoint extends StatefulWidget {
 
 class _AppEntryPointState extends State<AppEntryPoint> {
   bool _splashComplete = false;
+  bool? _introSeen;
+  int _loginInitialMode = 0;
   SessionValidation? _sessionValidation;
   String? _googleAuthMessage;
   StreamSubscription<Uri>? _deepLinkSubscription;
@@ -62,7 +70,13 @@ class _AppEntryPointState extends State<AppEntryPoint> {
   void initState() {
     super.initState();
     ApiService.onUnauthorized = _handleUnauthorized;
+    _loadIntroState();
     _initializeAuth();
+  }
+
+  Future<void> _loadIntroState() async {
+    final seen = await IntroScreen.hasBeenSeen();
+    if (mounted) setState(() => _introSeen = seen);
   }
 
   Future<void> _handleUnauthorized() async {
@@ -219,8 +233,40 @@ class _AppEntryPointState extends State<AppEntryPoint> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_splashComplete || _sessionValidation == null) {
+    if (!_splashComplete || _sessionValidation == null || _introSeen == null) {
       return SplashScreen(onComplete: _onSplashComplete);
+    }
+
+    if (_sessionValidation == SessionValidation.invalid) {
+      final query = Uri.base.queryParameters;
+      final hasInvite = (query['invite'] ?? '').trim().isNotEmpty;
+      final wantsSignUp = query['mode'] == 'signup';
+      final showIntro = _introSeen == false && !hasInvite && !wantsSignUp;
+      if (showIntro) {
+        return IntroScreen(
+          onLogIn: () {
+            IntroScreen.markSeen();
+            setState(() {
+              _introSeen = true;
+              _loginInitialMode = 0;
+            });
+          },
+          onSignUp: () {
+            IntroScreen.markSeen();
+            setState(() {
+              _introSeen = true;
+              _loginInitialMode = 1;
+            });
+          },
+          onSkip: () {
+            IntroScreen.markSeen();
+            setState(() {
+              _introSeen = true;
+              _loginInitialMode = 0;
+            });
+          },
+        );
+      }
     }
 
     return switch (_sessionValidation!) {
@@ -228,6 +274,7 @@ class _AppEntryPointState extends State<AppEntryPoint> {
       SessionValidation.invalid => LoginScreen(
         onLoginSuccess: _onLoginSuccess,
         googleAuthMessage: _googleAuthMessage,
+        initialMode: _loginInitialMode,
       ),
       SessionValidation.unavailable => ServerUnavailableScreen(
         onRetry: _checkAuth,
@@ -246,11 +293,13 @@ class MainNavigationShell extends StatefulWidget {
 
 class _MainNavigationShellState extends State<MainNavigationShell> {
   int _currentIndex = 0;
+  bool _isSuperAdmin = false;
   StreamSubscription<HostNotification>? _notificationSub;
 
   @override
   void initState() {
     super.initState();
+    _loadSuperAdmin();
     final center = NotificationCenter.instance;
     _notificationSub = center.incoming.listen(_onIncomingNotification);
     center.addListener(_onCenterChanged);
@@ -263,6 +312,11 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
     NotificationCenter.instance.removeListener(_onCenterChanged);
     NotificationCenter.instance.stop();
     super.dispose();
+  }
+
+  Future<void> _loadSuperAdmin() async {
+    final isSuperAdmin = await AuthService.isSuperAdmin();
+    if (mounted) setState(() => _isSuperAdmin = isSuperAdmin);
   }
 
   void _onCenterChanged() {
@@ -601,6 +655,43 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                       8,
                       ctx,
                     ),
+                    _moreMenuRouteItem(
+                      Icons.workspace_premium_outlined,
+                      'Subscription & Billing',
+                      'Plans, trial status, M-Pesa payments & history',
+                      ctx,
+                      const SubscriptionScreen(),
+                    ),
+                    _moreMenuRouteItem(
+                      Icons.insights_outlined,
+                      'Financial Reports',
+                      'Daily, monthly & annual reports with CSV/PDF export',
+                      ctx,
+                      const ReportsScreen(),
+                    ),
+                    _moreMenuRouteItem(
+                      Icons.groups_2_outlined,
+                      'Team & Permissions',
+                      'Invite staff and control what they can access',
+                      ctx,
+                      const StaffManagementScreen(),
+                    ),
+                    _moreMenuRouteItem(
+                      Icons.store_outlined,
+                      'Organisation & Branding',
+                      'Business details, logo, colours and account controls',
+                      ctx,
+                      const OrganizationSettingsScreen(),
+                    ),
+                    if (_isSuperAdmin)
+                      _moreMenuRouteItem(
+                        Icons.admin_panel_settings_outlined,
+                        'Super Admin Console',
+                        'Platform metrics, organisations, payments & plans',
+                        ctx,
+                        const AdminDashboardScreen(),
+                        highlight: true,
+                      ),
                     const SizedBox(height: 8),
                     ListTile(
                       leading: Container(
@@ -709,6 +800,71 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
         onTap: () {
           Navigator.pop(ctx);
           setState(() => _currentIndex = tabIndex);
+        },
+      ),
+    );
+  }
+
+  Widget _moreMenuRouteItem(
+    IconData icon,
+    String title,
+    String subtitle,
+    BuildContext ctx,
+    Widget screen, {
+    bool highlight = false,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: highlight
+            ? GinataColors.brassGold.withValues(alpha: 0.12)
+            : GinataColors.surfaceSubdued,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: highlight
+              ? GinataColors.brassGold.withValues(alpha: 0.55)
+              : Colors.transparent,
+          width: 1.2,
+        ),
+      ),
+      child: ListTile(
+        leading: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: highlight ? GinataColors.brassGold : Colors.white,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(
+            icon,
+            color: highlight ? Colors.white : GinataColors.primary,
+            size: 20,
+          ),
+        ),
+        title: Text(
+          title,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 14,
+            color: GinataColors.textPrimary,
+          ),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: const TextStyle(
+            fontSize: 11,
+            color: GinataColors.textSecondary,
+          ),
+        ),
+        trailing: const Icon(
+          Icons.arrow_forward_ios,
+          size: 14,
+          color: GinataColors.secondary,
+        ),
+        onTap: () {
+          Navigator.pop(ctx);
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => screen),
+          );
         },
       ),
     );

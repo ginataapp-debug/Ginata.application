@@ -14,6 +14,11 @@ from backend.app.schemas.schemas import (
     ReservationCreate, ReservationUpdate, ConflictCheckResponse, ConflictDetail
 )
 from backend.app.services.audit_service import log_audit_event
+from backend.app.services.notification_service import (
+    notify_booking_cancelled,
+    notify_booking_changed,
+    notify_booking_created,
+)
 from backend.app.services.sequence_service import get_next_sequence_number
 
 def check_booking_conflicts(
@@ -378,6 +383,7 @@ def create_manual_booking(
             details=audit_details
         )
 
+    notify_booking_created(db, organization_id=organization_id, reservation=reservation)
     db.commit()
     db.refresh(reservation)
     return reservation
@@ -536,6 +542,12 @@ def update_reservation(
         details={"total_amount": str(reservation.total_amount), "balance_due": str(reservation.balance_due)}
     )
 
+    notify_booking_changed(
+        db,
+        organization_id=organization_id,
+        reservation=reservation,
+        summary="dates, guests, pricing or status were updated",
+    )
     db.commit()
     db.refresh(reservation)
     return reservation
@@ -568,6 +580,7 @@ def cancel_reservation(
         actor_name=actor_name,
         details={"reason": reason or "Cancelled by host"}
     )
+    notify_booking_cancelled(db, organization_id=organization_id, reservation=reservation, reason=reason)
     db.commit()
     db.refresh(reservation)
     return reservation

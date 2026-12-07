@@ -23,6 +23,16 @@ class Organization(Base):
     city = Column(String(100), nullable=True)
     country = Column(String(100), default="Kenya", nullable=False)
     logo_url = Column(String(500), nullable=True)
+    owner_name = Column(String(200), nullable=True)
+    description = Column(Text, nullable=True)
+    payment_details = Column(Text, nullable=True)
+    document_preferences = Column(JSON, nullable=True)
+    brand_color = Column(String(20), default="#003329", nullable=True)
+    avatar_initials = Column(String(10), nullable=True)
+    is_active = Column(Boolean, default=True, nullable=False, server_default="1")
+    suspended_at = Column(DateTime, nullable=True)
+    suspended_reason = Column(Text, nullable=True)
+    trial_used = Column(Boolean, default=False, nullable=False, server_default="0")
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
@@ -58,6 +68,12 @@ class HostUser(Base):
     reset_code_salt = Column(String(100), nullable=True)
     reset_expires_at = Column(DateTime, nullable=True)
     reset_attempts = Column(Integer, default=0, nullable=False, server_default="0")
+    is_super_admin = Column(Boolean, default=False, nullable=False, server_default="0")
+    admin_role = Column(String(50), nullable=True)
+    role = Column(String(50), default="owner", nullable=False, server_default="owner")
+    permissions = Column(JSON, nullable=True)
+    mfa_enabled = Column(Boolean, default=False, nullable=False, server_default="0")
+    mfa_secret = Column(String(128), nullable=True)
 
     @property
     def has_password(self):
@@ -76,8 +92,13 @@ class Subscription(Base):
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), primary_key=True)
     plan = Column(String(30), nullable=False)
     status = Column(String(30), nullable=False, default="active")
+    billing_cycle = Column(String(20), nullable=True)  # monthly, annual
+    trial_started_at = Column(DateTime, nullable=True)
     trial_ends_at = Column(DateTime, nullable=True)
+    trial_revoked_at = Column(DateTime, nullable=True)
     current_period_end = Column(DateTime, nullable=True)
+    grace_period_ends_at = Column(DateTime, nullable=True)
+    auto_renew = Column(Boolean, default=False, nullable=False, server_default="0")
     note = Column(Text, nullable=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
@@ -179,6 +200,8 @@ class Property(Base):
     cleaning_fee = Column(Numeric(12, 2), default=Decimal("3500.00"), nullable=False)
     tax_rate = Column(Numeric(5, 4), default=Decimal("0.0000"), nullable=False)  # 0% default (VAT removed)
     image_url = Column(String(500), nullable=True)
+    property_type = Column(String(50), default="villa", nullable=False, server_default="villa")
+    status = Column(String(30), default="active", nullable=False, server_default="active")
 
     description = Column(Text, nullable=True)
     amenities = Column(JSON, nullable=True, default=list)
@@ -717,6 +740,7 @@ class Expense(Base):
     vendor_name = Column(String(200), nullable=True)
     receipt_reference = Column(String(100), nullable=True)
     payment_method = Column(String(50), default="mpesa", nullable=False)  # mpesa, bank_wire, cash, card
+    attachment_url = Column(String(500), nullable=True)
     notes = Column(Text, nullable=True)
 
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
@@ -797,3 +821,122 @@ class MessageTemplate(Base):
     use_count = Column(Integer, default=0, nullable=False)  # times copied by the host
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+class SubscriptionPlanConfig(Base):
+    """Super Admin configurable subscription plans and entitlements."""
+    __tablename__ = "subscription_plans"
+
+    id = Column(String(30), primary_key=True)  # starter, pro, premium
+    name = Column(String(100), nullable=False)
+    description = Column(Text, nullable=True)
+    monthly_price_kes = Column(Numeric(12, 2), default=Decimal("0.00"), nullable=False)
+    annual_price_kes = Column(Numeric(12, 2), default=Decimal("0.00"), nullable=False)
+    max_properties = Column(Integer, nullable=True)  # null = unlimited
+    storage_limit_mb = Column(Integer, default=100, nullable=False)
+    features = Column(JSON, nullable=False, default=dict)
+    is_available = Column(Boolean, default=True, nullable=False)
+    sort_order = Column(Integer, default=0, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+class SubscriptionPayment(Base):
+    """Commercial M-Pesa Daraja subscription payment ledger (separate from guest booking payments)."""
+    __tablename__ = "subscription_payments"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    host_id = Column(String(36), ForeignKey("host_users.id", ondelete="SET NULL"), nullable=True, index=True)
+    plan = Column(String(30), nullable=False)  # pro, premium
+    billing_period = Column(String(20), nullable=False)  # monthly, annual
+    amount = Column(Numeric(12, 2), nullable=False)
+    currency = Column(String(10), default="KES", nullable=False)
+    phone_number = Column(String(30), nullable=False)
+    provider = Column(String(30), default="mpesa_daraja", nullable=False)
+    merchant_request_id = Column(String(100), nullable=True, index=True)
+    checkout_request_id = Column(String(100), unique=True, nullable=True, index=True)
+    mpesa_receipt_number = Column(String(100), unique=True, nullable=True, index=True)
+    submitted_receipt_reference = Column(String(100), nullable=True)
+    transaction_date = Column(DateTime, nullable=True)
+    status = Column(String(30), default="pending", nullable=False, index=True)  # pending, successful, failed, cancelled, expired, under_review
+    callback_status = Column(String(30), default="pending", nullable=False)  # pending, processed, duplicate_ignored, invalid, manual_verified
+    subscription_activated = Column(Boolean, default=False, nullable=False)
+    activation_status = Column(String(30), default="pending", nullable=False)  # pending, activated, rejected, not_applicable
+    failure_reason = Column(Text, nullable=True)
+    raw_stk_response = Column(JSON, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+class PaymentCallbackLog(Base):
+    """Raw Daraja callback log for idempotency, reconciliation, and security auditing."""
+    __tablename__ = "payment_callback_logs"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    subscription_payment_id = Column(String(36), ForeignKey("subscription_payments.id", ondelete="SET NULL"), nullable=True, index=True)
+    checkout_request_id = Column(String(100), nullable=True, index=True)
+    merchant_request_id = Column(String(100), nullable=True)
+    result_code = Column(Integer, nullable=True)
+    result_desc = Column(Text, nullable=True)
+    mpesa_receipt_number = Column(String(100), nullable=True)
+    amount = Column(Numeric(12, 2), nullable=True)
+    payload = Column(JSON, nullable=False)
+    processing_status = Column(String(30), nullable=False)  # processed, duplicate, rejected, unmatched
+    received_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class ManualPaymentVerification(Base):
+    """Records every Super Admin manual payment verification decision."""
+    __tablename__ = "manual_payment_verifications"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    subscription_payment_id = Column(String(36), ForeignKey("subscription_payments.id", ondelete="CASCADE"), nullable=False, index=True)
+    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    reviewer_host_id = Column(String(36), ForeignKey("host_users.id", ondelete="SET NULL"), nullable=True)
+    reviewer_email = Column(String(255), nullable=False)
+    transaction_reference = Column(String(100), nullable=False)
+    amount = Column(Numeric(12, 2), nullable=False)
+    decision = Column(String(30), nullable=False)  # approved, rejected, needs_info
+    reason = Column(Text, nullable=False)
+    verified_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class StaffInvite(Base):
+    """Organization staff invitations with role and granular permissions."""
+    __tablename__ = "staff_invites"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    invited_by_host_id = Column(String(36), ForeignKey("host_users.id", ondelete="SET NULL"), nullable=True)
+    email = Column(String(255), nullable=False, index=True)
+    full_name = Column(String(200), nullable=False)
+    role = Column(String(50), default="staff", nullable=False)
+    permissions = Column(JSON, nullable=False, default=list)
+    token_hash = Column(String(64), unique=True, nullable=False, index=True)
+    status = Column(String(30), default="pending", nullable=False)  # pending, accepted, revoked, expired
+    expires_at = Column(DateTime, nullable=False)
+    accepted_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class SystemSetting(Base):
+    """Platform-wide configurable settings managed by Super Admin."""
+    __tablename__ = "system_settings"
+
+    key = Column(String(100), primary_key=True)
+    value = Column(JSON, nullable=False)
+    description = Column(Text, nullable=True)
+    updated_by = Column(String(255), nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+class StorageAsset(Base):
+    """Tracks ownership, size, and visibility of uploaded media assets."""
+    __tablename__ = "storage_assets"
+
+    key = Column(String(128), primary_key=True)
+    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    asset_kind = Column(String(30), default="property_image", nullable=False)
+    size_bytes = Column(Integer, default=0, nullable=False)
+    is_public = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)

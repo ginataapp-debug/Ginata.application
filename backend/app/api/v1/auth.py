@@ -17,7 +17,7 @@ from backend.app.core.security import (
 )
 from backend.app.api.deps import get_current_host, bearer_scheme
 from backend.app.models.models import (
-    Organization, HostUser, HostSession, HostEmailVerification, DocumentTemplate, generate_uuid,
+    Organization, HostUser, HostSession, HostEmailVerification, DocumentTemplate, StaffInvite, generate_uuid,
 )
 from backend.app.schemas.schemas import (
     HostSignUpRequest, HostLoginRequest, HostAuthResponse, HostUserResponse, HostProfileUpdateRequest,
@@ -143,9 +143,7 @@ def host_signup(
     req: HostSignUpRequest,
     db: Session = Depends(get_db)
 ):
-    """Create a private organization; only an email OTP can mark a host verified."""
-    if settings.REQUIRE_EMAIL_VERIFICATION:
-        _require_smtp()
+    """Create a private organization, or join an organisation via a staff invitation."""
     clean_email = str(req.email).strip().lower()
     clean_name = req.full_name.strip()
 
@@ -156,18 +154,42 @@ def host_signup(
             detail="A host account with this email address already exists. Please sign in."
         )
 
-    org = Organization(
-        name=(req.organization_name or f"{clean_name}'s Estates").strip(),
-        currency="KES",
-        email=clean_email,
-        phone=req.phone.strip() if req.phone else None,
-        city="Nairobi",
-        country="Kenya",
-    )
-    db.add(org)
-    db.flush()
-    _create_default_template(db, org)
-    start_trial(db, org.id)
+    invite = None
+    if req.invite_token:
+        invite = db.execute(
+            select(StaffInvite).where(
+                StaffInvite.token_hash == hash_auth_token(req.invite_token.strip()),
+                StaffInvite.status == "pending",
+            )
+        ).scalar_one_or_none()
+        if invite is None:
+            raise HTTPException(400, "This staff invitation is invalid or has already been used.")
+        if invite.expires_at <= _now():
+            invite.status = "expired"
+            db.commit()
+            raise HTTPException(400, "This staff invitation has expired. Ask the owner to send a new one.")
+        if invite.email != clean_email:
+            raise HTTPException(400, "Sign up with the email address that received the invitation.")
+
+    if invite is not None:
+        org = db.get(Organization, invite.organization_id)
+        if org is None or not org.is_active:
+            raise HTTPException(400, "The organisation that invited you is not available.")
+    else:
+        if settings.REQUIRE_EMAIL_VERIFICATION:
+            _require_smtp()
+        org = Organization(
+            name=(req.organization_name or f"{clean_name}'s Estates").strip(),
+            currency="KES",
+            email=clean_email,
+            phone=req.phone.strip() if req.phone else None,
+            city="Nairobi",
+            country="Kenya",
+        )
+        db.add(org)
+        db.flush()
+        _create_default_template(db, org)
+        start_trial(db, org.id)
 
     pwd_hash, salt = hash_password(req.password)
     host_user = HostUser(
@@ -177,15 +199,22 @@ def host_signup(
         salt=salt,
         full_name=clean_name,
         phone=req.phone.strip() if req.phone else None,
+        role=invite.role if invite else "owner",
+        permissions=list(invite.permissions or []) if invite else None,
         is_active=True,
-        is_verified=False,
+        is_verified=bool(invite),
         session_token=None,
     )
     db.add(host_user)
     token = None
     try:
         db.flush()
-        if settings.REQUIRE_EMAIL_VERIFICATION:
+        if invite is not None:
+            invite.status = "accepted"
+            invite.accepted_at = _now()
+            token = _issue_session(db, host_user)
+            message = f"Welcome to {org.name}. Your staff account is ready."
+        elif settings.REQUIRE_EMAIL_VERIFICATION:
             _create_verification(db, host_user)
             message = "Account created. A confirmation code was emailed to you. Confirm your email to sign in."
         else:
@@ -205,9 +234,9 @@ def host_signup(
         organization_id=org.id,
         entity_type="host_user",
         entity_id=host_user.id,
-        action="host_signed_up",
+        action="staff_joined" if invite else "host_signed_up",
         actor_name=host_user.full_name,
-        details={"email": host_user.email}
+        details={"email": host_user.email, "role": host_user.role}
     )
     db.commit()
 
@@ -217,7 +246,7 @@ def host_signup(
         host=HostUserResponse.model_validate(host_user),
         organization_id=org.id,
         message=message,
-        verification_required=settings.REQUIRE_EMAIL_VERIFICATION,
+        verification_required=settings.REQUIRE_EMAIL_VERIFICATION and invite is None,
     )
 
 

@@ -9,7 +9,7 @@ from backend.app.core.config import settings
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 FORMATS = {"JPEG": ("jpg", "image/jpeg"), "PNG": ("png", "image/png"), "WEBP": ("webp", "image/webp"), "GIF": ("gif", "image/gif")}
-KEY_PATTERN = re.compile(r"^[a-f0-9]{32}\.(jpg|png|webp|gif)$")
+KEY_PATTERN = re.compile(r"^(?:[A-Za-z0-9\-]{1,64}_)?[a-f0-9]{32}\.(jpg|png|webp|gif)$")
 
 
 def validate_image(data):
@@ -42,10 +42,32 @@ def store_image(data, org_id=None):
     if org_id:
         key = f"{org_id}_{key}"
     try:
+        settings.UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
         (settings.UPLOADS_DIR / key).write_bytes(data)
     except OSError as exc:
         raise HTTPException(503, "Image storage is unavailable") from exc
     return key, f"/uploads/{key}"
+
+
+def delete_image(key: str) -> None:
+    """Best-effort removal of a stored image from Supabase or local disk."""
+    if not KEY_PATTERN.fullmatch(key):
+        return
+    if settings.SUPABASE_URL and settings.SUPABASE_SERVICE_ROLE_KEY:
+        try:
+            httpx.delete(
+                f"{settings.SUPABASE_URL}/storage/v1/object/{settings.SUPABASE_STORAGE_BUCKET}/{key}",
+                headers=storage_headers(),
+                timeout=30,
+            )
+        except httpx.HTTPError:
+            return
+        return
+    path = settings.UPLOADS_DIR / key
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        pass
 
 
 def read_image(key):

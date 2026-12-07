@@ -19,7 +19,9 @@ backend/storage/documents/*
 .pytest_cache/
 *.pyc
 
-# Local uploads & zips
+# Local uploads & zips & local tools
+Tools/
+tools/
 uploads/
 *.zip
 patch_*.py

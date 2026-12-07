@@ -26,6 +26,7 @@ class AuthService {
   static const String _keyVerified = 'host_is_verified';
   static const String _keyGoogleCodeVerifier = 'google_code_verifier';
   static const String _keyGoogleRedirectUri = 'google_redirect_uri';
+  static const String _keySuperAdmin = 'host_is_super_admin';
   static const String androidGoogleRedirectUri =
       'com.ginata.app://login-callback';
 
@@ -181,6 +182,7 @@ class AuthService {
     required String password,
     String? phone,
     String? organizationName,
+    String? inviteToken,
   }) async {
     final cleanEmail = email.trim().toLowerCase();
     final cleanName = fullName.trim();
@@ -212,6 +214,8 @@ class AuthService {
               if (organizationName != null &&
                   organizationName.trim().isNotEmpty)
                 'organization_name': organizationName.trim(),
+              if (inviteToken != null && inviteToken.trim().isNotEmpty)
+                'invite_token': inviteToken.trim(),
             }),
           )
           .timeout(const Duration(seconds: 45));
@@ -428,6 +432,7 @@ class AuthService {
       orgId: orgId,
       lastLoginAt: host['last_login_at']?.toString(),
       isVerified: host['is_verified'] == true,
+      isSuperAdmin: host['is_super_admin'] == true,
     );
     return body;
   }
@@ -517,6 +522,7 @@ class AuthService {
               _defaultOrgId,
           lastLoginAt: host['last_login_at']?.toString(),
           isVerified: host['is_verified'] == true,
+          isSuperAdmin: host['is_super_admin'] == true,
         );
         return SessionValidation.valid;
       }
@@ -538,6 +544,7 @@ class AuthService {
     required String orgId,
     String? lastLoginAt,
     bool? isVerified,
+    bool? isSuperAdmin,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_keyToken);
@@ -554,8 +561,14 @@ class AuthService {
       prefs.setString(_keyOrgId, orgId),
       if (lastLoginAt != null) prefs.setString(_keyLastLogin, lastLoginAt),
       if (isVerified != null) prefs.setBool(_keyVerified, isVerified),
+      if (isSuperAdmin != null) prefs.setBool(_keySuperAdmin, isSuperAdmin),
     ]);
     await ApiService.loadSession();
+  }
+
+  static Future<bool> isSuperAdmin() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_keySuperAdmin) ?? false;
   }
 
   static Future<void> logout() async {
@@ -590,6 +603,7 @@ class AuthService {
       prefs.remove(_keyOrgId),
       prefs.remove(_keyLastLogin),
       prefs.remove(_keyVerified),
+      prefs.remove(_keySuperAdmin),
     ]);
     await ApiService.loadSession();
   }

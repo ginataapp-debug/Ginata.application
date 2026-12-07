@@ -1,0 +1,8 @@
+# Copy this file to android/key.properties and fill in the owner's upload key.
+# Never commit android/key.properties or the .jks / .keystore file.
+#
+# storeFile may be absolute or relative to frontend/android/.
+storePassword=REPLACE_WITH_STORE_PASSWORD
+keyPassword=REPLACE_WITH_KEY_PASSWORD
+keyAlias=ginata-upload
+storeFile=C:/path/to/ginata-upload.jks

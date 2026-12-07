@@ -6,10 +6,25 @@ from backend.app.core.database import Base
 logger = logging.getLogger("uvicorn.error")
 
 ADDITIONS = {
-    "host_users": ["supabase_user_id", "google_email", "avatar_url", "reset_code_hash", "reset_code_salt", "reset_expires_at", "reset_attempts"],
-    "properties": ["description", "amenities", "gallery_urls", "bedrooms", "bathrooms", "max_guests"],
+    "organizations": [
+        "owner_name", "description", "payment_details", "document_preferences",
+        "brand_color", "avatar_initials", "is_active", "suspended_at", "suspended_reason", "trial_used",
+    ],
+    "host_users": [
+        "supabase_user_id", "google_email", "avatar_url", "reset_code_hash",
+        "reset_code_salt", "reset_expires_at", "reset_attempts",
+        "is_super_admin", "admin_role", "role", "permissions", "mfa_enabled", "mfa_secret",
+    ],
+    "subscriptions": [
+        "billing_cycle", "trial_started_at", "trial_revoked_at", "grace_period_ends_at", "auto_renew",
+    ],
+    "properties": [
+        "description", "amenities", "gallery_urls", "bedrooms", "bathrooms", "max_guests",
+        "property_type", "status",
+    ],
     "guests": ["notes"],
     "reservations": ["checked_in_at", "checked_out_at"],
+    "expenses": ["attachment_url"],
 }
 
 

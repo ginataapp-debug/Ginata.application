@@ -1,21 +1,79 @@
 from datetime import date
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
 from backend.app.core.database import get_db
 from backend.app.api.deps import get_current_org_id
-from backend.app.models.models import Property, PropertyUnit, Reservation, ExternalCalendarBlock, Organization
+from backend.app.models.models import (
+    Property,
+    PropertyUnit,
+    Reservation,
+    ExternalCalendarBlock,
+    Organization,
+    StorageAsset,
+)
 from backend.app.services.ical_service import block_response, sync_property
-from backend.app.services.subscription_service import check_property_limit, require_feature
+from backend.app.services.storage_service import (
+    MAX_IMAGE_BYTES,
+    delete_image,
+    store_image,
+)
+from backend.app.services.subscription_service import (
+    check_property_limit,
+    check_storage_limit,
+    require_feature,
+)
 import secrets
 from backend.app.schemas.schemas import (
-    PropertyResponse, PropertyCreate, PropertyUpdate, PropertyCalendarResponse, CalendarReservationSlot, PropertyUnitResponse
+    PropertyResponse,
+    PropertyCreate,
+    PropertyUpdate,
+    PropertyCalendarResponse,
+    CalendarReservationSlot,
+    PropertyUnitResponse,
+    GalleryReorderRequest,
+    GalleryCoverRequest,
 )
 from backend.app.services.audit_service import log_audit_event
 
 router = APIRouter(prefix="/properties", tags=["Properties"])
+
+PROPERTY_TYPES = (
+    "villa",
+    "apartment",
+    "townhouse",
+    "cottage",
+    "bungalow",
+    "penthouse",
+    "studio",
+    "guesthouse",
+    "hotel",
+    "other",
+)
+PROPERTY_STATUSES = ("active", "inactive", "archived", "maintenance")
+
+
+def _validate_property_fields(property_type: Optional[str], status_value: Optional[str]) -> None:
+    if property_type is not None and property_type not in PROPERTY_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Property type must be one of: {', '.join(PROPERTY_TYPES)}.",
+        )
+    if status_value is not None and status_value not in PROPERTY_STATUSES:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Property status must be one of: {', '.join(PROPERTY_STATUSES)}.",
+        )
+
+
+def _gallery(prop: Property) -> List[str]:
+    return list(prop.gallery_urls or [])
+
+
+def _asset_key_from_url(image_url: str) -> str:
+    return (image_url or "").split("?")[0].rstrip("/").rsplit("/", 1)[-1]
 
 @router.get("", response_model=List[PropertyResponse])
 def list_properties(
@@ -57,12 +115,14 @@ def create_property(
     org_id: str = Depends(get_current_org_id)
 ):
     db.scalar(select(Organization).where(Organization.id == org_id).with_for_update())
-    check_property_limit(db, org_id)
+    _validate_property_fields(prop_in.property_type, prop_in.status)
+    if prop_in.status == "active":
+        check_property_limit(db, org_id)
     # Auto-generate slug if missing or blank
     slug = prop_in.slug.strip() if prop_in.slug else ""
     if not slug:
         slug = prop_in.name.lower().replace(" ", "-").replace("'", "")
-    
+
     prop = Property(
         organization_id=org_id,
         name=prop_in.name,
@@ -70,6 +130,8 @@ def create_property(
         address=prop_in.address,
         city=prop_in.city,
         country=prop_in.country or "Kenya",
+        property_type=prop_in.property_type,
+        status=prop_in.status,
         default_nightly_rate=prop_in.default_nightly_rate,
         currency=prop_in.currency or "KES",
         cleaning_fee=prop_in.cleaning_fee,
@@ -131,6 +193,10 @@ def update_property(
     if not prop:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Property not found")
 
+    _validate_property_fields(prop_in.property_type, prop_in.status)
+    if prop_in.status == "active" and prop.status != "active":
+        check_property_limit(db, org_id)
+
     if prop_in.name is not None:
         prop.name = prop_in.name
     if prop_in.slug is not None:
@@ -141,6 +207,10 @@ def update_property(
         prop.city = prop_in.city
     if prop_in.country is not None:
         prop.country = prop_in.country
+    if prop_in.property_type is not None:
+        prop.property_type = prop_in.property_type
+    if prop_in.status is not None:
+        prop.status = prop_in.status
     if prop_in.default_nightly_rate is not None:
         prop.default_nightly_rate = prop_in.default_nightly_rate
     if prop_in.currency is not None:
@@ -407,3 +477,148 @@ def delete_property_inventory_item(
     db.delete(item)
     db.commit()
     return None
+
+# --- Property Gallery (persistent storage, cover photo, ordering) ---
+@router.post("/{property_id}/gallery", status_code=status.HTTP_201_CREATED)
+def upload_property_gallery_image(
+    property_id: str,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    org_id: str = Depends(get_current_org_id),
+):
+    """Upload a gallery image for a property, tracking ownership and storage usage."""
+    prop = db.execute(
+        select(Property).where(Property.id == property_id, Property.organization_id == org_id)
+    ).scalar_one_or_none()
+    if not prop:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Property not found")
+    try:
+        data = file.file.read(MAX_IMAGE_BYTES + 1)
+    finally:
+        file.file.close()
+    check_storage_limit(db, org_id, len(data))
+    key, url = store_image(data, org_id)
+    db.add(
+        StorageAsset(
+            key=key,
+            organization_id=org_id,
+            asset_kind="property_image",
+            size_bytes=len(data),
+            is_public=True,
+        )
+    )
+    urls = _gallery(prop)
+    if url not in urls:
+        urls.append(url)
+    prop.gallery_urls = urls
+    if not prop.image_url:
+        prop.image_url = url
+    log_audit_event(
+        db=db,
+        organization_id=org_id,
+        entity_type="property",
+        entity_id=prop.id,
+        action="uploaded_gallery_image",
+        actor_name="Host",
+        details={"filename": key},
+    )
+    db.commit()
+    db.refresh(prop)
+    return {
+        "success": True,
+        "filename": key,
+        "url": url,
+        "cover_url": prop.image_url,
+        "gallery_urls": _gallery(prop),
+    }
+
+
+@router.delete("/{property_id}/gallery")
+def delete_property_gallery_image(
+    property_id: str,
+    image_url: str,
+    db: Session = Depends(get_db),
+    org_id: str = Depends(get_current_org_id),
+):
+    """Remove a gallery image. Files are deleted only when owned by this organisation."""
+    prop = db.execute(
+        select(Property).where(Property.id == property_id, Property.organization_id == org_id)
+    ).scalar_one_or_none()
+    if not prop:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Property not found")
+    urls = _gallery(prop)
+    if image_url not in urls:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image is not in this property's gallery")
+    urls.remove(image_url)
+    prop.gallery_urls = urls
+    if prop.image_url == image_url:
+        prop.image_url = urls[0] if urls else None
+
+    key = _asset_key_from_url(image_url)
+    asset = db.get(StorageAsset, key)
+    if asset is not None and asset.organization_id == org_id:
+        db.delete(asset)
+        delete_image(key)
+
+    log_audit_event(
+        db=db,
+        organization_id=org_id,
+        entity_type="property",
+        entity_id=prop.id,
+        action="deleted_gallery_image",
+        actor_name="Host",
+        details={"filename": key},
+    )
+    db.commit()
+    db.refresh(prop)
+    return {
+        "success": True,
+        "cover_url": prop.image_url,
+        "gallery_urls": _gallery(prop),
+    }
+
+
+@router.post("/{property_id}/gallery/reorder")
+def reorder_property_gallery(
+    property_id: str,
+    req: GalleryReorderRequest,
+    db: Session = Depends(get_db),
+    org_id: str = Depends(get_current_org_id),
+):
+    """Persist the host's preferred gallery order."""
+    prop = db.execute(
+        select(Property).where(Property.id == property_id, Property.organization_id == org_id)
+    ).scalar_one_or_none()
+    if not prop:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Property not found")
+    current = _gallery(prop)
+    if sorted(req.image_urls) != sorted(current):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="The reordered gallery must contain exactly the property's current images.",
+        )
+    prop.gallery_urls = list(req.image_urls)
+    db.commit()
+    db.refresh(prop)
+    return {"success": True, "gallery_urls": _gallery(prop)}
+
+
+@router.post("/{property_id}/gallery/cover")
+def set_property_cover_image(
+    property_id: str,
+    req: GalleryCoverRequest,
+    db: Session = Depends(get_db),
+    org_id: str = Depends(get_current_org_id),
+):
+    """Choose which gallery image is used as the property cover."""
+    prop = db.execute(
+        select(Property).where(Property.id == property_id, Property.organization_id == org_id)
+    ).scalar_one_or_none()
+    if not prop:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Property not found")
+    if req.image_url not in _gallery(prop):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Cover image must be in the property gallery.")
+    prop.image_url = req.image_url
+    db.commit()
+    db.refresh(prop)
+    return {"success": True, "cover_url": prop.image_url}

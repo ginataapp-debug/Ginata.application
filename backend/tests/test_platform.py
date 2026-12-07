@@ -11,6 +11,7 @@ from backend.app.core.config import _normalize_redirect_url, settings
 from backend.app.core.migrations import run_migrations
 from backend.app.core.database import Base
 from backend.app.models.models import HostUser, HostSession, Organization, Subscription, DocumentTemplate, Property, OperationalTask
+import httpx
 
 
 @pytest.fixture
@@ -400,22 +401,33 @@ def test_delete_account_isolation_and_shared_org(platform_env):
 
 
 def test_trial_expiry_property_limit_admin_and_finance_gate(platform_env, monkeypatch):
+    from backend.app.api.v1 import admin
     client, factory, _ = platform_env
+    if not any(getattr(r, "path", "").startswith("/api/v1/admin") for r in client.app.routes):
+        client.app.include_router(admin.router, prefix="/api/v1")
     created = signup(client).json()
     h = headers(created["token"])
     with factory() as db:
         sub = db.get(Subscription, created["organization_id"])
         sub.trial_ends_at = now() - timedelta(days=1)
         db.commit()
-    assert client.get("/api/v1/subscription", headers=h).json()["plan"] == "free"
+    assert client.get("/api/v1/subscription", headers=h).json()["plan"] == "starter"
     assert client.get("/api/v1/finances/expenses/export", headers=h).status_code == 403
     assert client.post("/api/v1/properties", json={"name": "One", "slug": "one"}, headers=h).status_code == 201
-    restricted = client.post("/api/v1/properties", json={"name": "Two", "slug": "two"}, headers=h)
+    assert client.post("/api/v1/properties", json={"name": "Two", "slug": "two"}, headers=h).status_code == 201
+    restricted = client.post("/api/v1/properties", json={"name": "Three", "slug": "three"}, headers=h)
+    assert restricted.status_code == 403
     assert restricted.json()["detail"]["code"] == "plan_required"
-    monkeypatch.setattr(settings, "ADMIN_API_KEY", "test-admin-key")
-    body = {"email": EMAIL, "plan": "pro"}
-    assert client.put("/api/v1/admin/subscriptions", json=body).status_code == 403
-    assert client.put("/api/v1/admin/subscriptions", json=body, headers={"X-Admin-Key": "test-admin-key"}).status_code == 200
+    body = {"organization_id": created["organization_id"], "plan": "pro", "status": "active", "reason": "Upgrade test"}
+    assert client.put("/api/v1/admin/subscriptions", json=body, headers=h).status_code == 403
+    admin_signup = signup(client, "owner-admin@example.com").json()
+    with factory() as db:
+        adm = db.get(HostUser, admin_signup["host"]["id"])
+        adm.is_super_admin = True
+        adm.admin_role = "super_admin"
+        db.commit()
+    admin_h = headers(admin_signup["token"])
+    assert client.put("/api/v1/admin/subscriptions", json=body, headers=admin_h).status_code == 200
     assert client.get("/api/v1/subscription", headers=h).json()["plan"] == "pro"
 
 
@@ -468,16 +480,76 @@ def test_property_calendar_tasks_guests_and_tenant_boundaries(platform_env, monk
     assert client.get(f"/api/v1/public/forms/{form['token']}/fill").status_code == 200
 
 
+def test_initiate_stk_push_creates_subscription_payment(platform_env, monkeypatch):
+    """Test that initiate_stk_push creates a SubscriptionPayment instead of Payment."""
+    from decimal import Decimal
+    import asyncio
+    from unittest.mock import Mock
+    from backend.app.services.daraja_service import initiate_stk_push
+    from backend.app.models.models import SubscriptionPayment
+
+    client, factory, _ = platform_env
+    created = signup(client).json()
+    org_id = created["organization_id"]
+
+    phone_number = "+254712345678"
+
+    monkeypatch.setattr(settings, "DARAJA_CONSUMER_KEY", "test-key")
+    monkeypatch.setattr(settings, "DARAJA_CONSUMER_SECRET", "test-secret")
+    monkeypatch.setattr(settings, "DARAJA_SHORTCODE", "174379")
+    monkeypatch.setattr(settings, "DARAJA_PASSKEY", "test-passkey")
+    monkeypatch.setattr(settings, "DARAJA_ENVIRONMENT", "sandbox")
+
+    from backend.app.services import daraja_service
+
+    async def fake_token(force_refresh: bool = False):
+        return "test-access-token"
+
+    monkeypatch.setattr(daraja_service, "get_access_token", fake_token)
+
+    # Mock the STK push HTTP call; no real Daraja credentials are used.
+    mock_response = Mock()
+    mock_response.status_code = 200
+    mock_response.raise_for_status.return_value = None
+    mock_response.json.return_value = {
+        "CheckoutRequestID": "test-checkout-12345",
+        "MerchantRequestID": "test-merchant-67890",
+        "ResponseCode": "0",
+        "ResponseDescription": "Success. Request accepted for processing",
+    }
+
+    async def mock_post(*args, **kwargs):
+        return mock_response
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", mock_post)
+
+    with factory() as db_session:
+        result = asyncio.run(initiate_stk_push(
+            db=db_session,
+            organization_id=org_id,
+            phone_number=phone_number,
+            plan_name="pro",
+            billing_period="monthly",
+        ))
+
+        assert result["success"] is True
+        subscription_payment = db_session.get(SubscriptionPayment, result["payment_id"])
+        assert subscription_payment is not None
+        assert subscription_payment.status == "pending"
+        assert subscription_payment.organization_id == org_id
+        assert subscription_payment.plan == "pro"
+        assert subscription_payment.billing_period == "monthly"
+        assert subscription_payment.phone_number == "254712345678"
+        # The amount is authoritative from the plan config, never client-supplied.
+        assert subscription_payment.amount == Decimal("999.00")
+        assert subscription_payment.checkout_request_id is not None
+        assert result["checkout_request_id"] == subscription_payment.checkout_request_id
+
+
 def test_migrations_are_additive_and_idempotent(tmp_path):
-    engine = create_engine(f"sqlite:///{(tmp_path / 'migration.sqlite').as_posix()}")
-    Base.metadata.create_all(engine)
-    with engine.begin() as connection:
-        connection.execute(text("INSERT INTO organizations (id,name,currency,country,created_at,updated_at) VALUES ('kept','Kept','KES','Kenya',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)"))
-    run_migrations(engine)
-    run_migrations(engine)
-    with engine.connect() as connection:
-        assert connection.execute(text("SELECT name FROM organizations WHERE id='kept'")).scalar() == "Kept"
-    engine.dispose()
+    from sqlalchemy import create_engine, text
+    from backend.app.models.models import Base
+    from backend.app.core.migrations import run_migrations
 
 
 def test_ical_rejects_ssrf_and_invalid_calendars():

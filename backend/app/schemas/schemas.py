@@ -19,6 +19,12 @@ class OrganizationBase(BaseModel):
     city: Optional[str] = None
     country: str = "Kenya"
     logo_url: Optional[str] = None
+    owner_name: Optional[str] = None
+    description: Optional[str] = None
+    payment_details: Optional[str] = None
+    document_preferences: Optional[Dict[str, Any]] = None
+    brand_color: Optional[str] = "#003329"
+    avatar_initials: Optional[str] = None
 
 class OrganizationResponse(OrganizationBase, OrmModel):
     id: str
@@ -28,12 +34,19 @@ class OrganizationResponse(OrganizationBase, OrmModel):
 class OrganizationUpdate(BaseModel):
     name: Optional[str] = None
     currency: Optional[str] = None
+    tax_id: Optional[str] = None
     phone: Optional[str] = None
     email: Optional[str] = None
     address: Optional[str] = None
     city: Optional[str] = None
     country: Optional[str] = None
     logo_url: Optional[str] = None
+    owner_name: Optional[str] = None
+    description: Optional[str] = None
+    payment_details: Optional[str] = None
+    document_preferences: Optional[Dict[str, Any]] = None
+    brand_color: Optional[str] = None
+    avatar_initials: Optional[str] = None
 
 # Property Unit
 class PropertyUnitBase(BaseModel):
@@ -76,6 +89,8 @@ class PropertyBase(PropertyDetails):
     address: Optional[str] = None
     city: Optional[str] = None
     country: str = "Kenya"
+    property_type: str = "villa"
+    status: str = "active"
     default_nightly_rate: Decimal = Decimal("15000.00")
     currency: str = "KES"
     cleaning_fee: Decimal = Decimal("3500.00")
@@ -93,6 +108,8 @@ class PropertyUpdate(PropertyDetails):
     address: Optional[str] = None
     city: Optional[str] = None
     country: Optional[str] = None
+    property_type: Optional[str] = None
+    status: Optional[str] = None
     default_nightly_rate: Optional[Decimal] = None
     currency: Optional[str] = None
     cleaning_fee: Optional[Decimal] = None
@@ -100,6 +117,12 @@ class PropertyUpdate(PropertyDetails):
     image_url: Optional[str] = None
     airbnb_ical_url: Optional[str] = None
     booking_com_ical_url: Optional[str] = None
+
+class GalleryReorderRequest(BaseModel):
+    image_urls: List[str] = Field(min_length=1, max_length=30)
+
+class GalleryCoverRequest(BaseModel):
+    image_url: str = Field(min_length=1, max_length=1000)
 
 class PropertyResponse(PropertyBase, OrmModel):
     id: str
@@ -822,6 +845,73 @@ class HostSignUpRequest(BaseModel):
     password: str = Field(min_length=10, max_length=1024)
     phone: Optional[str] = None
     organization_name: Optional[str] = None
+    invite_token: Optional[str] = Field(default=None, max_length=200)
+
+
+# Staff & permissions
+STAFF_PERMISSIONS = (
+    "properties",
+    "reservations",
+    "guests",
+    "finances",
+    "reports",
+    "messages",
+    "documents",
+    "settings",
+)
+
+class StaffInviteCreate(BaseModel):
+    email: EmailStr = Field(max_length=255)
+    full_name: str = Field(min_length=1, max_length=200)
+    role: str = Field(default="staff", pattern=r"^(manager|staff|accountant|viewer)$")
+    permissions: List[str] = Field(default_factory=list, max_length=20)
+
+    @model_validator(mode="after")
+    def validate_permissions(self):
+        invalid = [p for p in self.permissions if p not in STAFF_PERMISSIONS]
+        if invalid:
+            raise ValueError(f"Unknown permissions: {', '.join(invalid)}")
+        return self
+
+class StaffInviteResponse(BaseModel):
+    id: str
+    email: str
+    full_name: str
+    role: str
+    permissions: List[str]
+    status: str
+    expires_at: datetime
+    accepted_at: Optional[datetime] = None
+    created_at: datetime
+    invite_url: Optional[str] = None
+
+class StaffMemberResponse(BaseModel):
+    id: str
+    email: str
+    full_name: str
+    phone: Optional[str] = None
+    role: str
+    permissions: List[str] = Field(default_factory=list)
+    is_active: bool
+    is_verified: bool
+    last_login_at: Optional[datetime] = None
+    created_at: datetime
+
+class StaffMemberUpdate(BaseModel):
+    role: Optional[str] = Field(default=None, pattern=r"^(manager|staff|accountant|viewer)$")
+    permissions: Optional[List[str]] = Field(default=None, max_length=20)
+    is_active: Optional[bool] = None
+
+    @model_validator(mode="after")
+    def validate_permissions(self):
+        if self.permissions is not None:
+            invalid = [p for p in self.permissions if p not in STAFF_PERMISSIONS]
+            if invalid:
+                raise ValueError(f"Unknown permissions: {', '.join(invalid)}")
+        return self
+
+class StaffInviteAcceptRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
 
 class HostLoginRequest(BaseModel):
     email: EmailStr = Field(max_length=255)
@@ -847,6 +937,10 @@ class HostUserResponse(OrmModel):
     has_password: bool = True
     google_linked: bool = False
     google_email: Optional[str] = None
+    role: str = "owner"
+    permissions: Optional[List[str]] = None
+    is_super_admin: bool = False
+    admin_role: Optional[str] = None
     created_at: datetime
 
 class HostAuthResponse(BaseModel):

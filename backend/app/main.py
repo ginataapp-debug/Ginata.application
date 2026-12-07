@@ -18,7 +18,7 @@ from backend.app.models.models import (
 )
 from backend.app.api.v1 import (
     auth, properties, reservations, guest_forms, invoices, payments,
-    documents, templates, audit, organization, finances, messages, uploads, google_oauth, notifications, account, subscription, operations
+    documents, templates, audit, organization, finances, messages, uploads, google_oauth, notifications, account, subscription, operations, daraja, admin
 )
 from backend.app.services.google_forms_sync_service import run_due_syncs
 
@@ -40,6 +40,9 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Accept", "Authorization", "Content-Type"],
 )
+
+# Ensure uploads directory exists before mounting StaticFiles
+settings.UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 
 # Static and Uploads mounts
 app.mount("/static", StaticFiles(directory=str(settings.STATIC_DIR)), name="static")
@@ -65,6 +68,8 @@ app.include_router(finances.router, prefix=api_v1_prefix)
 app.include_router(messages.router, prefix=api_v1_prefix)
 app.include_router(uploads.router, prefix=api_v1_prefix)
 app.include_router(notifications.router, prefix=api_v1_prefix)
+app.include_router(daraja.router, prefix=api_v1_prefix)
+app.include_router(admin.router, prefix=api_v1_prefix)
 
 
 def seed_database():
@@ -75,6 +80,9 @@ def seed_database():
     db = SessionLocal()
     try:
         org = db.query(Organization).filter(Organization.id == settings.DEFAULT_ORG_ID).first()
+        from backend.app.services.subscription_service import ensure_default_plans
+        ensure_default_plans(db)
+        db.commit()
         if not org:
             org = Organization(
                 id=settings.DEFAULT_ORG_ID,

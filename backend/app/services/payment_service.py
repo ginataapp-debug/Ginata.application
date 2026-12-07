@@ -10,6 +10,7 @@ from backend.app.models.models import (
 )
 from backend.app.schemas.schemas import PaymentCreate
 from backend.app.services.audit_service import log_audit_event
+from backend.app.services.notification_service import notify_payment_received
 from backend.app.services.sequence_service import get_next_sequence_number
 
 def record_payment_and_issue_receipt(
@@ -133,6 +134,7 @@ def record_payment_and_issue_receipt(
         }
     )
 
+    notify_payment_received(db, organization_id=organization_id, payment=payment)
     db.commit()
     db.refresh(payment)
     return payment

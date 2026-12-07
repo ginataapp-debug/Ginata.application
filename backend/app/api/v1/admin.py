@@ -1,0 +1,1386 @@
+import csv
+import io
+from datetime import date, datetime, time, timedelta, timezone
+from decimal import Decimal
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status, Header
+from fastapi.responses import Response
+from pydantic import BaseModel, EmailStr, Field
+from sqlalchemy import select, func, or_, update
+from sqlalchemy.orm import Session
+
+from backend.app.api.deps import get_current_super_admin, require_admin_role
+from backend.app.core.config import settings
+from backend.app.core.database import get_db
+from backend.app.models.models import (
+    HostUser,
+    HostSession,
+    Organization,
+    Subscription,
+    SubscriptionPayment,
+    SubscriptionPlanConfig,
+    ManualPaymentVerification,
+    SystemSetting,
+    StaffInvite,
+    AuditLog,
+    Property,
+    Payment,
+    Invoice,
+    Expense,
+    Reservation,
+)
+from backend.app.services.audit_service import log_audit_event
+from backend.app.services.daraja_service import verify_manual_payment
+from backend.app.services.notification_service import notify_subscription_changed
+from backend.app.services.subscription_service import (
+    get_plan_config,
+    list_plan_configs,
+    subscription_response,
+)
+
+router = APIRouter(prefix="/admin", tags=["Super Admin"])
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+class SuperAdminResponse(BaseModel):
+    success: bool
+    message: str
+    admin_email: str
+
+
+class AdminOrganization(BaseModel):
+    id: str
+    name: str
+    email: str
+    phone: Optional[str] = None
+    city: Optional[str] = None
+    country: Optional[str] = None
+    currency: str
+    logo_url: Optional[str] = None
+    created_at: datetime
+    is_active: bool
+    subscription_plan: str
+    subscription_status: str
+    property_count: int
+    staff_count: int
+    trial_ends_at: Optional[datetime] = None
+
+
+class AdminMetric(BaseModel):
+    total_hosts: int
+    total_organizations: int
+    active_organizations: int
+    suspended_organizations: int
+    total_users: int
+    total_properties: int
+    active_properties: int
+    total_subscriptions: int
+    active_starter_subscriptions: int
+    active_pro_subscriptions: int
+    active_premium_subscriptions: int
+    active_trials: int
+    expired_trials: int
+    pending_payments: int
+    successful_payments: int
+    failed_payments: int
+    verified_revenue: float
+    monthly_collections: float
+    annual_collections: float
+
+
+class AdminUser(BaseModel):
+    id: str
+    email: str
+    full_name: str
+    phone: Optional[str] = None
+    is_active: bool
+    is_verified: bool
+    is_super_admin: bool
+    organization_id: str
+    organization_name: str
+    created_at: datetime
+    last_login_at: Optional[datetime] = None
+
+
+class AdminSubscription(BaseModel):
+    id: str
+    organization_id: str
+    organization_name: str
+    plan: str
+    status: str
+    trial_ends_at: Optional[datetime] = None
+    current_period_end: Optional[datetime] = None
+    note: Optional[str] = None
+    property_count: int
+
+
+class AdminPayment(BaseModel):
+    id: str
+    organization_id: str
+    organization_name: str
+    host_id: Optional[str] = None
+    host_email: str
+    plan: str
+    billing_period: str
+    amount: float
+    currency: str
+    phone_number: Optional[str] = None
+    provider: str
+    status: str
+    callback_status: str
+    activation_status: str
+    subscription_activated: bool
+    mpesa_receipt_number: Optional[str] = None
+    submitted_receipt_reference: Optional[str] = None
+    failure_reason: Optional[str] = None
+    transaction_date: Optional[datetime] = None
+    created_at: datetime
+
+
+class ManualPaymentDecision(BaseModel):
+    decision: str = Field(pattern=r"^(approve|reject|needs_info)$")
+    reason: str = Field(min_length=2, max_length=1000)
+    approved_amount: Optional[Decimal] = None
+
+
+class AdminPlanUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    description: Optional[str] = None
+    monthly_price_kes: Optional[Decimal] = Field(default=None, ge=0)
+    annual_price_kes: Optional[Decimal] = Field(default=None, ge=0)
+    max_properties: Optional[int] = Field(default=None, ge=0, le=100000)
+    storage_limit_mb: Optional[int] = Field(default=None, ge=1, le=1000000)
+    features: Optional[dict] = None
+    is_available: Optional[bool] = None
+    sort_order: Optional[int] = Field(default=None, ge=0, le=1000)
+
+
+class AdminPlanCreate(AdminPlanUpdate):
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]{1,29}$")
+    name: str = Field(min_length=1, max_length=100)
+    monthly_price_kes: Decimal = Field(default=Decimal("0.00"), ge=0)
+    annual_price_kes: Decimal = Field(default=Decimal("0.00"), ge=0)
+    storage_limit_mb: int = Field(default=100, ge=1, le=1000000)
+    features: dict = Field(default_factory=dict)
+    sort_order: int = Field(default=100, ge=0, le=1000)
+
+
+class SystemSettingUpdate(BaseModel):
+    value: Any
+    description: Optional[str] = None
+
+
+class PlanUpdate(BaseModel):
+    organization_id: str
+    plan: str
+    status: str = "active"
+    billing_cycle: Optional[str] = None
+    current_period_end: Optional[datetime] = None
+    reason: Optional[str] = None
+    note: Optional[str] = None
+
+
+class OrganizationAction(BaseModel):
+    organization_id: str
+    action: str  # suspend, reactivate, extend_trial, revoke_trial, change_subscription
+    reason: str
+    days: Optional[int] = Field(default=7, ge=1, le=90)
+
+
+class AuditLogResponse(BaseModel):
+    id: str
+    organization_id: Optional[str] = None
+    entity_type: str
+    entity_id: str
+    action: str
+    actor_name: str
+    details: Optional[dict] = None
+    created_at: datetime
+
+
+@router.get("/bootstrap", response_model=SuperAdminResponse)
+def bootstrap_super_admin(
+    x_bootstrap_key: str = Header(default=""),
+    db: Session = Depends(get_db),
+):
+    """
+    One-time Super Admin bootstrap.
+    Requires GINATA_SUPER_ADMIN_EMAIL env var set and a matching bootstrap key.
+    This is the ONLY way to create a Super Admin account.
+    """
+    super_admin_email = settings.GINATA_SUPER_ADMIN_EMAIL
+    if not super_admin_email:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Super Admin bootstrap not configured. Set GINATA_SUPER_ADMIN_EMAIL.",
+        )
+
+    # Check if already bootstrapped
+    existing = db.execute(select(HostUser).where(HostUser.is_super_admin.is_(True))).scalar_one_or_none()
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Super Admin already provisioned.",
+        )
+
+    # Bootstrap key verification - must match ADMIN_API_KEY for security
+    if not settings.ADMIN_API_KEY or not settings.ADMIN_API_KEY == x_bootstrap_key:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid bootstrap key.",
+        )
+
+    host = db.execute(select(HostUser).where(HostUser.email == str(super_admin_email).lower())).scalar_one_or_none()
+    if not host:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Host account {super_admin_email} not found. Sign in first with Google.",
+        )
+
+    host.is_super_admin = True
+    db.commit()
+    db.refresh(host)
+
+    log_audit_event(
+        db=db,
+        organization_id=host.organization_id,
+        entity_type="host_user",
+        entity_id=host.id,
+        action="super_admin_provisioned",
+        actor_name=host.full_name,
+        details={"email": host.email},
+    )
+    db.commit()
+
+    return SuperAdminResponse(
+        success=True,
+        message=f"Super Admin provisioned for {host.email}",
+        admin_email=host.email,
+    )
+
+
+@router.get("/dashboard", response_model=AdminMetric)
+def admin_dashboard(
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    """Get real platform metrics for Super Admin dashboard."""
+    total_hosts = db.scalar(select(func.count()).select_from(HostUser)) or 0
+    total_orgs = db.scalar(select(func.count()).select_from(Organization)) or 0
+    active_orgs = db.scalar(
+        select(func.count()).select_from(Organization).where(Organization.is_active.is_(True))
+    ) or 0
+
+    total_properties = db.scalar(select(func.count()).select_from(Property)) or 0
+    active_properties = db.scalar(
+        select(func.count()).select_from(Property).where(Property.status == "active")
+    ) or 0
+    total_subs = db.scalar(select(func.count()).select_from(Subscription)) or 0
+
+    now = _now()
+    active_trials = db.scalar(
+        select(func.count()).select_from(Subscription).where(
+            Subscription.status == "trialing",
+            Subscription.trial_ends_at > now,
+        )
+    ) or 0
+
+    expired_trials = db.scalar(
+        select(func.count()).select_from(Subscription).where(
+            Subscription.status == "trialing",
+            Subscription.trial_ends_at <= now,
+        )
+    ) or 0
+
+    pending_payments = db.scalar(
+        select(func.count()).select_from(SubscriptionPayment).where(
+            SubscriptionPayment.status.in_(("pending", "under_review")),
+        )
+    ) or 0
+
+    successful_payments = db.scalar(
+        select(func.count()).select_from(SubscriptionPayment).where(
+            SubscriptionPayment.status == "successful",
+        )
+    ) or 0
+
+    failed_payments = db.scalar(
+        select(func.count()).select_from(SubscriptionPayment).where(
+            SubscriptionPayment.status.in_(("failed", "cancelled", "expired")),
+        )
+    ) or 0
+
+    verified_revenue = db.scalar(
+        select(func.coalesce(func.sum(SubscriptionPayment.amount), 0)).where(
+            SubscriptionPayment.status == "successful",
+        )
+    ) or 0
+
+    # Monthly collections (current month)
+    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    monthly_collections = db.scalar(
+        select(func.coalesce(func.sum(SubscriptionPayment.amount), 0)).where(
+            SubscriptionPayment.status == "successful",
+            SubscriptionPayment.transaction_date >= month_start,
+        )
+    ) or 0
+
+    # Annual collections
+    year_start = now.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+    annual_collections = db.scalar(
+        select(func.coalesce(func.sum(SubscriptionPayment.amount), 0)).where(
+            SubscriptionPayment.status == "successful",
+            SubscriptionPayment.transaction_date >= year_start,
+        )
+    ) or 0
+
+    # Plan counts
+    active_starter = db.scalar(
+        select(func.count()).select_from(Subscription).where(Subscription.plan == "starter", Subscription.status == "active")
+    ) or 0
+    active_pro = db.scalar(
+        select(func.count()).select_from(Subscription).where(Subscription.plan == "pro", Subscription.status == "active")
+    ) or 0
+    active_premium = db.scalar(
+        select(func.count()).select_from(Subscription).where(Subscription.plan == "premium", Subscription.status == "active")
+    ) or 0
+
+    return AdminMetric(
+        total_hosts=total_hosts,
+        total_organizations=total_orgs,
+        active_organizations=active_orgs,
+        suspended_organizations=total_orgs - active_orgs,
+        total_users=total_hosts,
+        total_properties=total_properties,
+        active_properties=active_properties,
+        total_subscriptions=total_subs,
+        active_starter_subscriptions=active_starter,
+        active_pro_subscriptions=active_pro,
+        active_premium_subscriptions=active_premium,
+        active_trials=active_trials,
+        expired_trials=expired_trials,
+        pending_payments=pending_payments,
+        successful_payments=successful_payments,
+        failed_payments=failed_payments,
+        verified_revenue=float(verified_revenue),
+        monthly_collections=float(monthly_collections),
+        annual_collections=float(annual_collections),
+    )
+
+
+@router.get("/organizations", response_model=list[AdminOrganization])
+def admin_organizations(
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+    search: Optional[str] = None,
+):
+    """List all organizations with subscription and property counts."""
+    query = select(Organization)
+    if search:
+        search_term = f"%{search}%"
+        query = query.where(
+            or_(
+                Organization.name.ilike(search_term),
+                Organization.email.ilike(search_term),
+            )
+        )
+
+    orgs = db.execute(query.order_by(Organization.created_at.desc())).scalars().all()
+
+    result = []
+    for org in orgs:
+        prop_count = db.scalar(
+            select(func.count()).select_from(Property).where(Property.organization_id == org.id)
+        ) or 0
+        staff_count = db.scalar(
+            select(func.count()).select_from(HostUser).where(HostUser.organization_id == org.id)
+        ) or 0
+        sub = db.get(Subscription, org.id)
+
+        result.append(AdminOrganization(
+            id=org.id,
+            name=org.name,
+            email=org.email or "",
+            phone=org.phone,
+            city=org.city,
+            country=org.country,
+            currency=org.currency,
+            logo_url=org.logo_url,
+            created_at=org.created_at,
+            is_active=bool(org.is_active),
+            subscription_plan=sub.plan if sub else "starter",
+            subscription_status=sub.status if sub else "active",
+            property_count=prop_count,
+            staff_count=staff_count,
+            trial_ends_at=sub.trial_ends_at if sub else None,
+        ))
+
+    return result
+
+
+@router.get("/organizations/{org_id}", response_model=AdminOrganization)
+def admin_organization_detail(
+    org_id: str,
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    """Get organization details for Super Admin."""
+    org = db.get(Organization, org_id)
+    if not org:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found")
+
+    prop_count = db.scalar(
+        select(func.count()).select_from(Property).where(Property.organization_id == org.id)
+    ) or 0
+    staff_count = db.scalar(
+        select(func.count()).select_from(HostUser).where(HostUser.organization_id == org.id)
+    ) or 0
+    sub = db.get(Subscription, org.id)
+
+    return AdminOrganization(
+        id=org.id,
+        name=org.name,
+        email=org.email or "",
+        phone=org.phone,
+        city=org.city,
+        country=org.country,
+        currency=org.currency,
+        logo_url=org.logo_url,
+        created_at=org.created_at,
+        is_active=bool(org.is_active),
+        subscription_plan=sub.plan if sub else "starter",
+        subscription_status=sub.status if sub else "active",
+        property_count=prop_count,
+        staff_count=staff_count,
+        trial_ends_at=sub.trial_ends_at if sub else None,
+    )
+
+
+@router.get("/users", response_model=list[AdminUser])
+def admin_users(
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+    org_id: Optional[str] = None,
+):
+    """List all users across all organizations, optionally filtered by org."""
+    query = select(HostUser)
+    if org_id:
+        query = query.where(HostUser.organization_id == org_id)
+    query = query.order_by(HostUser.created_at.desc())
+
+    users = db.execute(query).scalars().all()
+
+    result = []
+    for user in users:
+        org = db.get(Organization, user.organization_id)
+        result.append(AdminUser(
+            id=user.id,
+            email=user.email,
+            full_name=user.full_name,
+            phone=user.phone,
+            is_active=user.is_active,
+            is_verified=user.is_verified,
+            is_super_admin=user.is_super_admin,
+            organization_id=user.organization_id,
+            organization_name=org.name if org else "",
+            created_at=user.created_at,
+            last_login_at=user.last_login_at,
+        ))
+
+    return result
+
+
+@router.get("/subscriptions", response_model=list[AdminSubscription])
+def admin_subscriptions(
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+    plan: Optional[str] = None,
+    status: Optional[str] = None,
+):
+    """List all subscriptions with optional filters."""
+    query = select(Subscription)
+    if plan:
+        query = query.where(Subscription.plan == plan)
+    if status:
+        query = query.where(Subscription.status == status)
+
+    subs = db.execute(query.order_by(Subscription.created_at.desc())).scalars().all()
+
+    result = []
+    for sub in subs:
+        org = db.get(Organization, sub.organization_id)
+        prop_count = db.scalar(
+            select(func.count()).select_from(Property).where(Property.organization_id == sub.organization_id)
+        ) or 0
+        result.append(AdminSubscription(
+            id=sub.organization_id,
+            organization_id=sub.organization_id,
+            organization_name=org.name if org else "",
+            plan=sub.plan,
+            status=sub.status,
+            trial_ends_at=sub.trial_ends_at,
+            current_period_end=sub.current_period_end,
+            note=sub.note,
+            property_count=prop_count,
+        ))
+
+    return result
+
+
+@router.put("/subscriptions", response_model=AdminSubscription)
+def admin_update_subscription(
+    req: PlanUpdate,
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    """Change an organization's subscription plan with confirmation."""
+    org = db.get(Organization, req.organization_id)
+    if not org:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found")
+
+    plan = (req.plan or "").strip().lower()
+    if plan not in ("starter", "pro", "premium"):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Invalid plan.")
+    allowed_statuses = {"active", "trialing", "past_due", "cancelled", "canceled", "expired"}
+    if req.status not in allowed_statuses:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Invalid subscription status.")
+
+    sub = db.get(Subscription, req.organization_id)
+    if not sub:
+        sub = Subscription(
+            organization_id=req.organization_id,
+            plan=plan,
+            status=req.status,
+            current_period_end=req.current_period_end if isinstance(req.current_period_end, datetime) else None,
+        )
+        db.add(sub)
+    else:
+        sub.plan = plan
+        sub.status = req.status
+        if isinstance(req.current_period_end, datetime):
+            sub.current_period_end = req.current_period_end
+        if req.note is not None:
+            sub.note = req.note
+        if req.billing_cycle in ("monthly", "annual"):
+            sub.billing_cycle = req.billing_cycle
+        if req.status == "trialing" and sub.trial_ends_at is None:
+            sub.trial_ends_at = _now() + timedelta(days=7)
+            sub.trial_started_at = sub.trial_started_at or _now()
+        if req.status == "active" and sub.grace_period_ends_at is not None:
+            sub.grace_period_ends_at = None
+
+    db.commit()
+    db.refresh(sub)
+
+    log_audit_event(
+        db=db,
+        organization_id=sub.organization_id,
+        entity_type="subscription",
+        entity_id=sub.organization_id,
+        action="subscription_changed",
+        actor_name=admin.full_name,
+        details={
+            "plan": plan,
+            "status": req.status,
+            "reason": req.reason,
+            "changed_by": admin.email,
+        },
+    )
+    db.commit()
+    notify_subscription_changed(db, organization_id=sub.organization_id, plan=sub.plan, status=sub.status)
+    db.commit()
+
+    prop_count = db.scalar(
+        select(func.count()).select_from(Property).where(Property.organization_id == sub.organization_id)
+    ) or 0
+    return AdminSubscription(
+        id=sub.organization_id,
+        organization_id=sub.organization_id,
+        organization_name=org.name,
+        plan=sub.plan,
+        status=sub.status,
+        trial_ends_at=sub.trial_ends_at,
+        current_period_end=sub.current_period_end,
+        note=sub.note,
+        property_count=prop_count,
+    )
+
+
+@router.get("/payments", response_model=list[AdminPayment])
+def admin_payments(
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+    status: Optional[str] = None,
+    org_id: Optional[str] = None,
+):
+    """List subscription payments with optional status and organisation filters."""
+    query = select(SubscriptionPayment)
+    if status:
+        query = query.where(SubscriptionPayment.status == status)
+    if org_id:
+        query = query.where(SubscriptionPayment.organization_id == org_id)
+
+    payments = db.execute(query.order_by(SubscriptionPayment.created_at.desc())).scalars().all()
+
+    result = []
+    for pay in payments:
+        org = db.get(Organization, pay.organization_id)
+        host = db.get(HostUser, pay.host_id) if pay.host_id else None
+        if host is None:
+            host = db.execute(
+                select(HostUser).where(HostUser.organization_id == pay.organization_id).limit(1)
+            ).scalar_one_or_none()
+        result.append(AdminPayment(
+            id=pay.id,
+            organization_id=pay.organization_id,
+            organization_name=org.name if org else "",
+            host_id=pay.host_id,
+            host_email=host.email if host else "",
+            plan=pay.plan,
+            billing_period=pay.billing_period,
+            amount=float(pay.amount),
+            currency=pay.currency,
+            phone_number=pay.phone_number,
+            provider=pay.provider,
+            status=pay.status,
+            callback_status=pay.callback_status,
+            activation_status=pay.activation_status,
+            subscription_activated=bool(pay.subscription_activated),
+            mpesa_receipt_number=pay.mpesa_receipt_number,
+            submitted_receipt_reference=pay.submitted_receipt_reference,
+            failure_reason=pay.failure_reason,
+            transaction_date=pay.transaction_date,
+            created_at=pay.created_at,
+        ))
+
+    return result
+
+
+@router.get("/audit-logs", response_model=list[AuditLogResponse])
+def admin_audit_logs(
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+    limit: int = 100,
+):
+    """List recent audit history for Super Admin actions."""
+    logs = db.execute(
+        select(AuditLog)
+        .order_by(AuditLog.created_at.desc())
+        .limit(limit)
+    ).scalars().all()
+
+    return [
+        AuditLogResponse(
+            id=log.id,
+            organization_id=log.organization_id,
+            entity_type=log.entity_type,
+            entity_id=log.entity_id,
+            action=log.action,
+            actor_name=log.actor_name,
+            details=log.details,
+            created_at=log.created_at,
+        )
+        for log in logs
+    ]
+
+
+@router.post("/organizations/{org_id}/action")
+def admin_organization_action(
+    org_id: str,
+    req: OrganizationAction,
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    """Perform sensitive actions on an organization: suspend, reactivate, etc."""
+    org = db.get(Organization, org_id)
+    if not org:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found")
+
+    action = req.action.lower()
+
+    if action == "suspend":
+        org.is_active = False
+        org.suspended_at = _now()
+        org.suspended_reason = req.reason
+        db.execute(
+            update(HostUser)
+            .where(HostUser.organization_id == org_id)
+            .values(is_active=False)
+        )
+        db.execute(
+            update(HostSession)
+            .where(HostSession.host_id.in_(select(HostUser.id).where(HostUser.organization_id == org_id)))
+            .values(expires_at=_now())
+        )
+    elif action == "reactivate":
+        org.is_active = True
+        org.suspended_at = None
+        org.suspended_reason = None
+        db.execute(
+            update(HostUser)
+            .where(HostUser.organization_id == org_id)
+            .values(is_active=True)
+        )
+    elif action == "extend_trial":
+        sub = db.get(Subscription, org_id)
+        if sub is None:
+            sub = Subscription(organization_id=org_id, plan="pro", status="trialing")
+            db.add(sub)
+        now = _now()
+        base = sub.trial_ends_at if sub.trial_ends_at and sub.trial_ends_at > now else now
+        sub.plan = "pro"
+        sub.status = "trialing"
+        sub.trial_started_at = sub.trial_started_at or now
+        sub.trial_ends_at = base + timedelta(days=req.days or 7)
+        sub.trial_revoked_at = None
+        org.trial_used = True
+        notify_subscription_changed(db, organization_id=org_id, plan="pro", status="trialing")
+    elif action == "revoke_trial":
+        sub = db.get(Subscription, org_id)
+        if sub is not None and sub.status == "trialing":
+            sub.trial_revoked_at = _now()
+            sub.plan = "starter"
+            sub.status = "active"
+            notify_subscription_changed(db, organization_id=org_id, plan="starter", status="active")
+    elif action == "change_subscription":
+        # Handled by PUT /subscriptions
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Use PUT /admin/subscriptions for subscription changes")
+    else:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown action")
+
+    log_audit_event(
+        db=db,
+        organization_id=org_id,
+        entity_type="organization",
+        entity_id=org_id,
+        action=f"organization_{action}",
+        actor_name=admin.full_name,
+        details={"reason": req.reason, "changed_by": admin.email},
+    )
+    db.commit()
+
+    return {"success": True, "message": f"Organization {action} completed."}
+
+
+
+
+# --- Platform properties ---
+@router.get("/properties")
+def admin_properties(
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+    org_id: Optional[str] = None,
+    status_filter: Optional[str] = Query(default=None, alias="status"),
+    search: Optional[str] = None,
+):
+    """List every property across organisations for support and oversight."""
+    query = select(Property)
+    if org_id:
+        query = query.where(Property.organization_id == org_id)
+    if status_filter:
+        query = query.where(Property.status == status_filter)
+    if search:
+        term = f"%{search}%"
+        query = query.where(or_(Property.name.ilike(term), Property.city.ilike(term)))
+    properties = db.execute(query.order_by(Property.created_at.desc())).scalars().all()
+    result = []
+    for prop in properties:
+        org = db.get(Organization, prop.organization_id)
+        result.append({
+            "id": prop.id,
+            "organization_id": prop.organization_id,
+            "organization_name": org.name if org else "",
+            "name": prop.name,
+            "city": prop.city,
+            "country": prop.country,
+            "property_type": prop.property_type,
+            "status": prop.status,
+            "bedrooms": prop.bedrooms,
+            "bathrooms": prop.bathrooms,
+            "max_guests": prop.max_guests,
+            "default_nightly_rate": float(prop.default_nightly_rate or 0),
+            "currency": prop.currency,
+            "cover_image": prop.image_url,
+            "gallery_count": len(prop.gallery_urls or []),
+            "created_at": prop.created_at,
+        })
+    return result
+
+
+# --- Revenue reporting ---
+def _revenue_payments(db: Session, start: Optional[date], end: Optional[date]):
+    query = select(SubscriptionPayment).where(SubscriptionPayment.status == "successful")
+    if start:
+        query = query.where(
+            func.coalesce(SubscriptionPayment.transaction_date, SubscriptionPayment.created_at)
+            >= datetime.combine(start, time.min)
+        )
+    if end:
+        query = query.where(
+            func.coalesce(SubscriptionPayment.transaction_date, SubscriptionPayment.created_at)
+            < datetime.combine(end + timedelta(days=1), time.min)
+        )
+    return db.execute(query.order_by(SubscriptionPayment.created_at.asc())).scalars().all()
+
+
+@router.get("/revenue")
+def admin_revenue(
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+    start_date: Optional[date] = None,
+    end_date: Optional[date] = None,
+):
+    """Subscription revenue totals grouped by plan, billing period and month."""
+    payments = _revenue_payments(db, start_date, end_date)
+    by_plan: dict = {}
+    by_period: dict = {}
+    by_month: dict = {}
+    for pay in payments:
+        amount = float(pay.amount or 0)
+        plan_row = by_plan.setdefault(pay.plan, {"plan": pay.plan, "count": 0, "amount": 0.0})
+        plan_row["count"] += 1
+        plan_row["amount"] += amount
+        period_row = by_period.setdefault(
+            pay.billing_period, {"billing_period": pay.billing_period, "count": 0, "amount": 0.0}
+        )
+        period_row["count"] += 1
+        period_row["amount"] += amount
+        effective = pay.transaction_date or pay.created_at
+        month = effective.strftime("%Y-%m") if effective else "unknown"
+        month_row = by_month.setdefault(month, {"month": month, "count": 0, "amount": 0.0})
+        month_row["count"] += 1
+        month_row["amount"] += amount
+
+    total = sum(float(pay.amount or 0) for pay in payments)
+    return {
+        "currency": "KES",
+        "start_date": start_date.isoformat() if start_date else None,
+        "end_date": end_date.isoformat() if end_date else None,
+        "total_revenue": round(total, 2),
+        "payment_count": len(payments),
+        "average_payment": round(total / len(payments), 2) if payments else 0.0,
+        "by_plan": sorted(by_plan.values(), key=lambda row: row["amount"], reverse=True),
+        "by_billing_period": sorted(by_period.values(), key=lambda row: row["amount"], reverse=True),
+        "by_month": sorted(by_month.values(), key=lambda row: row["month"]),
+    }
+
+
+@router.get("/revenue/export")
+def admin_revenue_export(
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+    start_date: Optional[date] = None,
+    end_date: Optional[date] = None,
+):
+    payments = _revenue_payments(db, start_date, end_date)
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["Ginata Subscription Revenue"])
+    writer.writerow(["From", start_date.isoformat() if start_date else "All time"])
+    writer.writerow(["To", end_date.isoformat() if end_date else "All time"])
+    writer.writerow([])
+    writer.writerow([
+        "Payment ID", "Date", "Organisation", "Plan", "Billing Period", "Amount (KES)",
+        "Phone", "M-Pesa Receipt", "Provider", "Status",
+    ])
+    for pay in payments:
+        org = db.get(Organization, pay.organization_id)
+        effective = pay.transaction_date or pay.created_at
+        writer.writerow([
+            pay.id,
+            effective.isoformat() if effective else "",
+            org.name if org else pay.organization_id,
+            pay.plan,
+            pay.billing_period,
+            f"{float(pay.amount or 0):.2f}",
+            pay.phone_number,
+            pay.mpesa_receipt_number or pay.submitted_receipt_reference or "",
+            pay.provider,
+            pay.status,
+        ])
+    return Response(
+        content=output.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=ginata_revenue_{date.today().isoformat()}.csv"},
+    )
+
+
+# --- Subscription plan configuration ---
+@router.get("/plans")
+def admin_plans(
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    return list_plan_configs(db, include_unavailable=True)
+
+
+@router.post("/plans", status_code=status.HTTP_201_CREATED)
+def admin_create_plan(
+    req: AdminPlanCreate,
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    plan_id = req.id.strip().lower()
+    if db.get(SubscriptionPlanConfig, plan_id) is not None:
+        raise HTTPException(status_code=409, detail="A plan with this id already exists.")
+    plan = SubscriptionPlanConfig(
+        id=plan_id,
+        name=req.name.strip(),
+        description=req.description,
+        monthly_price_kes=req.monthly_price_kes,
+        annual_price_kes=req.annual_price_kes,
+        max_properties=req.max_properties,
+        storage_limit_mb=req.storage_limit_mb,
+        features=dict(req.features or {}),
+        is_available=req.is_available if req.is_available is not None else True,
+        sort_order=req.sort_order,
+    )
+    db.add(plan)
+    log_audit_event(
+        db=db,
+        organization_id=admin.organization_id,
+        entity_type="subscription_plan",
+        entity_id=plan_id,
+        action="created_plan",
+        actor_name=admin.full_name,
+        details={"name": plan.name, "monthly_price_kes": str(plan.monthly_price_kes)},
+    )
+    db.commit()
+    return get_plan_config(db, plan_id)
+
+
+@router.put("/plans/{plan_id}")
+def admin_update_plan(
+    plan_id: str,
+    req: AdminPlanUpdate,
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    plan = db.get(SubscriptionPlanConfig, plan_id.strip().lower())
+    if plan is None:
+        raise HTTPException(status_code=404, detail="Plan not found")
+    if req.name is not None:
+        plan.name = req.name.strip()
+    if req.description is not None:
+        plan.description = req.description
+    if req.monthly_price_kes is not None:
+        plan.monthly_price_kes = req.monthly_price_kes
+    if req.annual_price_kes is not None:
+        plan.annual_price_kes = req.annual_price_kes
+    if req.max_properties is not None:
+        plan.max_properties = req.max_properties
+    if req.storage_limit_mb is not None:
+        plan.storage_limit_mb = req.storage_limit_mb
+    if req.features is not None:
+        plan.features = dict(req.features)
+    if req.is_available is not None:
+        plan.is_available = req.is_available
+    if req.sort_order is not None:
+        plan.sort_order = req.sort_order
+    log_audit_event(
+        db=db,
+        organization_id=admin.organization_id,
+        entity_type="subscription_plan",
+        entity_id=plan.id,
+        action="updated_plan",
+        actor_name=admin.full_name,
+        details={"name": plan.name, "monthly_price_kes": str(plan.monthly_price_kes)},
+    )
+    db.commit()
+    return get_plan_config(db, plan.id)
+
+
+@router.delete("/plans/{plan_id}")
+def admin_delete_plan(
+    plan_id: str,
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    plan_id = plan_id.strip().lower()
+    if plan_id == "starter":
+        raise HTTPException(status_code=409, detail="The Starter fallback plan cannot be deleted.")
+    plan = db.get(SubscriptionPlanConfig, plan_id)
+    if plan is None:
+        raise HTTPException(status_code=404, detail="Plan not found")
+    in_use = db.scalar(
+        select(func.count()).select_from(Subscription).where(Subscription.plan == plan_id)
+    ) or 0
+    if in_use:
+        raise HTTPException(
+            status_code=409,
+            detail=f"{in_use} organisation(s) still use this plan. Make it unavailable instead of deleting it.",
+        )
+    db.delete(plan)
+    log_audit_event(
+        db=db,
+        organization_id=admin.organization_id,
+        entity_type="subscription_plan",
+        entity_id=plan_id,
+        action="deleted_plan",
+        actor_name=admin.full_name,
+        details={"name": plan.name},
+    )
+    db.commit()
+    return {"success": True, "message": "Plan deleted."}
+
+
+# --- Platform settings ---
+@router.get("/settings")
+def admin_settings(
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    rows = db.execute(select(SystemSetting).order_by(SystemSetting.key.asc())).scalars().all()
+    return [
+        {
+            "key": row.key,
+            "value": row.value,
+            "description": row.description,
+            "updated_by": row.updated_by,
+            "updated_at": row.updated_at,
+        }
+        for row in rows
+    ]
+
+
+@router.put("/settings/{key}")
+def admin_update_setting(
+    key: str,
+    req: SystemSettingUpdate,
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    setting = db.get(SystemSetting, key)
+    if setting is None:
+        setting = SystemSetting(key=key, value=req.value, description=req.description, updated_by=admin.email)
+        db.add(setting)
+    else:
+        setting.value = req.value
+        if req.description is not None:
+            setting.description = req.description
+        setting.updated_by = admin.email
+    log_audit_event(
+        db=db,
+        organization_id=admin.organization_id,
+        entity_type="system_setting",
+        entity_id=key,
+        action="updated_system_setting",
+        actor_name=admin.full_name,
+        details={"key": key, "value": req.value},
+    )
+    db.commit()
+    return {
+        "key": setting.key,
+        "value": setting.value,
+        "description": setting.description,
+        "updated_by": setting.updated_by,
+        "updated_at": setting.updated_at,
+    }
+
+
+@router.delete("/settings/{key}")
+def admin_delete_setting(
+    key: str,
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    setting = db.get(SystemSetting, key)
+    if setting is None:
+        raise HTTPException(status_code=404, detail="Setting not found")
+    db.delete(setting)
+    log_audit_event(
+        db=db,
+        organization_id=admin.organization_id,
+        entity_type="system_setting",
+        entity_id=key,
+        action="deleted_system_setting",
+        actor_name=admin.full_name,
+        details={"key": key},
+    )
+    db.commit()
+    return {"success": True, "message": "Setting deleted."}
+
+
+# --- Platform report ---
+@router.get("/reports")
+def admin_reports(
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    now = _now()
+    thirty_days_ago = now - timedelta(days=30)
+    seven_days = now + timedelta(days=7)
+    three_days = now + timedelta(days=3)
+
+    revenue_30d = db.scalar(
+        select(func.coalesce(func.sum(SubscriptionPayment.amount), 0)).where(
+            SubscriptionPayment.status == "successful",
+            func.coalesce(SubscriptionPayment.transaction_date, SubscriptionPayment.created_at) >= thirty_days_ago,
+        )
+    ) or 0
+    new_orgs_30d = db.scalar(
+        select(func.count()).select_from(Organization).where(Organization.created_at >= thirty_days_ago)
+    ) or 0
+    trials_ending_soon = db.scalar(
+        select(func.count()).select_from(Subscription).where(
+            Subscription.status == "trialing",
+            Subscription.trial_ends_at >= now,
+            Subscription.trial_ends_at <= three_days,
+        )
+    ) or 0
+    subscriptions_expiring = db.scalar(
+        select(func.count()).select_from(Subscription).where(
+            Subscription.status == "active",
+            Subscription.plan.in_(("pro", "premium")),
+            Subscription.current_period_end.is_not(None),
+            Subscription.current_period_end >= now,
+            Subscription.current_period_end <= seven_days,
+        )
+    ) or 0
+    manual_pending = db.scalar(
+        select(func.count()).select_from(SubscriptionPayment).where(
+            SubscriptionPayment.provider == "mpesa_manual",
+            SubscriptionPayment.status.in_(("pending", "under_review")),
+        )
+    ) or 0
+
+    subs_by_plan = db.execute(
+        select(Subscription.plan, Subscription.status, func.count())
+        .group_by(Subscription.plan, Subscription.status)
+    ).all()
+    properties_by_status = db.execute(
+        select(Property.status, func.count()).group_by(Property.status)
+    ).all()
+
+    return {
+        "generated_at": now,
+        "revenue_last_30_days": float(revenue_30d),
+        "new_organisations_last_30_days": new_orgs_30d,
+        "trials_ending_in_3_days": trials_ending_soon,
+        "subscriptions_expiring_in_7_days": subscriptions_expiring,
+        "manual_payments_awaiting_review": manual_pending,
+        "subscriptions_by_plan": [
+            {"plan": plan, "status": status_value, "count": count}
+            for plan, status_value, count in subs_by_plan
+        ],
+        "properties_by_status": [
+            {"status": status_value, "count": count} for status_value, count in properties_by_status
+        ],
+    }
+
+
+# --- Manual M-Pesa verification ---
+@router.get("/payments/manual")
+def admin_manual_payments(
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+    status_filter: Optional[str] = Query(default=None, alias="status"),
+):
+    query = select(SubscriptionPayment).where(SubscriptionPayment.provider == "mpesa_manual")
+    if status_filter:
+        query = query.where(SubscriptionPayment.status == status_filter)
+    else:
+        query = query.where(SubscriptionPayment.status.in_(("pending", "under_review")))
+    payments = db.execute(query.order_by(SubscriptionPayment.created_at.asc())).scalars().all()
+    result = []
+    for pay in payments:
+        org = db.get(Organization, pay.organization_id)
+        host = db.get(HostUser, pay.host_id) if pay.host_id else None
+        result.append({
+            "id": pay.id,
+            "organization_id": pay.organization_id,
+            "organization_name": org.name if org else "",
+            "host_email": host.email if host else "",
+            "plan": pay.plan,
+            "billing_period": pay.billing_period,
+            "amount": float(pay.amount),
+            "phone_number": pay.phone_number,
+            "submitted_receipt_reference": pay.submitted_receipt_reference,
+            "status": pay.status,
+            "failure_reason": pay.failure_reason,
+            "created_at": pay.created_at,
+        })
+    return result
+
+
+@router.post("/payments/{payment_id}/verify")
+def admin_verify_manual_payment(
+    payment_id: str,
+    req: ManualPaymentDecision,
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    payment = verify_manual_payment(
+        db,
+        payment_id=payment_id,
+        reviewer=admin,
+        decision=req.decision,
+        reason=req.reason,
+        approved_amount=req.approved_amount,
+    )
+    log_audit_event(
+        db=db,
+        organization_id=payment.organization_id,
+        entity_type="subscription_payment",
+        entity_id=payment.id,
+        action=f"manual_payment_{req.decision}",
+        actor_name=admin.full_name,
+        details={"reason": req.reason, "amount": str(payment.amount), "status": payment.status},
+    )
+    db.commit()
+    return {
+        "success": True,
+        "payment_id": payment.id,
+        "status": payment.status,
+        "activation_status": payment.activation_status,
+        "message": f"Payment {req.decision.replace('_', ' ')} recorded.",
+    }
+
+
+# --- Trial administration ---
+@router.post("/subscriptions/{org_id}/trial/extend")
+def admin_extend_trial(
+    org_id: str,
+    days: int = Query(default=7, ge=1, le=90),
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    org = db.get(Organization, org_id)
+    if org is None:
+        raise HTTPException(status_code=404, detail="Organization not found")
+    sub = db.get(Subscription, org_id)
+    if sub is None:
+        sub = Subscription(organization_id=org_id, plan="pro", status="trialing")
+        db.add(sub)
+    now = _now()
+    base = sub.trial_ends_at if sub.trial_ends_at and sub.trial_ends_at > now else now
+    sub.plan = "pro"
+    sub.status = "trialing"
+    sub.trial_started_at = sub.trial_started_at or now
+    sub.trial_ends_at = base + timedelta(days=days)
+    sub.trial_revoked_at = None
+    org.trial_used = True
+    notify_subscription_changed(db, organization_id=org_id, plan="pro", status="trialing")
+    log_audit_event(
+        db=db,
+        organization_id=org_id,
+        entity_type="subscription",
+        entity_id=org_id,
+        action="extended_trial",
+        actor_name=admin.full_name,
+        details={"days": days, "trial_ends_at": sub.trial_ends_at.isoformat()},
+    )
+    db.commit()
+    return {"success": True, "trial_ends_at": sub.trial_ends_at, "message": f"Trial extended by {days} days."}
+
+
+@router.post("/subscriptions/{org_id}/trial/revoke")
+def admin_revoke_trial(
+    org_id: str,
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    org = db.get(Organization, org_id)
+    if org is None:
+        raise HTTPException(status_code=404, detail="Organization not found")
+    sub = db.get(Subscription, org_id)
+    if sub is None or sub.status != "trialing":
+        raise HTTPException(status_code=409, detail="This organisation is not on a trial.")
+    sub.trial_revoked_at = _now()
+    sub.plan = "starter"
+    sub.status = "active"
+    notify_subscription_changed(db, organization_id=org_id, plan="starter", status="active")
+    log_audit_event(
+        db=db,
+        organization_id=org_id,
+        entity_type="subscription",
+        entity_id=org_id,
+        action="revoked_trial",
+        actor_name=admin.full_name,
+        details={"revoked_by": admin.email},
+    )
+    db.commit()
+    return {"success": True, "message": "Trial revoked. The organisation is now on Starter; data is preserved."}
+
+
+# --- Organisation data export ---
+@router.get("/organizations/{org_id}/export")
+def admin_export_organization(
+    org_id: str,
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    """Export an organisation's core records as a multi-section CSV."""
+    org = db.get(Organization, org_id)
+    if org is None:
+        raise HTTPException(status_code=404, detail="Organization not found")
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["Ginata Organisation Export"])
+    writer.writerow(["Organisation", org.name])
+    writer.writerow(["Email", org.email or ""])
+    writer.writerow(["Phone", org.phone or ""])
+    writer.writerow(["City", org.city or ""])
+    writer.writerow(["Country", org.country or ""])
+    writer.writerow(["Currency", org.currency])
+    writer.writerow(["Created", org.created_at.isoformat() if org.created_at else ""])
+    writer.writerow([])
+
+    writer.writerow(["Properties"])
+    writer.writerow(["ID", "Name", "Type", "Status", "City", "Bedrooms", "Bathrooms", "Max Guests", "Nightly Rate"])
+    properties = db.execute(select(Property).where(Property.organization_id == org_id)).scalars().all()
+    for prop in properties:
+        writer.writerow([
+            prop.id, prop.name, prop.property_type, prop.status, prop.city or "",
+            prop.bedrooms or "", prop.bathrooms or "", prop.max_guests or "",
+            f"{float(prop.default_nightly_rate or 0):.2f}",
+        ])
+    writer.writerow([])
+
+    writer.writerow(["Reservations"])
+    writer.writerow(["ID", "Reference", "Property", "Status", "Check In", "Check Out", "Total", "Paid", "Balance"])
+    reservations = db.execute(
+        select(Reservation).where(Reservation.organization_id == org_id).order_by(Reservation.check_in_date.desc())
+    ).scalars().all()
+    property_names = {prop.id: prop.name for prop in properties}
+    for res in reservations:
+        writer.writerow([
+            res.id, res.booking_reference or "", property_names.get(res.property_id, ""),
+            res.reservation_status, str(res.check_in_date), str(res.check_out_date),
+            f"{float(res.total_amount or 0):.2f}", f"{float(res.amount_paid or 0):.2f}",
+            f"{float(res.balance_due or 0):.2f}",
+        ])
+    writer.writerow([])
+
+    writer.writerow(["Subscription Payments"])
+    writer.writerow(["ID", "Plan", "Billing Period", "Amount", "Status", "Receipt", "Created"])
+    payments = db.execute(
+        select(SubscriptionPayment).where(SubscriptionPayment.organization_id == org_id)
+    ).scalars().all()
+    for pay in payments:
+        writer.writerow([
+            pay.id, pay.plan, pay.billing_period, f"{float(pay.amount or 0):.2f}", pay.status,
+            pay.mpesa_receipt_number or pay.submitted_receipt_reference or "",
+            pay.created_at.isoformat() if pay.created_at else "",
+        ])
+
+    log_audit_event(
+        db=db,
+        organization_id=org_id,
+        entity_type="organization",
+        entity_id=org_id,
+        action="exported_organization_data",
+        actor_name=admin.full_name,
+        details={"exported_by": admin.email},
+    )
+    db.commit()
+    return Response(
+        content=output.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=ginata_org_{org_id}_{date.today().isoformat()}.csv"},
+    )

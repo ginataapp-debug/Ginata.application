@@ -8,11 +8,13 @@ import '../services/auth_service.dart';
 class LoginScreen extends StatefulWidget {
   final VoidCallback onLoginSuccess;
   final String? googleAuthMessage;
+  final int initialMode;
 
   const LoginScreen({
     super.key,
     required this.onLoginSuccess,
     this.googleAuthMessage,
+    this.initialMode = 0,
   });
 
   @override
@@ -38,10 +40,17 @@ class _LoginScreenState extends State<LoginScreen>
 
   bool _isLoading = false;
   bool _obscurePassword = true;
+  String? _inviteToken;
 
   @override
   void initState() {
     super.initState();
+    _authMode = widget.initialMode;
+    final invite = (Uri.base.queryParameters['invite'] ?? '').trim();
+    if (invite.isNotEmpty) {
+      _inviteToken = invite;
+      _authMode = 1;
+    }
     if (Uri.base.queryParameters['mode'] == 'signup') _authMode = 1;
     _fadeController = AnimationController(
       vsync: this,
@@ -150,6 +159,7 @@ class _LoginScreenState extends State<LoginScreen>
           phone: _phoneController.text.trim().isNotEmpty
               ? _phoneController.text.trim()
               : null,
+          inviteToken: _inviteToken,
         );
 
         if (!mounted) return;
@@ -647,6 +657,44 @@ class _LoginScreenState extends State<LoginScreen>
                       ),
                     ),
                     const SizedBox(height: 24),
+                    if (_inviteToken != null) ...[
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: GinataColors.secondaryContainer.withValues(
+                            alpha: 0.45,
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: GinataColors.primary.withValues(alpha: 0.18),
+                          ),
+                        ),
+                        child: const Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.group_add_outlined,
+                              size: 18,
+                              color: GinataColors.primary,
+                            ),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'You have been invited to join a team on Ginata. '
+                                'Create your account with the email address that '
+                                'received the invitation.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  height: 1.45,
+                                  color: GinataColors.primary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
                     Theme(
                       data: Theme.of(context).copyWith(
                         inputDecorationTheme: Theme.of(context)
