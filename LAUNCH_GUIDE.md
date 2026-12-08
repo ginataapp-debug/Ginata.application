@@ -122,23 +122,35 @@ flutter pub get
 flutter build web --release --dart-define=API_URL=https://ginata-backend.onrender.com/api/v1
 ```
 
-The static website is generated in `frontend/build/web/`. Deploy the contents of
-that folder to the configured Vercel/Netlify static site or another HTTPS static
-host. Add the final site origin (for example `https://your-site.example`) to
-Render's `CORS_ALLOWED_ORIGINS`, then restart the backend. Do not include a
-trailing slash or page path in the origin. If the site has a preview domain, add
-that origin too while testing.
-
-For a quick local browser check, serve `frontend/build/web/` over HTTP rather
-than opening `index.html` directly:
+The Flutter app is generated in `frontend/build/web/`. Deploy its contents into
+the static site's `/app/` directory; the marketing pages stay at the site root.
+When staging the checked-in marketing site locally, refresh its app folder after
+each build:
 
 ```powershell
-cd frontend/build/web
-py -3 -m http.server 8080
+Copy-Item -Path .\frontend\build\web\* -Destination '.\ginata property website\app' -Recurse -Force
 ```
 
-Open `http://localhost:8080`, sign in, and confirm the browser console has no
-CORS or failed API errors. Stop the local server with Ctrl+C.
+The app's Google OAuth callback is `https://ginata-application.pages.dev/app/`.
+If using a different production domain, add its exact app callback URL to the
+backend's `AUTH_REDIRECT_URLS` and the Supabase Auth redirect allow list, and
+update `AuthService.productionGoogleRedirectUri` before building. Add the final
+site origin (for example `https://your-site.example`) to Render's
+`CORS_ALLOWED_ORIGINS`, then restart the backend. Do not include a trailing
+slash or page path in the CORS origin.
+
+For a local browser check, serve the website root so the app is available at
+the configured `/app/` path:
+
+```powershell
+& '.\ginata property website\start-website.ps1'
+```
+
+Open `http://127.0.0.1:3000/app/`, sign in, and confirm the browser console has
+no CORS or failed API errors. The production API intentionally does not allow
+localhost OAuth callbacks; validate Google sign-in on the production app or
+configure a development backend and Supabase redirect allow list. Stop the
+local server with Ctrl+C.
 
 ## 5. Install and test the Android APK
 
