@@ -222,6 +222,9 @@ def _notify_org(
     title: str,
     body: str,
     dedupe_key: str,
+    *,
+    days_left: Optional[int] = None,
+    trial_ends_at: Optional[datetime] = None,
 ) -> None:
     existing = db.scalar(select(HostNotification.id).where(HostNotification.dedupe_key == dedupe_key))
     if existing is not None:
@@ -240,18 +243,27 @@ def _notify_org(
     db.flush()
     if kind in ("trial_reminder", "trial_expired", "subscription_expired"):
         from backend.app.core.config import settings as app_settings
-        from backend.app.services.email_service import send_email
+        from backend.app.services.email_service import (
+            send_email,
+            send_trial_expired_email,
+            send_trial_reminder_email,
+        )
         from backend.app.services.notification_service import org_recipient
 
         recipient = org_recipient(db, org_id)
         if recipient:
-            send_email(
-                recipient,
-                title,
-                title,
-                f"<p>{body}</p>",
-                action_url=f"{app_settings.APP_URL.rstrip('/')}/app/",
-            )
+            if kind == "trial_reminder" and days_left is not None:
+                send_trial_reminder_email(recipient, days_left=days_left, trial_ends_at=trial_ends_at)
+            elif kind == "trial_expired":
+                send_trial_expired_email(recipient)
+            else:
+                send_email(
+                    recipient,
+                    title,
+                    title,
+                    f"<p>{body}</p>",
+                    action_url=f"{app_settings.APP_URL.rstrip('/')}/app/",
+                )
 
 
 def _sync_trial_notifications(db: Session, org_id: str, sub: Subscription, now: datetime) -> None:
@@ -270,6 +282,8 @@ def _sync_trial_notifications(db: Session, org_id: str, sub: Subscription, now: 
                         "and more than 2 active properties. No automatic charges will happen."
                     ),
                     dedupe_key=f"trial-reminder-{org_id}-{sub.trial_ends_at.date().isoformat()}-{days_left}d",
+                    days_left=days_left,
+                    trial_ends_at=sub.trial_ends_at,
                 )
 
 
@@ -312,6 +326,17 @@ def start_trial(db: Session, org_id: str, days: Optional[int] = None) -> Subscri
     if org is not None:
         org.trial_used = True
     db.flush()
+    _notify_org(
+        db,
+        org_id,
+        kind="trial_started",
+        title="Your 7-day Pro trial is active",
+        body=(
+            f"Every Pro feature is unlocked until {trial_end:%d %b %Y}. "
+            "No payment card is required and your data is always preserved."
+        ),
+        dedupe_key=f"trial-started-{org_id}-{trial_end.date().isoformat()}",
+    )
     return sub
 
 

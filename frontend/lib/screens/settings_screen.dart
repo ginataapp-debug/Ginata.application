@@ -1,0 +1,456 @@
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../services/auth_service.dart';
+import '../theme/ginata_theme.dart';
+import '../theme/theme_controller.dart';
+import 'organization_settings_screen.dart';
+import 'reports_screen.dart';
+import 'staff_management_screen.dart';
+import 'subscription_screen.dart';
+
+/// Unified workspace settings: appearance, account, billing, team, branding,
+/// support and session controls in one place.
+class SettingsScreen extends StatefulWidget {
+  const SettingsScreen({super.key, this.onSignOut});
+
+  final Future<void> Function()? onSignOut;
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  String _name = 'Host';
+  String _email = '';
+  String _phone = '';
+  bool _loading = true;
+
+  static const _websiteUrl = 'https://ginata-application.pages.dev/';
+  static const _supportEmail = 'ginata.app@gmail.com';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    final results = await Future.wait([
+      AuthService.getHostName(),
+      AuthService.getHostEmail(),
+      AuthService.getHostPhone(),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _name = results[0].trim().isEmpty ? 'Host' : results[0].trim();
+      _email = results[1].trim();
+      _phone = results[2].trim();
+      _loading = false;
+    });
+  }
+
+  Future<void> _setTheme(ThemeMode mode) async {
+    await ThemeController.instance.setMode(mode);
+    // Mirror the preference to the account; local appearance still applies if
+    // the network request is unavailable.
+    await AuthService.updateProfile(
+      themePreference: ThemeController.valueOf(mode),
+    );
+  }
+
+  Future<void> _open(Uri uri) async {
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open ${uri.toString()}')),
+      );
+    }
+  }
+
+  Future<void> _confirmSignOut() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Sign out of Ginata?'),
+        content: const Text(
+          'Your properties, bookings, documents and financial records stay safe. '
+          'You can sign back in at any time.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: GinataColors.alertTerracotta,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Sign Out'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    if (widget.onSignOut != null) {
+      await widget.onSignOut!();
+      return;
+    }
+    await AuthService.logout();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final mode = ThemeController.instance.mode;
+    final initial = _name.isEmpty ? 'H' : _name[0].toUpperCase();
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Settings')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF003329), Color(0xFF174A3F)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 28,
+                  backgroundColor: Colors.white.withValues(alpha: 0.16),
+                  child: Text(
+                    initial,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _loading ? 'Loading profile...' : _name,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (_email.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          _email,
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                      if (_phone.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          _phone,
+                          style: const TextStyle(
+                            color: Colors.white60,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Edit profile',
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const OrganizationSettingsScreen(),
+                    ),
+                  ),
+                  icon: const Icon(Icons.edit_outlined, color: Colors.white),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 22),
+          _sectionLabel('APPEARANCE'),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: theme.cardColor,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: theme.dividerColor.withValues(alpha: 0.4)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Theme',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'System follows your device setting automatically.',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SegmentedButton<ThemeMode>(
+                  segments: const [
+                    ButtonSegment(
+                      value: ThemeMode.system,
+                      icon: Icon(Icons.brightness_auto_outlined, size: 17),
+                      label: Text('System'),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.light,
+                      icon: Icon(Icons.light_mode_outlined, size: 17),
+                      label: Text('Light'),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.dark,
+                      icon: Icon(Icons.dark_mode_outlined, size: 17),
+                      label: Text('Dark'),
+                    ),
+                  ],
+                  selected: {mode},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (selection) =>
+                      _setTheme(selection.first),
+                  style: ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                    textStyle: WidgetStateProperty.all(
+                      const TextStyle(fontSize: 11.5),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 22),
+          _sectionLabel('WORKSPACE'),
+          _settingsTile(
+            context,
+            icon: Icons.workspace_premium_outlined,
+            title: 'Subscription & billing',
+            subtitle: 'Plan, trial, M-Pesa payments and receipts',
+            screen: const SubscriptionScreen(),
+          ),
+          _settingsTile(
+            context,
+            icon: Icons.groups_2_outlined,
+            title: 'Team & permissions',
+            subtitle: 'Invite staff and control workspace access',
+            screen: const StaffManagementScreen(),
+          ),
+          _settingsTile(
+            context,
+            icon: Icons.store_outlined,
+            title: 'Organisation & branding',
+            subtitle: 'Business details, logo, colours and account controls',
+            screen: const OrganizationSettingsScreen(),
+          ),
+          _settingsTile(
+            context,
+            icon: Icons.insights_outlined,
+            title: 'Financial reports',
+            subtitle: 'Daily, monthly and annual exports',
+            screen: const ReportsScreen(),
+          ),
+          const SizedBox(height: 22),
+          _sectionLabel('WEBSITE & SUPPORT'),
+          _actionTile(
+            context,
+            icon: Icons.public,
+            title: 'Visit ginata website',
+            subtitle: 'Plans, free trial and download links',
+            onTap: () => _open(Uri.parse(_websiteUrl)),
+          ),
+          _actionTile(
+            context,
+            icon: Icons.support_agent_outlined,
+            title: 'Contact support',
+            subtitle: _supportEmail,
+            onTap: () => _open(Uri(scheme: 'mailto', path: _supportEmail)),
+          ),
+          _actionTile(
+            context,
+            icon: Icons.privacy_tip_outlined,
+            title: 'Privacy policy',
+            subtitle: 'How Ginata protects host and guest data',
+            onTap: () => _open(Uri.parse('${_websiteUrl}privacy.html')),
+          ),
+          const SizedBox(height: 22),
+          _sectionLabel('ABOUT'),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: theme.cardColor,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: theme.dividerColor.withValues(alpha: 0.4)),
+            ),
+            child: Row(
+              children: [
+                Image.asset(
+                  'assets/images/brand_mark.png',
+                  height: 30,
+                  errorBuilder: (_, _, _) => const Icon(
+                    Icons.villa,
+                    color: GinataColors.primary,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Ginata Property Management',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Version 1.0.1 (3) · Secure host workspace',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: theme.colorScheme.onSurface.withValues(
+                            alpha: 0.6,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: GinataColors.alertTerracotta,
+              side: const BorderSide(color: GinataColors.alertTerracotta),
+              padding: const EdgeInsets.symmetric(vertical: 13),
+            ),
+            onPressed: _confirmSignOut,
+            icon: const Icon(Icons.logout, size: 18),
+            label: const Text('Sign Out'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionLabel(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 10.5,
+          letterSpacing: 1.2,
+          fontWeight: FontWeight.w700,
+          color: GinataColors.secondary,
+        ),
+      ),
+    );
+  }
+
+  Widget _settingsTile(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required Widget screen,
+  }) {
+    return _actionTile(
+      context,
+      icon: icon,
+      title: title,
+      subtitle: subtitle,
+      onTap: () => Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => screen)),
+    );
+  }
+
+  Widget _actionTile(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    final theme = Theme.of(context);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: theme.dividerColor.withValues(alpha: 0.4)),
+      ),
+      child: ListTile(
+        onTap: onTap,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        leading: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.5),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(
+            icon,
+            size: 19,
+            color: theme.colorScheme.brightness == Brightness.dark
+                ? theme.colorScheme.secondary
+                : GinataColors.primary,
+          ),
+        ),
+        title: Text(
+          title,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+            color: theme.colorScheme.onSurface,
+          ),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: TextStyle(
+            fontSize: 11,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+          ),
+        ),
+        trailing: Icon(
+          Icons.chevron_right,
+          size: 20,
+          color: theme.colorScheme.onSurface.withValues(alpha: 0.35),
+        ),
+      ),
+    );
+  }
+}

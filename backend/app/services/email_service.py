@@ -1,11 +1,14 @@
-"""Reliable transactional email delivery for Ginata notifications."""
+"""Reliable transactional email delivery and branded templates for Ginata."""
 
 from __future__ import annotations
 
+import html
 import logging
 import smtplib
 import ssl
+from datetime import datetime
 from email.message import EmailMessage
+from email.utils import formataddr
 from typing import Optional
 
 from backend.app.core.config import settings
@@ -17,27 +20,35 @@ def smtp_configured() -> bool:
     return bool(settings.SMTP_HOST and settings.SMTP_FROM_EMAIL)
 
 
-def _branded_html(title: str, body: str, action_url: Optional[str] = None) -> str:
+def _formatted_sender() -> str:
+    email = (settings.SMTP_FROM_EMAIL or "").strip()
+    name = (settings.SMTP_FROM_NAME or "").strip()
+    return formataddr((name, email)) if name else email
+
+
+def _branded_html(title: str, body_html: str, action_url: Optional[str] = None, action_label: str = "Open Ginata") -> str:
     action = ""
     if action_url:
+        safe_url = html.escape(action_url, quote=True)
+        safe_label = html.escape(action_label)
         action = (
             f'<p style="margin:28px 0 8px;">'
-            f'<a href="{action_url}" style="background:#003329;color:#ffffff;padding:12px 22px;'
-            f'border-radius:8px;text-decoration:none;font-weight:600;display:inline-block;">Open Ginata</a></p>'
+            f'<a href="{safe_url}" style="background:#003329;color:#ffffff;padding:12px 22px;'
+            f'border-radius:8px;text-decoration:none;font-weight:600;display:inline-block;">{safe_label}</a></p>'
         )
     return f"""<!doctype html>
 <html><body style="margin:0;padding:0;background:#f6f4ee;font-family:Arial,Helvetica,sans-serif;color:#1f2a24;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
     <tr><td align="center" style="padding:32px 16px;">
-      <table role="presentation" width="100%" style="max-width:560px;background:#ffffff;border-radius:14px;overflow:hidden;">
-        <tr><td style="background:#003329;padding:22px 28px;color:#f3e6c4;font-size:20px;font-weight:bold;letter-spacing:1px;">GINATA</td></tr>
+      <table role="presentation" width="100%" style="max-width:560px;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e5e7eb;">
+        <tr><td style="background:#003329;padding:22px 28px;color:#f3e6c4;font-size:20px;font-weight:bold;letter-spacing:2px;">GINATA <span style="font-size:11px;font-weight:normal;letter-spacing:1.5px;color:#d8efe4;display:block;margin-top:4px;">PROPERTY MANAGEMENT</span></td></tr>
         <tr><td style="padding:30px 28px;">
-          <h1 style="margin:0 0 14px;font-size:21px;color:#003329;">{title}</h1>
-          <div style="font-size:15px;line-height:1.65;color:#3f4a44;">{body}</div>
+          <h1 style="margin:0 0 14px;font-size:21px;color:#003329;">{html.escape(title)}</h1>
+          <div style="font-size:15px;line-height:1.65;color:#3f4a44;">{body_html}</div>
           {action}
-          <p style="margin-top:30px;font-size:12px;color:#8a948e;">You are receiving this because you are a Ginata host. Sign in to manage notification preferences.</p>
+          <p style="margin-top:30px;font-size:12px;color:#8a948e;">You are receiving this because you are a Ginata host. Manage notification preferences inside your Ginata account.</p>
         </td></tr>
-        <tr><td style="background:#f3f6f1;padding:16px 28px;font-size:11px;color:#7d8881;">Ginata Property Management &middot; Nairobi, Kenya</td></tr>
+        <tr><td style="background:#f3f6f1;padding:16px 28px;font-size:11px;color:#7d8881;">Ginata Property Management &middot; Nairobi, Kenya &middot; ginata.app@gmail.com</td></tr>
       </table>
     </td></tr>
   </table>
@@ -50,6 +61,8 @@ def send_email(
     title: str,
     body: str,
     action_url: Optional[str] = None,
+    action_label: str = "Open Ginata",
+    plain_text: Optional[str] = None,
 ) -> bool:
     """Send a branded email. Returns False (without raising) when delivery fails."""
     recipient = (to_address or "").strip()
@@ -72,10 +85,10 @@ def send_email(
 
     message = EmailMessage()
     message["Subject"] = subject
-    message["From"] = settings.SMTP_FROM_EMAIL
+    message["From"] = _formatted_sender()
     message["To"] = recipient
-    message.set_content(f"{title}\n\n{body}\n\nGinata Property Management")
-    message.add_alternative(_branded_html(title, body, action_url), subtype="html")
+    message.set_content(plain_text or f"{title}\n\n{body}\n\nGinata Property Management")
+    message.add_alternative(_branded_html(title, body, action_url, action_label=action_label), subtype="html")
 
     try:
         context = ssl.create_default_context()
@@ -98,15 +111,149 @@ def send_email(
         return False
 
 
+def _app_url() -> str:
+    return f"{settings.APP_URL.rstrip('/')}/app/"
+
+
+def send_welcome_email(email: str, full_name: str, trial_ends_at: Optional[datetime] = None) -> bool:
+    name = html.escape(full_name or "Host")
+    trial_note = ""
+    if trial_ends_at is not None:
+        trial_note = (
+            f"<p>Your <strong>7-day Pro free trial</strong> is now active until "
+            f"<strong>{trial_ends_at:%d %b %Y}</strong>. No payment card is required, "
+            f"and when your trial ends your account automatically moves to the free Starter plan "
+            f"with all your properties, bookings, and documents preserved.</p>"
+        )
+    body = (
+        f"<p>Karibu, {name}!</p>"
+        f"<p>Welcome to <strong>Ginata Property Management</strong> — your workspace for properties, "
+        f"bookings, guest check-ins, invoices, and financial reporting.</p>"
+        f"{trial_note}"
+        f"<p>Add your first property, invite your team, or explore your calendar anytime.</p>"
+    )
+    return send_email(
+        email,
+        "Welcome to Ginata — your 7-day Pro trial is active",
+        "Welcome to Ginata",
+        body,
+        action_url=_app_url(),
+        action_label="Open Host Workspace",
+    )
+
+
+def send_trial_started_email(email: str, full_name: str, trial_ends_at: datetime) -> bool:
+    return send_welcome_email(email, full_name, trial_ends_at=trial_ends_at)
+
+
+def send_trial_reminder_email(email: str, days_left: int, trial_ends_at: Optional[datetime] = None) -> bool:
+    day_word = "day" if days_left == 1 else "days"
+    expiry_text = f" on <strong>{trial_ends_at:%d %b %Y}</strong>" if trial_ends_at else ""
+    body = (
+        f"<p>Your <strong>7-day Pro free trial</strong> ends in <strong>{days_left} {day_word}</strong>{expiry_text}.</p>"
+        f"<p>Upgrade to <strong>Pro</strong> or <strong>Premium</strong> via M-Pesa anytime to keep up to 15 or 50 active "
+        f"properties, Google Forms check-in sync, iCal channel calendars, and custom branding.</p>"
+        f"<p>If you prefer not to upgrade, no automatic charge will happen — your account will move smoothly to the free Starter plan and all your data stays safe.</p>"
+    )
+    return send_email(
+        email,
+        f"Your Ginata Pro trial ends in {days_left} {day_word}",
+        f"{days_left} {day_word} left in your Pro trial",
+        body,
+        action_url=_app_url(),
+        action_label="Choose a Subscription",
+    )
+
+
+def send_trial_expired_email(email: str) -> bool:
+    body = (
+        "<p>Your 7-day Pro free trial has ended, and your organisation has moved to the free <strong>Starter</strong> plan.</p>"
+        "<p><strong>All your properties, reservations, guest records, invoices, and uploaded photos have been preserved.</strong></p>"
+        "<p>You can continue using Starter for up to 2 active properties or upgrade to Pro or Premium whenever you are ready.</p>"
+    )
+    return send_email(
+        email,
+        "Your Ginata Pro trial has ended — Starter plan is active",
+        "Your Pro trial has ended",
+        body,
+        action_url=_app_url(),
+        action_label="View Subscription Plans",
+    )
+
+
+def send_payment_confirmation_email(
+    email: str,
+    *,
+    amount: float,
+    plan: str,
+    billing_period: str,
+    receipt_number: Optional[str] = None,
+    period_end: Optional[datetime] = None,
+) -> bool:
+    receipt_line = f"<p><strong>M-Pesa Receipt:</strong> {html.escape(receipt_number)}</p>" if receipt_number else ""
+    period_line = f"<p><strong>Active until:</strong> {period_end:%d %b %Y}</p>" if period_end else ""
+    body = (
+        f"<p>Thank you! We received your subscription payment of <strong>KES {amount:,.2f}</strong>.</p>"
+        f"<p><strong>Plan:</strong> {html.escape(plan.title())} ({html.escape(billing_period.title())})</p>"
+        f"{receipt_line}{period_line}"
+        f"<p>Your plan entitlements are now active across all your devices.</p>"
+    )
+    return send_email(
+        email,
+        f"Payment confirmed — Ginata {plan.title()} plan",
+        "Subscription payment received",
+        body,
+        action_url=_app_url(),
+        action_label="View Receipt & Plan",
+    )
+
+
+def send_payment_failure_email(email: str, *, reason: str, plan: str) -> bool:
+    body = (
+        f"<p>Your M-Pesa payment attempt for the <strong>{html.escape(plan.title())}</strong> plan could not be completed.</p>"
+        f"<p><strong>Details:</strong> {html.escape(reason)}</p>"
+        f"<p>Your existing subscription and data were <strong>not</strong> changed or deleted. You can retry payment anytime from Subscription &amp; Billing.</p>"
+    )
+    return send_email(
+        email,
+        "Ginata payment could not be completed",
+        "Payment not completed",
+        body,
+        action_url=_app_url(),
+        action_label="Retry Payment",
+    )
+
+
+def send_subscription_changed_email(email: str, *, plan: str, status: str) -> bool:
+    body = (
+        f"<p>Your Ginata subscription has been updated to <strong>{html.escape(plan.title())}</strong> "
+        f"(status: <strong>{html.escape(status.replace('_', ' '))}</strong>).</p>"
+        f"<p>All existing properties, bookings, guests, and documents remain preserved.</p>"
+    )
+    return send_email(
+        email,
+        f"Ginata subscription updated to {plan.title()}",
+        "Subscription updated",
+        body,
+        action_url=_app_url(),
+        action_label="View Subscription",
+    )
+
+
 def send_verification_email(email: str, code: str, purpose: str = "verification") -> None:
     subject = "Reset your Ginata password" if purpose == "reset" else "Confirm your Ginata email address"
     title = "Password reset code" if purpose == "reset" else "Confirm your email address"
     minutes = 30 if purpose == "reset" else settings.EMAIL_OTP_TTL_MINUTES
     body = (
         f"<p>Your Ginata confirmation code is:</p>"
-        f'<p style="font-size:30px;letter-spacing:8px;font-weight:bold;color:#003329;">{code}</p>'
+        f'<p style="font-size:30px;letter-spacing:8px;font-weight:bold;color:#003329;background:#f3f6f1;padding:12px 16px;border-radius:10px;display:inline-block;">{html.escape(code)}</p>'
         f"<p>This code expires in {minutes} minutes and can be used once. "
         "If you did not request this code, you can safely ignore this email.</p>"
     )
-    if not send_email(email, subject, title, body):
+    plain = (
+        f"Your Ginata confirmation code is {code}.\n"
+        f"It expires in {minutes} minutes and can be used once.\n"
+        "If you did not request this code, ignore this email."
+    )
+    if not send_email(email, subject, title, body, plain_text=plain):
         raise RuntimeError("Email delivery is unavailable")

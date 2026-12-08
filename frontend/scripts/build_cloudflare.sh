@@ -17,11 +17,19 @@ if ! command -v flutter >/dev/null 2>&1; then
 fi
 
 mkdir -p "$OUTPUT_DIR"
+rm -rf "$OUTPUT_DIR"/*
 cp -R "${REPO_ROOT}/ginata property website/assets" "$OUTPUT_DIR/"
 cp "${REPO_ROOT}/ginata property website/index.html" \
   "${REPO_ROOT}/ginata property website/download.html" \
+  "${REPO_ROOT}/ginata property website/privacy.html" \
+  "${REPO_ROOT}/ginata property website/account-deletion.html" \
+  "${REPO_ROOT}/ginata property website/legal.css" \
   "${REPO_ROOT}/ginata property website/script.js" \
   "${REPO_ROOT}/ginata property website/styles.css" "$OUTPUT_DIR/"
+cat > "$OUTPUT_DIR/_redirects" <<'EOF'
+/app/admin /app/index.html 200
+/app/admin/* /app/index.html 200
+EOF
 
 cd "${REPO_ROOT}/frontend"
 flutter pub get

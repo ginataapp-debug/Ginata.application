@@ -72,20 +72,11 @@
 - [x] Display statuses: Connected, Synced, Pending review, Failed, Requires reconnection
 - [x] Pre-review display before affecting records
 
-## Priority 10: Introductory Experience
-- [x] Animated branches assembling into tree
-- [x] Ginata logo appearance
-- [x] Tree moves subtly towards viewer
-- [x] Three choices: Log In, Sign Up, About Ginata
-- [x] Apple animation responding to interaction
-- [x] About product and subscription plans
-- [x] Smooth animation, fast loading
-- [x] Mobile performance
-- [x] Skip option
-- [x] Reduced-motion support
-- [x] Remember completed introductions
-- [x] Never obstruct login
-- [x] Don't force existing users to watch intro
+## Priority 10: Introductory Experience (SUPERSEDED)
+- [x] Original Ginata splash restored (logo.png, GINATA, Property Management, _PulsingDots from 339ea13/536c599)
+- [x] Animated tree/apple intro completely removed (intro_screen.dart and tree assets deleted)
+- [x] Splash routes to Host Login or Dashboard; skip option retained
+- [ ] Reduced-motion support (verified in widget tests; keep green)
 
 ## Priority 11: Notifications and Email
 - [x] New bookings, changes, cancellations
@@ -124,6 +115,11 @@
 - [x] Inconsistent layouts
 - [x] Awkward booking details
 - [x] Test: small phone, large phone, tablet, desktop, large desktop
+- [x] Dark mode + system theme (ThemeController persisted locally and via profile preference, dark GinataTheme)
+- [x] Unified Settings workspace (appearance, profile, organisation, billing, team, notifications, website link, sign-out)
+- [x] Host dashboard trial banner, expiry/upgrade CTA, occupancy/arrivals/departures metrics, recent activity
+- [x] Public website Pricing + Free Trial sections; hosted at Cloudflare root `/`, Flutter app at `/app/`
+- [x] App navigation back to public website (Settings → Visit ginata website)
 
 ## Priority 15: Android Release Preparation
 - [x] Application ID configuration
@@ -139,6 +135,6 @@
 
 ---
 
-**Status:** implementation complete across all 15 priorities. Verified: backend suite green (108 passed), frontend `flutter analyze` clean, all frontend widget tests passing, web release build succeeded. Remaining release-owner actions: supply signing keystore, install Android SDK, build App Bundle / internal testing APK, publish to Play Console, configure backend production secrets.
+**Status:** implementation complete across all 15 priorities. Verified: backend suite green (111 passed), frontend `flutter analyze` clean, all frontend widget tests passing (39), web release build succeeded.
 
 **Next: Start with Priority 1 - Subscription Plans and Entitlements**

@@ -223,6 +223,7 @@ class ApiService {
   static Future<Map<String, dynamic>> cancelSubscriptionAutoRenew() => _map('POST', '/subscription/cancel');
   static Future<Map<String, dynamic>> submitManualSubscriptionPayment({required String plan, required String billingPeriod, required String phoneNumber, required String receiptReference}) => _map('POST', '/subscription/manual-payment', body: {'plan': plan, 'billing_period': billingPeriod, 'phone_number': phoneNumber, 'receipt_reference': receiptReference});
   static Future<List<dynamic>> fetchSubscriptionPayments() => _list('/subscription/payments');
+static Future<Uint8List> downloadSubscriptionReceipt(String paymentId) => downloadBytes('/subscription/payments/$paymentId/receipt');
   static Future<Map<String, dynamic>> initiateSubscriptionStkPush({required String plan, required String billingPeriod, required String phoneNumber}) => _map('POST', '/daraja/stk-push/initiate', body: {'plan': plan, 'billing_period': billingPeriod, 'phone_number': phoneNumber});
   static Future<Map<String, dynamic>> fetchDarajaStatus() => _map('GET', '/daraja/status');
 
@@ -251,6 +252,7 @@ class ApiService {
 
   // --- Super Admin dashboard ---
   static Future<Map<String, dynamic>> fetchAdminDashboard() => _map('GET', '/admin/dashboard');
+static Future<Map<String, dynamic>> fetchAdminSession() => _map('GET', '/admin/session');
   static Future<Map<String, dynamic>> fetchAdminBootstrapStatus() => _map('GET', '/admin/bootstrap');
   static Future<List<dynamic>> fetchAdminOrganizations({String? search, String? status}) => _list('/admin/organizations', query: {'search': ?search, 'status': ?status});
   static Future<Map<String, dynamic>> fetchAdminOrganization(String orgId) => _map('GET', '/admin/organizations/$orgId');

@@ -149,3 +149,125 @@ ThemeData buildGinataTheme() {
     ),
   );
 }
+
+/// Dark counterpart used by the Settings appearance control. Brand green is
+/// retained for actions while surfaces, text and inputs switch to a deep
+/// forest palette that remains legible in low light.
+ThemeData buildGinataDarkTheme() {
+  const background = Color(0xFF0B1210);
+  const surface = Color(0xFF12201C);
+  const surfaceHigh = Color(0xFF1A2B26);
+  const outline = Color(0xFF35463F);
+  const onSurface = Color(0xFFE7F0EC);
+  const onSurfaceSecondary = Color(0xFFB2C2BC);
+  const onSurfaceMuted = Color(0xFF8A9A94);
+  const sage = Color(0xFF77C9A8);
+
+  final base = ThemeData.dark();
+  return base.copyWith(
+    splashFactory: InkSparkle.splashFactory,
+    scaffoldBackgroundColor: background,
+    primaryColor: const Color(0xFF2E6356),
+    colorScheme: const ColorScheme(
+      brightness: Brightness.dark,
+      primary: sage,
+      onPrimary: Color(0xFF04251B),
+      primaryContainer: Color(0xFF1E453A),
+      onPrimaryContainer: Color(0xFFDCF5EA),
+      secondary: Color(0xFF9BC9B5),
+      onSecondary: Color(0xFF04251B),
+      secondaryContainer: Color(0xFF1F3A32),
+      onSecondaryContainer: Color(0xFFD8EFE4),
+      error: Color(0xFFFFB4AB),
+      onError: Color(0xFF690005),
+      surface: surface,
+      onSurface: onSurface,
+    ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: background,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      iconTheme: IconThemeData(color: onSurface),
+      titleTextStyle: TextStyle(
+        color: onSurface,
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.4,
+      ),
+    ),
+    cardTheme: CardThemeData(
+      color: surface,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0x14FFFFFF), width: 1),
+      ),
+    ),
+    dialogTheme: const DialogThemeData(
+      backgroundColor: surface,
+      titleTextStyle: TextStyle(
+        color: onSurface,
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
+      ),
+      contentTextStyle: TextStyle(color: onSurfaceSecondary, fontSize: 14),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: surface,
+      modalBackgroundColor: surface,
+    ),
+    dividerTheme: const DividerThemeData(color: outline, thickness: 1),
+    snackBarTheme: const SnackBarThemeData(
+      backgroundColor: surfaceHigh,
+      contentTextStyle: TextStyle(color: onSurface),
+      actionTextColor: sage,
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: surfaceHigh,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: outline),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: outline),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: sage, width: 1.5),
+      ),
+      hintStyle: const TextStyle(color: onSurfaceMuted, fontSize: 13),
+      labelStyle: const TextStyle(
+        color: onSurfaceSecondary,
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
+      ),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: const Color(0xFF2E6356),
+        foregroundColor: Colors.white,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+        textStyle: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.2,
+        ),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: sage,
+        side: const BorderSide(color: outline, width: 1),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      ),
+    ),
+  );
+}

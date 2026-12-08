@@ -67,6 +67,7 @@ class PropertyUnitResponse(PropertyUnitBase, OrmModel):
 # Property
 class PropertyDetails(BaseModel):
     description: Optional[str] = Field(default=None, max_length=10000)
+    house_rules: Optional[str] = Field(default=None, max_length=10000)
     amenities: Optional[List[str]] = Field(default=None, max_length=50)
     gallery_urls: Optional[List[str]] = Field(default=None, max_length=12)
     bedrooms: Optional[int] = Field(default=None, ge=0, le=100)
@@ -941,6 +942,7 @@ class HostUserResponse(OrmModel):
     permissions: Optional[List[str]] = None
     is_super_admin: bool = False
     admin_role: Optional[str] = None
+    theme_preference: str = "system"
     created_at: datetime
 
 class HostAuthResponse(BaseModel):
@@ -957,3 +959,4 @@ class HostProfileUpdateRequest(BaseModel):
     full_name: Optional[str] = Field(default=None, min_length=1, max_length=200, pattern=r"\S")
     phone: Optional[str] = None
     email: Optional[EmailStr] = Field(default=None, max_length=255)
+    theme_preference: Optional[str] = Field(default=None, pattern=r"^(system|light|dark)$")

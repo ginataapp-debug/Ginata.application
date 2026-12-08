@@ -14,12 +14,13 @@ ADDITIONS = {
         "supabase_user_id", "google_email", "avatar_url", "reset_code_hash",
         "reset_code_salt", "reset_expires_at", "reset_attempts",
         "is_super_admin", "admin_role", "role", "permissions", "mfa_enabled", "mfa_secret",
+        "theme_preference",
     ],
     "subscriptions": [
         "billing_cycle", "trial_started_at", "trial_revoked_at", "grace_period_ends_at", "auto_renew",
     ],
     "properties": [
-        "description", "amenities", "gallery_urls", "bedrooms", "bathrooms", "max_guests",
+        "description", "house_rules", "amenities", "gallery_urls", "bedrooms", "bathrooms", "max_guests",
         "property_type", "status",
     ],
     "guests": ["notes"],

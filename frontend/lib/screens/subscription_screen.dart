@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
 import '../theme/ginata_theme.dart';
+import '../widgets/pdf_viewer.dart';
 
 /// Subscription and billing workspace. Plans, prices and limits are always
 /// loaded from the backend; nothing is hardcoded here. On Android the screen is
@@ -171,15 +172,110 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       ),
     );
     if (result != null && mounted) {
-      _notice('${result['message'] ?? 'Payment submitted.'}');
+      final payment = result['payment'];
+      if (payment is Map) {
+        await _showPaymentReceipt(Map<String, dynamic>.from(payment));
+      } else {
+        _notice('${result['message'] ?? 'Payment submitted.'}');
+      }
       await _load();
     }
+  }
+
+  Future<void> _showPaymentReceipt(Map<String, dynamic> payment) async {
+    final receipt = [
+      payment['mpesa_receipt_number'],
+      payment['submitted_receipt_reference'],
+    ].where((value) => (value ?? '').toString().isNotEmpty).join(' · ');
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.check_circle, color: GinataColors.successSage),
+            SizedBox(width: 8),
+            Expanded(child: Text('Payment confirmed')),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Your ${payment['plan'] ?? ''} plan is active. A receipt is ready to download.',
+              style: const TextStyle(fontSize: 13, height: 1.4),
+            ),
+            const SizedBox(height: 14),
+            _receiptRow('Amount', GinataFormatters.formatKES(payment['amount'])),
+            _receiptRow(
+              'Billing',
+              '${payment['billing_period'] ?? 'monthly'}',
+            ),
+            if (receipt.isNotEmpty) _receiptRow('M-Pesa receipt', receipt),
+            _receiptRow(
+              'Date',
+              _formatDateTime(
+                payment['transaction_date'] ?? payment['created_at'],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
+          ),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: GinataColors.primary,
+            ),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await _downloadReceipt(payment);
+            },
+            icon: const Icon(Icons.download_outlined, size: 17),
+            label: const Text('Download receipt'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _receiptRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 105,
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 12,
+                color: GinataColors.textMuted,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: GinataColors.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: GinataColors.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Subscription & Billing'),
         actions: [
@@ -217,6 +313,13 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                   _billingToggle(),
                   const SizedBox(height: 12),
                   ..._planCards(),
+                  const SizedBox(height: 18),
+                  _sectionHeader(
+                    'Compare plans',
+                    'Limits and features are enforced by Ginata in real time.',
+                  ),
+                  const SizedBox(height: 10),
+                  _featureComparisonTable(),
                   const SizedBox(height: 20),
                   if (_isPaidPlan) _manageCard(),
                   const SizedBox(height: 20),
@@ -860,8 +963,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    'Subscription changes are completed on the Ginata website. '
-                    'This app is for managing your properties.',
+                    'Plan changes and billing are handled through the Ginata website for '
+                    'now. Your workspace data and records are always preserved.',
                     style: const TextStyle(
                       fontSize: 11.5,
                       height: 1.4,
@@ -912,6 +1015,123 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     );
   }
 
+  Widget _featureComparisonTable() {
+    final plans = ((_subscription?['plans'] as List?) ?? const [])
+        .map((raw) => Map<String, dynamic>.from(raw as Map))
+        .toList();
+    if (plans.isEmpty) return const SizedBox.shrink();
+
+    String limit(Map<String, dynamic> plan) {
+      final max = plan['max_properties'];
+      return max == null ? 'Unlimited' : '$max';
+    }
+
+    String storage(Map<String, dynamic> plan) {
+      final mb = (plan['storage_limit_mb'] as num?)?.toInt() ?? 0;
+      if (mb >= 1024) {
+        final gb = mb / 1024;
+        return '${gb.toStringAsFixed(gb % 1 == 0 ? 0 : 1)} GB';
+      }
+      return '$mb MB';
+    }
+
+    String flag(Map<String, dynamic> plan, String key) =>
+        (plan['entitlements'] as Map?)?[key] == true ? 'yes' : 'no';
+
+    final rows = <Map<String, dynamic>>[
+      {'label': 'Active properties', 'value': limit},
+      {'label': 'Photo storage', 'value': storage},
+      {'label': 'Google Forms check-ins', 'value': (Map<String, dynamic> p) => flag(p, 'google_forms')},
+      {'label': 'Channel iCal sync', 'value': (Map<String, dynamic> p) => flag(p, 'ical_sync')},
+      {'label': 'Financial exports', 'value': (Map<String, dynamic> p) => flag(p, 'finance_export')},
+      {'label': 'Logo upload', 'value': (Map<String, dynamic> p) => flag(p, 'logo_upload')},
+      {'label': 'Custom branding', 'value': (Map<String, dynamic> p) => flag(p, 'custom_branding')},
+      {'label': 'Branded documents', 'value': (Map<String, dynamic> p) => flag(p, 'custom_documents')},
+      {'label': 'Staff accounts', 'value': (Map<String, dynamic> p) => flag(p, 'staff_accounts')},
+    ];
+
+    Widget cell(String text, {bool header = false, bool center = false}) {
+      final isYes = text == 'yes';
+      final isNo = text == 'no';
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        child: isYes
+            ? const Icon(
+                Icons.check_circle,
+                size: 16,
+                color: GinataColors.successSage,
+              )
+            : isNo
+            ? Icon(
+                Icons.remove,
+                size: 15,
+                color: GinataColors.textMuted.withValues(alpha: 0.6),
+              )
+            : Text(
+                text,
+                textAlign: center ? TextAlign.center : TextAlign.start,
+                style: TextStyle(
+                  fontSize: header ? 11 : 10.5,
+                  fontWeight: header ? FontWeight.bold : FontWeight.w500,
+                  color: header
+                      ? GinataColors.primary
+                      : GinataColors.textSecondary,
+                ),
+              ),
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: GinataColors.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Table(
+          defaultColumnWidth: const FixedColumnWidth(92),
+          columnWidths: const {0: FixedColumnWidth(150)},
+          border: TableBorder(
+            horizontalInside: BorderSide(
+              color: GinataColors.outlineVariant.withValues(alpha: 0.6),
+            ),
+          ),
+          children: [
+            TableRow(
+              decoration: BoxDecoration(
+                color: GinataColors.surfaceSubdued.withValues(alpha: 0.7),
+              ),
+              children: [
+                cell('Feature', header: true),
+                for (final plan in plans)
+                  cell(
+                    '${plan['name'] ?? plan['id']}',
+                    header: true,
+                    center: true,
+                  ),
+              ],
+            ),
+            for (final row in rows)
+              TableRow(
+                children: [
+                  cell('${row['label']}', center: false),
+                  for (final plan in plans)
+                    cell(
+                      (row['value'] as String Function(Map<String, dynamic>))(
+                        plan,
+                      ),
+                      center: true,
+                    ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _manageCard() {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -952,8 +1172,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                 SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    'Plan changes and billing are managed on the Ginata website. '
-                    'This app is for running your properties.',
+                    'Plan changes and billing are handled through the Ginata website for '
+                    'now. Your workspace data and records are always preserved.',
                     style: TextStyle(
                       fontSize: 11.5,
                       height: 1.4,
@@ -1078,24 +1298,67 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
               ],
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              status.replaceAll('_', ' '),
-              style: TextStyle(
-                fontSize: 9.5,
-                fontWeight: FontWeight.bold,
-                color: color,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  status.replaceAll('_', ' '),
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.bold,
+                    color: color,
+                  ),
+                ),
               ),
-            ),
+              if (status == 'successful') ...[
+                const SizedBox(height: 2),
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => _downloadReceipt(payment),
+                  child: const Padding(
+                    padding: EdgeInsets.all(4),
+                    child: Icon(
+                      Icons.download_outlined,
+                      size: 17,
+                      color: GinataColors.primary,
+                      semanticLabel: 'Download receipt',
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _downloadReceipt(Map<String, dynamic> payment) async {
+    final id = '${payment['id'] ?? ''}';
+    if (id.isEmpty) return;
+    try {
+      final bytes = await ApiService.downloadSubscriptionReceipt(id);
+      if (!mounted) return;
+      await saveDocumentToDevice(
+        context,
+        bytes: bytes,
+        fileName: 'ginata-receipt-${id.substring(0, 8)}.pdf',
+        mimeType: 'application/pdf',
+      );
+    } catch (error) {
+      if (mounted) {
+        _notice(
+          'Could not download receipt: ${error.toString().replaceAll('Exception: ', '')}',
+          error: true,
+        );
+      }
+    }
   }
 
   String _formatDateTime(dynamic value) {
@@ -1145,6 +1408,102 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
   }
 
   String get _planId => '${widget.plan['id'] ?? ''}';
+
+  Future<void> _reviewAndSubmit() async {
+    final phone = _phoneController.text.trim();
+    if (phone.length < 9) {
+      setState(() => _error = 'Enter a valid M-Pesa phone number.');
+      return;
+    }
+    if (_manual && _receiptController.text.trim().length < 6) {
+      setState(
+        () => _error = 'Enter the M-Pesa receipt code (at least 6 characters).',
+      );
+      return;
+    }
+    final planName = '${widget.plan['name'] ?? _planId}';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Review your order'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _reviewRow('Plan', planName),
+            _reviewRow(
+              'Billing',
+              widget.billingPeriod == 'annual' ? 'Annual' : 'Monthly',
+            ),
+            _reviewRow('Amount', GinataFormatters.formatKES(_amount)),
+            _reviewRow('M-Pesa number', _phoneController.text.trim()),
+            _reviewRow(
+              'Method',
+              _manual ? 'Already paid — verify receipt' : 'STK Push prompt',
+            ),
+            const SizedBox(height: 10),
+            Text(
+              _manual
+                  ? 'Ginata will verify the receipt before activating the plan.'
+                  : 'A payment prompt will be sent to your phone. Enter your M-Pesa PIN to complete the payment.',
+              style: const TextStyle(
+                fontSize: 11.5,
+                height: 1.45,
+                color: GinataColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Go back'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: GinataColors.primary,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(_manual ? 'Submit receipt' : 'Confirm & pay'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    if (_manual) {
+      await _submitReceipt();
+    } else {
+      await _payWithMpesa();
+    }
+  }
+
+  Widget _reviewRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 100,
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 12, color: GinataColors.textMuted),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: GinataColors.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Future<void> _payWithMpesa() async {
     final phone = _phoneController.text.trim();
@@ -1218,6 +1577,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
           if (!mounted) return;
           Navigator.pop(context, {
             'message': 'Payment confirmed. Your plan is now active.',
+            'payment': match,
           });
           return;
         }
@@ -1402,9 +1762,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                   backgroundColor: GinataColors.primary,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                onPressed: _busy
-                    ? null
-                    : (_manual ? _submitReceipt : _payWithMpesa),
+                onPressed: _busy ? null : _reviewAndSubmit,
                 icon: _busy
                     ? const SizedBox(
                         width: 16,
@@ -1424,8 +1782,8 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                   _busy
                       ? 'Please wait...'
                       : (_manual
-                            ? 'Submit receipt for verification'
-                            : 'Send M-Pesa request'),
+                            ? 'Review & submit receipt'
+                            : 'Review & pay with M-Pesa'),
                 ),
               ),
             ),

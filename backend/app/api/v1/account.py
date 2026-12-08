@@ -18,10 +18,11 @@ from backend.app.core.config import _normalize_redirect_url, settings
 from backend.app.core.database import Base, get_db
 from backend.app.core.rate_limit import limit_auth_requests
 from backend.app.core.security import hash_password, verify_password, hash_auth_token
-from backend.app.models.models import HostUser, Organization, HostSession
+from backend.app.models.models import HostUser, Organization, HostSession, StorageAsset
 from backend.app.schemas.schemas import HostAuthResponse, HostUserResponse
-from backend.app.services.storage_service import MAX_IMAGE_BYTES, store_image
-from backend.app.services.subscription_service import start_trial
+from backend.app.services.email_service import send_welcome_email
+from backend.app.services.storage_service import MAX_IMAGE_BYTES, delete_image, store_image
+from backend.app.services.subscription_service import check_storage_limit, start_trial
 
 router = APIRouter(prefix="/auth", tags=["Accounts"], dependencies=[Depends(limit_auth_requests)])
 logger = logging.getLogger("uvicorn.error")
@@ -121,13 +122,14 @@ def sign_in_google(req: GoogleExchange, db: Session = Depends(get_db)):
     email = user["email"].strip().lower()
     host = _google_host(db, user["id"], email)
     created = False
+    trial_sub = None
     if host is None:
         name = str((user.get("user_metadata") or {}).get("full_name") or email.split("@")[0])[:200]
         org = Organization(name=f"{name}'s Estates", email=email, country="Kenya", currency="KES")
         db.add(org)
         db.flush()
         _create_default_template(db, org)
-        start_trial(db, org.id)
+        trial_sub = start_trial(db, org.id)
         host = HostUser(organization_id=org.id, email=email, full_name=name, password_hash="", salt="", is_active=True, is_verified=True, supabase_user_id=user["id"], google_email=email)
         db.add(host)
         try:
@@ -144,6 +146,8 @@ def sign_in_google(req: GoogleExchange, db: Session = Depends(get_db)):
     db.flush()
     token = _issue_session(db, host)
     db.commit()
+    if created and trial_sub is not None:
+        send_welcome_email(host.email, host.full_name, trial_ends_at=trial_sub.trial_ends_at)
     response = _response(host, token, "Signed in securely with Google")
     response.account_created = created
     return response
@@ -243,7 +247,26 @@ def logout_all(host: HostUser = Depends(get_current_host), db: Session = Depends
 @router.post("/avatar", response_model=HostUserResponse)
 def upload_avatar(file: UploadFile = File(...), host: HostUser = Depends(get_current_host), db: Session = Depends(get_db)):
     try:
-        _, host.avatar_url = store_image(file.file.read(MAX_IMAGE_BYTES + 1))
+        data = file.file.read(MAX_IMAGE_BYTES + 1)
+        check_storage_limit(db, host.organization_id, len(data))
+        key, url = store_image(data, host.organization_id)
+        previous = host.avatar_url
+        host.avatar_url = url
+        db.add(
+            StorageAsset(
+                key=key,
+                organization_id=host.organization_id,
+                asset_kind="host_avatar",
+                size_bytes=len(data),
+                is_public=True,
+            )
+        )
+        if previous and previous != url:
+            old_key = previous.split("?")[0].rstrip("/").rsplit("/", 1)[-1]
+            asset = db.get(StorageAsset, old_key)
+            if asset is not None and asset.organization_id == host.organization_id:
+                db.delete(asset)
+                delete_image(old_key)
         db.commit()
         return host
     finally:

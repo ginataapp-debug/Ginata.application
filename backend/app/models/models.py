@@ -74,6 +74,7 @@ class HostUser(Base):
     permissions = Column(JSON, nullable=True)
     mfa_enabled = Column(Boolean, default=False, nullable=False, server_default="0")
     mfa_secret = Column(String(128), nullable=True)
+    theme_preference = Column(String(20), default="system", nullable=False, server_default="system")
 
     @property
     def has_password(self):
@@ -204,6 +205,7 @@ class Property(Base):
     status = Column(String(30), default="active", nullable=False, server_default="active")
 
     description = Column(Text, nullable=True)
+    house_rules = Column(Text, nullable=True)
     amenities = Column(JSON, nullable=True, default=list)
     gallery_urls = Column(JSON, nullable=True, default=list)
     bedrooms = Column(Integer, nullable=True)

@@ -4,14 +4,16 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'theme/ginata_theme.dart';
+import 'theme/theme_controller.dart';
 import 'services/auth_service.dart';
 import 'services/oauth_callback_url.dart'
     if (dart.library.js_interop) 'services/oauth_callback_url_web.dart';
 import 'services/api_service.dart';
 import 'services/notification_center.dart';
 import 'screens/admin_dashboard_screen.dart';
+import 'screens/admin_login_screen.dart';
 import 'screens/login_screen.dart';
-import 'screens/intro_screen.dart';
+import 'screens/settings_screen.dart';
 import 'screens/organization_settings_screen.dart';
 import 'screens/reports_screen.dart';
 import 'screens/splash_screen.dart';
@@ -30,8 +32,9 @@ import 'screens/finances_screen.dart';
 import 'screens/messages_screen.dart';
 import 'screens/tracker_screen.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await ThemeController.instance.load();
   runApp(const GinataApp());
 }
 
@@ -40,11 +43,16 @@ class GinataApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Ginata',
-      debugShowCheckedModeBanner: false,
-      theme: buildGinataTheme(),
-      home: const AppEntryPoint(),
+    return ListenableBuilder(
+      listenable: ThemeController.instance,
+      builder: (context, _) => MaterialApp(
+        title: 'Ginata',
+        debugShowCheckedModeBanner: false,
+        theme: buildGinataTheme(),
+        darkTheme: buildGinataDarkTheme(),
+        themeMode: ThemeController.instance.mode,
+        home: const AppEntryPoint(),
+      ),
     );
   }
 }
@@ -59,8 +67,8 @@ class AppEntryPoint extends StatefulWidget {
 
 class _AppEntryPointState extends State<AppEntryPoint> {
   bool _splashComplete = false;
-  bool? _introSeen;
-  int _loginInitialMode = 0;
+  bool _isAdminRoute = false;
+  bool? _adminVerified;
   SessionValidation? _sessionValidation;
   String? _googleAuthMessage;
   StreamSubscription<Uri>? _deepLinkSubscription;
@@ -70,13 +78,17 @@ class _AppEntryPointState extends State<AppEntryPoint> {
   void initState() {
     super.initState();
     ApiService.onUnauthorized = _handleUnauthorized;
-    _loadIntroState();
+    final path = Uri.base.path.replaceAll(RegExp(r'/+$'), '');
+    final rawFragment = Uri.base.fragment;
+    final fragment = rawFragment.startsWith('#') ? rawFragment.substring(1) : rawFragment;
+    final cleanFragment = fragment.split('?').first;
+    final isAdminHash = cleanFragment == '/admin' || cleanFragment.startsWith('/admin/');
+    _isAdminRoute = path == '/admin' || path.endsWith('/admin') || isAdminHash;
+    final query = Uri.base.queryParameters;
+    if (query.containsKey('code') || query.containsKey('error')) {
+      _splashComplete = true;
+    }
     _initializeAuth();
-  }
-
-  Future<void> _loadIntroState() async {
-    final seen = await IntroScreen.hasBeenSeen();
-    if (mounted) setState(() => _introSeen = seen);
   }
 
   Future<void> _handleUnauthorized() async {
@@ -159,8 +171,25 @@ class _AppEntryPointState extends State<AppEntryPoint> {
     final validation = loggedIn
         ? await AuthService.validateSession()
         : SessionValidation.invalid;
+    bool? adminVerified;
+    if (_isAdminRoute && validation == SessionValidation.valid) {
+      adminVerified = await _verifyAdminSession();
+    }
     if (mounted) {
-      setState(() => _sessionValidation = validation);
+      setState(() {
+        _sessionValidation = validation;
+        _adminVerified = adminVerified;
+      });
+    }
+  }
+
+  Future<bool> _verifyAdminSession() async {
+    if (!await AuthService.isSuperAdmin()) return false;
+    try {
+      final session = await ApiService.fetchAdminSession();
+      return session['is_super_admin'] == true;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -233,40 +262,20 @@ class _AppEntryPointState extends State<AppEntryPoint> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_splashComplete || _sessionValidation == null || _introSeen == null) {
+    if (!_splashComplete || _sessionValidation == null) {
       return SplashScreen(onComplete: _onSplashComplete);
     }
 
-    if (_sessionValidation == SessionValidation.invalid) {
-      final query = Uri.base.queryParameters;
-      final hasInvite = (query['invite'] ?? '').trim().isNotEmpty;
-      final wantsSignUp = query['mode'] == 'signup';
-      final showIntro = _introSeen == false && !hasInvite && !wantsSignUp;
-      if (showIntro) {
-        return IntroScreen(
-          onLogIn: () {
-            IntroScreen.markSeen();
-            setState(() {
-              _introSeen = true;
-              _loginInitialMode = 0;
-            });
-          },
-          onSignUp: () {
-            IntroScreen.markSeen();
-            setState(() {
-              _introSeen = true;
-              _loginInitialMode = 1;
-            });
-          },
-          onSkip: () {
-            IntroScreen.markSeen();
-            setState(() {
-              _introSeen = true;
-              _loginInitialMode = 0;
-            });
-          },
-        );
+    final query = Uri.base.queryParameters;
+    final wantsSignUp =
+        query['mode'] == 'signup' || (query['invite'] ?? '').trim().isNotEmpty;
+
+    if (_isAdminRoute) {
+      if (_sessionValidation == SessionValidation.valid &&
+          _adminVerified == true) {
+        return const AdminDashboardScreen();
       }
+      return AdminLoginScreen(onLoginSuccess: _onLoginSuccess);
     }
 
     return switch (_sessionValidation!) {
@@ -274,7 +283,7 @@ class _AppEntryPointState extends State<AppEntryPoint> {
       SessionValidation.invalid => LoginScreen(
         onLoginSuccess: _onLoginSuccess,
         googleAuthMessage: _googleAuthMessage,
-        initialMode: _loginInitialMode,
+        initialMode: wantsSignUp ? 1 : 0,
       ),
       SessionValidation.unavailable => ServerUnavailableScreen(
         onRetry: _checkAuth,
@@ -648,12 +657,12 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                       7,
                       ctx,
                     ),
-                    _moreMenuItem(
-                      Icons.person_outline,
-                      'Host Profile & Settings',
-                      'Edit host info, contacts, payout instructions',
-                      8,
+                    _moreMenuRouteItem(
+                      Icons.settings_outlined,
+                      'Settings',
+                      'Appearance, account, billing, team & support',
                       ctx,
+                      SettingsScreen(onSignOut: _signOutToEntry),
                     ),
                     _moreMenuRouteItem(
                       Icons.workspace_premium_outlined,
@@ -723,15 +732,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                       ),
                       onTap: () async {
                         Navigator.pop(ctx);
-                        await AuthService.logout();
-                        if (mounted) {
-                          Navigator.of(context).pushAndRemoveUntil(
-                            MaterialPageRoute(
-                              builder: (_) => const AppEntryPoint(),
-                            ),
-                            (route) => false,
-                          );
-                        }
+                        await _signOutToEntry();
                       },
                     ),
                   ],
@@ -741,6 +742,15 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
           ),
         ),
       ),
+    );
+  }
+
+  Future<void> _signOutToEntry() async {
+    await AuthService.logout();
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const AppEntryPoint()),
+      (route) => false,
     );
   }
 

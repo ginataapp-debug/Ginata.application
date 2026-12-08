@@ -138,7 +138,7 @@ def create_property(
         tax_rate=prop_in.tax_rate,
         image_url=prop_in.image_url
     )
-    for field in ("description", "amenities", "gallery_urls", "bedrooms", "bathrooms", "max_guests", "airbnb_ical_url", "booking_com_ical_url"):
+    for field in ("description", "house_rules", "amenities", "gallery_urls", "bedrooms", "bathrooms", "max_guests", "airbnb_ical_url", "booking_com_ical_url"):
         setattr(prop, field, getattr(prop_in, field))
     db.add(prop)
     db.flush()
@@ -221,7 +221,7 @@ def update_property(
         prop.tax_rate = prop_in.tax_rate
     if prop_in.image_url is not None:
         prop.image_url = prop_in.image_url
-    for field in ("description", "amenities", "gallery_urls", "bedrooms", "bathrooms", "max_guests", "airbnb_ical_url", "booking_com_ical_url"):
+    for field in ("description", "house_rules", "amenities", "gallery_urls", "bedrooms", "bathrooms", "max_guests", "airbnb_ical_url", "booking_com_ical_url"):
         if field in prop_in.model_fields_set:
             setattr(prop, field, getattr(prop_in, field))
 

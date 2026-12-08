@@ -4,6 +4,7 @@ import '../theme/ginata_theme.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import 'manual_booking_dialog.dart';
+import 'subscription_screen.dart';
 
 class HomeDashboardScreen extends StatefulWidget {
   final Function(int) onNavigateTab;
@@ -17,6 +18,7 @@ class HomeDashboardScreen extends StatefulWidget {
 class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   List<dynamic> _reservations = [];
   Map<String, dynamic> _financialSummary = {};
+  Map<String, dynamic>? _subscription;
   int _propertyCount = 0;
   bool _isLoading = true;
   bool? _isOnline;
@@ -47,6 +49,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       ApiService.fetchFinancialSummary(),
       ApiService.fetchProperties(),
       ApiService.checkServerConnection(),
+      ApiService.fetchSubscriptionDetails(),
     ]);
     if (mounted) {
       setState(() {
@@ -54,9 +57,145 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         _financialSummary = results[1] as Map<String, dynamic>;
         _propertyCount = (results[2] as List<dynamic>).length;
         _isOnline = (results[3] as ServerConnection).isOnline;
+        _subscription = Map<String, dynamic>.from(results[4] as Map);
         _isLoading = false;
       });
     }
+  }
+
+  DateTime? _dateOnly(dynamic value) {
+    if (value == null) return null;
+    final parsed = DateTime.tryParse(value.toString());
+    if (parsed == null) return null;
+    return DateTime(parsed.year, parsed.month, parsed.day);
+  }
+
+  bool _isSameDay(DateTime? a, DateTime? b) =>
+      a != null && b != null && a.year == b.year && a.month == b.month && a.day == b.day;
+
+  Widget _trialBanner() {
+    final sub = _subscription;
+    if (sub == null) return const SizedBox.shrink();
+    final status = '${sub['status'] ?? ''}';
+    final plan = '${sub['plan'] ?? 'starter'}';
+    final trialEnds = DateTime.tryParse('${sub['trial_ends_at'] ?? ''}');
+    final periodEnd = DateTime.tryParse('${sub['current_period_end'] ?? ''}');
+    final now = DateTime.now();
+
+    String? headline;
+    String? detail;
+    String cta = 'View Plans';
+    Color accent = GinataColors.brassGold;
+
+    if (status == 'trialing' && trialEnds != null && trialEnds.isAfter(now)) {
+      final days = (sub['days_left_in_trial'] as num?)?.toInt() ??
+          trialEnds.difference(now).inDays.clamp(1, 7);
+      headline = 'Pro trial · ${days == 1 ? '1 day' : '$days days'} left';
+      detail =
+          'Every Pro feature is unlocked until ${GinataFormatters.formatDate(trialEnds)}. '
+          'No automatic charge — your data stays safe when the trial ends.';
+      cta = 'Upgrade';
+    } else if (status == 'trialing') {
+      headline = 'Your Pro trial has ended';
+      detail =
+          'Your workspace has moved to Starter with all properties and records preserved. '
+          'Choose Pro or Premium to unlock more.';
+      cta = 'Choose a Plan';
+      accent = GinataColors.warningOchre;
+    } else if ((plan == 'pro' || plan == 'premium') &&
+        periodEnd != null &&
+        periodEnd.difference(now).inDays <= 7) {
+      final days = periodEnd.difference(now).inDays;
+      headline = days <= 0
+          ? 'Your ${plan == 'pro' ? 'Pro' : 'Premium'} plan is due'
+          : 'Plan renews in ${days == 1 ? '1 day' : '$days days'}';
+      detail =
+          'Manage M-Pesa renewal, update auto-renew or download past receipts.';
+      cta = 'Manage';
+      accent = days <= 0 ? GinataColors.warningOchre : GinataColors.brassGold;
+    } else if (plan == 'starter' && sub['trial_used'] == true) {
+      headline = 'You are on the free Starter plan';
+      detail =
+          'Upgrade to Pro for Google Forms check-ins, advanced reports and up to 15 active properties.';
+      cta = 'See Plans';
+      accent = GinataColors.secondary;
+    }
+
+    if (headline == null) return const SizedBox.shrink();
+
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const SubscriptionScreen()),
+      ),
+      child: Container(
+        margin: const EdgeInsets.only(top: 16),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: accent.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: accent.withValues(alpha: 0.45)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Icon(
+                status == 'trialing'
+                    ? Icons.hourglass_top_rounded
+                    : Icons.workspace_premium_outlined,
+                color: accent,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    headline,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.bold,
+                      color: GinataColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    detail!,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      height: 1.4,
+                      color: GinataColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: accent,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Text(
+                cta,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   String _getGreeting() {
@@ -100,6 +239,27 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         _financialSummary['collected_revenue']?.toString() ?? '0') ?? 0.0;
     final netProfit = double.tryParse(
         _financialSummary['net_operating_profit']?.toString() ?? '0') ?? 0.0;
+
+    final today = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+    final arrivalsToday = activeStays.where((r) {
+      return _isSameDay(_dateOnly(r['check_in_date']), today);
+    }).length;
+    final departuresToday = activeStays.where((r) {
+      return _isSameDay(_dateOnly(r['check_out_date']), today);
+    }).length;
+    final occupiedStays = activeStays.where((r) {
+      final status = (r['reservation_status'] ?? '').toString().toLowerCase();
+      if (status == 'checked_in') return true;
+      final checkIn = _dateOnly(r['check_in_date']);
+      final checkOut = _dateOnly(r['check_out_date']);
+      return checkIn != null &&
+          checkOut != null &&
+          !today.isBefore(checkIn) &&
+          today.isBefore(checkOut);
+    }).length;
+    final occupancy = _propertyCount == 0
+        ? 0
+        : ((occupiedStays / _propertyCount) * 100).clamp(0, 100).round();
 
     return Scaffold(
       appBar: AppBar(
@@ -239,6 +399,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               ],
             ),
 
+            _trialBanner(),
+
             const SizedBox(height: 20),
 
             // Revenue Overview Card
@@ -338,36 +500,46 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
 
             const SizedBox(height: 16),
 
-            // Quick Stats Row
+            // Operational snapshot
             Row(
               children: [
                 Expanded(
                   child: _quickStatCard(
-                    icon: Icons.hotel_outlined,
-                    label: 'Active Stays',
-                    value: '${activeStays.length}',
+                    icon: Icons.donut_large_outlined,
+                    label: 'Occupancy',
+                    value: '$occupancy%',
                     color: GinataColors.primary,
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: _quickStatCard(
-                    icon: Icons.domain_outlined,
-                    label: 'Properties',
-                    value: '$_propertyCount',
-                    color: GinataColors.secondary,
+                    icon: Icons.login_outlined,
+                    label: 'Arrivals',
+                    value: '$arrivalsToday',
+                    color: GinataColors.successSage,
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: _quickStatCard(
-                    icon: Icons.pending_actions_outlined,
-                    label: 'Pending',
-                    value: GinataFormatters.formatKES(pendingBal),
-                    color: pendingBal > 0 ? GinataColors.warningOchre : GinataColors.successSage,
+                    icon: Icons.logout_outlined,
+                    label: 'Departures',
+                    value: '$departuresToday',
+                    color: GinataColors.warningOchre,
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${activeStays.length} active ${activeStays.length == 1 ? 'stay' : 'stays'} · '
+              '$_propertyCount ${_propertyCount == 1 ? 'property' : 'properties'} · '
+              '${GinataFormatters.formatKES(pendingBal)} pending',
+              style: const TextStyle(
+                fontSize: 11,
+                color: GinataColors.textMuted,
+              ),
             ),
 
             const SizedBox(height: 20),

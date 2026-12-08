@@ -649,7 +649,12 @@ def test_secure_download_expiry_and_revocation():
     assert len(pypdf.PdfReader(io.BytesIO(owner_download.content)).pages) >= 1
 
 # 12. Delivery attempt logging (Email and WhatsApp)
-def test_document_delivery_logging():
+def test_document_delivery_logging(monkeypatch):
+    import backend.app.services.delivery_service as delivery_service
+
+    monkeypatch.setattr(settings, "SMTP_HOST", "smtp.test.local")
+    monkeypatch.setattr(settings, "SMTP_FROM_EMAIL", "host@ginata.ke")
+    monkeypatch.setattr(delivery_service, "send_email", lambda *args, **kwargs: True)
     invoices = client.get("/api/v1/invoices").json()
     inv_id = invoices[0]["id"]
 

@@ -14,6 +14,8 @@ from backend.app.services.document_generator import (
     generate_invoice_pdf, generate_receipt_pdf, generate_invoice_docx, generate_invoice_csv
 )
 from backend.app.services.audit_service import log_audit_event
+from backend.app.services.email_service import send_email, smtp_configured
+from backend.app.services.storage_service import read_document, store_document
 
 
 def get_default_template(db: Session, organization_id: str) -> Optional[DocumentTemplate]:
@@ -70,19 +72,26 @@ def create_or_get_generated_document(
 
         if format_lower == "pdf":
             file_name = f"{base_slug}.pdf"
-            out_file = settings.DOCUMENTS_DIR / f"{organization_id}_{secrets.token_hex(16)}_{file_name}"
+            doc_key = f"{organization_id}_{secrets.token_hex(16)}_{file_name}"
+            out_file = settings.DOCUMENTS_DIR / doc_key
             raw_bytes = generate_invoice_pdf(invoice, output_path=str(out_file), template=template)
+            stored_ref = store_document(raw_bytes, doc_key, "application/pdf")
         elif format_lower == "docx":
             file_name = f"{base_slug}.docx"
-            out_file = settings.DOCUMENTS_DIR / f"{organization_id}_{secrets.token_hex(16)}_{file_name}"
+            doc_key = f"{organization_id}_{secrets.token_hex(16)}_{file_name}"
+            out_file = settings.DOCUMENTS_DIR / doc_key
             raw_bytes = generate_invoice_docx(invoice, output_path=str(out_file))
+            stored_ref = store_document(
+                raw_bytes,
+                doc_key,
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
         elif format_lower == "csv":
             file_name = f"{base_slug}.csv"
-            out_file = settings.DOCUMENTS_DIR / f"{organization_id}_{secrets.token_hex(16)}_{file_name}"
+            doc_key = f"{organization_id}_{secrets.token_hex(16)}_{file_name}"
             csv_str = generate_invoice_csv(invoice)
             raw_bytes = csv_str.encode("utf-8")
-            with open(out_file, "wb") as f:
-                f.write(raw_bytes)
+            stored_ref = store_document(raw_bytes, doc_key, "text/csv")
 
     elif receipt_id:
         receipt = db.execute(
@@ -97,8 +106,10 @@ def create_or_get_generated_document(
         doc_type = "receipt"
         base_slug = receipt.receipt_number.replace("/", "-")
         file_name = f"{base_slug}.pdf"
-        out_file = settings.DOCUMENTS_DIR / f"{organization_id}_{secrets.token_hex(16)}_{file_name}"
+        doc_key = f"{organization_id}_{secrets.token_hex(16)}_{file_name}"
+        out_file = settings.DOCUMENTS_DIR / doc_key
         raw_bytes = generate_receipt_pdf(receipt, output_path=str(out_file), template=template)
+        stored_ref = store_document(raw_bytes, doc_key, "application/pdf")
 
     # Concurrency-safe secure token
     secure_token = secrets.token_urlsafe(32)
@@ -111,7 +122,7 @@ def create_or_get_generated_document(
         receipt_id=receipt_id,
         document_type=doc_type,
         file_format=format_lower,
-        file_path=str(out_file),
+        file_path=stored_ref,
         file_name=file_name,
         file_size=len(raw_bytes) if raw_bytes else 0,
         version=1,
@@ -154,9 +165,9 @@ def regenerate_documents_with_template(
 
     # Render every PDF before replacing archive pointers, preserving old files if rendering fails.
     for doc, raw_bytes in rendered:
-        out_file = settings.DOCUMENTS_DIR / f"{organization_id}_{secrets.token_hex(16)}.pdf"
-        out_file.write_bytes(raw_bytes)
-        doc.file_path = str(out_file)
+        doc_key = f"{organization_id}_{secrets.token_hex(16)}.pdf"
+        stored_ref = store_document(raw_bytes, doc_key, "application/pdf")
+        doc.file_path = stored_ref
         doc.file_size = len(raw_bytes)
         doc.version = (doc.version or 1) + 1
     return len(rendered)
@@ -210,11 +221,31 @@ def send_document(
         if "@" not in recipient or "." not in recipient:
             attempt.status = "failed"
             attempt.error_message = "Invalid email recipient address format"
+        elif smtp_configured():
+            download_url = f"{settings.PUBLIC_API_BASE_URL}/api/v1/public/documents/{doc.secure_token}/download"
+            doc_label = doc.document_type.replace("_", " ").title()
+            note_html = f"<p>{custom_message}</p>" if custom_message else ""
+            delivered = send_email(
+                recipient.strip(),
+                f"Your Ginata {doc_label}: {doc.file_name}",
+                f"Your {doc_label} is ready",
+                f"<p>Please find your {doc_label.lower()} (<strong>{doc.file_name}</strong>) ready to download securely below.</p>{note_html}",
+                action_url=download_url,
+                action_label=f"Download {doc_label}",
+            )
+            if delivered:
+                attempt.status = "sent"
+                attempt.delivered_at = datetime.now(timezone.utc).replace(tzinfo=None)
+                attempt.error_message = None
+            else:
+                attempt.status = "failed"
+                attempt.error_message = "SMTP delivery failed. Check email configuration."
         else:
-            # Realistic SMTP / transactional email simulation
-            attempt.status = "sent"
-            attempt.delivered_at = datetime.now(timezone.utc).replace(tzinfo=None)
-            attempt.error_message = None
+            attempt.status = "failed"
+            attempt.error_message = (
+                "Email delivery is not configured. Ask the Ginata administrator "
+                "to enable SMTP, then retry."
+            )
     else:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Unsupported channel: {channel}")
 
@@ -254,7 +285,7 @@ def get_secure_download_file(
     if datetime.now(timezone.utc).replace(tzinfo=None) > doc.token_expires_at:
         raise HTTPException(status_code=status.HTTP_410_GONE, detail="This download link has expired")
 
-    if not os.path.exists(doc.file_path):
+    if read_document(doc.file_path) is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found on storage")
 
     mime_map = {

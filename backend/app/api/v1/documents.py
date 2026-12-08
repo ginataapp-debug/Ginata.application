@@ -1,7 +1,6 @@
-from pathlib import Path
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
@@ -10,8 +9,19 @@ from backend.app.api.deps import get_current_org_id
 from backend.app.models.models import GeneratedDocument
 from backend.app.schemas.schemas import GeneratedDocumentResponse
 from backend.app.services.delivery_service import get_secure_download_file
+from backend.app.services.storage_service import read_document
 
 router = APIRouter(tags=["Documents"])
+
+
+def _doc_response(data: bytes, file_name: str, media_type: str) -> Response:
+    safe_name = file_name.replace('"', "")
+    return Response(
+        content=data,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{safe_name}"'},
+    )
+
 
 @router.get("/documents", response_model=List[GeneratedDocumentResponse])
 def list_documents(
@@ -28,6 +38,7 @@ def list_documents(
     query = query.order_by(GeneratedDocument.created_at.desc())
     return db.execute(query).scalars().all()
 
+
 @router.get("/documents/{document_id}/download")
 def authorized_download(
     document_id: str,
@@ -43,18 +54,20 @@ def authorized_download(
     if not doc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
 
-    if not Path(doc.file_path).is_file():
+    data = read_document(doc.file_path)
+    if data is None:
         raise HTTPException(status_code=404, detail="File not found on storage")
     media_types = {
         'pdf': 'application/pdf',
         'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         'csv': 'text/csv',
     }
-    return FileResponse(
-        path=doc.file_path,
-        filename=doc.file_name,
-        media_type=media_types.get(doc.file_format, 'application/octet-stream'),
+    return _doc_response(
+        data,
+        doc.file_name,
+        media_types.get(doc.file_format, 'application/octet-stream'),
     )
+
 
 @router.get("/public/documents/{token}/download")
 def public_secure_download(
@@ -62,8 +75,7 @@ def public_secure_download(
     db: Session = Depends(get_db)
 ):
     file_path, file_name, media_type = get_secure_download_file(db, token)
-    return FileResponse(
-        path=file_path,
-        filename=file_name,
-        media_type=media_type
-    )
+    data = read_document(file_path)
+    if data is None:
+        raise HTTPException(status_code=404, detail="File not found on storage")
+    return _doc_response(data, file_name, media_type)

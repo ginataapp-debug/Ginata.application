@@ -83,11 +83,13 @@ class AdminMetric(BaseModel):
     active_pro_subscriptions: int
     active_premium_subscriptions: int
     active_trials: int
+    trials_expiring_soon: int = 0
     expired_trials: int
     pending_payments: int
     successful_payments: int
     failed_payments: int
     verified_revenue: float
+    projected_monthly_recurring_revenue: float = 0.0
     monthly_collections: float
     annual_collections: float
 
@@ -97,6 +99,9 @@ class AdminUser(BaseModel):
     email: str
     full_name: str
     phone: Optional[str] = None
+    role: str = "owner"
+    admin_role: Optional[str] = None
+    permissions: Optional[list[str]] = None
     is_active: bool
     is_verified: bool
     is_super_admin: bool
@@ -263,6 +268,18 @@ def bootstrap_super_admin(
     )
 
 
+@router.get("/session")
+def admin_session(admin: HostUser = Depends(get_current_super_admin)):
+    """Verify and return the currently signed-in Super Admin identity."""
+    return {
+        "id": admin.id,
+        "email": admin.email,
+        "full_name": admin.full_name,
+        "is_super_admin": bool(admin.is_super_admin),
+        "admin_role": admin.admin_role or "super_admin",
+    }
+
+
 @router.get("/dashboard", response_model=AdminMetric)
 def admin_dashboard(
     admin: HostUser = Depends(get_current_super_admin),
@@ -282,10 +299,19 @@ def admin_dashboard(
     total_subs = db.scalar(select(func.count()).select_from(Subscription)) or 0
 
     now = _now()
+    three_days = now + timedelta(days=3)
     active_trials = db.scalar(
         select(func.count()).select_from(Subscription).where(
             Subscription.status == "trialing",
             Subscription.trial_ends_at > now,
+        )
+    ) or 0
+
+    trials_expiring_soon = db.scalar(
+        select(func.count()).select_from(Subscription).where(
+            Subscription.status == "trialing",
+            Subscription.trial_ends_at > now,
+            Subscription.trial_ends_at <= three_days,
         )
     ) or 0
 
@@ -325,7 +351,7 @@ def admin_dashboard(
     monthly_collections = db.scalar(
         select(func.coalesce(func.sum(SubscriptionPayment.amount), 0)).where(
             SubscriptionPayment.status == "successful",
-            SubscriptionPayment.transaction_date >= month_start,
+            func.coalesce(SubscriptionPayment.transaction_date, SubscriptionPayment.created_at) >= month_start,
         )
     ) or 0
 
@@ -334,7 +360,7 @@ def admin_dashboard(
     annual_collections = db.scalar(
         select(func.coalesce(func.sum(SubscriptionPayment.amount), 0)).where(
             SubscriptionPayment.status == "successful",
-            SubscriptionPayment.transaction_date >= year_start,
+            func.coalesce(SubscriptionPayment.transaction_date, SubscriptionPayment.created_at) >= year_start,
         )
     ) or 0
 
@@ -349,6 +375,23 @@ def admin_dashboard(
         select(func.count()).select_from(Subscription).where(Subscription.plan == "premium", Subscription.status == "active")
     ) or 0
 
+    # Projected MRR strictly from active paid subscriptions (kept separate from verified collected revenue)
+    pro_cfg = get_plan_config(db, "pro")
+    premium_cfg = get_plan_config(db, "premium")
+    paid_subs = db.execute(
+        select(Subscription).where(
+            Subscription.status == "active",
+            Subscription.plan.in_(("pro", "premium")),
+        )
+    ).scalars().all()
+    projected_mrr = 0.0
+    for s in paid_subs:
+        cfg = pro_cfg if s.plan == "pro" else premium_cfg
+        if (s.billing_cycle or "monthly") == "annual":
+            projected_mrr += float(cfg["annual_price_kes"]) / 12.0
+        else:
+            projected_mrr += float(cfg["monthly_price_kes"])
+
     return AdminMetric(
         total_hosts=total_hosts,
         total_organizations=total_orgs,
@@ -362,11 +405,13 @@ def admin_dashboard(
         active_pro_subscriptions=active_pro,
         active_premium_subscriptions=active_premium,
         active_trials=active_trials,
+        trials_expiring_soon=trials_expiring_soon,
         expired_trials=expired_trials,
         pending_payments=pending_payments,
         successful_payments=successful_payments,
         failed_payments=failed_payments,
         verified_revenue=float(verified_revenue),
+        projected_monthly_recurring_revenue=round(projected_mrr, 2),
         monthly_collections=float(monthly_collections),
         annual_collections=float(annual_collections),
     )
@@ -482,6 +527,9 @@ def admin_users(
             email=user.email,
             full_name=user.full_name,
             phone=user.phone,
+            role=user.role or "owner",
+            admin_role=user.admin_role,
+            permissions=list(user.permissions or []),
             is_active=user.is_active,
             is_verified=user.is_verified,
             is_super_admin=user.is_super_admin,

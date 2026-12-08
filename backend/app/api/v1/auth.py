@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
+from email.utils import formataddr
 import secrets
 import smtplib
 import ssl
@@ -24,6 +25,7 @@ from backend.app.schemas.schemas import (
     HostVerificationSendRequest, HostVerificationRequest,
 )
 from backend.app.services.audit_service import log_audit_event
+from backend.app.services.email_service import send_welcome_email
 from backend.app.services.subscription_service import start_trial
 from backend.app.core.rate_limit import limit_auth_requests
 
@@ -56,11 +58,13 @@ def _send_verification_email(email: str, code: str, purpose: str = "verification
     _require_smtp()
     message = EmailMessage()
     message["Subject"] = "Reset your Ginata password" if purpose == "reset" else "Confirm your Ginata email address"
-    message["From"] = settings.SMTP_FROM_EMAIL
+    sender_name = (settings.SMTP_FROM_NAME or "").strip()
+    message["From"] = formataddr((sender_name, settings.SMTP_FROM_EMAIL)) if sender_name else settings.SMTP_FROM_EMAIL
     message["To"] = email
+    minutes = 30 if purpose == "reset" else settings.EMAIL_OTP_TTL_MINUTES
     message.set_content(
         f"Your Ginata confirmation code is {code}.\n"
-        f"It expires in {30 if purpose == 'reset' else settings.EMAIL_OTP_TTL_MINUTES} minutes and can be used once.\n"
+        f"It expires in {minutes} minutes and can be used once.\n"
         "If you did not request this code, ignore this email."
     )
     context = ssl.create_default_context()
@@ -155,6 +159,7 @@ def host_signup(
         )
 
     invite = None
+    trial_sub = None
     if req.invite_token:
         invite = db.execute(
             select(StaffInvite).where(
@@ -189,7 +194,7 @@ def host_signup(
         db.add(org)
         db.flush()
         _create_default_template(db, org)
-        start_trial(db, org.id)
+        trial_sub = start_trial(db, org.id)
 
     pwd_hash, salt = hash_password(req.password)
     host_user = HostUser(
@@ -238,6 +243,8 @@ def host_signup(
         actor_name=host_user.full_name,
         details={"email": host_user.email, "role": host_user.role}
     )
+    if trial_sub is not None and not settings.REQUIRE_EMAIL_VERIFICATION:
+        send_welcome_email(host_user.email, host_user.full_name, trial_ends_at=trial_sub.trial_ends_at)
     db.commit()
 
     return HostAuthResponse(
@@ -341,6 +348,13 @@ def verify_email(req: HostVerificationRequest, db: Session = Depends(get_db)):
     )
     db.commit()
     db.refresh(host)
+    from backend.app.models.models import Subscription
+    sub = db.get(Subscription, host.organization_id)
+    send_welcome_email(
+        host.email,
+        host.full_name,
+        trial_ends_at=sub.trial_ends_at if sub and sub.status == "trialing" else None,
+    )
     return _response(host, token, "Email confirmed. You are signed in securely.")
 
 
@@ -386,6 +400,8 @@ def update_host_profile(
         host.full_name = req.full_name.strip()
     if req.phone is not None:
         host.phone = req.phone.strip()
+    if req.theme_preference is not None:
+        host.theme_preference = req.theme_preference
     if req.email is not None:
         clean_email = req.email.strip().lower()
         if clean_email != host.email:

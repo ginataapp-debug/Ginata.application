@@ -35,7 +35,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   List<dynamic> _manualPayments = [];
   List<dynamic> _plans = [];
   List<dynamic> _settings = [];
+  List<dynamic> _users = [];
+  List<dynamic> _adminProperties = [];
+  List<dynamic> _subscriptions = [];
+  List<dynamic> _auditLogs = [];
   final _orgSearch = TextEditingController();
+  final _userSearch = TextEditingController();
+  final _propertySearch = TextEditingController();
+  final _auditOrgFilter = TextEditingController();
+  String _propertyStatus = 'all';
+  List<String> _partialErrors = [];
   bool _loading = true;
   String? _error;
 
@@ -48,42 +57,100 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   void dispose() {
     _orgSearch.dispose();
+    _userSearch.dispose();
+    _propertySearch.dispose();
+    _auditOrgFilter.dispose();
     super.dispose();
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  static const List<String> _loadLabels = [
+    'Dashboard',
+    'Reports',
+    'Revenue',
+    'Organisations',
+    'Manual payments',
+    'Plans',
+    'Settings',
+    'Users',
+    'Properties',
+    'Subscriptions',
+    'Audit history',
+  ];
+
+  Future<_AdminLoadResult> _guard(Future<dynamic> future) async {
     try {
-      final results = await Future.wait<dynamic>([
-        ApiService.fetchAdminDashboard(),
-        ApiService.fetchAdminReports(),
-        ApiService.fetchAdminRevenue(),
-        ApiService.fetchAdminOrganizations(search: _orgSearch.text.trim()),
-        ApiService.fetchAdminManualPayments(),
-        ApiService.fetchAdminPlans(),
-        ApiService.fetchAdminSettings(),
-      ]);
-      if (!mounted) return;
-      setState(() {
-        _metrics = Map<String, dynamic>.from(results[0] as Map);
-        _reports = Map<String, dynamic>.from(results[1] as Map);
-        _revenue = Map<String, dynamic>.from(results[2] as Map);
-        _organizations = results[3] as List<dynamic>;
-        _manualPayments = results[4] as List<dynamic>;
-        _plans = results[5] as List<dynamic>;
-        _settings = results[6] as List<dynamic>;
-        _loading = false;
-      });
+      return _AdminLoadResult(value: await future);
     } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _error = error.toString().replaceAll('Exception: ', '');
-        _loading = false;
-      });
+      return _AdminLoadResult(
+        error: error.toString().replaceAll('Exception: ', ''),
+      );
     }
+  }
+
+  Future<void> _load() async {
+    final hasData =
+        _metrics != null || _organizations.isNotEmpty || _plans.isNotEmpty;
+    setState(() {
+      _loading = !hasData;
+      _error = null;
+      _partialErrors = [];
+    });
+    final results = await Future.wait<_AdminLoadResult>([
+      _guard(ApiService.fetchAdminDashboard()),
+      _guard(ApiService.fetchAdminReports()),
+      _guard(ApiService.fetchAdminRevenue()),
+      _guard(ApiService.fetchAdminOrganizations(search: _orgSearch.text.trim())),
+      _guard(ApiService.fetchAdminManualPayments()),
+      _guard(ApiService.fetchAdminPlans()),
+      _guard(ApiService.fetchAdminSettings()),
+      _guard(ApiService.fetchAdminUsers()),
+      _guard(ApiService.fetchAdminProperties()),
+      _guard(ApiService.fetchAdminSubscriptions()),
+      _guard(ApiService.fetchAdminAuditLogs(limit: 200)),
+    ]);
+    if (!mounted) return;
+    final failures = <String>[
+      for (var i = 0; i < results.length; i++)
+        if (results[i].error != null)
+          '${_loadLabels[i]}: ${results[i].error}',
+    ];
+    setState(() {
+      final dashboard = results[0].value;
+      if (dashboard is Map) {
+        _metrics = Map<String, dynamic>.from(dashboard);
+      }
+      final reports = results[1].value;
+      if (reports is Map) {
+        _reports = Map<String, dynamic>.from(reports);
+      }
+      final revenue = results[2].value;
+      if (revenue is Map) {
+        _revenue = Map<String, dynamic>.from(revenue);
+      }
+      final organizations = results[3].value;
+      if (organizations is List) _organizations = organizations;
+      final manualPayments = results[4].value;
+      if (manualPayments is List) _manualPayments = manualPayments;
+      final plans = results[5].value;
+      if (plans is List) _plans = plans;
+      final settings = results[6].value;
+      if (settings is List) _settings = settings;
+      final users = results[7].value;
+      if (users is List) _users = users;
+      final properties = results[8].value;
+      if (properties is List) _adminProperties = properties;
+      final subscriptions = results[9].value;
+      if (subscriptions is List) _subscriptions = subscriptions;
+      final auditLogs = results[10].value;
+      if (auditLogs is List) _auditLogs = auditLogs;
+      _partialErrors = failures;
+      _loading = false;
+      if (_metrics == null && _organizations.isEmpty && _plans.isEmpty) {
+        _error = failures.isEmpty
+            ? 'No admin data could be loaded.'
+            : failures.join('\n');
+      }
+    });
   }
 
   Future<void> _reloadOrganizations() async {
@@ -92,6 +159,42 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         search: _orgSearch.text.trim(),
       );
       if (mounted) setState(() => _organizations = orgs);
+    } catch (error) {
+      _notice(error.toString().replaceAll('Exception: ', ''), error: true);
+    }
+  }
+
+  Future<void> _reloadUsers() async {
+    try {
+      final users = await ApiService.fetchAdminUsers();
+      if (mounted) setState(() => _users = users);
+    } catch (error) {
+      _notice(error.toString().replaceAll('Exception: ', ''), error: true);
+    }
+  }
+
+  Future<void> _reloadAdminProperties() async {
+    try {
+      final properties = await ApiService.fetchAdminProperties();
+      if (mounted) setState(() => _adminProperties = properties);
+    } catch (error) {
+      _notice(error.toString().replaceAll('Exception: ', ''), error: true);
+    }
+  }
+
+  Future<void> _reloadSubscriptions() async {
+    try {
+      final subscriptions = await ApiService.fetchAdminSubscriptions();
+      if (mounted) setState(() => _subscriptions = subscriptions);
+    } catch (error) {
+      _notice(error.toString().replaceAll('Exception: ', ''), error: true);
+    }
+  }
+
+  Future<void> _reloadAuditLogs() async {
+    try {
+      final logs = await ApiService.fetchAdminAuditLogs(limit: 200);
+      if (mounted) setState(() => _auditLogs = logs);
     } catch (error) {
       _notice(error.toString().replaceAll('Exception: ', ''), error: true);
     }
@@ -114,9 +217,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 6,
+      length: 12,
       child: Scaffold(
-        backgroundColor: GinataColors.background,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
           title: const Text('Ginata Super Admin'),
           actions: [
@@ -135,9 +238,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             tabs: [
               Tab(text: 'Overview'),
               Tab(text: 'Organisations'),
+              Tab(text: 'Users & Staff'),
+              Tab(text: 'Properties'),
+              Tab(text: 'Subscriptions'),
+              Tab(text: 'Trials'),
               Tab(text: 'Payments'),
               Tab(text: 'Plans'),
+              Tab(text: 'Revenue'),
               Tab(text: 'Reports'),
+              Tab(text: 'Audit History'),
               Tab(text: 'Settings'),
             ],
           ),
@@ -148,16 +257,77 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               )
             : _error != null
             ? _errorState()
-            : TabBarView(
+            : Column(
                 children: [
-                  _overviewTab(),
-                  _organizationsTab(),
-                  _paymentsTab(),
-                  _plansTab(),
-                  _reportsTab(),
-                  _settingsTab(),
+                  if (_partialErrors.isNotEmpty) _partialErrorBanner(),
+                  Expanded(
+                    child: TabBarView(
+                      children: [
+                        _overviewTab(),
+                        _organizationsTab(),
+                        _usersTab(),
+                        _propertiesTab(),
+                        _subscriptionsTab(),
+                        _trialsTab(),
+                        _paymentsTab(),
+                        _plansTab(),
+                        _revenueTab(),
+                        _reportsTab(),
+                        _auditTab(),
+                        _settingsTab(),
+                      ],
+                    ),
+                  ),
                 ],
               ),
+      ),
+    );
+  }
+
+  Widget _partialErrorBanner() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
+      decoration: BoxDecoration(
+        color: GinataColors.warningContainer,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: GinataColors.warningOchre.withValues(alpha: 0.28),
+        ),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.info_outline,
+            size: 16,
+            color: GinataColors.warningOchre,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Some admin data could not refresh. ${_partialErrors.join(' · ')}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 10.5,
+                height: 1.4,
+                color: GinataColors.warningOchre,
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Dismiss',
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+            padding: EdgeInsets.zero,
+            onPressed: () => setState(() => _partialErrors = []),
+            icon: const Icon(
+              Icons.close,
+              size: 15,
+              color: GinataColors.warningOchre,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -284,7 +454,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   GinataFormatters.formatKES(metrics['verified_revenue']),
                   Icons.verified_outlined,
                   GinataColors.successSage,
-                  'All successful payments',
+                  'Collected, successful payments',
+                ),
+                _AdminMetricData(
+                  'Projected MRR',
+                  GinataFormatters.formatKES(
+                    metrics['projected_monthly_recurring_revenue'],
+                  ),
+                  Icons.trending_up,
+                  GinataColors.brassGold,
+                  'Recurring, not collected',
+                ),
+                _AdminMetricData(
+                  'Trials expiring soon',
+                  '${metrics['trials_expiring_soon'] ?? 0}',
+                  Icons.hourglass_bottom,
+                  GinataColors.warningOchre,
+                  'Ending within 3 days',
                 ),
                 _AdminMetricData(
                   'This month',
@@ -821,6 +1007,821 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
     reasonController.dispose();
     return result;
+  }
+
+  // --- Users & staff --------------------------------------------------------
+
+  Widget _usersTab() {
+    final query = _userSearch.text.trim().toLowerCase();
+    final users = _users
+        .whereType<Map>()
+        .map((raw) => Map<String, dynamic>.from(raw))
+        .where((user) {
+          if (query.isEmpty) return true;
+          return [
+            user['full_name'],
+            user['email'],
+            user['organization_id'],
+            user['organization_name'],
+            user['role'],
+            user['admin_role'],
+          ].any((value) => '${value ?? ''}'.toLowerCase().contains(query));
+        })
+        .toList();
+    return RefreshIndicator(
+      onRefresh: _reloadUsers,
+      color: GinataColors.primary,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
+        children: [
+          _sectionHeader(
+            'Users & staff',
+            'Every host account across the platform, including platform administrators.',
+            trailing: IconButton(
+              tooltip: 'Refresh users',
+              onPressed: _reloadUsers,
+              icon: const Icon(Icons.refresh, size: 20),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _userSearch,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: 'Search users',
+              hintText: 'Name, email or organisation',
+              prefixIcon: const Icon(Icons.search, size: 19),
+              suffixIcon: _userSearch.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      onPressed: () {
+                        _userSearch.clear();
+                        setState(() {});
+                      },
+                      icon: const Icon(Icons.close, size: 17),
+                    ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (users.isEmpty)
+            _emptyCard('No users match this search.')
+          else ...[
+            Text(
+              '${users.length} account${users.length == 1 ? '' : 's'}',
+              style: const TextStyle(
+                fontSize: 10.5,
+                color: GinataColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (final user in users) _userCard(user),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _userCard(Map<String, dynamic> user) {
+    final active = user['is_active'] == true;
+    final verified = user['is_verified'] == true;
+    final superAdmin = user['is_super_admin'] == true;
+    final adminRole = '${user['admin_role'] ?? ''}';
+    final role = adminRole.isNotEmpty
+        ? adminRole
+        : '${user['role'] ?? 'owner'}';
+    final orgId = '${user['organization_id'] ?? '—'}';
+    final orgName = '${user['organization_name'] ?? ''}'.trim();
+    final orgLine = orgName.isEmpty ? 'Org $orgId' : 'Org $orgId · $orgName';
+    final orgRole = '${user['role'] ?? 'owner'}'.toUpperCase();
+    final joined = GinataFormatters.formatDate(
+      DateTime.tryParse('${user['created_at']}')?.toLocal(),
+    );
+    final lastLogin = user['last_login_at'] == null
+        ? ''
+        : ' · Last login ${GinataFormatters.formatDate(DateTime.tryParse('${user['last_login_at']}')?.toLocal())}';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(
+          color: superAdmin
+              ? GinataColors.brassGold.withValues(alpha: 0.4)
+              : GinataColors.outlineVariant,
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: superAdmin
+                  ? GinataColors.brassGold.withValues(alpha: 0.14)
+                  : GinataColors.secondaryContainer,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(
+              superAdmin
+                  ? Icons.admin_panel_settings_outlined
+                  : Icons.person_outline,
+              size: 19,
+              color: superAdmin ? GinataColors.brassGold : GinataColors.primary,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${user['full_name'] ?? 'Unnamed user'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: GinataColors.primary,
+                  ),
+                ),
+                Text(
+                  '${user['email'] ?? ''}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    color: GinataColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  orgLine,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: GinataColors.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _chip(
+                      role.replaceAll('_', ' ').toUpperCase(),
+                      superAdmin
+                          ? GinataColors.brassGold
+                          : GinataColors.secondary,
+                    ),
+                    _chip('ORG ROLE $orgRole', null),
+                    _chip(
+                      active ? 'ACTIVE' : 'INACTIVE',
+                      active
+                          ? GinataColors.successSage
+                          : GinataColors.alertTerracotta,
+                    ),
+                    _chip(
+                      verified ? 'VERIFIED' : 'UNVERIFIED',
+                      verified
+                          ? GinataColors.successSage
+                          : GinataColors.warningOchre,
+                    ),
+                    if (superAdmin)
+                      _chip('SUPER ADMIN', GinataColors.brassGold),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Joined $joined$lastLogin',
+                  style: const TextStyle(
+                    fontSize: 9.5,
+                    color: GinataColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- Properties -----------------------------------------------------------
+
+  Widget _propertiesTab() {
+    final query = _propertySearch.text.trim().toLowerCase();
+    final properties = _adminProperties
+        .whereType<Map>()
+        .map((raw) => Map<String, dynamic>.from(raw))
+        .where((property) {
+          final matchesStatus =
+              _propertyStatus == 'all' ||
+              '${property['status'] ?? ''}'.toLowerCase() == _propertyStatus;
+          if (!matchesStatus) return false;
+          if (query.isEmpty) return true;
+          return [
+            property['name'],
+            property['city'],
+            property['organization_id'],
+            property['organization_name'],
+            property['property_type'],
+          ].any((value) => '${value ?? ''}'.toLowerCase().contains(query));
+        })
+        .toList();
+    return RefreshIndicator(
+      onRefresh: _reloadAdminProperties,
+      color: GinataColors.primary,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
+        children: [
+          _sectionHeader(
+            'Platform properties',
+            'Every property across organisations for support and oversight.',
+            trailing: IconButton(
+              tooltip: 'Refresh properties',
+              onPressed: _reloadAdminProperties,
+              icon: const Icon(Icons.refresh, size: 20),
+            ),
+          ),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final searchField = TextField(
+                controller: _propertySearch,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: 'Search properties',
+                  hintText: 'Name, city or organisation',
+                  prefixIcon: const Icon(Icons.search, size: 19),
+                  suffixIcon: _propertySearch.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear search',
+                          onPressed: () {
+                            _propertySearch.clear();
+                            setState(() {});
+                          },
+                          icon: const Icon(Icons.close, size: 17),
+                        ),
+                ),
+              );
+              final statusField = DropdownButtonFormField<String>(
+                key: ValueKey(_propertyStatus),
+                initialValue: _propertyStatus,
+                decoration: const InputDecoration(labelText: 'Status'),
+                items: const [
+                  DropdownMenuItem(value: 'all', child: Text('All statuses')),
+                  DropdownMenuItem(value: 'active', child: Text('Active')),
+                  DropdownMenuItem(value: 'inactive', child: Text('Inactive')),
+                  DropdownMenuItem(value: 'draft', child: Text('Draft')),
+                  DropdownMenuItem(
+                    value: 'maintenance',
+                    child: Text('Maintenance'),
+                  ),
+                  DropdownMenuItem(value: 'archived', child: Text('Archived')),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => _propertyStatus = value);
+                },
+              );
+              if (constraints.maxWidth >= 640) {
+                return Row(
+                  children: [
+                    Expanded(child: searchField),
+                    const SizedBox(width: 10),
+                    SizedBox(width: 200, child: statusField),
+                  ],
+                );
+              }
+              return Column(
+                children: [searchField, const SizedBox(height: 10), statusField],
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          if (properties.isEmpty)
+            _emptyCard('No properties match these filters.')
+          else ...[
+            Text(
+              '${properties.length} propert${properties.length == 1 ? 'y' : 'ies'}',
+              style: const TextStyle(
+                fontSize: 10.5,
+                color: GinataColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (final property in properties) _propertyCard(property),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _propertyCard(Map<String, dynamic> property) {
+    final status = '${property['status'] ?? 'unknown'}';
+    final statusColor = status == 'active'
+        ? GinataColors.successSage
+        : status == 'inactive' || status == 'maintenance'
+        ? GinataColors.warningOchre
+        : GinataColors.secondary;
+    final orgId = '${property['organization_id'] ?? '—'}';
+    final orgName = '${property['organization_name'] ?? ''}'.trim();
+    final orgLine = orgName.isEmpty ? 'Org $orgId' : 'Org $orgId · $orgName';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: GinataColors.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: GinataColors.secondaryContainer,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: const Icon(
+                  Icons.home_work_outlined,
+                  size: 19,
+                  color: GinataColors.primary,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${property['name'] ?? 'Property'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: GinataColors.primary,
+                      ),
+                    ),
+                    Text(
+                      [
+                        '${property['city'] ?? ''}',
+                        '${property['country'] ?? ''}',
+                      ].where((value) => value.isNotEmpty).join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        color: GinataColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              _chip(status.toUpperCase(), statusColor),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            orgLine,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 10,
+              color: GinataColors.textMuted,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 14,
+            runSpacing: 6,
+            children: [
+              _miniFact('Type', '${property['property_type'] ?? '—'}'),
+              _miniFact(
+                'Created',
+                GinataFormatters.formatDate(
+                  DateTime.tryParse('${property['created_at']}')?.toLocal(),
+                ),
+              ),
+              _miniFact('Bedrooms', '${property['bedrooms'] ?? '—'}'),
+              _miniFact(
+                'Nightly rate',
+                GinataFormatters.formatKES(property['default_nightly_rate']),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- Subscriptions & trials -----------------------------------------------
+
+  Widget _subscriptionsTab() {
+    final subscriptions = _subscriptions
+        .whereType<Map>()
+        .map((raw) => Map<String, dynamic>.from(raw))
+        .toList();
+    return RefreshIndicator(
+      onRefresh: _reloadSubscriptions,
+      color: GinataColors.primary,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
+        children: [
+          _sectionHeader(
+            'Subscriptions',
+            'Billing state for every organisation. Trial changes are audit-logged.',
+            trailing: IconButton(
+              tooltip: 'Refresh subscriptions',
+              onPressed: _reloadSubscriptions,
+              icon: const Icon(Icons.refresh, size: 20),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (subscriptions.isEmpty)
+            _emptyCard('No subscriptions were returned.')
+          else ...[
+            Text(
+              '${subscriptions.length} subscription${subscriptions.length == 1 ? '' : 's'}',
+              style: const TextStyle(
+                fontSize: 10.5,
+                color: GinataColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (final subscription in subscriptions)
+              _subscriptionCard(subscription),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _subscriptionCard(
+    Map<String, dynamic> subscription, {
+    bool trialFocus = false,
+  }) {
+    final orgId = '${subscription['organization_id'] ?? subscription['id'] ?? '—'}';
+    final name = '${subscription['organization_name'] ?? ''}'.trim();
+    final plan = '${subscription['plan'] ?? 'starter'}';
+    final status = '${subscription['status'] ?? 'unknown'}';
+    final statusColor = _subscriptionStatusColor(status);
+    final planColor = plan == 'premium'
+        ? GinataColors.brassGold
+        : plan == 'pro'
+        ? GinataColors.primary
+        : GinataColors.secondary;
+    final note = '${subscription['note'] ?? ''}'.trim();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(
+          color: status == 'trialing'
+              ? GinataColors.brassGold.withValues(alpha: 0.35)
+              : GinataColors.outlineVariant,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name.isEmpty ? orgId : name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: GinataColors.primary,
+                      ),
+                    ),
+                    Text(
+                      'Org $orgId',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        color: GinataColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              _chip(plan.toUpperCase(), planColor),
+              const SizedBox(width: 6),
+              _chip(status.replaceAll('_', ' ').toUpperCase(), statusColor),
+            ],
+          ),
+          if (trialFocus) ...[
+            const SizedBox(height: 7),
+            Text(
+              _trialDaysLeft(subscription['trial_ends_at']),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: statusColor,
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 14,
+            runSpacing: 6,
+            children: [
+              _miniFact(
+                'Billing cycle',
+                '${subscription['billing_cycle'] ?? 'Not reported'}',
+              ),
+              _miniFact(
+                'Trial ends',
+                GinataFormatters.formatDate(
+                  DateTime.tryParse(
+                    '${subscription['trial_ends_at'] ?? ''}',
+                  )?.toLocal(),
+                ),
+              ),
+              _miniFact(
+                'Period ends',
+                GinataFormatters.formatDate(
+                  DateTime.tryParse(
+                    '${subscription['current_period_end'] ?? ''}',
+                  )?.toLocal(),
+                ),
+              ),
+              _miniFact(
+                'Properties',
+                '${subscription['property_count'] ?? 0}',
+              ),
+            ],
+          ),
+          if (note.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              note,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 10,
+                fontStyle: FontStyle.italic,
+                color: GinataColors.textMuted,
+              ),
+            ),
+          ],
+          const SizedBox(height: 9),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => _extendTrial(subscription),
+                icon: const Icon(Icons.more_time, size: 16),
+                label: const Text('Extend trial +7 days'),
+              ),
+              if (status == 'trialing')
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: GinataColors.alertTerracotta,
+                    side: const BorderSide(
+                      color: GinataColors.alertTerracotta,
+                    ),
+                  ),
+                  onPressed: () => _revokeTrial(subscription),
+                  icon: const Icon(Icons.timer_off_outlined, size: 16),
+                  label: const Text('Revoke trial'),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Color _subscriptionStatusColor(String status) {
+    return switch (status) {
+      'active' => GinataColors.successSage,
+      'trialing' => GinataColors.brassGold,
+      'past_due' => GinataColors.warningOchre,
+      'cancelled' || 'canceled' || 'expired' => GinataColors.alertTerracotta,
+      _ => GinataColors.secondary,
+    };
+  }
+
+  String _trialDaysLeft(dynamic trialEndsAt) {
+    final end = DateTime.tryParse('${trialEndsAt ?? ''}')?.toLocal();
+    if (end == null) return 'No trial end date on record';
+    final difference = end.difference(DateTime.now());
+    if (difference.isNegative) {
+      final days = difference.inDays.abs();
+      return days == 0
+          ? 'Trial expired today'
+          : 'Trial expired $days day${days == 1 ? '' : 's'} ago';
+    }
+    if (difference.inHours < 24) {
+      return 'Trial ends in ${difference.inHours + 1}h';
+    }
+    final days = difference.inDays + 1;
+    return '$days day${days == 1 ? '' : 's'} left';
+  }
+
+  Widget _trialsTab() {
+    final metrics = _metrics ?? {};
+    final trials = _subscriptions
+        .whereType<Map>()
+        .map((raw) => Map<String, dynamic>.from(raw))
+        .where((subscription) => '${subscription['status']}' == 'trialing')
+        .toList()
+      ..sort((a, b) {
+        final aEnd = DateTime.tryParse('${a['trial_ends_at'] ?? ''}');
+        final bEnd = DateTime.tryParse('${b['trial_ends_at'] ?? ''}');
+        if (aEnd == null && bEnd == null) return 0;
+        if (aEnd == null) return 1;
+        if (bEnd == null) return -1;
+        return aEnd.compareTo(bEnd);
+      });
+    return RefreshIndicator(
+      onRefresh: _reloadSubscriptions,
+      color: GinataColors.primary,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
+        children: [
+          _sectionHeader(
+            'Trial watchlist',
+            'Organisations currently trialing. “Ending soon” means the trial ends within 3 days.',
+            trailing: IconButton(
+              tooltip: 'Refresh trials',
+              onPressed: _reloadSubscriptions,
+              icon: const Icon(Icons.refresh, size: 20),
+            ),
+          ),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth >= 620
+                  ? (constraints.maxWidth - 10) / 2
+                  : constraints.maxWidth;
+              return Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  SizedBox(
+                    width: width,
+                    child: _metricCard(
+                      _AdminMetricData(
+                        'Trials expiring soon',
+                        '${metrics['trials_expiring_soon'] ?? 0}',
+                        Icons.hourglass_bottom,
+                        GinataColors.warningOchre,
+                        'Ending within 3 days',
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    width: width,
+                    child: _metricCard(
+                      _AdminMetricData(
+                        'Active trials',
+                        '${metrics['active_trials'] ?? trials.length}',
+                        Icons.auto_awesome,
+                        GinataColors.brassGold,
+                        '${metrics['expired_trials'] ?? 0} expired',
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 14),
+          if (trials.isEmpty)
+            _emptyCard('No trial subscriptions right now.')
+          else ...[
+            Text(
+              '${trials.length} trial${trials.length == 1 ? '' : 's'}',
+              style: const TextStyle(
+                fontSize: 10.5,
+                color: GinataColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (final trial in trials)
+              _subscriptionCard(trial, trialFocus: true),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _extendTrial(Map<String, dynamic> subscription) async {
+    final orgId = '${subscription['organization_id'] ?? subscription['id']}';
+    final name = '${subscription['organization_name'] ?? ''}'.trim();
+    final label = name.isEmpty ? orgId : name;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Extend trial for $label?'),
+        content: const Text(
+          'This adds 7 days to the trial. If the trial has already ended, '
+          'the extension starts from today. The organisation is placed on the '
+          'Pro plan while trialing.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: GinataColors.primary,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Extend +7 days'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await ApiService.extendAdminTrial(orgId, days: 7);
+      _notice('Trial extended by 7 days for $label.');
+      await _load();
+    } catch (error) {
+      _notice(error.toString().replaceAll('Exception: ', ''), error: true);
+    }
+  }
+
+  Future<void> _revokeTrial(Map<String, dynamic> subscription) async {
+    final orgId = '${subscription['organization_id'] ?? subscription['id']}';
+    final name = '${subscription['organization_name'] ?? ''}'.trim();
+    final label = name.isEmpty ? orgId : name;
+    final reason = await _reasonDialog(
+      'Revoke trial for $label?',
+      'The trial ends immediately and the organisation moves to the Starter '
+      'plan. The reason is required and audit-logged.',
+    );
+    if (reason == null) return;
+    try {
+      await ApiService.adminOrganizationAction(orgId, 'revoke_trial', reason);
+      _notice('Trial revoked for $label.');
+      await _load();
+    } catch (error) {
+      _notice(error.toString().replaceAll('Exception: ', ''), error: true);
+    }
+  }
+
+  Widget _sectionHeader(String title, String subtitle, {Widget? trailing}) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: GinataColors.primary,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  height: 1.5,
+                  color: GinataColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (trailing != null) ...[const SizedBox(width: 8), trailing],
+      ],
+    );
   }
 
   // --- Manual payments ------------------------------------------------------
@@ -1454,6 +2455,423 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
+  // --- Revenue --------------------------------------------------------------
+
+  Widget _revenueTab() {
+    final metrics = _metrics ?? {};
+    final revenue = _revenue ?? {};
+    final verified = revenue['total_revenue'] ?? metrics['verified_revenue'];
+    final projected = metrics['projected_monthly_recurring_revenue'];
+    final planRows = ((revenue['by_plan'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((raw) => Map<String, dynamic>.from(raw))
+        .toList();
+    final periodRows = ((revenue['by_billing_period'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((raw) => Map<String, dynamic>.from(raw))
+        .toList();
+    final monthRows = ((revenue['by_month'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((raw) => Map<String, dynamic>.from(raw))
+        .toList();
+    return RefreshIndicator(
+      onRefresh: _load,
+      color: GinataColors.primary,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
+        children: [
+          _sectionHeader(
+            'Revenue & collections',
+            'Verified collections are money actually received. Projected MRR '
+            'is the expected monthly value of active paid subscriptions and is '
+            'not collected cash.',
+            trailing: IconButton(
+              tooltip: 'Refresh revenue',
+              onPressed: _load,
+              icon: const Icon(Icons.refresh, size: 20),
+            ),
+          ),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = constraints.maxWidth >= 620;
+              final width = wide
+                  ? (constraints.maxWidth - 10) / 2
+                  : constraints.maxWidth;
+              return Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  SizedBox(
+                    width: width,
+                    child: _moneyPanel(
+                      label: 'Verified collections',
+                      value: GinataFormatters.formatKES(verified),
+                      caption:
+                          '${revenue['payment_count'] ?? 0} successful payments · '
+                          'average ${GinataFormatters.formatKES(revenue['average_payment'])}',
+                      icon: Icons.verified_outlined,
+                      color: GinataColors.successSage,
+                    ),
+                  ),
+                  SizedBox(
+                    width: width,
+                    child: _moneyPanel(
+                      label: 'Projected monthly recurring revenue',
+                      value: GinataFormatters.formatKES(projected),
+                      caption:
+                          'Active Pro & Premium subscriptions · not collected cash',
+                      icon: Icons.trending_up,
+                      color: GinataColors.brassGold,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: GinataColors.outlineVariant),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Collections snapshot',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: GinataColors.primary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _reportRow(
+                  'Verified revenue (all time)',
+                  GinataFormatters.formatKES(metrics['verified_revenue']),
+                ),
+                _reportRow(
+                  'This month',
+                  GinataFormatters.formatKES(metrics['monthly_collections']),
+                ),
+                _reportRow(
+                  'Year to date',
+                  GinataFormatters.formatKES(metrics['annual_collections']),
+                ),
+                _reportRow(
+                  'Projected MRR',
+                  GinataFormatters.formatKES(projected),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          _breakdownCard(
+            'Collected by plan',
+            planRows
+                .map(
+                  (row) =>
+                      '${row['plan']} · ${row['count']} payments',
+                )
+                .toList(),
+          ),
+          const SizedBox(height: 8),
+          _breakdownCard(
+            'Collected by billing period',
+            periodRows
+                .map(
+                  (row) =>
+                      '${row['billing_period']} · ${row['count']} payments',
+                )
+                .toList(),
+          ),
+          const SizedBox(height: 8),
+          _breakdownCard(
+            'Collected by month',
+            monthRows
+                .map((row) => '${row['month']} · ${row['count']} payments')
+                .toList(),
+          ),
+          const SizedBox(height: 8),
+          _breakdownCard(
+            'Revenue by plan (KES)',
+            planRows
+                .map(
+                  (row) =>
+                      '${row['plan']} · ${GinataFormatters.formatKES(row['amount'])}',
+                )
+                .toList(),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _exportRevenue,
+              icon: const Icon(Icons.download_outlined, size: 16),
+              label: const Text('Download revenue CSV'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _moneyPanel({
+    required String label,
+    required String value,
+    required String caption,
+    required IconData icon,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 15, color: color),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: GinataColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: const TextStyle(
+                fontSize: 23,
+                fontWeight: FontWeight.bold,
+                color: GinataColors.primary,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            caption,
+            style: const TextStyle(
+              fontSize: 10,
+              height: 1.4,
+              color: GinataColors.textMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- Audit history --------------------------------------------------------
+
+  Widget _auditTab() {
+    final query = _auditOrgFilter.text.trim().toLowerCase();
+    final logs = _auditLogs
+        .whereType<Map>()
+        .map((raw) => Map<String, dynamic>.from(raw))
+        .where((log) {
+          if (query.isEmpty) return true;
+          return [
+            log['organization_id'],
+            log['entity_id'],
+            log['entity_type'],
+            log['actor_name'],
+            log['action'],
+          ].any((value) => '${value ?? ''}'.toLowerCase().contains(query));
+        })
+        .toList();
+    return RefreshIndicator(
+      onRefresh: _reloadAuditLogs,
+      color: GinataColors.primary,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
+        children: [
+          _sectionHeader(
+            'Audit history',
+            'Recent platform changes and administrator actions, newest first.',
+            trailing: IconButton(
+              tooltip: 'Refresh audit history',
+              onPressed: _reloadAuditLogs,
+              icon: const Icon(Icons.refresh, size: 20),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _auditOrgFilter,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: 'Filter audit history',
+              hintText: 'Organisation ID, actor or action',
+              prefixIcon: const Icon(Icons.search, size: 19),
+              suffixIcon: _auditOrgFilter.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear filter',
+                      onPressed: () {
+                        _auditOrgFilter.clear();
+                        setState(() {});
+                      },
+                      icon: const Icon(Icons.close, size: 17),
+                    ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (logs.isEmpty)
+            _emptyCard('No audit events match this filter.')
+          else ...[
+            Text(
+              '${logs.length} event${logs.length == 1 ? '' : 's'}',
+              style: const TextStyle(
+                fontSize: 10.5,
+                color: GinataColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (final log in logs) _auditCard(log),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _auditCard(Map<String, dynamic> log) {
+    final details = log['details'];
+    final detailText = details is String
+        ? details
+        : details == null
+        ? ''
+        : jsonEncode(details);
+    final action = '${log['action'] ?? 'event'}';
+    final entityType = '${log['entity_type'] ?? 'entity'}';
+    final entityId = '${log['entity_id'] ?? '—'}';
+    final actorName = '${log['actor_name'] ?? ''}'.trim();
+    final actorLine =
+        'Actor: ${actorName.isEmpty ? '—' : actorName} · '
+        'Org: ${log['organization_id'] ?? '—'}';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: GinataColors.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: GinataColors.secondaryContainer,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.history,
+                  size: 17,
+                  color: GinataColors.primary,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      action.replaceAll('_', ' ').toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: GinataColors.primary,
+                      ),
+                    ),
+                    Text(
+                      '$entityType · $entityId',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        color: GinataColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                GinataFormatters.formatDate(
+                  DateTime.tryParse('${log['created_at']}')?.toLocal(),
+                ),
+                style: const TextStyle(
+                  fontSize: 9.5,
+                  color: GinataColors.textMuted,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          Text(
+            actorLine,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 10,
+              color: GinataColors.textSecondary,
+            ),
+          ),
+          if (detailText.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: GinataColors.surfaceSubdued,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                detailText,
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 9.5,
+                  height: 1.4,
+                  color: GinataColors.textMuted,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   // --- Settings -------------------------------------------------------------
 
   Widget _settingsTab() {
@@ -1676,6 +3094,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
     );
   }
+}
+
+class _AdminLoadResult {
+  final dynamic value;
+  final String? error;
+
+  const _AdminLoadResult({this.value, this.error});
 }
 
 class _AdminMetricData {

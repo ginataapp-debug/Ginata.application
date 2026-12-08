@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ginata_app/main.dart';
-import 'package:ginata_app/screens/intro_screen.dart';
 import 'package:ginata_app/screens/login_screen.dart';
 import 'package:ginata_app/screens/splash_screen.dart';
 import 'package:ginata_app/screens/payment_modal.dart';
@@ -12,7 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('animated splash assembles the tree and reveals the brand', (
+  testWidgets('restored original splash displays Ginata logo and completes cleanly', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -20,15 +19,13 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final semantics = tester.ensureSemantics();
-
     var completed = false;
     await tester.pumpWidget(
       MaterialApp(home: SplashScreen(onComplete: () => completed = true)),
     );
 
-    expect(find.byType(Image), findsWidgets);
-    expect(find.text('PROPERTY MANAGEMENT'), findsOneWidget);
+    expect(find.text('GINATA'), findsOneWidget);
+    expect(find.text('Property Management'), findsOneWidget);
     expect(
       find.byWidgetPredicate(
         (widget) =>
@@ -36,14 +33,12 @@ void main() {
             widget.image is AssetImage &&
             (widget.image as AssetImage).assetName == 'assets/images/logo.png',
       ),
-      findsNothing,
+      findsOneWidget,
     );
 
+    await tester.pump(const Duration(milliseconds: 1200));
     await tester.pumpAndSettle();
-    await tester.pump(const Duration(milliseconds: 500));
     expect(completed, isTrue);
-    expect(find.bySemanticsLabel('Ginata'), findsOneWidget);
-    semantics.dispose();
   });
 
   testWidgets('host sign-in screen is usable on a phone viewport', (
@@ -271,12 +266,10 @@ void main() {
     },
   );
 
-  testWidgets('app opens with the splash and then the host portal', (
+  testWidgets('app opens with the original splash and goes straight to host login', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({
-      IntroScreen.seenKey: true,
-    });
+    SharedPreferences.setMockInitialValues({});
     const channel = MethodChannel(
       'plugins.it_nomads.com/flutter_secure_storage',
     );
@@ -296,57 +289,11 @@ void main() {
     });
 
     await tester.pumpWidget(const GinataApp());
-    expect(find.text('PROPERTY MANAGEMENT'), findsOneWidget);
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pumpAndSettle();
-    expect(find.text('Sign In to Host Portal'), findsOneWidget);
-  });
-
-  testWidgets('first-run logged-out users see the intro before the login screen', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({});
-    const channel = MethodChannel(
-      'plugins.it_nomads.com/flutter_secure_storage',
-    );
-    const appLinksChannel = MethodChannel('com.llfbandit.app_links/messages');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
-      if (call.method == 'read') return null;
-      return null;
-    });
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(appLinksChannel, (call) async => null);
-    addTearDown(() {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, null);
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(appLinksChannel, null);
-    });
-
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    await tester.pumpWidget(const GinataApp());
-    await tester.pumpAndSettle();
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pumpAndSettle();
-    expect(find.text('Skip'), findsOneWidget);
-    expect(find.text('Log In'), findsOneWidget);
-    expect(find.text('Create an Account'), findsOneWidget);
-
-    final skipFinder = find.text('Skip');
-    expect(skipFinder, findsOneWidget);
-    await tester.tap(skipFinder);
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('GINATA'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1200));
     await tester.pumpAndSettle();
     expect(find.text('Sign In to Host Portal'), findsOneWidget);
+    expect(find.text('Skip'), findsNothing);
   });
 
   testWidgets('reduced-motion splash completes exactly once', (tester) async {

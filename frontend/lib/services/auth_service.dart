@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'api_service.dart';
+import '../theme/theme_controller.dart';
 
 enum SessionValidation { valid, invalid, unavailable }
 
@@ -434,6 +435,10 @@ class AuthService {
       isVerified: host['is_verified'] == true,
       isSuperAdmin: host['is_super_admin'] == true,
     );
+    final themePreference = host['theme_preference']?.toString();
+    if (themePreference != null && themePreference.isNotEmpty) {
+      await ThemeController.instance.applyServerPreference(themePreference);
+    }
     return body;
   }
 
@@ -662,6 +667,7 @@ class AuthService {
     String? fullName,
     String? phone,
     String? email,
+    String? themePreference,
   }) async {
     final token = await getToken();
     try {
@@ -676,6 +682,7 @@ class AuthService {
               if (fullName != null) 'full_name': fullName.trim(),
               if (phone != null) 'phone': phone.trim(),
               if (email != null) 'email': email.trim(),
+              'theme_preference': ?themePreference,
             }),
           )
           .timeout(const Duration(seconds: 15));

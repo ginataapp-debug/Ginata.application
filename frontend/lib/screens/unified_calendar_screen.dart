@@ -447,7 +447,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: GinataColors.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Calendar', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
         actions: [

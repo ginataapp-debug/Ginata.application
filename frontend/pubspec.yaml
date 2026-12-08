@@ -65,11 +65,6 @@ flutter:
     - assets/images/logo.png
     - assets/images/brand_mark.png
     - assets/images/brand_lockup.png
-    - assets/images/wordmark.png
-    - assets/images/tree_top.png
-    - assets/images/tree_left.png
-    - assets/images/tree_right.png
-    - assets/images/tree_trunk.png
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

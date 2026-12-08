@@ -185,14 +185,20 @@ def notify_google_forms_error(db: Session, *, organization_id: str, form_id: str
 
 
 def notify_subscription_changed(db: Session, *, organization_id: str, plan: str, status: str) -> None:
-    notify_org(
+    from backend.app.services.email_service import send_subscription_changed_email
+
+    note = notify_org(
         db,
         organization_id=organization_id,
         kind="subscription_changed",
         title="Subscription updated",
         body=f"Your organisation is now on the {plan.title()} plan ({status}).",
         dedupe_key=f"subscription-changed-{organization_id}-{plan}-{status}-{_now().date().isoformat()}",
-        email=True,
+        email=False,
         entity_type="subscription",
         entity_id=organization_id,
     )
+    if note is not None:
+        recipient = _org_recipient(db, organization_id)
+        if recipient:
+            send_subscription_changed_email(recipient, plan=plan, status=status)

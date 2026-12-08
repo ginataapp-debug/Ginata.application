@@ -220,7 +220,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: GinataColors.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Organisation & Branding'),
         bottom: TabBar(

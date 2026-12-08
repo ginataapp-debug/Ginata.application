@@ -805,7 +805,7 @@ class _ReservationDetailsPageState extends State<ReservationDetailsPage> {
     final initial = guestName.isNotEmpty ? guestName[0].toUpperCase() : 'G';
     final refLabel = (res['booking_reference'] ?? res['id'].toString().substring(0, 8)).toString();
     return Scaffold(
-      backgroundColor: GinataColors.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: GinataColors.primary,
         foregroundColor: Colors.white,

@@ -38,7 +38,7 @@ class _ServerUnavailableScreenState extends State<ServerUnavailableScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: GinataColors.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

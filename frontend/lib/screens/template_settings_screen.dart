@@ -398,7 +398,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: GinataColors.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         titleSpacing: 16,
         backgroundColor: Colors.transparent,

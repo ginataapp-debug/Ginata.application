@@ -69,6 +69,7 @@ CREATE TABLE properties (
 	currency VARCHAR(10) NOT NULL, 
 	cleaning_fee NUMERIC(12, 2) NOT NULL, 
 	tax_rate NUMERIC(5, 4) NOT NULL, 
+	house_rules TEXT, 
 	image_url VARCHAR(500), 
 	airbnb_ical_url VARCHAR(500), 
 	booking_com_ical_url VARCHAR(500), 

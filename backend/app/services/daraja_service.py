@@ -455,6 +455,22 @@ async def process_stk_push_callback(db: Session, request_data: Dict[str, Any]) -
             processing_status="processed",
         )
         db.commit()
+        from backend.app.services.email_service import send_payment_failure_email
+        from backend.app.services.notification_service import notify_org, org_recipient
+
+        notify_org(
+            db,
+            organization_id=payment.organization_id,
+            kind="payment_failed",
+            title="M-Pesa payment not completed",
+            body=f"{result_desc}. Your existing plan was not changed. You can retry anytime.",
+            dedupe_key=f"subscription-payment-{payment.id}-failed-{result_code}",
+            email=False,
+        )
+        db.commit()
+        recipient = org_recipient(db, payment.organization_id)
+        if recipient:
+            send_payment_failure_email(recipient, reason=result_desc, plan=payment.plan)
         return {
             "success": False,
             "status": payment.status,
@@ -552,7 +568,8 @@ async def process_stk_push_callback(db: Session, request_data: Dict[str, Any]) -
     )
     db.commit()
 
-    from backend.app.services.notification_service import notify_org
+    from backend.app.services.email_service import send_payment_confirmation_email
+    from backend.app.services.notification_service import notify_org, org_recipient
 
     notify_org(
         db,
@@ -564,9 +581,19 @@ async def process_stk_push_callback(db: Session, request_data: Dict[str, Any]) -
             f"Your {payment.plan.title()} plan is active until {sub.current_period_end:%d %b %Y}."
         ),
         dedupe_key=f"subscription-payment-{payment.id}-success",
-        email=True,
+        email=False,
     )
     db.commit()
+    recipient = org_recipient(db, payment.organization_id)
+    if recipient:
+        send_payment_confirmation_email(
+            recipient,
+            amount=float(payment.amount),
+            plan=payment.plan,
+            billing_period=payment.billing_period,
+            receipt_number=receipt,
+            period_end=sub.current_period_end,
+        )
 
     return {
         "success": True,
@@ -687,7 +714,8 @@ def verify_manual_payment(
             )
         )
         db.commit()
-        from backend.app.services.notification_service import notify_org
+        from backend.app.services.email_service import send_payment_confirmation_email
+        from backend.app.services.notification_service import notify_org, org_recipient
 
         notify_org(
             db,
@@ -699,9 +727,19 @@ def verify_manual_payment(
                 f"{payment.plan.title()} is active until {sub.current_period_end:%d %b %Y}."
             ),
             dedupe_key=f"subscription-payment-{payment.id}-manual-approved",
-            email=True,
+            email=False,
         )
         db.commit()
+        recipient = org_recipient(db, payment.organization_id)
+        if recipient:
+            send_payment_confirmation_email(
+                recipient,
+                amount=float(amount),
+                plan=payment.plan,
+                billing_period=payment.billing_period,
+                receipt_number=payment.mpesa_receipt_number,
+                period_end=sub.current_period_end,
+            )
     elif normalized == "reject":
         payment.status = "failed"
         payment.callback_status = "invalid"

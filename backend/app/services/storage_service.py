@@ -1,6 +1,8 @@
 import io
 import re
 import uuid
+from pathlib import Path
+from typing import Optional
 
 import httpx
 from fastapi import HTTPException
@@ -8,8 +10,11 @@ from PIL import Image, UnidentifiedImageError
 from backend.app.core.config import settings
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
+MAX_DOCUMENT_BYTES = 20 * 1024 * 1024
 FORMATS = {"JPEG": ("jpg", "image/jpeg"), "PNG": ("png", "image/png"), "WEBP": ("webp", "image/webp"), "GIF": ("gif", "image/gif")}
 KEY_PATTERN = re.compile(r"^(?:[A-Za-z0-9\-]{1,64}_)?[a-f0-9]{32}\.(jpg|png|webp|gif)$")
+DOC_KEY_PATTERN = re.compile(r"^documents/[A-Za-z0-9_\-]{1,160}\.(pdf|docx|csv)$")
+SUPABASE_DOC_PREFIX = "supabase://"
 
 
 def validate_image(data):
@@ -29,12 +34,21 @@ def storage_headers():
     return {"Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}", "apikey": settings.SUPABASE_SERVICE_ROLE_KEY}
 
 
+def supabase_storage_configured() -> bool:
+    return bool(settings.SUPABASE_URL and settings.SUPABASE_SERVICE_ROLE_KEY)
+
+
 def store_image(data, org_id=None):
     ext, content_type = validate_image(data)
     key = f"{uuid.uuid4().hex}.{ext}"
-    if settings.SUPABASE_URL and settings.SUPABASE_SERVICE_ROLE_KEY:
+    if supabase_storage_configured():
         try:
-            response = httpx.post(f"{settings.SUPABASE_URL}/storage/v1/object/{settings.SUPABASE_STORAGE_BUCKET}/{key}", headers={**storage_headers(), "Content-Type": content_type}, content=data, timeout=30)
+            response = httpx.post(
+                f"{settings.SUPABASE_URL}/storage/v1/object/{settings.SUPABASE_STORAGE_BUCKET}/{key}",
+                headers={**storage_headers(), "Content-Type": content_type},
+                content=data,
+                timeout=30,
+            )
             response.raise_for_status()
         except httpx.HTTPError as exc:
             raise HTTPException(503, "Image storage is unavailable. Please try again.") from exc
@@ -53,7 +67,7 @@ def delete_image(key: str) -> None:
     """Best-effort removal of a stored image from Supabase or local disk."""
     if not KEY_PATTERN.fullmatch(key):
         return
-    if settings.SUPABASE_URL and settings.SUPABASE_SERVICE_ROLE_KEY:
+    if supabase_storage_configured():
         try:
             httpx.delete(
                 f"{settings.SUPABASE_URL}/storage/v1/object/{settings.SUPABASE_STORAGE_BUCKET}/{key}",
@@ -73,14 +87,19 @@ def delete_image(key: str) -> None:
 def read_image(key):
     if not KEY_PATTERN.fullmatch(key):
         raise HTTPException(404, "Image not found")
-    if not settings.SUPABASE_URL or not settings.SUPABASE_SERVICE_ROLE_KEY:
+    if not supabase_storage_configured():
         path = settings.UPLOADS_DIR / key
         if not path.is_file():
             raise HTTPException(404, "Image not found")
         data = path.read_bytes()
     else:
         try:
-            with httpx.stream("GET", f"{settings.SUPABASE_URL}/storage/v1/object/authenticated/{settings.SUPABASE_STORAGE_BUCKET}/{key}", headers=storage_headers(), timeout=30) as response:
+            with httpx.stream(
+                "GET",
+                f"{settings.SUPABASE_URL}/storage/v1/object/authenticated/{settings.SUPABASE_STORAGE_BUCKET}/{key}",
+                headers=storage_headers(),
+                timeout=30,
+            ) as response:
                 if response.status_code == 404:
                     raise HTTPException(404, "Image not found")
                 response.raise_for_status()
@@ -94,3 +113,76 @@ def read_image(key):
             raise HTTPException(503, "Image storage is unavailable") from exc
     _, content_type = validate_image(data)
     return data, content_type
+
+
+def store_document(data: bytes, key: str, content_type: str) -> str:
+    """Persist a generated PDF/DOCX/CSV to Supabase Storage when configured, or local disk otherwise."""
+    if not data or len(data) > MAX_DOCUMENT_BYTES:
+        raise HTTPException(400, "Document exceeds maximum allowed size")
+    normalized_key = key if key.startswith("documents/") else f"documents/{key}"
+    if not DOC_KEY_PATTERN.fullmatch(normalized_key):
+        raise HTTPException(400, "Invalid document storage key")
+
+    # Always write local copy as fast cache / fallback in dev
+    local_name = normalized_key.split("/", 1)[1]
+    settings.DOCUMENTS_DIR.mkdir(parents=True, exist_ok=True)
+    local_path = settings.DOCUMENTS_DIR / local_name
+    local_path.write_bytes(data)
+
+    if supabase_storage_configured():
+        try:
+            response = httpx.post(
+                f"{settings.SUPABASE_URL}/storage/v1/object/{settings.SUPABASE_STORAGE_BUCKET}/{normalized_key}",
+                headers={**storage_headers(), "Content-Type": content_type, "x-upsert": "true"},
+                content=data,
+                timeout=30,
+            )
+            response.raise_for_status()
+            return f"{SUPABASE_DOC_PREFIX}{normalized_key}"
+        except httpx.HTTPError as exc:
+            raise HTTPException(503, "Document storage is unavailable. Please try again.") from exc
+    return str(local_path)
+
+
+def read_document(file_path_or_ref: str) -> Optional[bytes]:
+    """Read a generated document transparently from Supabase Storage or local disk."""
+    if not file_path_or_ref:
+        return None
+    if file_path_or_ref.startswith(SUPABASE_DOC_PREFIX):
+        object_key = file_path_or_ref[len(SUPABASE_DOC_PREFIX):]
+        if not DOC_KEY_PATTERN.fullmatch(object_key):
+            return None
+        local_candidate = settings.DOCUMENTS_DIR / object_key.split("/", 1)[1]
+        if supabase_storage_configured():
+            try:
+                response = httpx.get(
+                    f"{settings.SUPABASE_URL}/storage/v1/object/authenticated/{settings.SUPABASE_STORAGE_BUCKET}/{object_key}",
+                    headers=storage_headers(),
+                    timeout=30,
+                )
+                if response.status_code == 200:
+                    return response.content
+            except httpx.HTTPError:
+                pass
+        if local_candidate.is_file():
+            return local_candidate.read_bytes()
+        return None
+
+    path = Path(file_path_or_ref)
+    if path.is_file():
+        return path.read_bytes()
+    # If local disk was reset (e.g. Render redeploy), attempt fallback lookup in Supabase under documents/<basename>
+    if supabase_storage_configured():
+        object_key = f"documents/{path.name}"
+        if DOC_KEY_PATTERN.fullmatch(object_key):
+            try:
+                response = httpx.get(
+                    f"{settings.SUPABASE_URL}/storage/v1/object/authenticated/{settings.SUPABASE_STORAGE_BUCKET}/{object_key}",
+                    headers=storage_headers(),
+                    timeout=30,
+                )
+                if response.status_code == 200:
+                    return response.content
+            except httpx.HTTPError:
+                pass
+    return None

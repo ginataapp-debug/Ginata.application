@@ -5,7 +5,7 @@ from datetime import date, timedelta
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event, select
+from sqlalchemy import create_engine, delete, event, select
 from sqlalchemy.orm import sessionmaker
 
 from backend.app.api.v1 import auth, guest_forms, notifications
@@ -122,6 +122,10 @@ def h(token):
 def host_setup(client, factory, email="host@example.com", connect_google=True):
     token = signup(client, email)
     with factory() as db:
+        # A fresh host signs up with a 7-day Pro trial, which notifies. Clear
+        # notifications here so form-sync tests start from a clean slate.
+        db.execute(delete(HostNotification))
+        db.commit()
         host = db.execute(select(HostUser).where(HostUser.email == email)).scalar_one()
         if connect_google:
             db.add(GoogleOAuthCredential(
