@@ -40,10 +40,10 @@ class _SplashScreenState extends State<SplashScreen>
       vsync: this,
       duration: const Duration(milliseconds: 500),
     );
-    _logoScale = Tween<double>(begin: 0.92, end: 1.0).animate(
+    _logoScale = Tween<double>(begin: 0.96, end: 1.0).animate(
       CurvedAnimation(parent: _logoController, curve: Curves.easeOutBack),
     );
-    _logoFade = Tween<double>(begin: 0.15, end: 1.0).animate(
+    _logoFade = Tween<double>(begin: 1.0, end: 1.0).animate(
       CurvedAnimation(parent: _logoController, curve: Curves.easeOut),
     );
 
@@ -85,6 +85,9 @@ class _SplashScreenState extends State<SplashScreen>
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
+    // Precache logo so it renders immediately.
+    precacheImage(const AssetImage('assets/images/logo.png'), context);
+    precacheImage(const AssetImage('assets/images/brand_mark.png'), context);
     if (MediaQuery.of(context).disableAnimations) {
       _logoController.value = 1.0;
       _titleController.value = 1.0;

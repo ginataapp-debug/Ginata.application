@@ -253,12 +253,12 @@ class _PaymentModalState extends State<PaymentModal> {
                         TextFormField(
                           controller: _txRefCtrl,
                           textCapitalization: TextCapitalization.characters,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             hintText: 'e.g. QKH91823JK',
-                            prefixIcon: Icon(Icons.tag, size: 18),
+                            prefixIcon: const Icon(Icons.tag, size: 18),
                             isDense: true,
                             filled: true,
-                            fillColor: Colors.white,
+                            fillColor: GinataColors.surfaceOf(context),
                           ),
                         ),
                       ],

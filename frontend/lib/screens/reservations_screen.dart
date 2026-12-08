@@ -193,7 +193,7 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                             ),
                       isDense: true,
                       filled: true,
-                      fillColor: Colors.white,
+                      fillColor: GinataColors.surfaceOf(context),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide.none,

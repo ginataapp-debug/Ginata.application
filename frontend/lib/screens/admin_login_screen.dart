@@ -139,7 +139,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F2EB),
+      backgroundColor: GinataColors.backgroundOf(context),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -271,7 +271,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0x1C003329)),
+        border: Border.all(color: GinataColors.outlineVariantOf(context)),
         boxShadow: [
           BoxShadow(
             color: GinataColors.primaryOf(context).withValues(alpha: 0.06),

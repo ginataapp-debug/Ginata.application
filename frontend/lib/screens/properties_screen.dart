@@ -393,7 +393,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                             hintText: 'Search properties...',
                             prefixIcon: Icon(Icons.search, size: 20, color: GinataColors.textSecondaryOf(context)),
                             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                            fillColor: Colors.white,
+                            fillColor: GinataColors.surfaceOf(context),
                             filled: true,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
