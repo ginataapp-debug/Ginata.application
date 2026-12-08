@@ -121,7 +121,7 @@ class _PaymentModalState extends State<PaymentModal> {
     }
 
     return Dialog(
-      backgroundColor: GinataColors.surface,
+      backgroundColor: GinataColors.surfaceOf(context),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: 480, maxHeight: MediaQuery.of(context).size.height * 0.9),
@@ -149,7 +149,7 @@ class _PaymentModalState extends State<PaymentModal> {
                       IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context, false)),
                     ],
                   ),
-                  const Divider(height: 24, color: GinataColors.surfaceContainerHigh),
+                  Divider(height: 24, color: GinataColors.surfaceContainerHighOf(context)),
 
                   // Amount owed banner
                   if (_outstanding > 0 || widget.totalAmount > 0) ...[
@@ -184,7 +184,7 @@ class _PaymentModalState extends State<PaymentModal> {
                     ),
                     const SizedBox(height: 16),
                     // Full / Half / Custom selector
-                    const Text('How much is being paid?', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: GinataColors.textPrimary)),
+                    Text('How much is being paid?', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: GinataColors.textPrimaryOf(context))),
                     const SizedBox(height: 8),
                     Row(
                       children: [
@@ -233,7 +233,7 @@ class _PaymentModalState extends State<PaymentModal> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: GinataColors.surfaceSubdued,
+                      color: GinataColors.surfaceSubduedOf(context),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: GinataColors.primary.withValues(alpha: 0.25)),
                     ),
@@ -248,7 +248,7 @@ class _PaymentModalState extends State<PaymentModal> {
                           ],
                         ),
                         const SizedBox(height: 4),
-                        const Text('Enter the actual M-Pesa / bank code so the receipt matches the real transfer.', style: TextStyle(fontSize: 10, color: GinataColors.textSecondary)),
+                        Text('Enter the actual M-Pesa / bank code so the receipt matches the real transfer.', style: TextStyle(fontSize: 10, color: GinataColors.textSecondaryOf(context))),
                         const SizedBox(height: 10),
                         TextFormField(
                           controller: _txRefCtrl,
@@ -351,7 +351,7 @@ class _PaymentModalState extends State<PaymentModal> {
           children: [
             Icon(icon, size: 17, color: selected ? Colors.white : GinataColors.secondary),
             const SizedBox(height: 4),
-            Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: selected ? Colors.white : GinataColors.textPrimary), overflow: TextOverflow.ellipsis),
+            Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: selected ? Colors.white : GinataColors.textPrimaryOf(context)), overflow: TextOverflow.ellipsis),
           ],
         ),
       ),
@@ -395,7 +395,7 @@ class _PaymentModalState extends State<PaymentModal> {
         ? receipt['issued_by_name'].toString()
         : (ApiService.hostName.isNotEmpty ? ApiService.hostName : 'Host');
     return Dialog(
-      backgroundColor: GinataColors.surface,
+      backgroundColor: GinataColors.surfaceOf(context),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: 440, maxHeight: MediaQuery.of(context).size.height * 0.9),
@@ -420,7 +420,7 @@ class _PaymentModalState extends State<PaymentModal> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: GinataColors.surfaceSubdued,
+                    color: GinataColors.surfaceSubduedOf(context),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Column(
@@ -496,7 +496,7 @@ class _PaymentModalState extends State<PaymentModal> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(width: 120, child: Text(label, style: const TextStyle(fontSize: 12, color: GinataColors.textSecondary))),
+        SizedBox(width: 120, child: Text(label, style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context)))),
         Expanded(
           child: Text(
             value,

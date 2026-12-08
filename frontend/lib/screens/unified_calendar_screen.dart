@@ -170,7 +170,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: GinataColors.surface,
+      backgroundColor: GinataColors.surfaceOf(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -212,9 +212,9 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                         const SizedBox(height: 2),
                         Text(
                           '$propName · ${res['check_in_date']} to ${res['check_out_date']} (${res['number_of_nights'] ?? 1} nights)',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: GinataColors.textSecondary,
+                            color: GinataColors.textSecondaryOf(context),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -267,7 +267,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: GinataColors.surfaceSubdued,
+                  color: GinataColors.surfaceSubduedOf(context),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
@@ -277,7 +277,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('TOTAL BILLED', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: GinataColors.textSecondary)),
+                          Text('TOTAL BILLED', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: GinataColors.textSecondaryOf(context))),
                           const SizedBox(height: 2),
                           FittedBox(
                             fit: BoxFit.scaleDown,
@@ -291,7 +291,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('BALANCE DUE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: GinataColors.textSecondary)),
+                          Text('BALANCE DUE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: GinataColors.textSecondaryOf(context))),
                           const SizedBox(height: 2),
                           FittedBox(
                             fit: BoxFit.scaleDown,
@@ -312,7 +312,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('GUEST FORM', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: GinataColors.textSecondary)),
+                          Text('GUEST FORM', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: GinataColors.textSecondaryOf(context))),
                           const SizedBox(height: 2),
                           Text(
                             formStatus == 'completed' ? '✓ Verified' : 'Pending',
@@ -584,7 +584,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
                   decoration: BoxDecoration(
-                    color: GinataColors.surfaceContainerHigh,
+                    color: GinataColors.surfaceContainerHighOf(context),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
@@ -613,7 +613,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                   height: 36,
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   decoration: BoxDecoration(
-                    color: GinataColors.surfaceSubdued,
+                    color: GinataColors.surfaceSubduedOf(context),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.4)),
                   ),
@@ -623,7 +623,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                       isDense: true,
                       isExpanded: true,
                       icon: const Icon(Icons.arrow_drop_down, size: 18),
-                      style: const TextStyle(fontSize: 12, color: GinataColors.textPrimary),
+                      style: TextStyle(fontSize: 12, color: GinataColors.textPrimaryOf(context)),
                       items: [
                         const DropdownMenuItem(value: 'all', child: Text('All Properties', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
                         ..._properties.map((p) => DropdownMenuItem(
@@ -642,7 +642,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                   height: 36,
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   decoration: BoxDecoration(
-                    color: GinataColors.surfaceSubdued,
+                    color: GinataColors.surfaceSubduedOf(context),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.4)),
                   ),
@@ -652,7 +652,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                       isDense: true,
                       isExpanded: true,
                       icon: const Icon(Icons.filter_list, size: 16),
-                      style: const TextStyle(fontSize: 12, color: GinataColors.textPrimary),
+                      style: TextStyle(fontSize: 12, color: GinataColors.textPrimaryOf(context)),
                       items: const [
                         DropdownMenuItem(value: 'all', child: Text('All Channels', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
                         DropdownMenuItem(value: 'direct', child: Text('Direct (KES)', style: TextStyle(fontSize: 12))),
@@ -698,7 +698,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                     ),
                     selected: _selectedStatus == entry.key,
                     selectedColor: GinataColors.primary,
-                    backgroundColor: GinataColors.surfaceSubdued,
+                    backgroundColor: GinataColors.surfaceSubduedOf(context),
                     visualDensity: VisualDensity.compact,
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -738,7 +738,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
       children: [
         Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 4),
-        Text(label, style: const TextStyle(fontSize: 10, color: GinataColors.textSecondary, fontWeight: FontWeight.w500)),
+        Text(label, style: TextStyle(fontSize: 10, color: GinataColors.textSecondaryOf(context), fontWeight: FontWeight.w500)),
       ],
     );
   }
@@ -884,7 +884,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                               fontWeight: isToday || isCheckIn || isCheckOut ? FontWeight.bold : FontWeight.w600,
                               color: isCheckIn || isCheckOut
                                   ? Colors.white
-                                  : (isToday ? GinataColors.primary : GinataColors.textPrimary),
+                                  : (isToday ? GinataColors.primary : GinataColors.textPrimaryOf(context)),
                             ),
                           ),
                           if (hasBooking && !isCheckIn && !isCheckOut)
@@ -957,7 +957,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         boxShadow: [
           BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 10, offset: const Offset(0, -3)),
@@ -1057,7 +1057,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                   margin: const EdgeInsets.only(bottom: 6),
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: GinataColors.surfaceSubdued,
+                    color: GinataColors.surfaceSubduedOf(context),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: _getChannelColor(source).withValues(alpha: 0.3)),
                   ),
@@ -1084,7 +1084,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                             ),
                             Text(
                               '$propName · ${_formatChannelLabel(source)}',
-                              style: const TextStyle(fontSize: 11, color: GinataColors.textSecondary),
+                              style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context)),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -1153,7 +1153,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
               const SizedBox(height: 12),
               const Text('No Estates in Calendar', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: GinataColors.primary)),
               const SizedBox(height: 4),
-              const Text('Add a property in Estates to view multi-day room availability.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: GinataColors.textSecondary)),
+              Text('Add a property in Estates to view multi-day room availability.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context))),
             ],
           ),
         ),
@@ -1171,7 +1171,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
         return Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: GinataColors.surfaceOf(context),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.4)),
             boxShadow: [
@@ -1243,7 +1243,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(vertical: 4),
                             decoration: BoxDecoration(
-                              color: isToday ? GinataColors.primary : GinataColors.surfaceSubdued,
+                              color: isToday ? GinataColors.primary : GinataColors.surfaceSubduedOf(context),
                               borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
                             ),
                             alignment: Alignment.center,
@@ -1251,11 +1251,11 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                               children: [
                                 Text(
                                   DateFormat('E').format(d).toUpperCase(),
-                                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: isToday ? Colors.white70 : GinataColors.textSecondary),
+                                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: isToday ? Colors.white70 : GinataColors.textSecondaryOf(context)),
                                 ),
                                 Text(
                                   d.day.toString(),
-                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isToday ? Colors.white : GinataColors.textPrimary),
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isToday ? Colors.white : GinataColors.textPrimaryOf(context)),
                                 ),
                               ],
                             ),
@@ -1320,7 +1320,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                               child: Container(
                                 height: 52,
                                 decoration: BoxDecoration(
-                                  color: GinataColors.surfaceSubdued,
+                                  color: GinataColors.surfaceSubduedOf(context),
                                   borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
                                   border: Border.all(color: Colors.grey.shade200),
                                 ),

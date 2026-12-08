@@ -232,12 +232,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 fontWeight: selected ? FontWeight.bold : FontWeight.w500,
                 color: selected
                     ? Colors.white
-                    : GinataColors.textSecondary,
+                    : GinataColors.textSecondaryOf(context),
               ),
             ),
             selected: selected,
             selectedColor: GinataColors.primary,
-            backgroundColor: Colors.white,
+            backgroundColor: GinataColors.surfaceOf(context),
             side: BorderSide(
               color: selected
                   ? GinataColors.primary
@@ -270,9 +270,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
         Expanded(
           child: Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
-              color: GinataColors.textSecondary,
+              color: GinataColors.textSecondaryOf(context),
             ),
           ),
         ),
@@ -289,7 +289,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -312,9 +312,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
           Text(
             _error ?? '',
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
-              color: GinataColors.textSecondary,
+              color: GinataColors.textSecondaryOf(context),
             ),
           ),
           const SizedBox(height: 12),
@@ -399,7 +399,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: GinataColors.outlineVariant),
       ),
@@ -415,10 +415,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   metric.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
-                    color: GinataColors.textSecondary,
+                    color: GinataColors.textSecondaryOf(context),
                   ),
                 ),
               ),
@@ -442,9 +442,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
             metric.caption,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 9.5,
-              color: GinataColors.textMuted,
+              color: GinataColors.textMutedOf(context),
             ),
           ),
         ],
@@ -465,7 +465,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: GinataColors.outlineVariant),
       ),
@@ -491,11 +491,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ),
           const SizedBox(height: 14),
           if (series.isEmpty)
-            const Text(
+            Text(
               'No activity in this period.',
               style: TextStyle(
                 fontSize: 12,
-                color: GinataColors.textSecondary,
+                color: GinataColors.textSecondaryOf(context),
               ),
             )
           else
@@ -556,9 +556,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     textAlign: TextAlign.center,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 8.5,
-                                      color: GinataColors.textMuted,
+                                      color: GinataColors.textMutedOf(context),
                                     ),
                                   ),
                                 ],
@@ -588,9 +588,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
         const SizedBox(width: 4),
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 9,
-            color: GinataColors.textMuted,
+            color: GinataColors.textMutedOf(context),
           ),
         ),
       ],
@@ -627,11 +627,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ),
         ),
         const SizedBox(height: 2),
-        const Text(
+        Text(
           'Occupancy and ADR are calculated from nights within the selected dates.',
           style: TextStyle(
             fontSize: 11,
-            color: GinataColors.textSecondary,
+            color: GinataColors.textSecondaryOf(context),
           ),
         ),
         const SizedBox(height: 10),
@@ -639,14 +639,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: GinataColors.surfaceOf(context),
               borderRadius: BorderRadius.circular(14),
             ),
-            child: const Text(
+            child: Text(
               'No property activity for this period.',
               style: TextStyle(
                 fontSize: 12,
-                color: GinataColors.textSecondary,
+                color: GinataColors.textSecondaryOf(context),
               ),
             ),
           )
@@ -661,7 +661,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: GinataColors.outlineVariant),
       ),
@@ -740,9 +740,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 9,
-              color: GinataColors.textMuted,
+              color: GinataColors.textMutedOf(context),
             ),
           ),
           FittedBox(
@@ -750,10 +750,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
             alignment: Alignment.centerLeft,
             child: Text(
               value,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
-                color: GinataColors.textPrimary,
+                color: GinataColors.textPrimaryOf(context),
               ),
             ),
           ),

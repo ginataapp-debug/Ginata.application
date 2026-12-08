@@ -226,7 +226,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
         bottom: TabBar(
           controller: _tabController,
           labelColor: GinataColors.primary,
-          unselectedLabelColor: GinataColors.textSecondary,
+          unselectedLabelColor: GinataColors.textSecondaryOf(context),
           indicatorColor: GinataColors.primary,
           tabs: const [
             Tab(text: 'Profile'),
@@ -262,9 +262,9 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
                     Text(
                       _error!,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: GinataColors.textSecondary,
+                        color: GinataColors.textSecondaryOf(context),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -387,7 +387,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: GinataColors.surfaceOf(context),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: GinataColors.outlineVariant),
           ),
@@ -427,10 +427,10 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
                       _canUploadLogo
                           ? 'Upload a square logo for invoices and your profile.'
                           : 'Logo upload is available on Pro and Premium.',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         height: 1.4,
-                        color: GinataColors.textSecondary,
+                        color: GinataColors.textSecondaryOf(context),
                       ),
                     ),
                   ],
@@ -522,18 +522,18 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
             else
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.lock_outline,
                     size: 16,
-                    color: GinataColors.textMuted,
+                    color: GinataColors.textMutedOf(context),
                   ),
                   const SizedBox(width: 6),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Upgrade to Pro or Premium for a custom brand colour.',
                       style: TextStyle(
                         fontSize: 11,
-                        color: GinataColors.textSecondary,
+                        color: GinataColors.textSecondaryOf(context),
                       ),
                     ),
                   ),
@@ -566,13 +566,13 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
           ),
         ),
         const SizedBox(height: 12),
-        const Text(
+        Text(
           'If your plan changes, your uploaded logo and saved colours are preserved. '
           'Only future edits are restricted by your new plan.',
           style: TextStyle(
             fontSize: 10.5,
             height: 1.45,
-            color: GinataColors.textMuted,
+            color: GinataColors.textMutedOf(context),
           ),
         ),
       ],
@@ -681,9 +681,9 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
                           ),
                           Text(
                             email,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11.5,
-                              color: GinataColors.textSecondary,
+                              color: GinataColors.textSecondaryOf(context),
                             ),
                           ),
                         ],
@@ -717,14 +717,14 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
               subtitle:
                   'Your organisation data is isolated and never shared between hosts.',
               children: [
-                const Text(
+                Text(
                   'Property photos, logos, documents and financial records are stored '
                   'securely. Only members of your organisation can access them. '
                   'You can delete your account and its data at any time.',
                   style: TextStyle(
                     fontSize: 11.5,
                     height: 1.5,
-                    color: GinataColors.textSecondary,
+                    color: GinataColors.textSecondaryOf(context),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -769,14 +769,14 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
+                  Text(
                     'Permanently removes your host account. If you are the last '
                     'member of your organisation, all of its properties, bookings, '
                     'documents and financial records are deleted. This cannot be undone.',
                     style: TextStyle(
                       fontSize: 11.5,
                       height: 1.5,
-                      color: GinataColors.textSecondary,
+                      color: GinataColors.textSecondaryOf(context),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -808,7 +808,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: GinataColors.outlineVariant),
       ),
@@ -826,10 +826,10 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
           const SizedBox(height: 2),
           Text(
             subtitle,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               height: 1.4,
-              color: GinataColors.textSecondary,
+              color: GinataColors.textSecondaryOf(context),
             ),
           ),
           const SizedBox(height: 14),
@@ -857,7 +857,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: Colors.white,
+      backgroundColor: GinataColors.surfaceOf(context),
       builder: (ctx) => DraggableScrollableSheet(
         expand: false,
         initialChildSize: 0.8,

@@ -896,9 +896,9 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-        backgroundColor: GinataColors.background,
+        backgroundColor: GinataColors.backgroundOf(context),
         appBar: AppBar(
-          backgroundColor: GinataColors.background,
+          backgroundColor: GinataColors.backgroundOf(context),
           elevation: 0,
           scrolledUnderElevation: 0,
           leading: IconButton(
@@ -965,7 +965,7 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: GinataColors.surface,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: GinataColors.outlineVariant),
         boxShadow: [
@@ -1016,9 +1016,9 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
                     const SizedBox(height: 3),
                     Text(
                       subtitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
-                        color: GinataColors.textSecondary,
+                        color: GinataColors.textSecondaryOf(context),
                         height: 1.35,
                       ),
                     ),
@@ -1087,10 +1087,10 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
   }) {
     final background = warning
         ? GinataColors.warningContainer.withValues(alpha: 0.65)
-        : GinataColors.surfaceSubdued;
+        : GinataColors.surfaceSubduedOf(context);
     final foreground = warning
         ? GinataColors.warningOchre
-        : GinataColors.textSecondary;
+        : GinataColors.textSecondaryOf(context);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -1158,16 +1158,16 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
             final slug = _slugify(value.text);
             return Row(
               children: [
-                const Icon(Icons.link, size: 14, color: GinataColors.textMuted),
+                Icon(Icons.link, size: 14, color: GinataColors.textMutedOf(context)),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     'Listing slug: $slug',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
-                      color: GinataColors.textSecondary,
+                      color: GinataColors.textSecondaryOf(context),
                     ),
                   ),
                 ),
@@ -1195,7 +1195,7 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
               label: Text(entry.value),
               selected: selected,
               showCheckmark: false,
-              backgroundColor: GinataColors.surface,
+              backgroundColor: GinataColors.surfaceOf(context),
               selectedColor: GinataColors.secondaryContainer,
               side: BorderSide(
                 color: selected
@@ -1210,7 +1210,7 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
                 fontWeight: selected ? FontWeight.bold : FontWeight.w500,
                 color: selected
                     ? GinataColors.primary
-                    : GinataColors.textSecondary,
+                    : GinataColors.textSecondaryOf(context),
               ),
               onSelected: (isSelected) {
                 if (isSelected) setState(() => _propertyType = entry.key);
@@ -1279,11 +1279,11 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
           ],
         ),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           'Leave a field blank if it does not apply. Maximum guests must be at least one when provided.',
           style: TextStyle(
             fontSize: 11,
-            color: GinataColors.textMuted,
+            color: GinataColors.textMutedOf(context),
             height: 1.4,
           ),
         ),
@@ -1342,9 +1342,9 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
           builder: (context, value, _) {
             final amenities = _parseAmenities(value.text);
             if (amenities.isEmpty) {
-              return const Text(
+              return Text(
                 'No amenities added yet.',
-                style: TextStyle(fontSize: 11.5, color: GinataColors.textMuted),
+                style: TextStyle(fontSize: 11.5, color: GinataColors.textMutedOf(context)),
               );
             }
             return Wrap(
@@ -1377,9 +1377,9 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Text(
                       '+${amenities.length - 12} more',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10.5,
-                        color: GinataColors.textSecondary,
+                        color: GinataColors.textSecondaryOf(context),
                       ),
                     ),
                   ),
@@ -1546,10 +1546,10 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
         const SizedBox(height: 8),
         Text(
           '$totalCount of $_maxGalleryImages photos selected.',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w600,
-            color: GinataColors.textSecondary,
+            color: GinataColors.textSecondaryOf(context),
           ),
         ),
         if (_statusMessage != null) ...[
@@ -1590,10 +1590,10 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(
+            Icon(
               Icons.info_outline,
               size: 14,
-              color: GinataColors.textMuted,
+              color: GinataColors.textMutedOf(context),
             ),
             const SizedBox(width: 6),
             Expanded(
@@ -1601,10 +1601,10 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
                 _isEditing
                     ? 'Cover changes, deletions and reordering are saved immediately.'
                     : 'Photos stay in memory until you create the property, then upload automatically with progress.',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   height: 1.4,
-                  color: GinataColors.textMuted,
+                  color: GinataColors.textMutedOf(context),
                 ),
               ),
             ),
@@ -1635,12 +1635,12 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
         ApiService.mediaUrl(_coverUrl),
         fit: BoxFit.cover,
         errorBuilder: (context, error, stackTrace) => Container(
-          color: GinataColors.surfaceContainer,
-          child: const Center(
+          color: GinataColors.surfaceContainerOf(context),
+          child: Center(
             child: Icon(
               Icons.broken_image_outlined,
               size: 30,
-              color: GinataColors.textMuted,
+              color: GinataColors.textMutedOf(context),
             ),
           ),
         ),
@@ -1655,7 +1655,7 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
           fit: StackFit.expand,
           children: [
             Container(
-              color: GinataColors.surfaceSubdued,
+              color: GinataColors.surfaceSubduedOf(context),
               child:
                   image ??
                   Center(
@@ -1672,10 +1672,10 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
                           _isEditing
                               ? 'No cover photo yet'
                               : 'Cover photo preview',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
-                            color: GinataColors.textSecondary,
+                            color: GinataColors.textSecondaryOf(context),
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -1683,9 +1683,9 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
                           _isEditing
                               ? 'Upload a cover or choose from the gallery.'
                               : 'Add photos below and choose a cover.',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 10.5,
-                            color: GinataColors.textMuted,
+                            color: GinataColors.textMutedOf(context),
                           ),
                         ),
                       ],
@@ -1765,10 +1765,10 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
               if (_uploadTotal > 0)
                 Text(
                   '$_uploadCurrent / $_uploadTotal',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.bold,
-                    color: GinataColors.textSecondary,
+                    color: GinataColors.textSecondaryOf(context),
                   ),
                 ),
             ],
@@ -1780,7 +1780,7 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
               child: LinearProgressIndicator(
                 value: progress.clamp(0, 1),
                 minHeight: 4,
-                backgroundColor: GinataColors.surfaceContainer,
+                backgroundColor: GinataColors.surfaceContainerOf(context),
                 color: GinataColors.primary,
               ),
             ),
@@ -1808,11 +1808,11 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
                     ApiService.mediaUrl(url),
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stackTrace) => Container(
-                      color: GinataColors.surfaceContainer,
-                      child: const Icon(
+                      color: GinataColors.surfaceContainerOf(context),
+                      child: Icon(
                         Icons.broken_image_outlined,
                         size: 22,
-                        color: GinataColors.textMuted,
+                        color: GinataColors.textMutedOf(context),
                       ),
                     ),
                   ),
@@ -1837,7 +1837,7 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
                 tooltip: 'Use as cover',
                 color: isCover
                     ? GinataColors.brassGold
-                    : GinataColors.textMuted,
+                    : GinataColors.textMutedOf(context),
                 onPressed: isCover ? null : () => _setGalleryCover(url),
               ),
               _miniIconButton(
@@ -1893,7 +1893,7 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
                 tooltip: 'Use as cover',
                 color: isCover
                     ? GinataColors.brassGold
-                    : GinataColors.textMuted,
+                    : GinataColors.textMutedOf(context),
                 onPressed: isCover ? null : () => _setStagedCover(index),
               ),
               const SizedBox(width: 8),
@@ -1938,7 +1938,7 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
     return IconButton(
       tooltip: tooltip,
       onPressed: _busy ? null : onPressed,
-      icon: Icon(icon, size: 17, color: color ?? GinataColors.textSecondary),
+      icon: Icon(icon, size: 17, color: color ?? GinataColors.textSecondaryOf(context)),
       padding: EdgeInsets.zero,
       visualDensity: VisualDensity.compact,
       constraints: const BoxConstraints.tightFor(width: 28, height: 28),
@@ -1950,15 +1950,15 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: GinataColors.surfaceSubdued,
+        color: GinataColors.surfaceSubduedOf(context),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
         message,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11.5,
           height: 1.4,
-          color: GinataColors.textSecondary,
+          color: GinataColors.textSecondaryOf(context),
         ),
       ),
     );
@@ -2065,9 +2065,9 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
                   ? 'Saving updates this property immediately.'
                   : 'The property is created first; gallery photos upload immediately after.',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10.5,
-                color: GinataColors.textMuted,
+                color: GinataColors.textMutedOf(context),
                 height: 1.35,
               ),
             ),
@@ -2087,10 +2087,10 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
             width: 108,
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
-                color: GinataColors.textSecondary,
+                color: GinataColors.textSecondaryOf(context),
               ),
             ),
           ),
@@ -2098,10 +2098,10 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
-                color: GinataColors.textPrimary,
+                color: GinataColors.textPrimaryOf(context),
                 height: 1.35,
               ),
             ),
@@ -2163,8 +2163,8 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
 
   Widget _buildBottomBar(BuildContext context, bool isWide) {
     return Container(
-      decoration: const BoxDecoration(
-        color: GinataColors.surface,
+      decoration: BoxDecoration(
+        color: GinataColors.surfaceOf(context),
         border: Border(top: BorderSide(color: GinataColors.outlineVariant)),
       ),
       child: SafeArea(
@@ -2234,10 +2234,10 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
                         if (_uploadTotal > 0)
                           Text(
                             '$_uploadCurrent / $_uploadTotal',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.bold,
-                              color: GinataColors.textSecondary,
+                              color: GinataColors.textSecondaryOf(context),
                             ),
                           ),
                       ],

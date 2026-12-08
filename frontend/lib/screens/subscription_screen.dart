@@ -165,7 +165,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: Colors.white,
+      backgroundColor: GinataColors.surfaceOf(context),
       builder: (ctx) => _CheckoutSheet(
         plan: plan,
         billingPeriod: _billingPeriod,
@@ -251,19 +251,19 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             width: 105,
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: GinataColors.textMuted,
+                color: GinataColors.textMutedOf(context),
               ),
             ),
           ),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
-                color: GinataColors.textPrimary,
+                color: GinataColors.textPrimaryOf(context),
               ),
             ),
           ),
@@ -373,9 +373,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             Text(
               _error ?? '',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: GinataColors.textSecondary,
+                color: GinataColors.textSecondaryOf(context),
               ),
             ),
             const SizedBox(height: 16),
@@ -608,13 +608,13 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             ],
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'You have more active properties than your current plan allows. '
             'Nothing is deleted — archived properties and their history remain available.',
             style: TextStyle(
               fontSize: 11.5,
               height: 1.45,
-              color: GinataColors.textSecondary,
+              color: GinataColors.textSecondaryOf(context),
             ),
           ),
           const SizedBox(height: 10),
@@ -633,7 +633,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       margin: const EdgeInsets.only(top: 14),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: GinataColors.brassGold.withValues(alpha: 0.4)),
       ),
@@ -666,13 +666,13 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                   ),
                 ),
                 const SizedBox(height: 3),
-                const Text(
+                Text(
                   'No payment details required. When the trial ends your account '
                   'moves to Starter automatically and nothing is deleted.',
                   style: TextStyle(
                     fontSize: 11.5,
                     height: 1.45,
-                    color: GinataColors.textSecondary,
+                    color: GinataColors.textSecondaryOf(context),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -707,9 +707,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         const SizedBox(height: 2),
         Text(
           subtitle,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11.5,
-            color: GinataColors.textSecondary,
+            color: GinataColors.textSecondaryOf(context),
           ),
         ),
       ],
@@ -720,7 +720,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: GinataColors.surfaceContainer,
+        color: GinataColors.surfaceContainerOf(context),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -764,7 +764,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             fontWeight: selected ? FontWeight.bold : FontWeight.w500,
             color: selected
                 ? GinataColors.primary
-                : GinataColors.textSecondary,
+                : GinataColors.textSecondaryOf(context),
           ),
         ),
       ),
@@ -778,12 +778,12 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: GinataColors.surfaceOf(context),
             borderRadius: BorderRadius.circular(14),
           ),
-          child: const Text(
+          child: Text(
             'Plans could not be loaded. Pull to refresh.',
-            style: TextStyle(color: GinataColors.textSecondary),
+            style: TextStyle(color: GinataColors.textSecondaryOf(context)),
           ),
         ),
       ];
@@ -821,7 +821,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isCurrent
@@ -880,10 +880,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                       const SizedBox(height: 3),
                       Text(
                         '${plan['description']}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11.5,
                           height: 1.45,
-                          color: GinataColors.textSecondary,
+                          color: GinataColors.textSecondaryOf(context),
                         ),
                       ),
                     ],
@@ -908,9 +908,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                     price <= 0
                         ? 'forever'
                         : (_billingPeriod == 'annual' ? '/year' : '/month'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 10,
-                      color: GinataColors.textMuted,
+                      color: GinataColors.textMutedOf(context),
                     ),
                   ),
                 ],
@@ -945,9 +945,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                   currentPlan == 'trial'
                       ? 'Your trial includes Pro features'
                       : 'This is your current plan',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: GinataColors.textSecondary,
+                    color: GinataColors.textSecondaryOf(context),
                   ),
                 ),
               ],
@@ -965,10 +965,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                   child: Text(
                     'Plan changes and billing are handled through the Ginata website for '
                     'now. Your workspace data and records are always preserved.',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
                       height: 1.4,
-                      color: GinataColors.textSecondary,
+                      color: GinataColors.textSecondaryOf(context),
                     ),
                   ),
                 ),
@@ -1002,14 +1002,14 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: GinataColors.surfaceSubdued,
+        color: GinataColors.surfaceSubduedOf(context),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 10,
-          color: GinataColors.textSecondary,
+          color: GinataColors.textSecondaryOf(context),
         ),
       ),
     );
@@ -1065,7 +1065,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             ? Icon(
                 Icons.remove,
                 size: 15,
-                color: GinataColors.textMuted.withValues(alpha: 0.6),
+                color: GinataColors.textMutedOf(context).withValues(alpha: 0.6),
               )
             : Text(
                 text,
@@ -1075,7 +1075,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                   fontWeight: header ? FontWeight.bold : FontWeight.w500,
                   color: header
                       ? GinataColors.primary
-                      : GinataColors.textSecondary,
+                      : GinataColors.textSecondaryOf(context),
                 ),
               ),
       );
@@ -1083,7 +1083,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: GinataColors.outlineVariant),
       ),
@@ -1101,7 +1101,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
           children: [
             TableRow(
               decoration: BoxDecoration(
-                color: GinataColors.surfaceSubdued.withValues(alpha: 0.7),
+                color: GinataColors.surfaceSubduedOf(context).withValues(alpha: 0.7),
               ),
               children: [
                 cell('Feature', header: true),
@@ -1136,7 +1136,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: GinataColors.outlineVariant),
       ),
@@ -1152,16 +1152,16 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Changes are applied safely and never delete your records.',
             style: TextStyle(
               fontSize: 11.5,
-              color: GinataColors.textSecondary,
+              color: GinataColors.textSecondaryOf(context),
             ),
           ),
           const SizedBox(height: 12),
           if (!kIsWeb)
-            const Row(
+            Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(
@@ -1177,7 +1177,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                     style: TextStyle(
                       fontSize: 11.5,
                       height: 1.4,
-                      color: GinataColors.textSecondary,
+                      color: GinataColors.textSecondaryOf(context),
                     ),
                   ),
                 ),
@@ -1211,12 +1211,12 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       return Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: GinataColors.surfaceOf(context),
           borderRadius: BorderRadius.circular(14),
         ),
-        child: const Text(
+        child: Text(
           'No subscription payments yet. Your M-Pesa receipts will appear here.',
-          style: TextStyle(fontSize: 12, color: GinataColors.textSecondary),
+          style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context)),
         ),
       );
     }
@@ -1240,7 +1240,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(13),
         border: Border.all(color: GinataColors.outlineVariant),
       ),
@@ -1262,10 +1262,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                 Text(
                   '${payment['plan'] ?? ''} · ${payment['billing_period'] ?? ''} · '
                   '${GinataFormatters.formatKES(payment['amount'])}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
-                    color: GinataColors.textPrimary,
+                    color: GinataColors.textPrimaryOf(context),
                   ),
                 ),
                 Text(
@@ -1282,9 +1282,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                       payment['transaction_date'] ?? payment['created_at'],
                     ),
                   ].where((value) => value.isNotEmpty).join(' · '),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10.5,
-                    color: GinataColors.textSecondary,
+                    color: GinataColors.textSecondaryOf(context),
                   ),
                 ),
                 if ((payment['failure_reason'] ?? '').toString().isNotEmpty)
@@ -1446,10 +1446,10 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
               _manual
                   ? 'Ginata will verify the receipt before activating the plan.'
                   : 'A payment prompt will be sent to your phone. Enter your M-Pesa PIN to complete the payment.',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11.5,
                 height: 1.45,
-                color: GinataColors.textSecondary,
+                color: GinataColors.textSecondaryOf(context),
               ),
             ),
           ],
@@ -1487,16 +1487,16 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
             width: 100,
             child: Text(
               label,
-              style: const TextStyle(fontSize: 12, color: GinataColors.textMuted),
+              style: TextStyle(fontSize: 12, color: GinataColors.textMutedOf(context)),
             ),
           ),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
-                color: GinataColors.textPrimary,
+                color: GinataColors.textPrimaryOf(context),
               ),
             ),
           ),
@@ -1666,16 +1666,16 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
             Text(
               '${widget.billingPeriod == 'annual' ? 'Annual' : 'Monthly'} plan · '
               '${GinataFormatters.formatKES(_amount)}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
-                color: GinataColors.textSecondary,
+                color: GinataColors.textSecondaryOf(context),
               ),
             ),
             const SizedBox(height: 14),
             Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: GinataColors.surfaceContainer,
+                color: GinataColors.surfaceContainerOf(context),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
@@ -1744,10 +1744,10 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                   Expanded(
                     child: Text(
                       _status!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
                         height: 1.45,
-                        color: GinataColors.textSecondary,
+                        color: GinataColors.textSecondaryOf(context),
                       ),
                     ),
                   ),
@@ -1788,13 +1788,13 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
               ),
             ),
             const SizedBox(height: 10),
-            const Text(
+            Text(
               'Payments are verified by Ginata before your plan changes. '
               'If anything goes wrong, your current plan stays active and your data is preserved.',
               style: TextStyle(
                 fontSize: 10.5,
                 height: 1.45,
-                color: GinataColors.textMuted,
+                color: GinataColors.textMutedOf(context),
               ),
             ),
           ],
@@ -1823,7 +1823,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
             fontWeight: selected ? FontWeight.bold : FontWeight.w500,
             color: selected
                 ? GinataColors.primary
-                : GinataColors.textSecondary,
+                : GinataColors.textSecondaryOf(context),
           ),
         ),
       ),

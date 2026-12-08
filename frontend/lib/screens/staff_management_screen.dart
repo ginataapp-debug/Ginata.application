@@ -249,9 +249,9 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
                     Text(
                       _error!,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: GinataColors.textSecondary,
+                        color: GinataColors.textSecondaryOf(context),
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -293,14 +293,14 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
                       _inviteCard(Map<String, dynamic>.from(raw as Map)),
                   ],
                   const SizedBox(height: 22),
-                  const Text(
+                  Text(
                     'Permissions limit what each team member can open. Financial '
                     'exports and organisation settings should only be granted to '
                     'trusted staff. The organisation owner always has full access.',
                     style: TextStyle(
                       fontSize: 10.5,
                       height: 1.5,
-                      color: GinataColors.textMuted,
+                      color: GinataColors.textMutedOf(context),
                     ),
                   ),
                 ],
@@ -313,7 +313,7 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: GinataColors.brassGold.withValues(alpha: 0.5)),
       ),
@@ -348,13 +348,13 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Invite managers, housekeepers and accountants with permissions '
             'scoped to their work. Upgrade to Premium to enable team access.',
             style: TextStyle(
               fontSize: 11.5,
               height: 1.5,
-              color: GinataColors.textSecondary,
+              color: GinataColors.textSecondaryOf(context),
             ),
           ),
           const SizedBox(height: 12),
@@ -388,9 +388,9 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
         const SizedBox(height: 2),
         Text(
           subtitle,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11.5,
-            color: GinataColors.textSecondary,
+            color: GinataColors.textSecondaryOf(context),
           ),
         ),
       ],
@@ -417,7 +417,7 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: GinataColors.outlineVariant),
       ),
@@ -450,10 +450,10 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
                         name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
-                          color: GinataColors.textPrimary,
+                          color: GinataColors.textPrimaryOf(context),
                         ),
                       ),
                     ),
@@ -466,7 +466,7 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
                       decoration: BoxDecoration(
                         color: isOwner
                             ? GinataColors.secondaryContainer
-                            : GinataColors.surfaceSubdued,
+                            : GinataColors.surfaceSubduedOf(context),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
@@ -497,9 +497,9 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
                   email,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: GinataColors.textSecondary,
+                    color: GinataColors.textSecondaryOf(context),
                   ),
                 ),
                 if (permissions.isNotEmpty && !isOwner) ...[
@@ -515,23 +515,23 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: GinataColors.surfaceSubdued,
+                            color: GinataColors.surfaceSubduedOf(context),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
                             permission,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 9,
-                              color: GinataColors.textSecondary,
+                              color: GinataColors.textSecondaryOf(context),
                             ),
                           ),
                         ),
                       if (permissions.length > 5)
                         Text(
                           '+${permissions.length - 5}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 9,
-                            color: GinataColors.textMuted,
+                            color: GinataColors.textMutedOf(context),
                           ),
                         ),
                     ],
@@ -539,11 +539,11 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
                 ],
                 if (isOwner) ...[
                   const SizedBox(height: 5),
-                  const Text(
+                  Text(
                     'Full access to every section',
                     style: TextStyle(
                       fontSize: 9.5,
-                      color: GinataColors.textMuted,
+                      color: GinataColors.textMutedOf(context),
                     ),
                   ),
                 ],
@@ -600,7 +600,7 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(13),
         border: Border.all(color: GinataColors.outlineVariant),
       ),
@@ -625,10 +625,10 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
               children: [
                 Text(
                   '${invite['full_name'] ?? invite['email'] ?? 'Invitation'}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
-                    color: GinataColors.textPrimary,
+                    color: GinataColors.textPrimaryOf(context),
                   ),
                 ),
                 Text(
@@ -638,9 +638,9 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
                     status,
                     expires,
                   ].where((value) => value.isNotEmpty).join(' · '),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10.5,
-                    color: GinataColors.textSecondary,
+                    color: GinataColors.textSecondaryOf(context),
                   ),
                 ),
               ],

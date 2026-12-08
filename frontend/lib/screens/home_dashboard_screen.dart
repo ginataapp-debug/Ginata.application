@@ -158,19 +158,19 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 children: [
                   Text(
                     headline,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.bold,
-                      color: GinataColors.textPrimary,
+                      color: GinataColors.textPrimaryOf(context),
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     detail!,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       height: 1.4,
-                      color: GinataColors.textSecondary,
+                      color: GinataColors.textSecondaryOf(context),
                     ),
                   ),
                 ],
@@ -299,7 +299,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           IconButton(
             icon: Stack(
               children: [
-                const Icon(Icons.notifications_outlined, color: GinataColors.textPrimary),
+                Icon(Icons.notifications_outlined, color: GinataColors.textPrimaryOf(context)),
                 if (activeStays.isNotEmpty)
                   Positioned(
                     top: 2, right: 2,
@@ -536,9 +536,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               '${activeStays.length} active ${activeStays.length == 1 ? 'stay' : 'stays'} · '
               '$_propertyCount ${_propertyCount == 1 ? 'property' : 'properties'} · '
               '${GinataFormatters.formatKES(pendingBal)} pending',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
-                color: GinataColors.textMuted,
+                color: GinataColors.textMutedOf(context),
               ),
             ),
 
@@ -601,24 +601,24 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               Container(
                 padding: const EdgeInsets.all(32),
                 decoration: BoxDecoration(
-                  color: GinataColors.surfaceSubdued,
+                  color: GinataColors.surfaceSubduedOf(context),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Column(
                   children: [
                     Icon(Icons.calendar_today_outlined, size: 40, color: GinataColors.secondary.withValues(alpha: 0.5)),
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'No stays yet',
                       style: TextStyle(
                         fontSize: 16, fontWeight: FontWeight.w600,
-                        color: GinataColors.textSecondary,
+                        color: GinataColors.textSecondaryOf(context),
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       'Create your first booking to get started',
-                      style: TextStyle(fontSize: 13, color: GinataColors.textMuted),
+                      style: TextStyle(fontSize: 13, color: GinataColors.textMutedOf(context)),
                     ),
                     const SizedBox(height: 16),
                     ElevatedButton.icon(
@@ -727,7 +727,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
       decoration: BoxDecoration(
-        color: GinataColors.surface,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0x14174A3F)),
       ),
@@ -741,7 +741,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             child: Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: color)),
           ),
           const SizedBox(height: 2),
-          Text(label, style: const TextStyle(fontSize: 10, color: GinataColors.textSecondary, fontWeight: FontWeight.w500),
+          Text(label, style: TextStyle(fontSize: 10, color: GinataColors.textSecondaryOf(context), fontWeight: FontWeight.w500),
             maxLines: 1, overflow: TextOverflow.ellipsis),
         ],
       ),
@@ -750,7 +750,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
 
   Widget _actionCard(IconData icon, String label, VoidCallback onTap) {
     return Material(
-      color: GinataColors.surface,
+      color: GinataColors.surfaceOf(context),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
@@ -775,13 +775,13 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               Expanded(
                 child: Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13, fontWeight: FontWeight.w600,
-                    color: GinataColors.textPrimary,
+                    color: GinataColors.textPrimaryOf(context),
                   ),
                 ),
               ),
-              const Icon(Icons.chevron_right, size: 18, color: GinataColors.textMuted),
+              Icon(Icons.chevron_right, size: 18, color: GinataColors.textMutedOf(context)),
             ],
           ),
         ),
@@ -818,7 +818,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: GinataColors.surface,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0x14174A3F)),
       ),
@@ -828,7 +828,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             children: [
               CircleAvatar(
                 radius: 18,
-                backgroundColor: GinataColors.surfaceContainer,
+                backgroundColor: GinataColors.surfaceContainerOf(context),
                 child: Text(
                   guestName.isNotEmpty ? guestName[0] : 'G',
                   style: const TextStyle(fontWeight: FontWeight.bold, color: GinataColors.primary),
@@ -848,7 +848,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     ),
                     Text(
                       propName,
-                      style: const TextStyle(fontSize: 11, color: GinataColors.textSecondary),
+                      style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context)),
                       maxLines: 1, overflow: TextOverflow.ellipsis,
                     ),
                   ],
@@ -883,7 +883,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: GinataColors.surfaceSubdued,
+              color: GinataColors.surfaceSubduedOf(context),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
@@ -929,14 +929,14 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   const SizedBox(width: 4),
                   Text(
                     '${res['check_in_date'] ?? ''}',
-                    style: const TextStyle(fontSize: 11, color: GinataColors.textSecondary, fontWeight: FontWeight.w500),
+                    style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context), fontWeight: FontWeight.w500),
                   ),
                   const SizedBox(width: 8),
                   const Icon(Icons.logout, size: 14, color: GinataColors.secondary),
                   const SizedBox(width: 4),
                   Text(
                     '${res['check_out_date'] ?? ''}',
-                    style: const TextStyle(fontSize: 11, color: GinataColors.textSecondary, fontWeight: FontWeight.w500),
+                    style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context), fontWeight: FontWeight.w500),
                   ),
                 ],
               ),

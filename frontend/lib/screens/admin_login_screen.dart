@@ -170,12 +170,12 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                           label: const Text('Back to host sign in'),
                         ),
                         const SizedBox(height: 4),
-                        const Text(
+                        Text(
                           'All administrator actions are audit-logged.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 9.5,
-                            color: GinataColors.textMuted,
+                            color: GinataColors.textMutedOf(context),
                           ),
                         ),
                       ],
@@ -229,10 +229,10 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           ),
         ),
         const SizedBox(height: 4),
-        const Text(
+        Text(
           'Platform operations console',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12, color: GinataColors.textSecondary),
+          style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context)),
         ),
         const SizedBox(height: 10),
         Container(
@@ -269,7 +269,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: GinataColors.surface,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: const Color(0x1C003329)),
         boxShadow: [
@@ -295,12 +295,12 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 ),
               ),
               const SizedBox(height: 2),
-              const Text(
+              Text(
                 'Use the credentials for a Super Admin account.',
                 style: TextStyle(
                   fontSize: 11.5,
                   height: 1.45,
-                  color: GinataColors.textSecondary,
+                  color: GinataColors.textSecondaryOf(context),
                 ),
               ),
               const SizedBox(height: 16),

@@ -33,6 +33,35 @@ class GinataColors {
   static const Color brassGold = Color(0xFFB89758);
   static const Color successSage = Color(0xFF079455);
   static const Color successContainer = Color(0xFFD1FADF);
+
+  // Theme-aware surface accessors. The static constants above describe the
+  // light palette; these resolve the same roles from the active ThemeData so
+  // dark mode renders deep surfaces instead of fixed light values.
+  static Color backgroundOf(BuildContext context) => Theme.of(context).scaffoldBackgroundColor;
+
+  static Color surfaceOf(BuildContext context) => Theme.of(context).cardColor;
+
+  static Color surfaceSubduedOf(BuildContext context) =>
+      Theme.of(context).cardColor.withValues(alpha: 0.72);
+
+  static Color surfaceContainerOf(BuildContext context) =>
+      Theme.of(context).cardColor.withValues(alpha: 0.6);
+
+  static Color surfaceContainerHighOf(BuildContext context) =>
+      Theme.of(context).cardColor.withValues(alpha: 0.85);
+
+  static Color surfaceContainerLowOf(BuildContext context) =>
+      Theme.of(context).cardColor.withValues(alpha: 0.82);
+
+  // Theme-aware text accessors resolve readable ink from the active color
+  // scheme (light ink on light surfaces, light ink on dark surfaces).
+  static Color textPrimaryOf(BuildContext context) => Theme.of(context).colorScheme.onSurface;
+
+  static Color textSecondaryOf(BuildContext context) =>
+      Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.72);
+
+  static Color textMutedOf(BuildContext context) =>
+      Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.55);
 }
 
 class GinataFormatters {

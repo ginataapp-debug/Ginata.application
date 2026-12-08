@@ -62,10 +62,10 @@ class _ServerUnavailableScreenState extends State<ServerUnavailableScreen> {
                   Text(
                     _message,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       height: 1.55,
-                      color: GinataColors.textSecondary,
+                      color: GinataColors.textSecondaryOf(context),
                     ),
                   ),
                   const SizedBox(height: 28),

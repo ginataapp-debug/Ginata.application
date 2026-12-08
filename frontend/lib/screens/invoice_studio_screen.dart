@@ -199,7 +199,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
           }
 
           return Dialog(
-            backgroundColor: GinataColors.surface,
+            backgroundColor: GinataColors.surfaceOf(context),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 680, maxHeight: 760),
@@ -221,7 +221,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                         IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(dialogCtx)),
                       ],
                     ),
-                    const Divider(height: 20, color: GinataColors.surfaceContainerHigh),
+                    Divider(height: 20, color: GinataColors.surfaceContainerHighOf(context)),
 
                     Expanded(
                       child: ListView(
@@ -346,7 +346,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                               margin: const EdgeInsets.only(bottom: 8),
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: GinataColors.surfaceSubdued,
+                                color: GinataColors.surfaceSubduedOf(context),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Column(
@@ -414,7 +414,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                         ],
                       ),
                     ),
-                    const Divider(height: 20, color: GinataColors.surfaceContainerHigh),
+                    Divider(height: 20, color: GinataColors.surfaceContainerHighOf(context)),
 
                     Row(
                       mainAxisAlignment: MainAxisAlignment.end,
@@ -490,7 +490,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
       barrierDismissible: false,
       builder: (dialogCtx) => StatefulBuilder(
         builder: (ctx, setDialogState) => Dialog(
-          backgroundColor: GinataColors.surface,
+          backgroundColor: GinataColors.surfaceOf(context),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 540, maxHeight: 620),
@@ -512,7 +512,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                       IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(dialogCtx)),
                     ],
                   ),
-                  const Divider(height: 20, color: GinataColors.surfaceContainerHigh),
+                  Divider(height: 20, color: GinataColors.surfaceContainerHighOf(context)),
 
                   Expanded(
                     child: ListView(
@@ -592,7 +592,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                       ],
                     ),
                   ),
-                  const Divider(height: 20, color: GinataColors.surfaceContainerHigh),
+                  Divider(height: 20, color: GinataColors.surfaceContainerHighOf(context)),
 
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
@@ -722,7 +722,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                     decoration: const InputDecoration(labelText: 'Guest WhatsApp Number *'),
                   ),
                 if (channel == 'secure_link')
-                  const Text('Generates an unguessable 14-day download URL without sensitive record IDs.', style: TextStyle(fontSize: 11, color: GinataColors.textSecondary)),
+                  Text('Generates an unguessable 14-day download URL without sensitive record IDs.', style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context))),
               ],
             ),
             actions: [
@@ -980,8 +980,8 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                 Widget navPanel = Container(
                   width: isWide ? 320 : double.infinity,
                   decoration: BoxDecoration(
-                    color: GinataColors.surface,
-                    border: isWide ? const Border(right: BorderSide(color: GinataColors.surfaceContainerHigh)) : null,
+                    color: GinataColors.surfaceOf(context),
+                    border: isWide ? Border(right: BorderSide(color: GinataColors.surfaceContainerHighOf(context))) : null,
                   ),
                   child: Column(
                     children: [
@@ -991,7 +991,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(3),
                           decoration: BoxDecoration(
-                            color: GinataColors.surfaceContainerHigh,
+                            color: GinataColors.surfaceContainerHighOf(context),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Row(
@@ -1003,7 +1003,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(vertical: 8),
                                     decoration: BoxDecoration(
-                                      color: _activeTab == 'invoices' ? GinataColors.surface : Colors.transparent,
+                                      color: _activeTab == 'invoices' ? GinataColors.surfaceOf(context) : Colors.transparent,
                                       borderRadius: BorderRadius.circular(10),
                                     ),
                                     alignment: Alignment.center,
@@ -1012,7 +1012,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: _activeTab == 'invoices' ? FontWeight.bold : FontWeight.w500,
-                                        color: _activeTab == 'invoices' ? GinataColors.primary : GinataColors.textSecondary,
+                                        color: _activeTab == 'invoices' ? GinataColors.primary : GinataColors.textSecondaryOf(context),
                                       ),
                                     ),
                                   ),
@@ -1025,7 +1025,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(vertical: 8),
                                     decoration: BoxDecoration(
-                                      color: _activeTab == 'receipts' ? GinataColors.surface : Colors.transparent,
+                                      color: _activeTab == 'receipts' ? GinataColors.surfaceOf(context) : Colors.transparent,
                                       borderRadius: BorderRadius.circular(10),
                                     ),
                                     alignment: Alignment.center,
@@ -1034,7 +1034,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: _activeTab == 'receipts' ? FontWeight.bold : FontWeight.w500,
-                                        color: _activeTab == 'receipts' ? GinataColors.primary : GinataColors.textSecondary,
+                                        color: _activeTab == 'receipts' ? GinataColors.primary : GinataColors.textSecondaryOf(context),
                                       ),
                                     ),
                                   ),
@@ -1107,15 +1107,15 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
         final isPaid = inv['status'] == 'paid';
 
         return Material(
-          color: isSel ? GinataColors.surfaceContainerLow : Colors.transparent,
+          color: isSel ? GinataColors.surfaceContainerLowOf(context) : Colors.transparent,
           child: ListTile(
             onTap: () => setState(() { _selectedInvoice = inv as Map<String, dynamic>; _mobileView = 'preview'; }),
             leading: CircleAvatar(
-              backgroundColor: isPaid ? GinataColors.secondaryContainer : GinataColors.surfaceContainerHigh,
+              backgroundColor: isPaid ? GinataColors.secondaryContainer : GinataColors.surfaceContainerHighOf(context),
               child: Icon(
                 isPaid ? Icons.check : Icons.receipt_long,
                 size: 16,
-                color: isPaid ? GinataColors.primary : GinataColors.textSecondary,
+                color: isPaid ? GinataColors.primary : GinataColors.textSecondaryOf(context),
               ),
             ),
             title: Text(inv['invoice_number'] ?? '', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
@@ -1123,7 +1123,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
             trailing: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: isIssued || isPaid ? GinataColors.secondaryContainer : GinataColors.surfaceContainerHigh,
+                color: isIssued || isPaid ? GinataColors.secondaryContainer : GinataColors.surfaceContainerHighOf(context),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
@@ -1131,7 +1131,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                 style: TextStyle(
                   fontSize: 9,
                   fontWeight: FontWeight.bold,
-                  color: isIssued || isPaid ? GinataColors.primary : GinataColors.textSecondary,
+                  color: isIssued || isPaid ? GinataColors.primary : GinataColors.textSecondaryOf(context),
                 ),
               ),
             ),
@@ -1152,7 +1152,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
         final isSel = _selectedReceipt?['id'] == rec['id'];
 
         return Material(
-          color: isSel ? GinataColors.surfaceContainerLow : Colors.transparent,
+          color: isSel ? GinataColors.surfaceContainerLowOf(context) : Colors.transparent,
           child: ListTile(
             onTap: () => setState(() { _selectedReceipt = rec as Map<String, dynamic>; _mobileView = 'preview'; }),
             leading: const CircleAvatar(
@@ -1163,7 +1163,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
             subtitle: Text('${rec['issued_to_name'] ?? 'Guest'} • ${GinataFormatters.formatKES(rec['amount_received'])}', style: const TextStyle(fontSize: 11)),
             trailing: Text(
               rec['receipt_date'] ?? '',
-              style: const TextStyle(fontSize: 10, color: GinataColors.textSecondary),
+              style: TextStyle(fontSize: 10, color: GinataColors.textSecondaryOf(context)),
             ),
           ),
         );
@@ -1177,7 +1177,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
     }
 
     return Container(
-      color: GinataColors.background,
+      color: GinataColors.backgroundOf(context),
       padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1250,7 +1250,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     ),
-                    icon: const Icon(Icons.table_chart, size: 14, color: GinataColors.textSecondary),
+                    icon: Icon(Icons.table_chart, size: 14, color: GinataColors.textSecondaryOf(context)),
                     label: const Text('CSV', style: TextStyle(fontSize: 11)),
                     onPressed: _isExporting ? null : () => _exportInvoiceDoc('csv'),
                   ),
@@ -1267,7 +1267,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
               ),
             ],
           ),
-          const Divider(height: 24, color: GinataColors.surfaceContainerHigh),
+          Divider(height: 24, color: GinataColors.surfaceContainerHighOf(context)),
 
           // Interactive Live Preview Card (Clean - NO KRA PIN)
           Expanded(
@@ -1285,7 +1285,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                         width: previewWidth,
                         padding: EdgeInsets.all(pad),
                         decoration: BoxDecoration(
-                          color: GinataColors.surface,
+                          color: GinataColors.surfaceOf(context),
                           borderRadius: BorderRadius.circular(16),
                           boxShadow: const [
                             BoxShadow(
@@ -1317,7 +1317,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
     final rec = _selectedReceipt!;
 
     return Container(
-      color: GinataColors.background,
+      color: GinataColors.backgroundOf(context),
       padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1358,7 +1358,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
               ),
             ],
           ),
-          const Divider(height: 24, color: GinataColors.surfaceContainerHigh),
+          Divider(height: 24, color: GinataColors.surfaceContainerHighOf(context)),
 
           // Live Official Receipt Card
           Expanded(
@@ -1376,7 +1376,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                         width: previewWidth,
                         padding: EdgeInsets.all(pad),
                         decoration: BoxDecoration(
-                          color: GinataColors.surface,
+                          color: GinataColors.surfaceOf(context),
                           borderRadius: BorderRadius.circular(16),
                           boxShadow: const [
                             BoxShadow(
@@ -1401,7 +1401,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                                 Image.asset('assets/images/brand_lockup.png', height: 42, errorBuilder: (context, error, stackTrace) => const Icon(Icons.villa, color: GinataColors.primary, size: 36)),
                                 const SizedBox(height: 6),
                                 Text(_orgProfile?['name']?.isNotEmpty == true ? _orgProfile!['name'] : 'Ginata Host', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: GinataColors.primary)),
-                                Text('${_orgProfile?['city'] ?? "Nairobi, Kenya"}${_orgProfile?["email"]?.isNotEmpty == true ? " • ${_orgProfile!["email"]}" : ""}', style: const TextStyle(fontSize: 11, color: GinataColors.textSecondary)),
+                                Text('${_orgProfile?['city'] ?? "Nairobi, Kenya"}${_orgProfile?["email"]?.isNotEmpty == true ? " • ${_orgProfile!["email"]}" : ""}', style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context))),
                               ],
                             ),
                             Column(
@@ -1410,13 +1410,13 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                                 const Text('PAYMENT RECEIPT', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: GinataColors.primary)),
                                 const SizedBox(height: 4),
                                 Text('Receipt No: ${rec['receipt_number']}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: GinataColors.secondary)),
-                                Text('Date: ${rec['receipt_date']}', style: const TextStyle(fontSize: 11, color: GinataColors.textSecondary)),
+                                Text('Date: ${rec['receipt_date']}', style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context))),
                               ],
                             ),
                           ],
                         ),
                         const SizedBox(height: 20),
-                        const Divider(color: GinataColors.surfaceContainerHigh),
+                        Divider(color: GinataColors.surfaceContainerHighOf(context)),
                         const SizedBox(height: 16),
 
                         // Amount Received Big Card
@@ -1440,12 +1440,12 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                               const SizedBox(height: 4),
                               Text(
                                 'Payment Method: ${(rec['payment_method'] ?? 'M-Pesa').toString().toUpperCase()}',
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: GinataColors.textPrimary),
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: GinataColors.textPrimaryOf(context)),
                               ),
                               if (rec['transaction_reference'] != null)
                                 Text(
                                   'Transaction Ref: ${rec['transaction_reference']}',
-                                  style: const TextStyle(fontSize: 11, color: GinataColors.textSecondary),
+                                  style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context)),
                                 ),
                             ],
                           ),
@@ -1456,7 +1456,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                         Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: GinataColors.surfaceSubdued,
+                            color: GinataColors.surfaceSubduedOf(context),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Column(
@@ -1479,7 +1479,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                             children: [
                               const Text('Official Verification & Financial Audit Record', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: GinataColors.secondary)),
                               SizedBox(height: 2),
-                              Text('Thank you for choosing ${_orgProfile?['name'] ?? 'Ginata Luxury Accommodations'}.', style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: GinataColors.textSecondary)),
+                              Text('Thank you for choosing ${_orgProfile?['name'] ?? 'Ginata Luxury Accommodations'}.', style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: GinataColors.textSecondaryOf(context))),
                             ],
                           ),
                         ),
@@ -1517,9 +1517,9 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                   Image.asset('assets/images/brand_lockup.png', height: 40, errorBuilder: (context, error, stackTrace) => const Icon(Icons.villa, color: GinataColors.primary, size: 36)),
                   const SizedBox(height: 6),
                   Text(inv['supplier_name'] ?? (_orgProfile?['name']?.isNotEmpty == true ? _orgProfile!['name'] : 'Ginata Host'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: GinataColors.primary)),
-                  Text(inv['supplier_address'] ?? (_orgProfile?['address']?.isNotEmpty == true ? _orgProfile!['address'] : 'Nairobi, Kenya'), style: const TextStyle(fontSize: 11, color: GinataColors.textSecondary)),
+                  Text(inv['supplier_address'] ?? (_orgProfile?['address']?.isNotEmpty == true ? _orgProfile!['address'] : 'Nairobi, Kenya'), style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context))),
                   if ((inv['supplier_email'] ?? _orgProfile?['email']) != null && (inv['supplier_email'] ?? _orgProfile?['email']).toString().isNotEmpty)
-                    Text(inv['supplier_email'] ?? _orgProfile!['email'], style: const TextStyle(fontSize: 11, color: GinataColors.textSecondary)),
+                    Text(inv['supplier_email'] ?? _orgProfile!['email'], style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context))),
                 ],
               ),
             ),
@@ -1530,8 +1530,8 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                 Text(docTitle, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: GinataColors.primary)),
                 const SizedBox(height: 4),
                 Text('Invoice No: ${inv['invoice_number']}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: GinataColors.secondary)),
-                Text('Date: ${inv['issue_date']}', style: const TextStyle(fontSize: 11, color: GinataColors.textSecondary)),
-                Text('Due: ${inv['due_date']}', style: const TextStyle(fontSize: 11, color: GinataColors.textSecondary)),
+                Text('Date: ${inv['issue_date']}', style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context))),
+                Text('Due: ${inv['due_date']}', style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context))),
                 const SizedBox(height: 4),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -1546,13 +1546,13 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
           ],
         ),
         const SizedBox(height: 20),
-        const Divider(color: GinataColors.surfaceContainerHigh),
+        Divider(color: GinataColors.surfaceContainerHighOf(context)),
         const SizedBox(height: 12),
 
         // Billing Details (Personal & Optional Company)
         Container(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: GinataColors.surfaceSubdued, borderRadius: BorderRadius.circular(10)),
+          decoration: BoxDecoration(color: GinataColors.surfaceSubduedOf(context), borderRadius: BorderRadius.circular(10)),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1562,9 +1562,9 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                   children: [
                     const Text('BILLED TO (GUEST):', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: GinataColors.secondary)),
                     const SizedBox(height: 2),
-                    Text(inv['billing_name'] ?? '', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: GinataColors.textPrimary)),
-                    if (inv['billing_email'] != null) Text(inv['billing_email'], style: const TextStyle(fontSize: 11, color: GinataColors.textSecondary)),
-                    if (inv['billing_phone'] != null) Text(inv['billing_phone'], style: const TextStyle(fontSize: 11, color: GinataColors.textSecondary)),
+                    Text(inv['billing_name'] ?? '', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: GinataColors.textPrimaryOf(context))),
+                    if (inv['billing_email'] != null) Text(inv['billing_email'], style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context))),
+                    if (inv['billing_phone'] != null) Text(inv['billing_phone'], style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context))),
                   ],
                 ),
               ),
@@ -1578,7 +1578,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                       const Text('COMPANY BILLING IDENTIFIERS:', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: GinataColors.secondary)),
                       const SizedBox(height: 2),
                       Text(inv['billing_company_name'], style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: GinataColors.primary)),
-                      if (inv['billing_company_address'] != null) Text(inv['billing_company_address'], style: const TextStyle(fontSize: 11, color: GinataColors.textSecondary)),
+                      if (inv['billing_company_address'] != null) Text(inv['billing_company_address'], style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context))),
                     ],
                   ),
                 ),
@@ -1596,7 +1596,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
             2: FlexColumnWidth(2),
             3: FlexColumnWidth(2),
           },
-          border: TableBorder.all(color: GinataColors.surfaceContainerHigh, width: 0.5),
+          border: TableBorder.all(color: GinataColors.surfaceContainerHighOf(context), width: 0.5),
           children: [
             TableRow(
               decoration: const BoxDecoration(color: GinataColors.primary),
@@ -1644,7 +1644,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
         // Payment Instructions Box
         Container(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: GinataColors.surfaceSubdued, borderRadius: BorderRadius.circular(10)),
+          decoration: BoxDecoration(color: GinataColors.surfaceSubduedOf(context), borderRadius: BorderRadius.circular(10)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1652,11 +1652,11 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
               const SizedBox(height: 4),
               Text(
                 inv['payment_instructions'] ?? (_orgProfile?['payment_instructions']?.isNotEmpty == true ? _orgProfile!['payment_instructions'] : 'Contact host for payment details'),
-                style: const TextStyle(fontSize: 11, color: GinataColors.textPrimary),
+                style: TextStyle(fontSize: 11, color: GinataColors.textPrimaryOf(context)),
               ),
               if (inv['notes'] != null) ...[
                 const SizedBox(height: 6),
-                Text('Notes: ${inv['notes']}', style: const TextStyle(fontSize: 11, color: GinataColors.textSecondary)),
+                Text('Notes: ${inv['notes']}', style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context))),
               ],
             ],
           ),
@@ -1674,11 +1674,11 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
           Expanded(
             child: Text(
               label,
-              style: TextStyle(fontSize: isLarge ? 13 : 11, fontWeight: isBold || isLarge ? FontWeight.bold : FontWeight.normal, color: GinataColors.textPrimary),
+              style: TextStyle(fontSize: isLarge ? 13 : 11, fontWeight: isBold || isLarge ? FontWeight.bold : FontWeight.normal, color: GinataColors.textPrimaryOf(context)),
             ),
           ),
           const SizedBox(width: 8),
-          Text(value, style: TextStyle(fontSize: isLarge ? 14 : 11, fontWeight: isBold || isLarge ? FontWeight.bold : FontWeight.normal, color: isLarge ? GinataColors.primary : GinataColors.textPrimary)),
+          Text(value, style: TextStyle(fontSize: isLarge ? 14 : 11, fontWeight: isBold || isLarge ? FontWeight.bold : FontWeight.normal, color: isLarge ? GinataColors.primary : GinataColors.textPrimaryOf(context))),
         ],
       ),
     );

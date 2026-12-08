@@ -466,15 +466,15 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                   children: [
                     const Icon(Icons.cloud_off_outlined, color: GinataColors.alertTerracotta, size: 36),
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'Could not load your settings.',
-                      style: TextStyle(fontWeight: FontWeight.bold, color: GinataColors.textPrimary),
+                      style: TextStyle(fontWeight: FontWeight.bold, color: GinataColors.textPrimaryOf(context)),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       _settingsLoadError!,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: GinataColors.textSecondary),
+                      style: TextStyle(color: GinataColors.textSecondaryOf(context)),
                     ),
                     const SizedBox(height: 16),
                     ElevatedButton.icon(
@@ -512,9 +512,9 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
         children: [
           _sectionLabel('ACCOUNT SECURITY'),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Update your sign-in password. Other active sessions will be revoked.',
-            style: TextStyle(fontSize: 12, color: GinataColors.textSecondary),
+            style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context)),
           ),
           const SizedBox(height: 14),
           SizedBox(
@@ -534,7 +534,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: GinataColors.surface,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0x14174A3F)),
         boxShadow: [
@@ -575,9 +575,9 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                 height: 60,
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: GinataColors.surfaceSubdued,
+                  color: GinataColors.surfaceSubduedOf(context),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: GinataColors.surfaceContainerHigh),
+                  border: Border.all(color: GinataColors.surfaceContainerHighOf(context)),
                 ),
                 alignment: Alignment.center,
                 child: Image.asset(
@@ -592,7 +592,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                 ),
               ),
               const SizedBox(width: 16),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -609,7 +609,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                       'Applied automatically across guest portals, PDF invoices and receipts.',
                       style: TextStyle(
                         fontSize: 11,
-                        color: GinataColors.textSecondary,
+                        color: GinataColors.textSecondaryOf(context),
                       ),
                     ),
                   ],
@@ -666,7 +666,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
           const SizedBox(height: 4),
           Text(
             'Typography: ${_fontLabels[_fontFamily] ?? _fontFamily}',
-            style: const TextStyle(fontSize: 10, color: GinataColors.textMuted),
+            style: TextStyle(fontSize: 10, color: GinataColors.textMutedOf(context)),
           ),
           const SizedBox(height: 12),
           _buildPaperPreview(business, primary, secondary),
@@ -678,9 +678,9 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
               _isPreviewing ? 'Preparing PDF...' : 'Open actual PDF preview',
             ),
           ),
-          const Text(
+          Text(
             'Sample figures only. The PDF preview shows the exact printed typography.',
-            style: TextStyle(fontSize: 10, color: GinataColors.textMuted),
+            style: TextStyle(fontSize: 10, color: GinataColors.textMutedOf(context)),
           ),
         ],
       ),
@@ -704,7 +704,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
     }) => TextStyle(
       fontFamily: ff,
       fontSize: size,
-      color: c ?? GinataColors.textSecondary,
+      color: c ?? GinataColors.textSecondaryOf(context),
       fontStyle: s,
       fontWeight: w,
     );
@@ -801,7 +801,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: GinataColors.outlineVariant),
         boxShadow: [
@@ -833,7 +833,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                       business,
                       style: b(
                         8.5,
-                        c: GinataColors.textPrimary,
+                        c: GinataColors.textPrimaryOf(context),
                         w: FontWeight.w600,
                       ),
                       maxLines: 1,
@@ -856,7 +856,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                       'Amina Kariuki',
                       style: b(
                         8.5,
-                        c: GinataColors.textPrimary,
+                        c: GinataColors.textPrimaryOf(context),
                         w: FontWeight.w600,
                       ),
                     ),
@@ -974,7 +974,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
   }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      color: alt ? GinataColors.surfaceSubdued : Colors.white,
+      color: alt ? GinataColors.surfaceSubduedOf(context) : Colors.white,
       child: Row(
         children: [
           Expanded(
@@ -984,7 +984,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
               style: TextStyle(
                 fontFamily: ff,
                 fontSize: 8.5,
-                color: GinataColors.textPrimary,
+                color: GinataColors.textPrimaryOf(context),
               ),
               overflow: TextOverflow.ellipsis,
             ),
@@ -997,7 +997,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
               style: TextStyle(
                 fontFamily: ff,
                 fontSize: 8.5,
-                color: GinataColors.textSecondary,
+                color: GinataColors.textSecondaryOf(context),
               ),
             ),
           ),
@@ -1010,7 +1010,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                 fontFamily: ff,
                 fontSize: 8.5,
                 fontWeight: FontWeight.w600,
-                color: GinataColors.textPrimary,
+                color: GinataColors.textPrimaryOf(context),
               ),
             ),
           ),
@@ -1168,7 +1168,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                   decoration: BoxDecoration(
                     color: selected
                         ? GinataColors.secondaryContainer.withValues(alpha: 0.5)
-                        : GinataColors.surfaceSubdued,
+                        : GinataColors.surfaceSubduedOf(context),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: selected
@@ -1205,7 +1205,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                           fontWeight: selected
                               ? FontWeight.bold
                               : FontWeight.normal,
-                          color: GinataColors.textPrimary,
+                          color: GinataColors.textPrimaryOf(context),
                         ),
                       ),
                     ],
@@ -1251,9 +1251,9 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
         children: [
           _sectionLabel('APPLY DESIGN'),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Save this design and refresh every archived invoice and receipt PDF. Financial amounts are unchanged.',
-            style: TextStyle(fontSize: 12, color: GinataColors.textSecondary),
+            style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context)),
           ),
           const SizedBox(height: 14),
           SizedBox(

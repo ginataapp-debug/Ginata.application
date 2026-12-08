@@ -229,11 +229,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               icon: const Icon(Icons.refresh),
             ),
           ],
-          bottom: const TabBar(
+          bottom: TabBar(
             isScrollable: true,
             tabAlignment: TabAlignment.start,
             labelColor: GinataColors.primary,
-            unselectedLabelColor: GinataColors.textSecondary,
+            unselectedLabelColor: GinataColors.textSecondaryOf(context),
             indicatorColor: GinataColors.primary,
             tabs: [
               Tab(text: 'Overview'),
@@ -357,9 +357,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             Text(
               _error ?? '',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: GinataColors.textSecondary,
+                color: GinataColors.textSecondaryOf(context),
               ),
             ),
             const SizedBox(height: 16),
@@ -543,7 +543,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: GinataColors.outlineVariant),
       ),
@@ -559,10 +559,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   data.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
-                    color: GinataColors.textSecondary,
+                    color: GinataColors.textSecondaryOf(context),
                   ),
                 ),
               ),
@@ -586,9 +586,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             data.caption,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 9.5,
-              color: GinataColors.textMuted,
+              color: GinataColors.textMutedOf(context),
             ),
           ),
         ],
@@ -600,7 +600,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: GinataColors.outlineVariant),
       ),
@@ -616,11 +616,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'All platform changes are audit-logged with the acting administrator.',
             style: TextStyle(
               fontSize: 11,
-              color: GinataColors.textSecondary,
+              color: GinataColors.textSecondaryOf(context),
             ),
           ),
           const SizedBox(height: 12),
@@ -694,7 +694,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: active
@@ -748,9 +748,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       ].where((value) => value.isNotEmpty).join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10.5,
-                        color: GinataColors.textSecondary,
+                        color: GinataColors.textSecondaryOf(context),
                       ),
                     ),
                   ],
@@ -830,7 +830,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             runSpacing: 6,
             children: [
               _chip(plan.toUpperCase(), planColor),
-              _chip(status.replaceAll('_', ' '), GinataColors.textSecondary),
+              _chip(status.replaceAll('_', ' '), GinataColors.textSecondaryOf(context)),
               _chip('${org['property_count'] ?? 0} properties', null),
               _chip('${org['staff_count'] ?? 0} members', null),
               if (org['trial_ends_at'] != null)
@@ -849,7 +849,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: (color ?? GinataColors.textSecondary).withValues(alpha: 0.10),
+        color: (color ?? GinataColors.textSecondaryOf(context)).withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
@@ -857,7 +857,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         style: TextStyle(
           fontSize: 9.5,
           fontWeight: FontWeight.w600,
-          color: color ?? GinataColors.textSecondary,
+          color: color ?? GinataColors.textSecondaryOf(context),
         ),
       ),
     );
@@ -1070,9 +1070,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           else ...[
             Text(
               '${users.length} account${users.length == 1 ? '' : 's'}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10.5,
-                color: GinataColors.textSecondary,
+                color: GinataColors.textSecondaryOf(context),
               ),
             ),
             const SizedBox(height: 8),
@@ -1105,7 +1105,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(13),
         border: Border.all(
           color: superAdmin
@@ -1152,9 +1152,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   '${user['email'] ?? ''}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10.5,
-                    color: GinataColors.textSecondary,
+                    color: GinataColors.textSecondaryOf(context),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -1162,9 +1162,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   orgLine,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10,
-                    color: GinataColors.textMuted,
+                    color: GinataColors.textMutedOf(context),
                   ),
                 ),
                 const SizedBox(height: 7),
@@ -1198,9 +1198,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 const SizedBox(height: 6),
                 Text(
                   'Joined $joined$lastLogin',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 9.5,
-                    color: GinataColors.textMuted,
+                    color: GinataColors.textMutedOf(context),
                   ),
                 ),
               ],
@@ -1310,9 +1310,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           else ...[
             Text(
               '${properties.length} propert${properties.length == 1 ? 'y' : 'ies'}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10.5,
-                color: GinataColors.textSecondary,
+                color: GinataColors.textSecondaryOf(context),
               ),
             ),
             const SizedBox(height: 8),
@@ -1337,7 +1337,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(13),
         border: Border.all(color: GinataColors.outlineVariant),
       ),
@@ -1382,9 +1382,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       ].where((value) => value.isNotEmpty).join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10.5,
-                        color: GinataColors.textSecondary,
+                        color: GinataColors.textSecondaryOf(context),
                       ),
                     ),
                   ],
@@ -1398,9 +1398,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             orgLine,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 10,
-              color: GinataColors.textMuted,
+              color: GinataColors.textMutedOf(context),
             ),
           ),
           const SizedBox(height: 8),
@@ -1456,9 +1456,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           else ...[
             Text(
               '${subscriptions.length} subscription${subscriptions.length == 1 ? '' : 's'}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10.5,
-                color: GinataColors.textSecondary,
+                color: GinataColors.textSecondaryOf(context),
               ),
             ),
             const SizedBox(height: 8),
@@ -1489,7 +1489,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(13),
         border: Border.all(
           color: status == 'trialing'
@@ -1521,9 +1521,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       'Org $orgId',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10.5,
-                        color: GinataColors.textSecondary,
+                        color: GinataColors.textSecondaryOf(context),
                       ),
                     ),
                   ],
@@ -1582,10 +1582,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               note,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10,
                 fontStyle: FontStyle.italic,
-                color: GinataColors.textMuted,
+                color: GinataColors.textMutedOf(context),
               ),
             ),
           ],
@@ -1720,9 +1720,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           else ...[
             Text(
               '${trials.length} trial${trials.length == 1 ? '' : 's'}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10.5,
-                color: GinataColors.textSecondary,
+                color: GinataColors.textSecondaryOf(context),
               ),
             ),
             const SizedBox(height: 8),
@@ -1810,10 +1810,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               const SizedBox(height: 2),
               Text(
                 subtitle,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11.5,
                   height: 1.5,
-                  color: GinataColors.textSecondary,
+                  color: GinataColors.textSecondaryOf(context),
                 ),
               ),
             ],
@@ -1843,13 +1843,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           ),
           const SizedBox(height: 2),
-          const Text(
+          Text(
             'Verify submitted receipt codes against your M-Pesa statement before approving. '
             'Approval activates the plan immediately.',
             style: TextStyle(
               fontSize: 11.5,
               height: 1.5,
-              color: GinataColors.textSecondary,
+              color: GinataColors.textSecondaryOf(context),
             ),
           ),
           const SizedBox(height: 12),
@@ -1869,7 +1869,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: GinataColors.outlineVariant),
       ),
@@ -1893,9 +1893,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     Text(
                       '${payment['plan'] ?? ''} · ${payment['billing_period'] ?? ''} · '
                       '${GinataFormatters.formatKES(amount)}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
-                        color: GinataColors.textSecondary,
+                        color: GinataColors.textSecondaryOf(context),
                       ),
                     ),
                   ],
@@ -1965,19 +1965,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 9,
-              color: GinataColors.textMuted,
+              color: GinataColors.textMutedOf(context),
             ),
           ),
           Text(
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: GinataColors.textPrimary,
+              color: GinataColors.textPrimaryOf(context),
             ),
           ),
         ],
@@ -2041,13 +2041,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ],
           ),
           const SizedBox(height: 2),
-          const Text(
+          Text(
             'Frontend plan views load these values from the database. Changes '
             'affect new checkout quotes immediately.',
             style: TextStyle(
               fontSize: 11.5,
               height: 1.5,
-              color: GinataColors.textSecondary,
+              color: GinataColors.textSecondaryOf(context),
             ),
           ),
           const SizedBox(height: 12),
@@ -2074,7 +2074,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: available
@@ -2102,9 +2102,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     Text(
                       '${plan['id']} · ${GinataFormatters.formatKES(plan['monthly_price_kes'])}/mo · '
                       '${GinataFormatters.formatKES(plan['annual_price_kes'])}/yr',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10.5,
-                        color: GinataColors.textSecondary,
+                        color: GinataColors.textSecondaryOf(context),
                       ),
                     ),
                   ],
@@ -2155,10 +2155,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             const SizedBox(height: 4),
             Text(
               '${plan['description']}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11.5,
                 height: 1.45,
-                color: GinataColors.textSecondary,
+                color: GinataColors.textSecondaryOf(context),
               ),
             ),
           ],
@@ -2269,9 +2269,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           const SizedBox(height: 2),
           Text(
             'Generated ${GinataFormatters.formatDate(DateTime.tryParse('${reports['generated_at']}')?.toLocal())}',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
-              color: GinataColors.textSecondary,
+              color: GinataColors.textSecondaryOf(context),
             ),
           ),
           const SizedBox(height: 12),
@@ -2318,7 +2318,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: GinataColors.surfaceOf(context),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: GinataColors.outlineVariant),
             ),
@@ -2337,9 +2337,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 Text(
                   '${revenue['payment_count'] ?? 0} successful payments · '
                   'average ${GinataFormatters.formatKES(revenue['average_payment'])}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: GinataColors.textSecondary,
+                    color: GinataColors.textSecondaryOf(context),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -2375,9 +2375,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: GinataColors.textSecondary,
+                color: GinataColors.textSecondaryOf(context),
               ),
             ),
           ),
@@ -2399,7 +2399,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: GinataColors.outlineVariant),
       ),
@@ -2416,11 +2416,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
           const SizedBox(height: 6),
           if (rows.isEmpty)
-            const Text(
+            Text(
               'No data yet.',
               style: TextStyle(
                 fontSize: 11,
-                color: GinataColors.textMuted,
+                color: GinataColors.textMutedOf(context),
               ),
             )
           else
@@ -2429,9 +2429,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(
                   row,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: GinataColors.textSecondary,
+                    color: GinataColors.textSecondaryOf(context),
                   ),
                 ),
               ),
@@ -2535,7 +2535,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             width: double.infinity,
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: GinataColors.surfaceOf(context),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: GinataColors.outlineVariant),
             ),
@@ -2631,7 +2631,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(15),
         border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
@@ -2647,10 +2647,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   label,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w600,
-                    color: GinataColors.textSecondary,
+                    color: GinataColors.textSecondaryOf(context),
                   ),
                 ),
               ),
@@ -2672,10 +2672,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           const SizedBox(height: 4),
           Text(
             caption,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 10,
               height: 1.4,
-              color: GinataColors.textMuted,
+              color: GinataColors.textMutedOf(context),
             ),
           ),
         ],
@@ -2743,9 +2743,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           else ...[
             Text(
               '${logs.length} event${logs.length == 1 ? '' : 's'}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10.5,
-                color: GinataColors.textSecondary,
+                color: GinataColors.textSecondaryOf(context),
               ),
             ),
             const SizedBox(height: 8),
@@ -2774,7 +2774,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(13),
         border: Border.all(color: GinataColors.outlineVariant),
       ),
@@ -2816,9 +2816,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       '$entityType · $entityId',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10,
-                        color: GinataColors.textSecondary,
+                        color: GinataColors.textSecondaryOf(context),
                       ),
                     ),
                   ],
@@ -2829,9 +2829,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 GinataFormatters.formatDate(
                   DateTime.tryParse('${log['created_at']}')?.toLocal(),
                 ),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 9.5,
-                  color: GinataColors.textMuted,
+                  color: GinataColors.textMutedOf(context),
                 ),
               ),
             ],
@@ -2841,9 +2841,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             actorLine,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 10,
-              color: GinataColors.textSecondary,
+              color: GinataColors.textSecondaryOf(context),
             ),
           ),
           if (detailText.isNotEmpty) ...[
@@ -2852,17 +2852,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: GinataColors.surfaceSubdued,
+                color: GinataColors.surfaceSubduedOf(context),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
                 detailText,
                 maxLines: 4,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 9.5,
                   height: 1.4,
-                  color: GinataColors.textMuted,
+                  color: GinataColors.textMutedOf(context),
                 ),
               ),
             ),
@@ -2905,11 +2905,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ],
           ),
           const SizedBox(height: 2),
-          const Text(
+          Text(
             'Values may be text, numbers, booleans or JSON. Changes are audit-logged.',
             style: TextStyle(
               fontSize: 11.5,
-              color: GinataColors.textSecondary,
+              color: GinataColors.textSecondaryOf(context),
             ),
           ),
           const SizedBox(height: 12),
@@ -2930,7 +2930,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(13),
         border: Border.all(color: GinataColors.outlineVariant),
       ),
@@ -2954,17 +2954,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   display,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10.5,
-                    color: GinataColors.textSecondary,
+                    color: GinataColors.textSecondaryOf(context),
                   ),
                 ),
                 if ('${setting['description'] ?? ''}'.isNotEmpty)
                   Text(
                     '${setting['description']}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 9.5,
-                      color: GinataColors.textMuted,
+                      color: GinataColors.textMutedOf(context),
                     ),
                   ),
               ],
@@ -3082,14 +3082,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Text(
         message,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 12,
-          color: GinataColors.textSecondary,
+          color: GinataColors.textSecondaryOf(context),
         ),
       ),
     );
@@ -3321,9 +3321,9 @@ class _VerifyPaymentDialogState extends State<_VerifyPaymentDialog> {
                 '${widget.payment['organization_name'] ?? ''} · '
                 '${widget.payment['plan'] ?? ''} · '
                 'receipt ${widget.payment['submitted_receipt_reference'] ?? '—'}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11.5,
-                  color: GinataColors.textSecondary,
+                  color: GinataColors.textSecondaryOf(context),
                 ),
               ),
               const SizedBox(height: 12),

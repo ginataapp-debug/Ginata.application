@@ -391,7 +391,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                           onChanged: (val) => setState(() => _searchQuery = val),
                           decoration: InputDecoration(
                             hintText: 'Search properties...',
-                            prefixIcon: const Icon(Icons.search, size: 20, color: GinataColors.textSecondary),
+                            prefixIcon: Icon(Icons.search, size: 20, color: GinataColors.textSecondaryOf(context)),
                             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                             fillColor: Colors.white,
                             filled: true,
@@ -417,7 +417,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                           child: Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: GinataColors.surfaceOf(context),
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
                                 color: GinataColors.outlineVariant.withValues(
@@ -439,7 +439,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: GinataColors.surfaceOf(context),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.5)),
                         ),
@@ -548,7 +548,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                               const SizedBox(height: 12),
                               const Text('No properties found', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: GinataColors.primary)),
                               const SizedBox(height: 4),
-                              const Text('Add direct properties to manage bookings, rates, inventory, and iCal feeds.', style: TextStyle(fontSize: 12, color: GinataColors.textSecondary)),
+                              Text('Add direct properties to manage bookings, rates, inventory, and iCal feeds.', style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context))),
                               const SizedBox(height: 16),
                               ElevatedButton.icon(
                                 style: ElevatedButton.styleFrom(
@@ -591,7 +591,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
 
                             return Container(
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: GinataColors.surfaceOf(context),
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(color: const Color(0x18174A3F)),
                                 boxShadow: [
@@ -611,7 +611,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                                     width: double.infinity,
                                     decoration: BoxDecoration(
                                       borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-                                      color: GinataColors.surfaceContainerHigh,
+                                      color: GinataColors.surfaceContainerHighOf(context),
                                     ),
                                     child: Stack(
                                       fit: StackFit.expand,
@@ -750,7 +750,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                                               switch (propertyStatus) {
                                                 'active' => GinataColors.successSage,
                                                 'maintenance' => GinataColors.warningOchre,
-                                                'archived' => GinataColors.textMuted,
+                                                'archived' => GinataColors.textMutedOf(context),
                                                 _ => GinataColors.secondary,
                                               },
                                               icon: Icons.circle,
@@ -769,10 +769,10 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                                             description,
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 12,
                                               height: 1.4,
-                                              color: GinataColors.textSecondary,
+                                              color: GinataColors.textSecondaryOf(context),
                                             ),
                                           ),
                                           const SizedBox(height: 12),
@@ -936,9 +936,9 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                                           children: [
                                             Icon(Icons.auto_awesome, size: 13, color: GinataColors.brassGold),
                                             const SizedBox(width: 6),
-                                            const Text(
+                                            Text(
                                               'HOST TOOLS',
-                                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: GinataColors.textSecondary),
+                                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: GinataColors.textSecondaryOf(context)),
                                             ),
                                           ],
                                         ),
@@ -996,7 +996,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
     final statusColor = switch (status) {
       'active' => GinataColors.successSage,
       'maintenance' => GinataColors.warningOchre,
-      'archived' => GinataColors.textMuted,
+      'archived' => GinataColors.textMutedOf(context),
       _ => GinataColors.secondary,
     };
     return Material(
@@ -1018,7 +1018,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                 height: double.infinity,
                 child: imageUrl.isEmpty
                     ? Container(
-                        color: GinataColors.surfaceSubdued,
+                        color: GinataColors.surfaceSubduedOf(context),
                         child: const Icon(
                           Icons.home_work_outlined,
                           size: 26,
@@ -1029,11 +1029,11 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                         ApiService.mediaUrl(imageUrl),
                         fit: BoxFit.cover,
                         errorBuilder: (_, _, _) => Container(
-                          color: GinataColors.surfaceSubdued,
-                          child: const Icon(
+                          color: GinataColors.surfaceSubduedOf(context),
+                          child: Icon(
                             Icons.broken_image_outlined,
                             size: 22,
-                            color: GinataColors.textMuted,
+                            color: GinataColors.textMutedOf(context),
                           ),
                         ),
                       ),
@@ -1059,9 +1059,9 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                         location.isEmpty ? 'No location yet' : location,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 10.5,
-                          color: GinataColors.textSecondary,
+                          color: GinataColors.textSecondaryOf(context),
                         ),
                       ),
                       const SizedBox(height: 5),
@@ -1141,7 +1141,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: value == 'all' || value == 'newest'
@@ -1170,7 +1170,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(icon, size: 13, color: GinataColors.textSecondary),
+                    Icon(icon, size: 13, color: GinataColors.textSecondaryOf(context)),
                     const SizedBox(width: 6),
                     Text(entry.value),
                   ],
@@ -1219,7 +1219,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
         decoration: BoxDecoration(
-          color: GinataColors.surfaceSubdued,
+          color: GinataColors.surfaceSubduedOf(context),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Column(
@@ -1232,7 +1232,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                 Flexible(
                   child: Text(
                     label,
-                    style: const TextStyle(fontSize: 9, color: GinataColors.textSecondary, fontWeight: FontWeight.w600),
+                    style: TextStyle(fontSize: 9, color: GinataColors.textSecondaryOf(context), fontWeight: FontWeight.w600),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -1396,7 +1396,7 @@ class _PropertyInventoryDialogState extends State<_PropertyInventoryDialog> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('${_items.length} Tracked Items', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: GinataColors.textPrimary)),
+                  Text('${_items.length} Tracked Items', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: GinataColors.textPrimaryOf(context))),
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _showAddForm ? Colors.grey : GinataColors.primary,
@@ -1719,7 +1719,7 @@ class _PropertySyncDialogState extends State<_PropertySyncDialog> {
               const SizedBox(height: 16),
 
               // Export Feed (Ginata to OTA)
-              const Text('1. Export Feed (Paste this into Airbnb & Booking.com)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: GinataColors.textPrimary)),
+              Text('1. Export Feed (Paste this into Airbnb & Booking.com)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: GinataColors.textPrimaryOf(context))),
               const SizedBox(height: 6),
               Container(
                 padding: const EdgeInsets.all(10),
@@ -1733,7 +1733,7 @@ class _PropertySyncDialogState extends State<_PropertySyncDialog> {
                     Expanded(
                       child: Text(
                         _exportFeedUrl,
-                        style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: GinataColors.textPrimary),
+                        style: TextStyle(fontSize: 11, fontFamily: 'monospace', color: GinataColors.textPrimaryOf(context)),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -1753,7 +1753,7 @@ class _PropertySyncDialogState extends State<_PropertySyncDialog> {
               const SizedBox(height: 16),
 
               // Import Feeds (OTA to Ginata)
-              const Text('2. Import Feeds (Paste links from Airbnb / Booking.com here)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: GinataColors.textPrimary)),
+              Text('2. Import Feeds (Paste links from Airbnb / Booking.com here)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: GinataColors.textPrimaryOf(context))),
               const SizedBox(height: 10),
               TextField(
                 controller: _airbnbCtrl,
@@ -1882,7 +1882,7 @@ class _PropertyAvailabilityDialogState extends State<_PropertyAvailabilityDialog
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text('Availability & Stays', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                        Text(widget.property['name']?.toString() ?? 'Property', style: const TextStyle(fontSize: 12, color: GinataColors.textSecondary), overflow: TextOverflow.ellipsis),
+                        Text(widget.property['name']?.toString() ?? 'Property', style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context)), overflow: TextOverflow.ellipsis),
                       ],
                     ),
                   ),
@@ -1930,9 +1930,9 @@ class _PropertyAvailabilityDialogState extends State<_PropertyAvailabilityDialog
                               children: [
                                 Icon(Icons.event_busy, size: 44, color: Colors.grey.shade400),
                                 const SizedBox(height: 10),
-                                const Text('No stays booked yet', style: TextStyle(fontWeight: FontWeight.bold, color: GinataColors.textPrimary)),
+                                Text('No stays booked yet', style: TextStyle(fontWeight: FontWeight.bold, color: GinataColors.textPrimaryOf(context))),
                                 const SizedBox(height: 4),
-                                const Text('This property is fully available. Create a booking to fill the calendar.', style: TextStyle(fontSize: 12, color: GinataColors.textSecondary), textAlign: TextAlign.center),
+                                Text('This property is fully available. Create a booking to fill the calendar.', style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context)), textAlign: TextAlign.center),
                               ],
                             ),
                           )
@@ -1949,14 +1949,14 @@ class _PropertyAvailabilityDialogState extends State<_PropertyAvailabilityDialog
                               final status = (s['reservation_status'] ?? 'confirmed').toString();
                               final isPast = outD != null && outD.isBefore(today);
                               final statusColor = isPast
-                                  ? GinataColors.textMuted
+                                  ? GinataColors.textMutedOf(context)
                                   : status == 'checked_in'
                                       ? GinataColors.successSage
                                       : const Color(0xFF1D4ED8);
                               return Container(
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
+                                  color: GinataColors.surfaceOf(context),
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.5)),
                                 ),
@@ -1976,7 +1976,7 @@ class _PropertyAvailabilityDialogState extends State<_PropertyAvailabilityDialog
                                           const SizedBox(height: 3),
                                           Text(
                                             '${inD != null ? df.format(inD) : '?'}  →  ${outD != null ? df.format(outD) : '?'}',
-                                            style: const TextStyle(fontSize: 11, color: GinataColors.textSecondary),
+                                            style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context)),
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                         ],
@@ -1992,7 +1992,7 @@ class _PropertyAvailabilityDialogState extends State<_PropertyAvailabilityDialog
                                           child: Text(isPast ? 'completed' : status.replaceAll('_', ' '), style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: statusColor)),
                                         ),
                                         const SizedBox(height: 4),
-                                        Text('$nights ${nights == 1 ? "night" : "nights"}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: GinataColors.textSecondary)),
+                                        Text('$nights ${nights == 1 ? "night" : "nights"}', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: GinataColors.textSecondaryOf(context))),
                                       ],
                                     ),
                                   ],
@@ -2071,7 +2071,7 @@ class _PropertyPerformanceDialogState extends State<_PropertyPerformanceDialog> 
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: color.withValues(alpha: 0.22)),
       ),
@@ -2082,14 +2082,14 @@ class _PropertyPerformanceDialogState extends State<_PropertyPerformanceDialog> 
             children: [
               Icon(icon, size: 15, color: color),
               const SizedBox(width: 6),
-              Expanded(child: Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: GinataColors.textSecondary), overflow: TextOverflow.ellipsis)),
+              Expanded(child: Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: GinataColors.textSecondaryOf(context)), overflow: TextOverflow.ellipsis)),
             ],
           ),
           const SizedBox(height: 8),
           FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: color))),
           if (sub != null) ...[
             const SizedBox(height: 2),
-            Text(sub, style: const TextStyle(fontSize: 9, color: GinataColors.textMuted)),
+            Text(sub, style: TextStyle(fontSize: 9, color: GinataColors.textMutedOf(context))),
           ],
         ],
       ),
@@ -2129,7 +2129,7 @@ class _PropertyPerformanceDialogState extends State<_PropertyPerformanceDialog> 
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text('Performance & Revenue', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                        Text(widget.property['name']?.toString() ?? 'Property', style: const TextStyle(fontSize: 12, color: GinataColors.textSecondary), overflow: TextOverflow.ellipsis),
+                        Text(widget.property['name']?.toString() ?? 'Property', style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context)), overflow: TextOverflow.ellipsis),
                       ],
                     ),
                   ),
@@ -2181,14 +2181,14 @@ class _PropertyPerformanceDialogState extends State<_PropertyPerformanceDialog> 
                             const SizedBox(height: 16),
                             Container(
                               padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(color: GinataColors.surfaceSubdued, borderRadius: BorderRadius.circular(12)),
+                              decoration: BoxDecoration(color: GinataColors.surfaceSubduedOf(context), borderRadius: BorderRadius.circular(12)),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
-                                      const Text('Collection progress', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: GinataColors.textPrimary)),
+                                      Text('Collection progress', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: GinataColors.textPrimaryOf(context))),
                                       Text('${(collectionRate * 100).toStringAsFixed(0)}%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: GinataColors.successSage)),
                                     ],
                                   ),
@@ -2198,12 +2198,12 @@ class _PropertyPerformanceDialogState extends State<_PropertyPerformanceDialog> 
                                     child: LinearProgressIndicator(value: collectionRate, minHeight: 9, backgroundColor: GinataColors.outlineVariant.withValues(alpha: 0.4), color: GinataColors.successSage),
                                   ),
                                   const SizedBox(height: 6),
-                                  Text('${GinataFormatters.formatKES(collected)} collected of ${GinataFormatters.formatKES(gross)} booked', style: const TextStyle(fontSize: 10, color: GinataColors.textSecondary)),
+                                  Text('${GinataFormatters.formatKES(collected)} collected of ${GinataFormatters.formatKES(gross)} booked', style: TextStyle(fontSize: 10, color: GinataColors.textSecondaryOf(context))),
                                 ],
                               ),
                             ),
                             const SizedBox(height: 16),
-                            const Text('BOOKING ACTIVITY', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: GinataColors.textSecondary)),
+                            Text('BOOKING ACTIVITY', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: GinataColors.textSecondaryOf(context))),
                             const SizedBox(height: 10),
                             Row(
                               children: [
@@ -2361,7 +2361,7 @@ class _PropertyExpensesDialogState extends State<_PropertyExpensesDialog> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text('Property Expenses', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                        Text(widget.property['name']?.toString() ?? 'Property', style: const TextStyle(fontSize: 12, color: GinataColors.textSecondary), overflow: TextOverflow.ellipsis),
+                        Text(widget.property['name']?.toString() ?? 'Property', style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context)), overflow: TextOverflow.ellipsis),
                       ],
                     ),
                   ),
@@ -2408,7 +2408,7 @@ class _PropertyExpensesDialogState extends State<_PropertyExpensesDialog> {
                       if (_showForm) ...[
                         Container(
                           padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(color: GinataColors.surfaceSubdued, borderRadius: BorderRadius.circular(12), border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.5))),
+                          decoration: BoxDecoration(color: GinataColors.surfaceSubduedOf(context), borderRadius: BorderRadius.circular(12), border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.5))),
                           child: Column(
                             children: [
                               TextField(controller: _titleCtrl, decoration: const InputDecoration(labelText: 'Expense title *', hintText: 'e.g. Plumbing repair, cleaning crew')),
@@ -2468,9 +2468,9 @@ class _PropertyExpensesDialogState extends State<_PropertyExpensesDialog> {
                                       children: [
                                         Icon(Icons.receipt_long_outlined, size: 42, color: Colors.grey.shade400),
                                         const SizedBox(height: 8),
-                                        const Text('No expenses logged', style: TextStyle(fontWeight: FontWeight.bold, color: GinataColors.textPrimary)),
+                                        Text('No expenses logged', style: TextStyle(fontWeight: FontWeight.bold, color: GinataColors.textPrimaryOf(context))),
                                         const SizedBox(height: 4),
-                                        const Text('Track maintenance, cleaning and utilities to see true net profit.', style: TextStyle(fontSize: 12, color: GinataColors.textSecondary), textAlign: TextAlign.center),
+                                        Text('Track maintenance, cleaning and utilities to see true net profit.', style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context)), textAlign: TextAlign.center),
                                       ],
                                     ),
                                   ),
@@ -2496,7 +2496,7 @@ class _PropertyExpensesDialogState extends State<_PropertyExpensesDialog> {
                                               children: [
                                                 Text(e['title']?.toString() ?? 'Expense', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13), overflow: TextOverflow.ellipsis),
                                                 const SizedBox(height: 3),
-                                                Text('$catLabel • ${date != null ? df.format(date) : ''}${e['vendor_name'] != null && e['vendor_name'].toString().isNotEmpty ? " • ${e['vendor_name']}" : ""}', style: const TextStyle(fontSize: 10, color: GinataColors.textSecondary), overflow: TextOverflow.ellipsis),
+                                                Text('$catLabel • ${date != null ? df.format(date) : ''}${e['vendor_name'] != null && e['vendor_name'].toString().isNotEmpty ? " • ${e['vendor_name']}" : ""}', style: TextStyle(fontSize: 10, color: GinataColors.textSecondaryOf(context)), overflow: TextOverflow.ellipsis),
                                               ],
                                             ),
                                           ),

@@ -239,9 +239,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
     await ApiService.deleteMessageTemplate(t['id'].toString());
     if (!mounted) return;
     setState(() => _templates.removeWhere((e) => e['id'].toString() == t['id'].toString()));
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text('Template deleted'),
-      backgroundColor: GinataColors.textSecondary,
+      backgroundColor: GinataColors.textSecondaryOf(context),
       behavior: SnackBarBehavior.floating,
       duration: Duration(seconds: 2),
     ));
@@ -348,7 +348,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
       onChanged: (v) => setState(() => _search = v),
       decoration: InputDecoration(
         hintText: 'Search templates…',
-        prefixIcon: const Icon(Icons.search, size: 20, color: GinataColors.textMuted),
+        prefixIcon: Icon(Icons.search, size: 20, color: GinataColors.textMutedOf(context)),
         suffixIcon: _search.isEmpty
             ? null
             : IconButton(icon: const Icon(Icons.close, size: 18), onPressed: () {
@@ -356,7 +356,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 setState(() => _search = '');
               }),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: GinataColors.surfaceOf(context),
         contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: GinataColors.outlineVariant.withValues(alpha: 0.8))),
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: GinataColors.outlineVariant.withValues(alpha: 0.8))),
@@ -379,10 +379,10 @@ class _MessagesScreenState extends State<MessagesScreen> {
           final selected = _categoryFilter == key;
           final accent = key == 'all' ? GinataColors.primary : _categoryColor(key);
           return ChoiceChip(
-            label: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: selected ? Colors.white : GinataColors.textPrimary)),
+            label: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: selected ? Colors.white : GinataColors.textPrimaryOf(context))),
             selected: selected,
             selectedColor: accent,
-            backgroundColor: Colors.white,
+            backgroundColor: GinataColors.surfaceOf(context),
             side: BorderSide(color: selected ? accent : GinataColors.outlineVariant),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             showCheckmark: false,
@@ -420,7 +420,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
         Center(
           child: Text(
             isFiltered ? 'No templates match your filter' : 'Your library is empty',
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: GinataColors.textPrimary),
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: GinataColors.textPrimaryOf(context)),
           ),
         ),
         const SizedBox(height: 6),
@@ -428,7 +428,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
           child: Text(
             isFiltered ? 'Try a different channel or search term.' : 'Create your first pre-built message, or pull in the starter library.',
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 12, color: GinataColors.textSecondary),
+            style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context)),
           ),
         ),
         const SizedBox(height: 20),
@@ -465,7 +465,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.9)),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 2))],
@@ -495,7 +495,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                         children: [
                           Row(
                             children: [
-                              Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: GinataColors.textPrimary))),
+                              Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: GinataColors.textPrimaryOf(context)))),
                               if (!active) ...[
                                 const SizedBox(width: 6),
                                 Container(
@@ -521,7 +521,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                     ),
                     PopupMenuButton<String>(
                       tooltip: 'More',
-                      icon: const Icon(Icons.more_vert, size: 20, color: GinataColors.textMuted),
+                      icon: Icon(Icons.more_vert, size: 20, color: GinataColors.textMutedOf(context)),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       onSelected: (v) {
                         if (v == 'personalise') _openPersonalise(t);
@@ -544,8 +544,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: GinataColors.surfaceSubdued, borderRadius: BorderRadius.circular(12)),
-                  child: Text(body, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: GinataColors.textSecondary, height: 1.45)),
+                  decoration: BoxDecoration(color: GinataColors.surfaceSubduedOf(context), borderRadius: BorderRadius.circular(12)),
+                  child: Text(body, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: GinataColors.textSecondaryOf(context), height: 1.45)),
                 ),
                 if (vars.isNotEmpty) ...[
                   const SizedBox(height: 10),
@@ -700,7 +700,7 @@ class _TemplateEditorDialogState extends State<_TemplateEditorDialog> {
   Widget build(BuildContext context) {
     final vars = _extractVars(_bodyController.text);
     return Dialog(
-      backgroundColor: GinataColors.surface,
+      backgroundColor: GinataColors.surfaceOf(context),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 540),
@@ -755,7 +755,7 @@ class _TemplateEditorDialogState extends State<_TemplateEditorDialog> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text('Message body', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
-                      Text('${_bodyController.text.length} chars', style: const TextStyle(fontSize: 10.5, color: GinataColors.textMuted)),
+                      Text('${_bodyController.text.length} chars', style: TextStyle(fontSize: 10.5, color: GinataColors.textMutedOf(context))),
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -768,14 +768,14 @@ class _TemplateEditorDialogState extends State<_TemplateEditorDialog> {
                     validator: (v) => (v == null || v.trim().isEmpty) ? 'The message body cannot be empty' : null,
                   ),
                   const SizedBox(height: 10),
-                  const Text('Tap to insert a variable', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11.5, color: GinataColors.textSecondary)),
+                  Text('Tap to insert a variable', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11.5, color: GinataColors.textSecondaryOf(context))),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
                     children: _quickVars.map((v) => ActionChip(
                       label: Text('{{$v}}', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600)),
-                      backgroundColor: GinataColors.surfaceSubdued,
+                      backgroundColor: GinataColors.surfaceSubduedOf(context),
                       side: BorderSide(color: GinataColors.outlineVariant.withValues(alpha: 0.9)),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       onPressed: () => _insertVar(v),
@@ -836,9 +836,9 @@ class _TemplateEditorDialogState extends State<_TemplateEditorDialog> {
   InputDecoration _fieldDeco(String hint) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(color: GinataColors.textMuted, fontSize: 12.5),
+      hintStyle: TextStyle(color: GinataColors.textMutedOf(context), fontSize: 12.5),
       filled: true,
-      fillColor: GinataColors.surfaceSubdued,
+      fillColor: GinataColors.surfaceSubduedOf(context),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: GinataColors.outlineVariant.withValues(alpha: 0.7))),
@@ -923,15 +923,15 @@ class _PersonaliseSheetState extends State<_PersonaliseSheet> {
       padding: EdgeInsets.only(bottom: kb),
       child: Container(
         constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.9),
-        decoration: const BoxDecoration(
-          color: GinataColors.surface,
+        decoration: BoxDecoration(
+          color: GinataColors.surfaceOf(context),
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 10),
-            Container(width: 42, height: 4, decoration: BoxDecoration(color: GinataColors.surfaceContainerHigh, borderRadius: BorderRadius.circular(4))),
+            Container(width: 42, height: 4, decoration: BoxDecoration(color: GinataColors.surfaceContainerHighOf(context), borderRadius: BorderRadius.circular(4))),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 14, 10, 6),
               child: Row(
@@ -945,7 +945,7 @@ class _PersonaliseSheetState extends State<_PersonaliseSheet> {
                   Expanded(child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: GinataColors.textPrimary)),
+                      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: GinataColors.textPrimaryOf(context))),
                       Text(_categoryLabel(cat), style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w600)),
                     ],
                   )),
@@ -961,7 +961,7 @@ class _PersonaliseSheetState extends State<_PersonaliseSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (_vars.isNotEmpty) ...[
-                      const Text('Fill in the details (optional)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: GinataColors.textSecondary)),
+                      Text('Fill in the details (optional)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: GinataColors.textSecondaryOf(context))),
                       const SizedBox(height: 10),
                       ..._vars.map((v) => Padding(
                         padding: const EdgeInsets.only(bottom: 10),
@@ -972,7 +972,7 @@ class _PersonaliseSheetState extends State<_PersonaliseSheet> {
                             labelText: _humanizeVar(v),
                             isDense: true,
                             filled: true,
-                            fillColor: GinataColors.surfaceSubdued,
+                            fillColor: GinataColors.surfaceSubduedOf(context),
                             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
                             enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: GinataColors.outlineVariant.withValues(alpha: 0.7))),
                             focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: GinataColors.primary, width: 1.4)),
@@ -980,18 +980,18 @@ class _PersonaliseSheetState extends State<_PersonaliseSheet> {
                         ),
                       )),
                       const SizedBox(height: 6),
-                      const Text('Preview', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: GinataColors.textSecondary)),
+                      Text('Preview', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: GinataColors.textSecondaryOf(context))),
                       const SizedBox(height: 8),
                     ],
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: GinataColors.surfaceSubdued,
+                        color: GinataColors.surfaceSubduedOf(context),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.9)),
                       ),
-                      child: Text(_preview, style: const TextStyle(fontSize: 13, height: 1.5, color: GinataColors.textPrimary)),
+                      child: Text(_preview, style: TextStyle(fontSize: 13, height: 1.5, color: GinataColors.textPrimaryOf(context))),
                     ),
                     const SizedBox(height: 16),
                     SizedBox(
@@ -1009,7 +1009,7 @@ class _PersonaliseSheetState extends State<_PersonaliseSheet> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Center(child: Text('Then paste it into ${_categoryLabel(cat)}.', style: const TextStyle(fontSize: 11, color: GinataColors.textMuted))),
+                    Center(child: Text('Then paste it into ${_categoryLabel(cat)}.', style: TextStyle(fontSize: 11, color: GinataColors.textMutedOf(context)))),
                     const SizedBox(height: 12),
                   ],
                 ),

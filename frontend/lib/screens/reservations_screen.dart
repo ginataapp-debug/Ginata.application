@@ -228,9 +228,9 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   '${_visibleReservations.length} matching stay${_visibleReservations.length == 1 ? '' : 's'}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: GinataColors.textSecondary,
+                    color: GinataColors.textSecondaryOf(context),
                   ),
                 ),
               ),
@@ -255,7 +255,7 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                               child: Text(
                                 _loadError!,
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(fontSize: 12, color: GinataColors.textSecondary),
+                                style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context)),
                               ),
                             ),
                             const SizedBox(height: 12),
@@ -285,7 +285,7 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                               !_hasActiveFilters
                                   ? 'Create a direct booking or sync Airbnb & Booking.com channels.'
                                   : 'Try a different search, date range, or status.',
-                              style: const TextStyle(fontSize: 12, color: GinataColors.textSecondary),
+                              style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context)),
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 16),
@@ -339,11 +339,11 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
         label: Text(label),
         selected: isSelected,
         selectedColor: GinataColors.primary,
-        backgroundColor: GinataColors.surfaceContainerHigh,
+        backgroundColor: GinataColors.surfaceContainerHighOf(context),
         labelStyle: TextStyle(
           fontSize: 12,
           fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-          color: isSelected ? Colors.white : GinataColors.textPrimary,
+          color: isSelected ? Colors.white : GinataColors.textPrimaryOf(context),
         ),
         shape: const StadiumBorder(),
         onSelected: (val) {
@@ -384,7 +384,7 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
         ? GinataColors.primary
         : formStatus == 'needs_review'
             ? GinataColors.warningOchre
-            : GinataColors.textSecondary;
+            : GinataColors.textSecondaryOf(context);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -421,7 +421,7 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                         ),
                         Text(
                           unitName.isNotEmpty ? '$propName • $unitName' : propName,
-                          style: const TextStyle(fontSize: 12, color: GinataColors.textSecondary),
+                          style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context)),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
@@ -497,7 +497,7 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                 decoration: BoxDecoration(
-                  color: GinataColors.surfaceSubdued,
+                  color: GinataColors.surfaceSubduedOf(context),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Row(
@@ -507,7 +507,7 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                     Expanded(
                       child: Text(
                         '${res['check_in_date']} → ${res['check_out_date']}',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: GinataColors.textPrimary),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: GinataColors.textPrimaryOf(context)),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -520,9 +520,9 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.people_outline, size: 13, color: GinataColors.textSecondary),
+                        Icon(Icons.people_outline, size: 13, color: GinataColors.textSecondaryOf(context)),
                         const SizedBox(width: 3),
-                        Text('${res['number_of_guests']}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: GinataColors.textSecondary)),
+                        Text('${res['number_of_guests']}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: GinataColors.textSecondaryOf(context))),
                       ],
                     ),
                   ],
@@ -534,12 +534,12 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Icon(guestPhone.isNotEmpty ? Icons.phone_outlined : Icons.email_outlined, size: 13, color: GinataColors.textMuted),
+                    Icon(guestPhone.isNotEmpty ? Icons.phone_outlined : Icons.email_outlined, size: 13, color: GinataColors.textMutedOf(context)),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         [guestPhone, guestEmail].where((e) => e.isNotEmpty).join('  •  '),
-                        style: const TextStyle(fontSize: 11, color: GinataColors.textSecondary),
+                        style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context)),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -584,7 +584,7 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                             ? GinataColors.secondaryContainer.withValues(alpha: 0.7)
                             : formStatus == 'needs_review'
                                 ? GinataColors.warningContainer
-                                : GinataColors.surfaceContainerHigh,
+                                : GinataColors.surfaceContainerHighOf(context),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Row(
@@ -706,7 +706,7 @@ class _ReservationDetailsPageState extends State<ReservationDetailsPage> {
                   style: const TextStyle(fontWeight: FontWeight.bold, color: GinataColors.primary),
                 ),
                 const SizedBox(height: 12),
-                Text('Token: $token', style: const TextStyle(fontSize: 11, color: GinataColors.textSecondary)),
+                Text('Token: $token', style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context))),
                 Text('Status: ${form['form_status']}', style: const TextStyle(fontSize: 11, color: GinataColors.secondary)),
               ],
             ),
@@ -936,7 +936,7 @@ class _ReservationDetailsPageState extends State<ReservationDetailsPage> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: GinataColors.surfaceSubdued,
+              color: GinataColors.surfaceSubduedOf(context),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Row(
@@ -955,7 +955,7 @@ class _ReservationDetailsPageState extends State<ReservationDetailsPage> {
           // Unified Financial Timeline
           const Text('Unified Financial Timeline', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: GinataColors.primary)),
           const SizedBox(height: 4),
-          const Text('Booking events, invoice drafts, recorded payments, and issued receipts together.', style: TextStyle(fontSize: 11, color: GinataColors.textSecondary)),
+          Text('Booking events, invoice drafts, recorded payments, and issued receipts together.', style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context))),
           const SizedBox(height: 12),
 
           Expanded(
@@ -981,7 +981,7 @@ class _ReservationDetailsPageState extends State<ReservationDetailsPage> {
   Widget _buildFinMetric(String label, String value, {bool isPositive = false, bool isWarning = false}) {
     return Column(
       children: [
-        FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: GinataColors.textSecondary))),
+        FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: GinataColors.textSecondaryOf(context)))),
         const SizedBox(height: 4),
         FittedBox(
           fit: BoxFit.scaleDown,
@@ -1028,7 +1028,7 @@ class _ReservationDetailsPageState extends State<ReservationDetailsPage> {
             child: Column(
               children: [
                 Icon(icon, size: 18, color: iconColor),
-                if (!isLast) Expanded(child: Container(width: 2, color: GinataColors.surfaceContainerHigh)),
+                if (!isLast) Expanded(child: Container(width: 2, color: GinataColors.surfaceContainerHighOf(context))),
               ],
             ),
           ),
@@ -1056,7 +1056,7 @@ class _ReservationDetailsPageState extends State<ReservationDetailsPage> {
                     ],
                   ),
                   const SizedBox(height: 2),
-                  Text(desc, style: const TextStyle(fontSize: 11, color: GinataColors.textSecondary)),
+                  Text(desc, style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context))),
                 ],
               ),
             ),

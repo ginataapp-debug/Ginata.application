@@ -354,7 +354,7 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
 
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      backgroundColor: Colors.white,
+      backgroundColor: GinataColors.surfaceOf(context),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 580, maxHeight: 720),
@@ -380,7 +380,7 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                       ],
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close_rounded, size: 24, color: GinataColors.textSecondary),
+                      icon: Icon(Icons.close_rounded, size: 24, color: GinataColors.textSecondaryOf(context)),
                       tooltip: 'Close',
                       onPressed: () => Navigator.of(context).pop(false),
                     ),
@@ -498,11 +498,11 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                             builder: (context, child) {
                               return Theme(
                                 data: Theme.of(context).copyWith(
-                                  colorScheme: const ColorScheme.light(
+                                  colorScheme: ColorScheme.light(
                                     primary: GinataColors.primary,
                                     onPrimary: Colors.white,
                                     surface: Colors.white,
-                                    onSurface: GinataColors.textPrimary,
+                                    onSurface: GinataColors.textPrimaryOf(context),
                                   ),
                                 ),
                                 child: child!,
@@ -522,7 +522,7 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                         child: Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: GinataColors.surfaceSubdued,
+                            color: GinataColors.surfaceSubduedOf(context),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(color: GinataColors.primary.withValues(alpha: 0.3)),
                           ),
@@ -568,21 +568,21 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                                       decoration: BoxDecoration(
-                                        color: Colors.white,
+                                        color: GinataColors.surfaceOf(context),
                                         borderRadius: BorderRadius.circular(8),
                                         border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.5)),
                                       ),
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          const Text('CHECK-IN', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: GinataColors.textSecondary)),
+                                          Text('CHECK-IN', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: GinataColors.textSecondaryOf(context))),
                                           const SizedBox(height: 2),
                                           FittedBox(
                                             fit: BoxFit.scaleDown,
                                             alignment: Alignment.centerLeft,
                                             child: Text(
                                               DateFormat('EEE, MMM d, yyyy').format(_checkIn),
-                                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: GinataColors.textPrimary),
+                                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: GinataColors.textPrimaryOf(context)),
                                             ),
                                           ),
                                         ],
@@ -597,21 +597,21 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                                       decoration: BoxDecoration(
-                                        color: Colors.white,
+                                        color: GinataColors.surfaceOf(context),
                                         borderRadius: BorderRadius.circular(8),
                                         border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.5)),
                                       ),
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          const Text('CHECK-OUT', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: GinataColors.textSecondary)),
+                                          Text('CHECK-OUT', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: GinataColors.textSecondaryOf(context))),
                                           const SizedBox(height: 2),
                                           FittedBox(
                                             fit: BoxFit.scaleDown,
                                             alignment: Alignment.centerLeft,
                                             child: Text(
                                               DateFormat('EEE, MMM d, yyyy').format(_checkOut),
-                                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: GinataColors.textPrimary),
+                                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: GinataColors.textPrimaryOf(context)),
                                             ),
                                           ),
                                         ],
@@ -634,7 +634,7 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                                     ),
                                   ),
                                   const SizedBox(width: 8),
-                                  const Text('Tap to change', style: TextStyle(fontSize: 10, color: GinataColors.textMuted)),
+                                  Text('Tap to change', style: TextStyle(fontSize: 10, color: GinataColors.textMutedOf(context))),
                                 ],
                               ),
                             ],
@@ -691,11 +691,11 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                           minHeight: 2,
                         ),
                         const SizedBox(height: 8),
-                        const Text(
+                        Text(
                           'Checking reservation and channel availability…',
                           style: TextStyle(
                             fontSize: 11,
-                            color: GinataColors.textSecondary,
+                            color: GinataColors.textSecondaryOf(context),
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -717,9 +717,9 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                               Expanded(
                                 child: Text(
                                   'Availability could not be verified: $_conflictCheckError',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
-                                    color: GinataColors.textPrimary,
+                                    color: GinataColors.textPrimaryOf(context),
                                   ),
                                 ),
                               ),
@@ -780,7 +780,7 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                               const SizedBox(height: 4),
                               Text(
                                 _conflictMessage ?? 'Dates overlap with an existing confirmed stay.',
-                                style: const TextStyle(fontSize: 12, color: GinataColors.textPrimary),
+                                style: TextStyle(fontSize: 12, color: GinataColors.textPrimaryOf(context)),
                               ),
                               const SizedBox(height: 8),
                               CheckboxListTile(
@@ -847,7 +847,7 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: GinataColors.surfaceSubdued,
+                          color: GinataColors.surfaceSubduedOf(context),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: const Color(0x15101828)),
                         ),
@@ -860,11 +860,11 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                                 children: [
                                   Text(
                                     '$_nights night${_nights > 1 ? 's' : ''} stay',
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: GinataColors.textPrimary),
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: GinataColors.textPrimaryOf(context)),
                                   ),
-                                  const Text(
+                                  Text(
                                     '0.00% VAT · Direct Kenyan Rate',
-                                    style: TextStyle(fontSize: 10, color: GinataColors.textSecondary),
+                                    style: TextStyle(fontSize: 10, color: GinataColors.textSecondaryOf(context)),
                                   ),
                                 ],
                               ),
@@ -886,7 +886,7 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: GinataColors.surfaceOf(context),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: const Color(0x18101828)),
                         ),
@@ -896,7 +896,7 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                             SwitchListTile(
                               contentPadding: EdgeInsets.zero,
                               title: const Text('Agent / Broker Referral', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                              subtitle: const Text('Track commission payout automatically', style: TextStyle(fontSize: 11, color: GinataColors.textSecondary)),
+                              subtitle: Text('Track commission payout automatically', style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context))),
                               value: _hasAgent,
                               activeThumbColor: GinataColors.primary,
                               onChanged: (val) => setState(() => _hasAgent = val),

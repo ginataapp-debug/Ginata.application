@@ -106,7 +106,7 @@ class _DocumentArchiveScreenState extends State<DocumentArchiveScreen> {
                   const SizedBox(height: 4),
                   Text(
                     'Export invoices or receipts to archive downloadable PDF and DOCX files.',
-                    style: TextStyle(color: GinataColors.textSecondary),
+                    style: TextStyle(color: GinataColors.textSecondaryOf(context)),
                   ),
                 ],
               ),
@@ -155,9 +155,9 @@ class _DocumentArchiveScreenState extends State<DocumentArchiveScreen> {
                     ),
                     subtitle: Text(
                       '$format • ${sizeKb.toStringAsFixed(1)} KB • v${doc['version']}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
-                        color: GinataColors.textSecondary,
+                        color: GinataColors.textSecondaryOf(context),
                       ),
                     ),
                     trailing: Row(

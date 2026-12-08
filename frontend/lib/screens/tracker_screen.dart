@@ -179,7 +179,7 @@ class _TrackerScreenState extends State<TrackerScreen> {
       onSelected: (_) => setState(() => _filter = index),
       selectedColor: GinataColors.primary,
       labelStyle: TextStyle(
-        color: _filter == index ? Colors.white : GinataColors.textPrimary,
+        color: _filter == index ? Colors.white : GinataColors.textPrimaryOf(context),
         fontWeight: FontWeight.w600,
         fontSize: 12,
       ),
@@ -190,7 +190,7 @@ class _TrackerScreenState extends State<TrackerScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: color.withValues(alpha: 0.16)),
       ),
@@ -205,7 +205,7 @@ class _TrackerScreenState extends State<TrackerScreen> {
             alignment: Alignment.centerLeft,
             child: Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: color)),
           ),
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: GinataColors.textSecondary)),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context))),
         ],
       ),
     );
@@ -267,7 +267,7 @@ class _TrackerScreenState extends State<TrackerScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: GinataColors.alertTerracotta.withValues(alpha: 0.18)),
       ),
@@ -277,25 +277,25 @@ class _TrackerScreenState extends State<TrackerScreen> {
           Row(
             children: [
               Expanded(
-                child: Text(_guest(r), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: GinataColors.textPrimary)),
+                child: Text(_guest(r), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: GinataColors.textPrimaryOf(context))),
               ),
               Text(GinataFormatters.formatKES(balance), style: const TextStyle(fontWeight: FontWeight.w700, color: GinataColors.alertTerracotta)),
             ],
           ),
           const SizedBox(height: 4),
-          Text(_property(r), style: const TextStyle(fontSize: 12, color: GinataColors.textSecondary)),
+          Text(_property(r), style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context))),
           const SizedBox(height: 12),
           Semantics(
             container: true,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(3),
-              child: LinearProgressIndicator(value: progress, minHeight: 5, semanticsLabel: 'Payment progress', backgroundColor: GinataColors.surfaceSubdued, valueColor: const AlwaysStoppedAnimation<Color>(GinataColors.successSage)),
+              child: LinearProgressIndicator(value: progress, minHeight: 5, semanticsLabel: 'Payment progress', backgroundColor: GinataColors.surfaceSubduedOf(context), valueColor: const AlwaysStoppedAnimation<Color>(GinataColors.successSage)),
             ),
           ),
           const SizedBox(height: 8),
           Row(
             children: [
-              Expanded(child: Text('${GinataFormatters.formatKES(paid)} collected of ${GinataFormatters.formatKES(total)}', style: const TextStyle(fontSize: 11, color: GinataColors.textSecondary))),
+              Expanded(child: Text('${GinataFormatters.formatKES(paid)} collected of ${GinataFormatters.formatKES(total)}', style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context)))),
               TextButton(onPressed: () => _openStay(r), child: const Text('Open stay')),
             ],
           ),
@@ -309,7 +309,7 @@ class _TrackerScreenState extends State<TrackerScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: color.withValues(alpha: 0.14)),
       ),
@@ -325,9 +325,9 @@ class _TrackerScreenState extends State<TrackerScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: GinataColors.textPrimary)),
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: GinataColors.textPrimaryOf(context))),
                 const SizedBox(height: 3),
-                Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: GinataColors.textSecondary)),
+                Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context))),
               ],
             ),
           ),
@@ -358,14 +358,14 @@ class _TrackerScreenState extends State<TrackerScreen> {
   Widget _empty(String title, String subtitle) {
     return Container(
       padding: const EdgeInsets.all(28),
-      decoration: BoxDecoration(color: GinataColors.surfaceSubdued, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(color: GinataColors.surfaceSubduedOf(context), borderRadius: BorderRadius.circular(16)),
       child: Column(
         children: [
           const Icon(Icons.event_available_outlined, size: 38, color: GinataColors.secondary),
           const SizedBox(height: 12),
           Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: GinataColors.primary)),
           const SizedBox(height: 6),
-          Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: GinataColors.textSecondary)),
+          Text(subtitle, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context))),
           const SizedBox(height: 14),
           OutlinedButton(onPressed: widget.onOpenStays, child: const Text('View all stays')),
         ],

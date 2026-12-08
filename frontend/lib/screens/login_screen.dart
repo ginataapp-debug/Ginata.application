@@ -374,9 +374,9 @@ class _LoginScreenState extends State<LoginScreen>
           children: [
             Text(
               message,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
-                color: GinataColors.textSecondary,
+                color: GinataColors.textSecondaryOf(context),
               ),
             ),
             const SizedBox(height: 16),
@@ -397,10 +397,10 @@ class _LoginScreenState extends State<LoginScreen>
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: GinataColors.surfaceSubdued,
+                color: GinataColors.surfaceSubduedOf(context),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Row(
+              child: Row(
                 children: [
                   Icon(
                     Icons.lock_outline,
@@ -413,7 +413,7 @@ class _LoginScreenState extends State<LoginScreen>
                       'Your device uses an expiring session token. Use HTTPS for secure connections. Signing out revokes this device\'s session.',
                       style: TextStyle(
                         fontSize: 11,
-                        color: GinataColors.textSecondary,
+                        color: GinataColors.textSecondaryOf(context),
                       ),
                     ),
                   ),
@@ -459,19 +459,19 @@ class _LoginScreenState extends State<LoginScreen>
             width: 52,
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: GinataColors.textSecondary,
+                color: GinataColors.textSecondaryOf(context),
               ),
             ),
           ),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: GinataColors.textPrimary,
+                color: GinataColors.textPrimaryOf(context),
               ),
             ),
           ),
@@ -553,7 +553,7 @@ class _LoginScreenState extends State<LoginScreen>
                               margin: const EdgeInsets.all(24),
                               clipBehavior: Clip.antiAlias,
                               decoration: BoxDecoration(
-                                color: GinataColors.surface,
+                                color: GinataColors.surfaceOf(context),
                                 borderRadius: BorderRadius.circular(28),
                                 border: Border.all(
                                   color: const Color(0x1C003329),
@@ -650,8 +650,8 @@ class _LoginScreenState extends State<LoginScreen>
                                 ? 'Sign in to your calm, connected host workspace.'
                                 : 'One thoughtful workspace for every stay.'),
                       textAlign: isWide ? TextAlign.start : TextAlign.center,
-                      style: const TextStyle(
-                        color: GinataColors.textSecondary,
+                      style: TextStyle(
+                        color: GinataColors.textSecondaryOf(context),
                         fontSize: 15,
                         height: 1.5,
                       ),
@@ -704,13 +704,13 @@ class _LoginScreenState extends State<LoginScreen>
                                 horizontal: 14,
                                 vertical: 18,
                               ),
-                              labelStyle: const TextStyle(
+                              labelStyle: TextStyle(
                                 fontSize: 14,
-                                color: GinataColors.textSecondary,
+                                color: GinataColors.textSecondaryOf(context),
                               ),
-                              hintStyle: const TextStyle(
+                              hintStyle: TextStyle(
                                 fontSize: 14,
-                                color: GinataColors.textMuted,
+                                color: GinataColors.textMutedOf(context),
                               ),
                               errorMaxLines: 3,
                             ),
@@ -1055,7 +1055,7 @@ class _LoginScreenState extends State<LoginScreen>
     return Container(
       decoration: inset
           ? BoxDecoration(
-              color: GinataColors.surface,
+              color: GinataColors.surfaceOf(context),
               borderRadius: BorderRadius.circular(24),
               border: Border.all(color: const Color(0x12101828)),
               boxShadow: [
@@ -1122,7 +1122,7 @@ class _LoginScreenState extends State<LoginScreen>
                     horizontal: 12,
                     vertical: 14,
                   ),
-                  foregroundColor: GinataColors.textPrimary,
+                  foregroundColor: GinataColors.textPrimaryOf(context),
                   side: BorderSide(
                     color: const Color(0xFF172B24).withValues(alpha: 0.14),
                   ),
@@ -1160,8 +1160,8 @@ class _LoginScreenState extends State<LoginScreen>
                     child: Text(
                       'or continue with email',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: GinataColors.textSecondary,
+                      style: TextStyle(
+                        color: GinataColors.textSecondaryOf(context),
                         fontSize: 12,
                         height: 1.4,
                       ),
@@ -1368,7 +1368,7 @@ class _LoginScreenState extends State<LoginScreen>
           backgroundColor: selected ? Colors.white : Colors.transparent,
           foregroundColor: selected
               ? GinataColors.primary
-              : GinataColors.textSecondary,
+              : GinataColors.textSecondaryOf(context),
           textStyle: TextStyle(
             fontSize: 14,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
@@ -1386,10 +1386,10 @@ class _LoginScreenState extends State<LoginScreen>
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const Icon(
+        Icon(
           Icons.shield_outlined,
           size: 14,
-          color: GinataColors.textSecondary,
+          color: GinataColors.textSecondaryOf(context),
         ),
         const SizedBox(width: 6),
         Flexible(
@@ -1398,10 +1398,10 @@ class _LoginScreenState extends State<LoginScreen>
                 ? 'Secure token session · Verified against the cloud'
                 : 'Password protected with PBKDF2-SHA256 hashing',
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               height: 1.5,
-              color: GinataColors.textSecondary,
+              color: GinataColors.textSecondaryOf(context),
             ),
           ),
         ),

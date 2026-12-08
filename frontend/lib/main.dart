@@ -391,7 +391,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: Colors.white,
+      backgroundColor: GinataColors.surfaceOf(context),
       builder: (ctx) => SafeArea(
         child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -425,12 +425,12 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                   ),
                 ),
                 if (center.recent.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.fromLTRB(24, 16, 24, 32),
                     child: Text(
                       'No notifications yet. New guest check-ins will appear here.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: GinataColors.textSecondary),
+                      style: TextStyle(color: GinataColors.textSecondaryOf(context)),
                     ),
                   )
                 else
@@ -447,7 +447,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                                 ? Icons.link_off
                                 : Icons.how_to_reg_outlined,
                             color: n.isRead
-                                ? GinataColors.textMuted
+                                ? GinataColors.textMutedOf(context)
                                 : GinataColors.primary,
                           ),
                           title: Text(
@@ -524,7 +524,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: GinataColors.surfaceOf(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -596,19 +596,19 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                           ),
                         ),
                       ),
-                      title: const Text(
+                      title: Text(
                         'Notifications',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 14,
-                          color: GinataColors.textPrimary,
+                          color: GinataColors.textPrimaryOf(context),
                         ),
                       ),
-                      subtitle: const Text(
+                      subtitle: Text(
                         'New guest check-ins and sync alerts',
                         style: TextStyle(
                           fontSize: 11,
-                          color: GinataColors.textSecondary,
+                          color: GinataColors.textSecondaryOf(context),
                         ),
                       ),
                       trailing: const Icon(
@@ -723,11 +723,11 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                           color: GinataColors.alertTerracotta,
                         ),
                       ),
-                      subtitle: const Text(
+                      subtitle: Text(
                         'End your session',
                         style: TextStyle(
                           fontSize: 11,
-                          color: GinataColors.textSecondary,
+                          color: GinataColors.textSecondaryOf(context),
                         ),
                       ),
                       onTap: () async {
@@ -767,7 +767,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       decoration: BoxDecoration(
         color: isSelected
             ? GinataColors.secondaryContainer.withValues(alpha: 0.3)
-            : GinataColors.surfaceSubdued,
+            : GinataColors.surfaceSubduedOf(context),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: isSelected ? GinataColors.primary : Colors.transparent,
@@ -792,14 +792,14 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
           style: TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 14,
-            color: isSelected ? GinataColors.primary : GinataColors.textPrimary,
+            color: isSelected ? GinataColors.primary : GinataColors.textPrimaryOf(context),
           ),
         ),
         subtitle: Text(
           subtitle,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11,
-            color: GinataColors.textSecondary,
+            color: GinataColors.textSecondaryOf(context),
           ),
         ),
         trailing: const Icon(
@@ -828,7 +828,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       decoration: BoxDecoration(
         color: highlight
             ? GinataColors.brassGold.withValues(alpha: 0.12)
-            : GinataColors.surfaceSubdued,
+            : GinataColors.surfaceSubduedOf(context),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: highlight
@@ -852,17 +852,17 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
         ),
         title: Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 14,
-            color: GinataColors.textPrimary,
+            color: GinataColors.textPrimaryOf(context),
           ),
         ),
         subtitle: Text(
           subtitle,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11,
-            color: GinataColors.textSecondary,
+            color: GinataColors.textSecondaryOf(context),
           ),
         ),
         trailing: const Icon(
@@ -901,7 +901,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       body: IndexedStack(index: _currentIndex, children: screens),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: GinataColors.surfaceOf(context),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.08),
@@ -961,7 +961,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
               size: 22,
               color: isSelected
                   ? GinataColors.primary
-                  : GinataColors.textSecondary,
+                  : GinataColors.textSecondaryOf(context),
             ),
             const SizedBox(height: 3),
             Text(
@@ -971,7 +971,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                 color: isSelected
                     ? GinataColors.primary
-                    : GinataColors.textSecondary,
+                    : GinataColors.textSecondaryOf(context),
               ),
             ),
           ],
@@ -1004,7 +1004,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                 size: 22,
                 color: isSelected
                     ? GinataColors.primary
-                    : GinataColors.textSecondary,
+                    : GinataColors.textSecondaryOf(context),
               ),
             ),
             const SizedBox(height: 3),
@@ -1015,7 +1015,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                 color: isSelected
                     ? GinataColors.primary
-                    : GinataColors.textSecondary,
+                    : GinataColors.textSecondaryOf(context),
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

@@ -369,7 +369,7 @@ class _GuestFormsScreenState extends State<GuestFormsScreen> with WidgetsBinding
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: GSpace.sm, vertical: GSpace.xxs),
       decoration: BoxDecoration(
-        color: GinataColors.surfaceSubdued,
+        color: GinataColors.surfaceSubduedOf(context),
         borderRadius: BorderRadius.circular(GSpace.radiusSm),
       ),
       child: Row(
