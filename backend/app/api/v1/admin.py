@@ -2,7 +2,7 @@ import csv
 import io
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
-from typing import Optional
+from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status, Header
 from fastapi.responses import Response
