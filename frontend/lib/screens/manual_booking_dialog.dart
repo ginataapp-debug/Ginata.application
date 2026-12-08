@@ -372,10 +372,10 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('GINATA STAY', style: TextStyle(fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.bold, color: GinataColors.secondary)),
+                        Text('GINATA STAY', style: TextStyle(fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.bold, color: GinataColors.secondaryOf(context))),
                         Text(
                           (widget.initialData != null && widget.initialData!['id'] != null) ? 'Edit Reservation' : 'New Booking',
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: GinataColors.primary),
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context)),
                         ),
                       ],
                     ),
@@ -403,16 +403,16 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                           decoration: BoxDecoration(
                             color: GinataColors.secondaryContainer.withValues(alpha: 0.3),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: GinataColors.secondary.withValues(alpha: 0.5)),
+                            border: Border.all(color: GinataColors.secondaryOf(context).withValues(alpha: 0.5)),
                           ),
-                          child: const Row(
+                          child: Row(
                             children: [
-                              Icon(Icons.info_outline, size: 18, color: GinataColors.primary),
+                              Icon(Icons.info_outline, size: 18, color: GinataColors.primaryOf(context)),
                               SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   'Please add a property in the Estates tab before confirming bookings.',
-                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: GinataColors.primary),
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: GinataColors.primaryOf(context)),
                                 ),
                               ),
                             ],
@@ -524,7 +524,7 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                           decoration: BoxDecoration(
                             color: GinataColors.surfaceSubduedOf(context),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: GinataColors.primary.withValues(alpha: 0.3)),
+                            border: Border.all(color: GinataColors.primaryOf(context).withValues(alpha: 0.3)),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -532,15 +532,15 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  const Expanded(
+                                  Expanded(
                                     child: Row(
                                       children: [
-                                        Icon(Icons.calendar_month, color: GinataColors.primary, size: 16),
+                                        Icon(Icons.calendar_month, color: GinataColors.primaryOf(context), size: 16),
                                         SizedBox(width: 6),
                                         Flexible(
                                           child: Text(
                                             'Stay Dates & Range',
-                                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: GinataColors.primary),
+                                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: GinataColors.primaryOf(context)),
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                         ),
@@ -551,7 +551,7 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                                     decoration: BoxDecoration(
-                                      color: GinataColors.primary,
+                                      color: GinataColors.primaryOf(context),
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: Text(
@@ -570,7 +570,7 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                                       decoration: BoxDecoration(
                                         color: GinataColors.surfaceOf(context),
                                         borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.5)),
+                                        border: Border.all(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.5)),
                                       ),
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -589,9 +589,9 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                                       ),
                                     ),
                                   ),
-                                  const Padding(
+                                  Padding(
                                     padding: EdgeInsets.symmetric(horizontal: 6),
-                                    child: Icon(Icons.arrow_forward, size: 14, color: GinataColors.secondary),
+                                    child: Icon(Icons.arrow_forward, size: 14, color: GinataColors.secondaryOf(context)),
                                   ),
                                   Expanded(
                                     child: Container(
@@ -599,7 +599,7 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                                       decoration: BoxDecoration(
                                         color: GinataColors.surfaceOf(context),
                                         borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.5)),
+                                        border: Border.all(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.5)),
                                       ),
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -623,12 +623,12 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                               const SizedBox(height: 8),
                               Row(
                                 children: [
-                                  const Icon(Icons.date_range, size: 12, color: GinataColors.secondary),
+                                  Icon(Icons.date_range, size: 12, color: GinataColors.secondaryOf(context)),
                                   const SizedBox(width: 4),
                                   Expanded(
                                     child: Text(
                                       'Selected: ${DateFormat("MMM d").format(_checkIn)} – ${DateFormat("MMM d, yyyy").format(_checkOut)}',
-                                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: GinataColors.secondary),
+                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: GinataColors.secondaryOf(context)),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -686,8 +686,8 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                       const SizedBox(height: 16),
 
                       if (_isCheckingConflict) ...[
-                        const LinearProgressIndicator(
-                          color: GinataColors.primary,
+                        LinearProgressIndicator(
+                          color: GinataColors.primaryOf(context),
                           minHeight: 2,
                         ),
                         const SizedBox(height: 8),
@@ -874,7 +874,7 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                               fit: BoxFit.scaleDown,
                               child: Text(
                                 GinataFormatters.formatKES(_grandTotal),
-                                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: GinataColors.primary),
+                                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context)),
                               ),
                             ),
                           ],
@@ -1012,11 +1012,11 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
   Widget _buildSectionTitle(String title) {
     return Text(
       title,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.bold,
         letterSpacing: 0.5,
-        color: GinataColors.primary,
+        color: GinataColors.primaryOf(context),
       ),
     );
   }

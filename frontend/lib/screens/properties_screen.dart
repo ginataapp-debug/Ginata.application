@@ -357,7 +357,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
         elevation: 0,
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh, color: GinataColors.primary),
+            icon: Icon(Icons.refresh, color: GinataColors.primaryOf(context)),
             tooltip: 'Reload',
             onPressed: _loadProperties,
           ),
@@ -378,7 +378,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: GinataColors.primary))
+          ? Center(child: CircularProgressIndicator(color: GinataColors.primaryOf(context)))
           : Column(
               children: [
                 // Search bar
@@ -397,7 +397,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                             filled: true,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide(color: GinataColors.outlineVariant.withValues(alpha: 0.5)),
+                              borderSide: BorderSide(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.5)),
                             ),
                           ),
                         ),
@@ -420,7 +420,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                               color: GinataColors.surfaceOf(context),
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: GinataColors.outlineVariant.withValues(
+                                color: GinataColors.outlineVariantOf(context).withValues(
                                   alpha: 0.5,
                                 ),
                               ),
@@ -430,7 +430,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                                   ? Icons.grid_view_rounded
                                   : Icons.view_agenda_outlined,
                               size: 18,
-                              color: GinataColors.primary,
+                              color: GinataColors.primaryOf(context),
                             ),
                           ),
                         ),
@@ -441,15 +441,15 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                         decoration: BoxDecoration(
                           color: GinataColors.surfaceOf(context),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.5)),
+                          border: Border.all(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.5)),
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.domain, size: 16, color: GinataColors.primary),
+                            Icon(Icons.domain, size: 16, color: GinataColors.primaryOf(context)),
                             const SizedBox(width: 6),
                             Text(
                               '${_properties.length}',
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: GinataColors.primary),
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context)),
                             ),
                           ],
                         ),
@@ -544,9 +544,9 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.home_work_outlined, size: 54, color: GinataColors.secondary.withValues(alpha: 0.4)),
+                              Icon(Icons.home_work_outlined, size: 54, color: GinataColors.secondaryOf(context).withValues(alpha: 0.4)),
                               const SizedBox(height: 12),
-                              const Text('No properties found', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: GinataColors.primary)),
+                              Text('No properties found', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context))),
                               const SizedBox(height: 4),
                               Text('Add direct properties to manage bookings, rates, inventory, and iCal feeds.', style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context))),
                               const SizedBox(height: 16),
@@ -624,14 +624,14 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                                               fit: BoxFit.cover,
                                               errorBuilder: (context, error, stackTrace) => Container(
                                                 color: GinataColors.secondaryContainer.withValues(alpha: 0.3),
-                                                child: const Icon(Icons.apartment, size: 48, color: GinataColors.secondary),
+                                                child: Icon(Icons.apartment, size: 48, color: GinataColors.secondaryOf(context)),
                                               ),
                                             ),
                                           )
                                         else
                                           Container(
                                             color: GinataColors.secondaryContainer.withValues(alpha: 0.3),
-                                            child: const Icon(Icons.apartment, size: 48, color: GinataColors.secondary),
+                                            child: Icon(Icons.apartment, size: 48, color: GinataColors.secondaryOf(context)),
                                           ),
                                         // Gradient overlay
                                         Container(
@@ -673,7 +673,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                                               Container(
                                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                                                 decoration: BoxDecoration(
-                                                  color: GinataColors.primary,
+                                                  color: GinataColors.primaryOf(context),
                                                   borderRadius: BorderRadius.circular(12),
                                                   border: Border.all(color: Colors.white30),
                                                 ),
@@ -900,8 +900,8 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                               ),
-                                              icon: const Icon(Icons.inventory_2_outlined, size: 15, color: GinataColors.primary),
-                                              label: const Text('Inventory', style: TextStyle(fontSize: 12, color: GinataColors.primary, fontWeight: FontWeight.w600)),
+                                              icon: Icon(Icons.inventory_2_outlined, size: 15, color: GinataColors.primaryOf(context)),
+                                              label: Text('Inventory', style: TextStyle(fontSize: 12, color: GinataColors.primaryOf(context), fontWeight: FontWeight.w600)),
                                               onPressed: () => _openInventoryModal(prop),
                                             ),
                                             OutlinedButton.icon(
@@ -1019,10 +1019,10 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                 child: imageUrl.isEmpty
                     ? Container(
                         color: GinataColors.surfaceSubduedOf(context),
-                        child: const Icon(
+                        child: Icon(
                           Icons.home_work_outlined,
                           size: 26,
-                          color: GinataColors.secondary,
+                          color: GinataColors.secondaryOf(context),
                         ),
                       )
                     : Image.network(
@@ -1048,10 +1048,10 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                         '${prop['name'] ?? 'Property'}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
-                          color: GinataColors.primary,
+                          color: GinataColors.primaryOf(context),
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -1089,10 +1089,10 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                               '$rate / night',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
-                                color: GinataColors.primary,
+                                color: GinataColors.primaryOf(context),
                               ),
                             ),
                           ),
@@ -1145,7 +1145,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: value == 'all' || value == 'newest'
-              ? GinataColors.outlineVariant.withValues(alpha: 0.5)
+              ? GinataColors.outlineVariantOf(context).withValues(alpha: 0.5)
               : GinataColors.primary.withValues(alpha: 0.5),
         ),
       ),
@@ -1153,15 +1153,15 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
         child: DropdownButton<String>(
           value: value,
           isDense: true,
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_drop_down,
             size: 18,
-            color: GinataColors.primary,
+            color: GinataColors.primaryOf(context),
           ),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w600,
-            color: GinataColors.primary,
+            color: GinataColors.primaryOf(context),
           ),
           items: [
             for (final entry in items.entries)
@@ -1227,7 +1227,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
           children: [
             Row(
               children: [
-                Icon(icon, size: 12, color: GinataColors.secondary),
+                Icon(icon, size: 12, color: GinataColors.secondaryOf(context)),
                 const SizedBox(width: 4),
                 Flexible(
                   child: Text(
@@ -1242,7 +1242,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text(value, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: GinataColors.primary)),
+              child: Text(value, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context))),
             ),
           ],
         ),
@@ -1370,7 +1370,7 @@ class _PropertyInventoryDialogState extends State<_PropertyInventoryDialog> {
                             color: GinataColors.secondaryContainer.withValues(alpha: 0.4),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: const Icon(Icons.inventory_2_outlined, color: GinataColors.primary, size: 20),
+                          child: Icon(Icons.inventory_2_outlined, color: GinataColors.primaryOf(context), size: 20),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -1506,7 +1506,7 @@ class _PropertyInventoryDialogState extends State<_PropertyInventoryDialog> {
                         const SizedBox(height: 12),
                       ],
                       _loading
-                          ? const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: GinataColors.primary)))
+                          ? Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: GinataColors.primaryOf(context))))
                           : _items.isEmpty
                               ? Center(
                                   child: Padding(
@@ -1538,7 +1538,7 @@ class _PropertyInventoryDialogState extends State<_PropertyInventoryDialog> {
                                 leading: CircleAvatar(
                                   radius: 14,
                                   backgroundColor: GinataColors.secondaryContainer.withValues(alpha: 0.4),
-                                  child: Text('${item['quantity'] ?? 1}x', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: GinataColors.primary)),
+                                  child: Text('${item['quantity'] ?? 1}x', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context))),
                                 ),
                                 title: Text(item['name'] ?? 'Item', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                                 subtitle: Text(
@@ -1696,7 +1696,7 @@ class _PropertySyncDialogState extends State<_PropertySyncDialog> {
                             color: GinataColors.secondaryContainer.withValues(alpha: 0.4),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: const Icon(Icons.sync_alt, color: GinataColors.primary, size: 20),
+                          child: Icon(Icons.sync_alt, color: GinataColors.primaryOf(context), size: 20),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -1738,7 +1738,7 @@ class _PropertySyncDialogState extends State<_PropertySyncDialog> {
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.copy, size: 16, color: GinataColors.primary),
+                      icon: Icon(Icons.copy, size: 16, color: GinataColors.primaryOf(context)),
                       tooltip: 'Copy Feed URL',
                       onPressed: () {
                         Clipboard.setData(ClipboardData(text: _exportFeedUrl));
@@ -1922,7 +1922,7 @@ class _PropertyAvailabilityDialogState extends State<_PropertyAvailabilityDialog
               const SizedBox(height: 14),
               Expanded(
                 child: _loading
-                    ? const Center(child: CircularProgressIndicator(color: GinataColors.primary))
+                    ? Center(child: CircularProgressIndicator(color: GinataColors.primaryOf(context)))
                     : _stays.isEmpty
                         ? Center(
                             child: Column(
@@ -1958,7 +1958,7 @@ class _PropertyAvailabilityDialogState extends State<_PropertyAvailabilityDialog
                                 decoration: BoxDecoration(
                                   color: GinataColors.surfaceOf(context),
                                   borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.5)),
+                                  border: Border.all(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.5)),
                                 ),
                                 child: Row(
                                   children: [
@@ -2140,7 +2140,7 @@ class _PropertyPerformanceDialogState extends State<_PropertyPerformanceDialog> 
               const SizedBox(height: 16),
               Expanded(
                 child: _loading
-                    ? const Center(child: CircularProgressIndicator(color: GinataColors.primary))
+                    ? Center(child: CircularProgressIndicator(color: GinataColors.primaryOf(context)))
                     : SingleChildScrollView(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -2195,7 +2195,7 @@ class _PropertyPerformanceDialogState extends State<_PropertyPerformanceDialog> 
                                   const SizedBox(height: 8),
                                   ClipRRect(
                                     borderRadius: BorderRadius.circular(6),
-                                    child: LinearProgressIndicator(value: collectionRate, minHeight: 9, backgroundColor: GinataColors.outlineVariant.withValues(alpha: 0.4), color: GinataColors.successSage),
+                                    child: LinearProgressIndicator(value: collectionRate, minHeight: 9, backgroundColor: GinataColors.outlineVariantOf(context).withValues(alpha: 0.4), color: GinataColors.successSage),
                                   ),
                                   const SizedBox(height: 6),
                                   Text('${GinataFormatters.formatKES(collected)} collected of ${GinataFormatters.formatKES(gross)} booked', style: TextStyle(fontSize: 10, color: GinataColors.textSecondaryOf(context))),
@@ -2408,7 +2408,7 @@ class _PropertyExpensesDialogState extends State<_PropertyExpensesDialog> {
                       if (_showForm) ...[
                         Container(
                           padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(color: GinataColors.surfaceSubduedOf(context), borderRadius: BorderRadius.circular(12), border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.5))),
+                          decoration: BoxDecoration(color: GinataColors.surfaceSubduedOf(context), borderRadius: BorderRadius.circular(12), border: Border.all(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.5))),
                           child: Column(
                             children: [
                               TextField(controller: _titleCtrl, decoration: const InputDecoration(labelText: 'Expense title *', hintText: 'e.g. Plumbing repair, cleaning crew')),
@@ -2459,7 +2459,7 @@ class _PropertyExpensesDialogState extends State<_PropertyExpensesDialog> {
                         const SizedBox(height: 14),
                       ],
                       _loading
-                          ? const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: GinataColors.primary)))
+                          ? Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: GinataColors.primaryOf(context))))
                           : _expenses.isEmpty
                               ? Center(
                                   child: Padding(
@@ -2487,7 +2487,7 @@ class _PropertyExpensesDialogState extends State<_PropertyExpensesDialog> {
                                     final date = DateTime.tryParse(e['expense_date']?.toString() ?? '');
                                     return Container(
                                       padding: const EdgeInsets.all(12),
-                                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.5))),
+                                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.5))),
                                       child: Row(
                                         children: [
                                           Expanded(

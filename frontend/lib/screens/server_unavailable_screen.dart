@@ -49,13 +49,13 @@ class _ServerUnavailableScreenState extends State<ServerUnavailableScreen> {
                 children: [
                   Image.asset('assets/images/brand_mark.png', height: 88),
                   const SizedBox(height: 24),
-                  const Text(
+                  Text(
                     'Reconnect to Ginata',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.w700,
-                      color: GinataColors.primary,
+                      color: GinataColors.primaryOf(context),
                     ),
                   ),
                   const SizedBox(height: 12),

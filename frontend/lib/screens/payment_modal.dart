@@ -137,12 +137,12 @@ class _PaymentModalState extends State<PaymentModal> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('FINANCIAL TRANSACTION', style: TextStyle(fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.bold, color: GinataColors.secondary)),
-                            Text('Record Payment', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: GinataColors.primary)),
+                            Text('FINANCIAL TRANSACTION', style: TextStyle(fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.bold, color: GinataColors.secondaryOf(context))),
+                            Text('Record Payment', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context))),
                           ],
                         ),
                       ),
@@ -235,16 +235,16 @@ class _PaymentModalState extends State<PaymentModal> {
                     decoration: BoxDecoration(
                       color: GinataColors.surfaceSubduedOf(context),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: GinataColors.primary.withValues(alpha: 0.25)),
+                      border: Border.all(color: GinataColors.primaryOf(context).withValues(alpha: 0.25)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.confirmation_number_outlined, size: 16, color: GinataColors.primary),
+                            Icon(Icons.confirmation_number_outlined, size: 16, color: GinataColors.primaryOf(context)),
                             const SizedBox(width: 6),
-                            const Expanded(child: Text('Transaction reference code', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: GinataColors.primary))),
+                            Expanded(child: Text('Transaction reference code', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context)))),
                           ],
                         ),
                         const SizedBox(height: 4),
@@ -345,7 +345,7 @@ class _PaymentModalState extends State<PaymentModal> {
         decoration: BoxDecoration(
           color: selected ? GinataColors.primary : Colors.white,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: selected ? GinataColors.primary : GinataColors.outlineVariant.withValues(alpha: 0.6)),
+          border: Border.all(color: selected ? GinataColors.primary : GinataColors.outlineVariantOf(context).withValues(alpha: 0.6)),
         ),
         child: Column(
           children: [
@@ -409,12 +409,12 @@ class _PaymentModalState extends State<PaymentModal> {
                   width: 48,
                   height: 48,
                   decoration: const BoxDecoration(color: GinataColors.secondaryContainer, shape: BoxShape.circle),
-                  child: const Icon(Icons.check, color: GinataColors.primary, size: 28),
+                  child: Icon(Icons.check, color: GinataColors.primaryOf(context), size: 28),
                 ),
                 const SizedBox(height: 12),
-                const Text('Payment Recorded & Receipt Issued', textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: GinataColors.primary)),
+                Text('Payment Recorded & Receipt Issued', textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context))),
                 const SizedBox(height: 4),
-                Text('Receipt #${receipt['receipt_number']}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: GinataColors.secondary)),
+                Text('Receipt #${receipt['receipt_number']}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: GinataColors.secondaryOf(context))),
                 const SizedBox(height: 16),
 
                 Container(
@@ -451,8 +451,8 @@ class _PaymentModalState extends State<PaymentModal> {
                         ),
                         icon: _preparingPdf
                             ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2))
-                            : const Icon(Icons.visibility_outlined, size: 17, color: GinataColors.primary),
-                        label: Text('View PDF', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: GinataColors.primary), overflow: TextOverflow.ellipsis),
+                            : Icon(Icons.visibility_outlined, size: 17, color: GinataColors.primaryOf(context)),
+                        label: Text('View PDF', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context)), overflow: TextOverflow.ellipsis),
                         onPressed: _preparingPdf ? null : () => _openReceiptPdf(receipt),
                       ),
                     ),
@@ -463,8 +463,8 @@ class _PaymentModalState extends State<PaymentModal> {
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
-                        icon: const Icon(Icons.download_rounded, size: 17, color: GinataColors.primary),
-                        label: Text('Download', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: GinataColors.primary), overflow: TextOverflow.ellipsis),
+                        icon: Icon(Icons.download_rounded, size: 17, color: GinataColors.primaryOf(context)),
+                        label: Text('Download', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context)), overflow: TextOverflow.ellipsis),
                         onPressed: _preparingPdf ? null : () => _openReceiptPdf(receipt, download: true),
                       ),
                     ),
@@ -501,7 +501,7 @@ class _PaymentModalState extends State<PaymentModal> {
           child: Text(
             value,
             textAlign: TextAlign.right,
-            style: TextStyle(fontSize: 12, fontWeight: isBold ? FontWeight.bold : FontWeight.w600, color: GinataColors.primary),
+            style: TextStyle(fontSize: 12, fontWeight: isBold ? FontWeight.bold : FontWeight.w600, color: GinataColors.primaryOf(context)),
           ),
         ),
       ],

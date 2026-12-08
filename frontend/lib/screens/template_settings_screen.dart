@@ -413,7 +413,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh, color: GinataColors.primary),
+            icon: Icon(Icons.refresh, color: GinataColors.primaryOf(context)),
             tooltip: 'Reload',
             onPressed: _loadProfileAndTemplate,
           ),
@@ -454,8 +454,8 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
         ],
       ),
       body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: GinataColors.primary),
+          ? Center(
+              child: CircularProgressIndicator(color: GinataColors.primaryOf(context)),
             )
           : _settingsLoadError != null
           ? Center(
@@ -552,11 +552,11 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
   Widget _sectionLabel(String text) {
     return Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 10,
         fontWeight: FontWeight.bold,
         letterSpacing: 1.2,
-        color: GinataColors.secondary,
+        color: GinataColors.secondaryOf(context),
       ),
     );
   }
@@ -582,11 +582,11 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                 alignment: Alignment.center,
                 child: Image.asset(
                   'assets/images/brand_lockup.png',
-                  errorBuilder: (context, error, stack) => const Text(
+                  errorBuilder: (context, error, stack) => Text(
                     'Ginata',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: GinataColors.primary,
+                      color: GinataColors.primaryOf(context),
                     ),
                   ),
                 ),
@@ -601,7 +601,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
-                        color: GinataColors.primary,
+                        color: GinataColors.primaryOf(context),
                       ),
                     ),
                     SizedBox(height: 2),
@@ -786,10 +786,10 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          const Divider(
+          Divider(
             height: 1,
             thickness: 0.7,
-            color: GinataColors.outlineVariant,
+            color: GinataColors.outlineVariantOf(context),
           ),
         ],
       );
@@ -803,7 +803,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: GinataColors.outlineVariant),
+        border: Border.all(color: GinataColors.outlineVariantOf(context)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.05),
@@ -882,7 +882,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          Container(height: 0.7, color: GinataColors.outlineVariant),
+          Container(height: 0.7, color: GinataColors.outlineVariantOf(context)),
           const SizedBox(height: 6),
           Text(
             _taxNotesCtrl.text.trim().isEmpty
@@ -899,7 +899,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
     final headTextColor = filled ? Colors.white : primary;
     return Container(
       decoration: BoxDecoration(
-        border: Border.all(color: GinataColors.outlineVariant),
+        border: Border.all(color: GinataColors.outlineVariantOf(context)),
         borderRadius: BorderRadius.circular(4),
       ),
       child: Column(
@@ -910,8 +910,8 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
               color: filled ? primary : Colors.transparent,
               border: filled
                   ? null
-                  : const Border(
-                      bottom: BorderSide(color: GinataColors.outlineVariant),
+                  : Border(
+                      bottom: BorderSide(color: GinataColors.outlineVariantOf(context)),
                     ),
             ),
             child: Row(
@@ -1034,12 +1034,12 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                   color: GinataColors.secondaryContainer,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Text(
+                child: Text(
                   'KES PRIMARY',
                   style: TextStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.bold,
-                    color: GinataColors.primary,
+                    color: GinataColors.primaryOf(context),
                   ),
                 ),
               ),
@@ -1173,7 +1173,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                     border: Border.all(
                       color: selected
                           ? GinataColors.primary
-                          : GinataColors.outlineVariant,
+                          : GinataColors.outlineVariantOf(context),
                       width: selected ? 1.5 : 1,
                     ),
                   ),

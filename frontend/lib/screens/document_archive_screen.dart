@@ -85,18 +85,18 @@ class _DocumentArchiveScreenState extends State<DocumentArchiveScreen> {
         ],
       ),
       body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: GinataColors.primary),
+          ? Center(
+              child: CircularProgressIndicator(color: GinataColors.primaryOf(context)),
             )
           : _documents.isEmpty
           ? Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.folder_open,
                     size: 48,
-                    color: GinataColors.outline,
+                    color: GinataColors.outlineOf(context),
                   ),
                   const SizedBox(height: 12),
                   const Text(
@@ -166,19 +166,19 @@ class _DocumentArchiveScreenState extends State<DocumentArchiveScreen> {
                         if (isPdf)
                           IconButton(
                             tooltip: 'View fullscreen',
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.visibility_outlined,
                               size: 20,
-                              color: GinataColors.primary,
+                              color: GinataColors.primaryOf(context),
                             ),
                             onPressed: () => _openDoc(doc),
                           ),
                         IconButton(
                           tooltip: 'Copy secure link',
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.link,
                             size: 20,
-                            color: GinataColors.secondary,
+                            color: GinataColors.secondaryOf(context),
                           ),
                           onPressed: () {
                             ScaffoldMessenger.of(context).showSnackBar(

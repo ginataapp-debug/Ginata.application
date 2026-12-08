@@ -406,13 +406,13 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                   padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
                   child: Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Notifications',
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.bold,
-                            color: GinataColors.primary,
+                            color: GinataColors.primaryOf(context),
                           ),
                         ),
                       ),
@@ -553,19 +553,19 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                   Image.asset(
                     'assets/images/brand_mark.png',
                     height: 22,
-                    errorBuilder: (context, error, stackTrace) => const Icon(
+                    errorBuilder: (context, error, stackTrace) => Icon(
                       Icons.villa,
-                      color: GinataColors.primary,
+                      color: GinataColors.primaryOf(context),
                       size: 20,
                     ),
                   ),
                   const SizedBox(width: 8),
-                  const Text(
+                  Text(
                     'More Tools & Sections',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: GinataColors.primary,
+                      color: GinataColors.primaryOf(context),
                     ),
                   ),
                 ],
@@ -589,9 +589,9 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                           label: Text(
                             '${NotificationCenter.instance.unreadCount}',
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.notifications_outlined,
-                            color: GinataColors.primary,
+                            color: GinataColors.primaryOf(context),
                             size: 20,
                           ),
                         ),
@@ -611,10 +611,10 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                           color: GinataColors.textSecondaryOf(context),
                         ),
                       ),
-                      trailing: const Icon(
+                      trailing: Icon(
                         Icons.chevron_right,
                         size: 20,
-                        color: GinataColors.secondary,
+                        color: GinataColors.secondaryOf(context),
                       ),
                       onTap: () {
                         Navigator.pop(ctx);
@@ -802,10 +802,10 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
             color: GinataColors.textSecondaryOf(context),
           ),
         ),
-        trailing: const Icon(
+        trailing: Icon(
           Icons.chevron_right,
           size: 20,
-          color: GinataColors.secondary,
+          color: GinataColors.secondaryOf(context),
         ),
         onTap: () {
           Navigator.pop(ctx);
@@ -865,10 +865,10 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
             color: GinataColors.textSecondaryOf(context),
           ),
         ),
-        trailing: const Icon(
+        trailing: Icon(
           Icons.arrow_forward_ios,
           size: 14,
-          color: GinataColors.secondary,
+          color: GinataColors.secondaryOf(context),
         ),
         onTap: () {
           Navigator.pop(ctx);

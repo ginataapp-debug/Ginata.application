@@ -230,8 +230,8 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
             )
           : null,
       body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: GinataColors.primary),
+          ? Center(
+              child: CircularProgressIndicator(color: GinataColors.primaryOf(context)),
             )
           : _error != null
           ? Center(
@@ -240,10 +240,10 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.cloud_off_outlined,
                       size: 42,
-                      color: GinataColors.secondary,
+                      color: GinataColors.secondaryOf(context),
                     ),
                     const SizedBox(height: 10),
                     Text(
@@ -266,7 +266,7 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
             )
           : RefreshIndicator(
               onRefresh: _load,
-              color: GinataColors.primary,
+              color: GinataColors.primaryOf(context),
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
@@ -335,13 +335,13 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Staff accounts are a Premium feature',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
-                    color: GinataColors.primary,
+                    color: GinataColors.primaryOf(context),
                   ),
                 ),
               ),
@@ -379,10 +379,10 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
       children: [
         Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.bold,
-            color: GinataColors.primary,
+            color: GinataColors.primaryOf(context),
           ),
         ),
         const SizedBox(height: 2),
@@ -419,7 +419,7 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: GinataColors.outlineVariant),
+        border: Border.all(color: GinataColors.outlineVariantOf(context)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -471,11 +471,11 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
                       ),
                       child: Text(
                         (_roleLabels[role] ?? role).toUpperCase(),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 8.5,
                           fontWeight: FontWeight.bold,
                           letterSpacing: 0.4,
-                          color: GinataColors.primary,
+                          color: GinataColors.primaryOf(context),
                         ),
                       ),
                     ),
@@ -602,7 +602,7 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: GinataColors.outlineVariant),
+        border: Border.all(color: GinataColors.outlineVariantOf(context)),
       ),
       child: Row(
         children: [
@@ -747,12 +747,12 @@ class _StaffInviteDialogState extends State<_StaffInviteDialog> {
                 },
               ),
               const SizedBox(height: 14),
-              const Text(
+              Text(
                 'Permissions',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
-                  color: GinataColors.primary,
+                  color: GinataColors.primaryOf(context),
                 ),
               ),
               const SizedBox(height: 4),
@@ -872,12 +872,12 @@ class _StaffEditDialogState extends State<_StaffEditDialog> {
                 onChanged: (value) => setState(() => _active = value),
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'Permissions',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
-                  color: GinataColors.primary,
+                  color: GinataColors.primaryOf(context),
                 ),
               ),
               for (final entry in _permissionLabels.entries)

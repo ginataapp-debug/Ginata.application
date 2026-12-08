@@ -53,14 +53,14 @@ Future<void> openPdfViewer(
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const Center(
+      builder: (_) => Center(
         child: Card(
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 28, vertical: 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                CircularProgressIndicator(color: GinataColors.primary),
+                CircularProgressIndicator(color: GinataColors.primaryOf(context)),
                 SizedBox(height: 16),
                 Text('Preparing document…', style: TextStyle(fontWeight: FontWeight.w600)),
               ],
@@ -267,7 +267,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
 
   Widget _buildToolbar(int zoomPct) {
     return Container(
-      color: GinataColors.primary,
+      color: GinataColors.primaryOf(context),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       child: SafeArea(
         top: false,
@@ -331,7 +331,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
             Text(_loadError ?? '', style: const TextStyle(color: Colors.white54, fontSize: 11), textAlign: TextAlign.center),
             const SizedBox(height: 18),
             ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: GinataColors.primary),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: GinataColors.primaryOf(context)),
               icon: const Icon(Icons.download_rounded, size: 18),
               label: const Text('Download instead'),
               onPressed: _download,
@@ -360,7 +360,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
             ),
             const SizedBox(height: 20),
             ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: GinataColors.primary, padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14)),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: GinataColors.primaryOf(context), padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14)),
               icon: const Icon(Icons.download_rounded),
               label: Text(_saving ? 'Saving…' : 'Download ${widget.fileName}'),
               onPressed: _saving ? null : _download,

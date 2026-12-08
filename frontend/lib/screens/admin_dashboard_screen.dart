@@ -252,8 +252,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
         ),
         body: _loading
-            ? const Center(
-                child: CircularProgressIndicator(color: GinataColors.primary),
+            ? Center(
+                child: CircularProgressIndicator(color: GinataColors.primaryOf(context)),
               )
             : _error != null
             ? _errorState()
@@ -339,18 +339,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.admin_panel_settings_outlined,
               size: 48,
-              color: GinataColors.secondary,
+              color: GinataColors.secondaryOf(context),
             ),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'Admin console unavailable',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: GinataColors.primary,
+                color: GinataColors.primaryOf(context),
               ),
             ),
             const SizedBox(height: 6),
@@ -380,7 +380,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final metrics = _metrics ?? {};
     return RefreshIndicator(
       onRefresh: _load,
-      color: GinataColors.primary,
+      color: GinataColors.primaryOf(context),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
@@ -545,7 +545,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: GinataColors.outlineVariant),
+        border: Border.all(color: GinataColors.outlineVariantOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -574,10 +574,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             alignment: Alignment.centerLeft,
             child: Text(
               data.value,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.bold,
-                color: GinataColors.primary,
+                color: GinataColors.primaryOf(context),
               ),
             ),
           ),
@@ -602,17 +602,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: GinataColors.outlineVariant),
+        border: Border.all(color: GinataColors.outlineVariantOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Quick actions',
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.bold,
-              color: GinataColors.primary,
+              color: GinataColors.primaryOf(context),
             ),
           ),
           const SizedBox(height: 4),
@@ -650,7 +650,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget _organizationsTab() {
     return RefreshIndicator(
       onRefresh: _reloadOrganizations,
-      color: GinataColors.primary,
+      color: GinataColors.primaryOf(context),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
@@ -698,7 +698,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: active
-              ? GinataColors.outlineVariant
+              ? GinataColors.outlineVariantOf(context)
               : GinataColors.alertTerracotta.withValues(alpha: 0.35),
         ),
       ),
@@ -734,10 +734,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       '${org['name'] ?? 'Organisation'}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.bold,
-                        color: GinataColors.primary,
+                        color: GinataColors.primaryOf(context),
                       ),
                     ),
                     Text(
@@ -1030,7 +1030,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         .toList();
     return RefreshIndicator(
       onRefresh: _reloadUsers,
-      color: GinataColors.primary,
+      color: GinataColors.primaryOf(context),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
@@ -1110,7 +1110,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         border: Border.all(
           color: superAdmin
               ? GinataColors.brassGold.withValues(alpha: 0.4)
-              : GinataColors.outlineVariant,
+              : GinataColors.outlineVariantOf(context),
         ),
       ),
       child: Row(
@@ -1142,10 +1142,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   '${user['full_name'] ?? 'Unnamed user'}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
-                    color: GinataColors.primary,
+                    color: GinataColors.primaryOf(context),
                   ),
                 ),
                 Text(
@@ -1235,7 +1235,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         .toList();
     return RefreshIndicator(
       onRefresh: _reloadAdminProperties,
-      color: GinataColors.primary,
+      color: GinataColors.primaryOf(context),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
@@ -1339,7 +1339,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: GinataColors.outlineVariant),
+        border: Border.all(color: GinataColors.outlineVariantOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1354,10 +1354,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   color: GinataColors.secondaryContainer,
                   borderRadius: BorderRadius.circular(11),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.home_work_outlined,
                   size: 19,
-                  color: GinataColors.primary,
+                  color: GinataColors.primaryOf(context),
                 ),
               ),
               const SizedBox(width: 10),
@@ -1369,10 +1369,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       '${property['name'] ?? 'Property'}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: GinataColors.primary,
+                        color: GinataColors.primaryOf(context),
                       ),
                     ),
                     Text(
@@ -1436,7 +1436,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         .toList();
     return RefreshIndicator(
       onRefresh: _reloadSubscriptions,
-      color: GinataColors.primary,
+      color: GinataColors.primaryOf(context),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
@@ -1494,7 +1494,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         border: Border.all(
           color: status == 'trialing'
               ? GinataColors.brassGold.withValues(alpha: 0.35)
-              : GinataColors.outlineVariant,
+              : GinataColors.outlineVariantOf(context),
         ),
       ),
       child: Column(
@@ -1511,10 +1511,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       name.isEmpty ? orgId : name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: GinataColors.primary,
+                        color: GinataColors.primaryOf(context),
                       ),
                     ),
                     Text(
@@ -1662,7 +1662,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       });
     return RefreshIndicator(
       onRefresh: _reloadSubscriptions,
-      color: GinataColors.primary,
+      color: GinataColors.primaryOf(context),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
@@ -1801,10 +1801,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: GinataColors.primary,
+                  color: GinataColors.primaryOf(context),
                 ),
               ),
               const SizedBox(height: 2),
@@ -1829,17 +1829,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget _paymentsTab() {
     return RefreshIndicator(
       onRefresh: _load,
-      color: GinataColors.primary,
+      color: GinataColors.primaryOf(context),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
         children: [
-          const Text(
+          Text(
             'Manual M-Pesa receipts',
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: GinataColors.primary,
+              color: GinataColors.primaryOf(context),
             ),
           ),
           const SizedBox(height: 2),
@@ -1871,7 +1871,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: GinataColors.outlineVariant),
+        border: Border.all(color: GinataColors.outlineVariantOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1884,10 +1884,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   children: [
                     Text(
                       '${payment['organization_name'] ?? 'Organisation'}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: GinataColors.primary,
+                        color: GinataColors.primaryOf(context),
                       ),
                     ),
                     Text(
@@ -2013,20 +2013,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget _plansTab() {
     return RefreshIndicator(
       onRefresh: _load,
-      color: GinataColors.primary,
+      color: GinataColors.primaryOf(context),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Subscription plans',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: GinataColors.primary,
+                    color: GinataColors.primaryOf(context),
                   ),
                 ),
               ),
@@ -2078,7 +2078,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: available
-              ? GinataColors.outlineVariant
+              ? GinataColors.outlineVariantOf(context)
               : GinataColors.warningOchre.withValues(alpha: 0.35),
         ),
       ),
@@ -2093,10 +2093,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   children: [
                     Text(
                       '${plan['name'] ?? plan['id']}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
-                        color: GinataColors.primary,
+                        color: GinataColors.primaryOf(context),
                       ),
                     ),
                     Text(
@@ -2253,17 +2253,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final revenue = _revenue ?? {};
     return RefreshIndicator(
       onRefresh: _load,
-      color: GinataColors.primary,
+      color: GinataColors.primaryOf(context),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
         children: [
-          const Text(
+          Text(
             'Platform reports',
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: GinataColors.primary,
+              color: GinataColors.primaryOf(context),
             ),
           ),
           const SizedBox(height: 2),
@@ -2320,17 +2320,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             decoration: BoxDecoration(
               color: GinataColors.surfaceOf(context),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: GinataColors.outlineVariant),
+              border: Border.all(color: GinataColors.outlineVariantOf(context)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Revenue ledger',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
-                    color: GinataColors.primary,
+                    color: GinataColors.primaryOf(context),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -2383,10 +2383,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.bold,
-              color: GinataColors.primary,
+              color: GinataColors.primaryOf(context),
             ),
           ),
         ],
@@ -2401,17 +2401,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: GinataColors.outlineVariant),
+        border: Border.all(color: GinataColors.outlineVariantOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.bold,
-              color: GinataColors.primary,
+              color: GinataColors.primaryOf(context),
             ),
           ),
           const SizedBox(height: 6),
@@ -2476,7 +2476,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         .toList();
     return RefreshIndicator(
       onRefresh: _load,
-      color: GinataColors.primary,
+      color: GinataColors.primaryOf(context),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
@@ -2537,17 +2537,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             decoration: BoxDecoration(
               color: GinataColors.surfaceOf(context),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: GinataColors.outlineVariant),
+              border: Border.all(color: GinataColors.outlineVariantOf(context)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Collections snapshot',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
-                    color: GinataColors.primary,
+                    color: GinataColors.primaryOf(context),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -2662,10 +2662,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             alignment: Alignment.centerLeft,
             child: Text(
               value,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 23,
                 fontWeight: FontWeight.bold,
-                color: GinataColors.primary,
+                color: GinataColors.primaryOf(context),
               ),
             ),
           ),
@@ -2703,7 +2703,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         .toList();
     return RefreshIndicator(
       onRefresh: _reloadAuditLogs,
-      color: GinataColors.primary,
+      color: GinataColors.primaryOf(context),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
@@ -2776,7 +2776,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: GinataColors.outlineVariant),
+        border: Border.all(color: GinataColors.outlineVariantOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2791,10 +2791,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   color: GinataColors.secondaryContainer,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.history,
                   size: 17,
-                  color: GinataColors.primary,
+                  color: GinataColors.primaryOf(context),
                 ),
               ),
               const SizedBox(width: 10),
@@ -2806,10 +2806,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       action.replaceAll('_', ' ').toUpperCase(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: GinataColors.primary,
+                        color: GinataColors.primaryOf(context),
                       ),
                     ),
                     Text(
@@ -2877,20 +2877,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget _settingsTab() {
     return RefreshIndicator(
       onRefresh: _load,
-      color: GinataColors.primary,
+      color: GinataColors.primaryOf(context),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'System settings',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: GinataColors.primary,
+                    color: GinataColors.primaryOf(context),
                   ),
                 ),
               ),
@@ -2932,7 +2932,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: GinataColors.outlineVariant),
+        border: Border.all(color: GinataColors.outlineVariantOf(context)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2943,10 +2943,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               children: [
                 Text(
                   '${setting['key']}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
-                    color: GinataColors.primary,
+                    color: GinataColors.primaryOf(context),
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -3580,12 +3580,12 @@ class _PlanDialogState extends State<_PlanDialog> {
                 onChanged: (value) => setState(() => _available = value),
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Entitlements',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
-                  color: GinataColors.primary,
+                  color: GinataColors.primaryOf(context),
                 ),
               ),
               for (final entry in _featureLabels.entries)

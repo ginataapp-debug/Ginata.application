@@ -240,7 +240,7 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
           // Reservation List
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator(color: GinataColors.primary))
+                ? Center(child: CircularProgressIndicator(color: GinataColors.primaryOf(context)))
                 : _loadError != null
                     ? Center(
                         child: Column(
@@ -272,13 +272,13 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(Icons.hotel_outlined, size: 48, color: GinataColors.outline),
+                            Icon(Icons.hotel_outlined, size: 48, color: GinataColors.outlineOf(context)),
                             const SizedBox(height: 12),
                             Text(
                               !_hasActiveFilters
                                   ? 'No reservations recorded yet'
                                   : 'No stays match these filters',
-                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: GinataColors.primary),
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context)),
                             ),
                             const SizedBox(height: 4),
                             Text(
@@ -318,7 +318,7 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                       )
                     : RefreshIndicator(
                         onRefresh: _loadReservations,
-                        color: GinataColors.primary,
+                        color: GinataColors.primaryOf(context),
                         child: ListView.builder(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
                           itemCount: _visibleReservations.length,
@@ -416,7 +416,7 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                       children: [
                         Text(
                           guestName.isEmpty ? 'Guest' : guestName,
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: GinataColors.primary),
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context)),
                           overflow: TextOverflow.ellipsis,
                         ),
                         Text(
@@ -502,7 +502,7 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.calendar_today_outlined, size: 14, color: GinataColors.secondary),
+                    Icon(Icons.calendar_today_outlined, size: 14, color: GinataColors.secondaryOf(context)),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -514,9 +514,9 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                     const SizedBox(width: 8),
                     Text(
                       '${res['number_of_nights']} nts',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: GinataColors.secondary),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: GinataColors.secondaryOf(context)),
                     ),
-                    Container(width: 1, height: 14, margin: const EdgeInsets.symmetric(horizontal: 8), color: GinataColors.outlineVariant),
+                    Container(width: 1, height: 14, margin: const EdgeInsets.symmetric(horizontal: 8), color: GinataColors.outlineVariantOf(context)),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -556,7 +556,7 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(totalKes, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: GinataColors.primary), overflow: TextOverflow.ellipsis),
+                        Text(totalKes, style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context)), overflow: TextOverflow.ellipsis),
                         if (hasAgent && res['net_host_amount'] != null)
                           Text(
                             'Net host: ${GinataFormatters.formatKES(res['net_host_amount'])}',
@@ -608,7 +608,7 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  const Icon(Icons.chevron_right, size: 20, color: GinataColors.outline),
+                  Icon(Icons.chevron_right, size: 20, color: GinataColors.outlineOf(context)),
                 ],
               ),
             ],
@@ -703,11 +703,11 @@ class _ReservationDetailsPageState extends State<ReservationDetailsPage> {
                 const SizedBox(height: 12),
                 SelectableText(
                   link,
-                  style: const TextStyle(fontWeight: FontWeight.bold, color: GinataColors.primary),
+                  style: TextStyle(fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context)),
                 ),
                 const SizedBox(height: 12),
                 Text('Token: $token', style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context))),
-                Text('Status: ${form['form_status']}', style: const TextStyle(fontSize: 11, color: GinataColors.secondary)),
+                Text('Status: ${form['form_status']}', style: TextStyle(fontSize: 11, color: GinataColors.secondaryOf(context))),
               ],
             ),
             actions: [
@@ -867,7 +867,7 @@ class _ReservationDetailsPageState extends State<ReservationDetailsPage> {
                   reservationStatus == 'checked_in')
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: GinataColors.primary,
+                    foregroundColor: GinataColors.primaryOf(context),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 10,
@@ -891,8 +891,8 @@ class _ReservationDetailsPageState extends State<ReservationDetailsPage> {
                 ),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10)),
-                icon: const Icon(Icons.receipt_long, size: 15, color: GinataColors.primary),
-                label: const Text('Invoice', style: TextStyle(fontSize: 12, color: GinataColors.primary)),
+                icon: Icon(Icons.receipt_long, size: 15, color: GinataColors.primaryOf(context)),
+                label: Text('Invoice', style: TextStyle(fontSize: 12, color: GinataColors.primaryOf(context))),
                 onPressed: () async {
                   final messenger = ScaffoldMessenger.of(context);
                   final navigator = Navigator.of(context);
@@ -943,9 +943,9 @@ class _ReservationDetailsPageState extends State<ReservationDetailsPage> {
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 Expanded(child: _buildFinMetric('TOTAL BILLED', totalKes)),
-                Container(width: 1, height: 32, color: GinataColors.outlineVariant),
+                Container(width: 1, height: 32, color: GinataColors.outlineVariantOf(context)),
                 Expanded(child: _buildFinMetric('AMOUNT PAID', paidKes, isPositive: true)),
-                Container(width: 1, height: 32, color: GinataColors.outlineVariant),
+                Container(width: 1, height: 32, color: GinataColors.outlineVariantOf(context)),
                 Expanded(child: _buildFinMetric('BALANCE DUE', balanceKes, isWarning: (double.tryParse(res['balance_due'].toString()) ?? 0) > 0)),
               ],
             ),
@@ -953,14 +953,14 @@ class _ReservationDetailsPageState extends State<ReservationDetailsPage> {
           const SizedBox(height: 20),
 
           // Unified Financial Timeline
-          const Text('Unified Financial Timeline', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: GinataColors.primary)),
+          Text('Unified Financial Timeline', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context))),
           const SizedBox(height: 4),
           Text('Booking events, invoice drafts, recorded payments, and issued receipts together.', style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context))),
           const SizedBox(height: 12),
 
           Expanded(
             child: _isLoadingTimeline
-                ? const Center(child: CircularProgressIndicator(color: GinataColors.primary))
+                ? Center(child: CircularProgressIndicator(color: GinataColors.primaryOf(context)))
                 : (_timelineData?['timeline'] as List<dynamic>?)?.isEmpty ?? true
                     ? const Center(child: Text('No financial events recorded yet.'))
                     : ListView.builder(
@@ -1043,7 +1043,7 @@ class _ReservationDetailsPageState extends State<ReservationDetailsPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: GinataColors.primary)),
+                      Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context))),
                       if (amount != null)
                         Text(
                           GinataFormatters.formatKES(amount),

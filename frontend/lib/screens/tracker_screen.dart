@@ -116,18 +116,18 @@ class _TrackerScreenState extends State<TrackerScreen> {
       ),
       body: RefreshIndicator(
         onRefresh: _load,
-        color: GinataColors.primary,
+        color: GinataColors.primaryOf(context),
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
           children: [
             Text(
               DateFormat('EEEE, d MMMM').format(today),
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: GinataColors.secondary),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: GinataColors.secondaryOf(context)),
             ),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Today at a glance',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: GinataColors.primary),
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: GinataColors.primaryOf(context)),
             ),
             const SizedBox(height: 16),
             LayoutBuilder(
@@ -160,9 +160,9 @@ class _TrackerScreenState extends State<TrackerScreen> {
             ),
             const SizedBox(height: 14),
             if (_isLoading)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.all(40),
-                child: Center(child: CircularProgressIndicator(color: GinataColors.primary)),
+                child: Center(child: CircularProgressIndicator(color: GinataColors.primaryOf(context))),
               )
             else
               ..._buildContent(day, open, arrivals, departures),
@@ -361,9 +361,9 @@ class _TrackerScreenState extends State<TrackerScreen> {
       decoration: BoxDecoration(color: GinataColors.surfaceSubduedOf(context), borderRadius: BorderRadius.circular(16)),
       child: Column(
         children: [
-          const Icon(Icons.event_available_outlined, size: 38, color: GinataColors.secondary),
+          Icon(Icons.event_available_outlined, size: 38, color: GinataColors.secondaryOf(context)),
           const SizedBox(height: 12),
-          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: GinataColors.primary)),
+          Text(title, textAlign: TextAlign.center, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: GinataColors.primaryOf(context))),
           const SizedBox(height: 6),
           Text(subtitle, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context))),
           const SizedBox(height: 14),

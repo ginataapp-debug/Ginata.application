@@ -257,7 +257,7 @@ class _GuestFormsScreenState extends State<GuestFormsScreen> with WidgetsBinding
       body: _isLoading
           ? const GLoadingState(message: 'Loading guest check-ins…')
           : RefreshIndicator(
-              color: GinataColors.primary,
+              color: GinataColors.primaryOf(context),
               onRefresh: () => _loadData(silent: true),
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -374,7 +374,7 @@ class _GuestFormsScreenState extends State<GuestFormsScreen> with WidgetsBinding
       ),
       child: Row(
         children: [
-          const Icon(Icons.account_circle_outlined, size: 18, color: GinataColors.secondary),
+          Icon(Icons.account_circle_outlined, size: 18, color: GinataColors.secondaryOf(context)),
           const SizedBox(width: GSpace.xs),
           Expanded(
             child: Text(
@@ -926,7 +926,7 @@ class _GuestFormsScreenState extends State<GuestFormsScreen> with WidgetsBinding
   Widget _meta(IconData icon, String text) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: GinataColors.secondary),
+          Icon(icon, size: 14, color: GinataColors.secondaryOf(context)),
           const SizedBox(width: 4),
           Flexible(child: Text(text, style: GText.caption, overflow: TextOverflow.ellipsis)),
         ],

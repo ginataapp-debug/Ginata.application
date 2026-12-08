@@ -243,8 +243,8 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
         ],
       ),
       body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: GinataColors.primary),
+          ? Center(
+              child: CircularProgressIndicator(color: GinataColors.primaryOf(context)),
             )
           : _error != null
           ? Center(
@@ -253,10 +253,10 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.cloud_off_outlined,
                       size: 40,
-                      color: GinataColors.secondary,
+                      color: GinataColors.secondaryOf(context),
                     ),
                     const SizedBox(height: 10),
                     Text(
@@ -389,7 +389,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
           decoration: BoxDecoration(
             color: GinataColors.surfaceOf(context),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: GinataColors.outlineVariant),
+            border: Border.all(color: GinataColors.outlineVariantOf(context)),
           ),
           child: Row(
             children: [
@@ -416,10 +416,10 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
                   children: [
                     Text(
                       '${branding['brand_color'] ?? '#003329'} · $planName plan',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.bold,
-                        color: GinataColors.primary,
+                        color: GinataColors.primaryOf(context),
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -660,9 +660,9 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
                                   .take(2)
                                   .map((part) => part[0].toUpperCase())
                                   .join(),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: GinataColors.primary,
+                          color: GinataColors.primaryOf(context),
                         ),
                       ),
                     ),
@@ -673,10 +673,10 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
                         children: [
                           Text(
                             name,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
-                              color: GinataColors.primary,
+                              color: GinataColors.primaryOf(context),
                             ),
                           ),
                           Text(
@@ -700,10 +700,10 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
                       ),
                       child: Text(
                         role.toUpperCase(),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 9,
                           fontWeight: FontWeight.bold,
-                          color: GinataColors.primary,
+                          color: GinataColors.primaryOf(context),
                         ),
                       ),
                     ),
@@ -810,17 +810,17 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: GinataColors.outlineVariant),
+        border: Border.all(color: GinataColors.outlineVariantOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.bold,
-              color: GinataColors.primary,
+              color: GinataColors.primaryOf(context),
             ),
           ),
           const SizedBox(height: 2),
@@ -865,17 +865,17 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
         builder: (ctx, controller) => ListView(
           controller: controller,
           padding: const EdgeInsets.fromLTRB(22, 0, 22, 32),
-          children: const [
+          children: [
             Text(
               'Ginata Privacy Policy',
               style: TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.bold,
-                color: GinataColors.primary,
+                color: GinataColors.primaryOf(context),
               ),
             ),
-            SizedBox(height: 10),
-            Text(
+            const SizedBox(height: 10),
+            const Text(
               'Ginata processes the information you provide to operate your host '
               'workspace: account details, property and booking records, guest '
               'check-in information, financial records and uploaded media.',

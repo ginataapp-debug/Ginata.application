@@ -288,14 +288,14 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         ],
       ),
       body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: GinataColors.primary),
+          ? Center(
+              child: CircularProgressIndicator(color: GinataColors.primaryOf(context)),
             )
           : _error != null
           ? _errorState()
           : RefreshIndicator(
               onRefresh: _load,
-              color: GinataColors.primary,
+              color: GinataColors.primaryOf(context),
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
@@ -355,18 +355,18 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.cloud_off_outlined,
               size: 44,
-              color: GinataColors.secondary,
+              color: GinataColors.secondaryOf(context),
             ),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'Billing is temporarily unavailable',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: GinataColors.primary,
+                color: GinataColors.primaryOf(context),
               ),
             ),
             const SizedBox(height: 6),
@@ -419,7 +419,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: GinataColors.primary.withValues(alpha: 0.18),
+            color: GinataColors.primaryOf(context).withValues(alpha: 0.18),
             blurRadius: 24,
             offset: const Offset(0, 10),
           ),
@@ -481,10 +481,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                   ),
                   child: Text(
                     '$trialDays day${trialDays == 1 ? '' : 's'} left',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
-                      color: GinataColors.primary,
+                      color: GinataColors.primaryOf(context),
                     ),
                   ),
                 ),
@@ -657,12 +657,12 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Try Pro free for 7 days',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
-                    color: GinataColors.primary,
+                    color: GinataColors.primaryOf(context),
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -698,10 +698,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       children: [
         Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.bold,
-            color: GinataColors.primary,
+            color: GinataColors.primaryOf(context),
           ),
         ),
         const SizedBox(height: 2),
@@ -826,7 +826,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         border: Border.all(
           color: isCurrent
               ? GinataColors.primary
-              : GinataColors.outlineVariant,
+              : GinataColors.outlineVariantOf(context),
           width: isCurrent ? 1.6 : 1,
         ),
       ),
@@ -845,10 +845,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                         Flexible(
                           child: Text(
                             '${plan['name'] ?? id}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: GinataColors.primary,
+                              color: GinataColors.primaryOf(context),
                             ),
                           ),
                         ),
@@ -863,13 +863,13 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                               color: GinataColors.secondaryContainer,
                               borderRadius: BorderRadius.circular(20),
                             ),
-                            child: const Text(
+                            child: Text(
                               'CURRENT',
                               style: TextStyle(
                                 fontSize: 9,
                                 fontWeight: FontWeight.bold,
                                 letterSpacing: 0.6,
-                                color: GinataColors.primary,
+                                color: GinataColors.primaryOf(context),
                               ),
                             ),
                           ),
@@ -898,10 +898,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                     price <= 0
                         ? 'Free'
                         : GinataFormatters.formatKES(price),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: GinataColors.primary,
+                      color: GinataColors.primaryOf(context),
                     ),
                   ),
                   Text(
@@ -955,10 +955,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
           else if (!kIsWeb)
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.info_outline,
                   size: 16,
-                  color: GinataColors.secondary,
+                  color: GinataColors.secondaryOf(context),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
@@ -1085,7 +1085,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: GinataColors.outlineVariant),
+        border: Border.all(color: GinataColors.outlineVariantOf(context)),
       ),
       clipBehavior: Clip.antiAlias,
       child: SingleChildScrollView(
@@ -1095,7 +1095,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
           columnWidths: const {0: FixedColumnWidth(150)},
           border: TableBorder(
             horizontalInside: BorderSide(
-              color: GinataColors.outlineVariant.withValues(alpha: 0.6),
+              color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.6),
             ),
           ),
           children: [
@@ -1138,17 +1138,17 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: GinataColors.outlineVariant),
+        border: Border.all(color: GinataColors.outlineVariantOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Manage subscription',
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.bold,
-              color: GinataColors.primary,
+              color: GinataColors.primaryOf(context),
             ),
           ),
           const SizedBox(height: 4),
@@ -1167,7 +1167,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                 Icon(
                   Icons.info_outline,
                   size: 16,
-                  color: GinataColors.secondary,
+                  color: GinataColors.secondaryOf(context),
                 ),
                 SizedBox(width: 6),
                 Expanded(
@@ -1242,7 +1242,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: GinataColors.outlineVariant),
+        border: Border.all(color: GinataColors.outlineVariantOf(context)),
       ),
       child: Row(
         children: [
@@ -1321,12 +1321,12 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                 InkWell(
                   borderRadius: BorderRadius.circular(8),
                   onTap: () => _downloadReceipt(payment),
-                  child: const Padding(
+                  child: Padding(
                     padding: EdgeInsets.all(4),
                     child: Icon(
                       Icons.download_outlined,
                       size: 17,
-                      color: GinataColors.primary,
+                      color: GinataColors.primaryOf(context),
                       semanticLabel: 'Download receipt',
                     ),
                   ),
@@ -1656,10 +1656,10 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
           children: [
             Text(
               'Checkout · $planName',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: GinataColors.primary,
+                color: GinataColors.primaryOf(context),
               ),
             ),
             const SizedBox(height: 4),

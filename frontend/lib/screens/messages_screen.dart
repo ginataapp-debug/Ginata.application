@@ -271,8 +271,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
           child: Text('Message Templates', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
         ),
         actions: [
-          IconButton(icon: const Icon(Icons.refresh, color: GinataColors.primary), onPressed: _load, tooltip: 'Refresh'),
-          IconButton(icon: const Icon(Icons.add_circle_outline, color: GinataColors.primary), onPressed: () => _openEditor(), tooltip: 'New template'),
+          IconButton(icon: Icon(Icons.refresh, color: GinataColors.primaryOf(context)), onPressed: _load, tooltip: 'Refresh'),
+          IconButton(icon: Icon(Icons.add_circle_outline, color: GinataColors.primaryOf(context)), onPressed: () => _openEditor(), tooltip: 'New template'),
           const SizedBox(width: 4),
         ],
       ),
@@ -299,7 +299,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
           ),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator(color: GinataColors.primary))
+                ? Center(child: CircularProgressIndicator(color: GinataColors.primaryOf(context)))
                 : _buildList(),
           ),
         ],
@@ -358,9 +358,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
         filled: true,
         fillColor: GinataColors.surfaceOf(context),
         contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: GinataColors.outlineVariant.withValues(alpha: 0.8))),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: GinataColors.outlineVariant.withValues(alpha: 0.8))),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: GinataColors.primary, width: 1.4)),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.8))),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.8))),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: GinataColors.primaryOf(context), width: 1.4)),
       ),
     );
   }
@@ -383,7 +383,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
             selected: selected,
             selectedColor: accent,
             backgroundColor: GinataColors.surfaceOf(context),
-            side: BorderSide(color: selected ? accent : GinataColors.outlineVariant),
+            side: BorderSide(color: selected ? accent : GinataColors.outlineVariantOf(context)),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             showCheckmark: false,
             onSelected: (_) => setState(() => _categoryFilter = key),
@@ -399,7 +399,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
       return _buildEmpty();
     }
     return RefreshIndicator(
-      color: GinataColors.primary,
+      color: GinataColors.primaryOf(context),
       onRefresh: _load,
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
@@ -467,7 +467,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.9)),
+        border: Border.all(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.9)),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 2))],
       ),
       child: Material(
@@ -580,8 +580,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
                       child: OutlinedButton.icon(
                         onPressed: () => _openEditor(template: t),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: GinataColors.primary,
-                          side: BorderSide(color: GinataColors.outlineVariant.withValues(alpha: 0.9)),
+                          foregroundColor: GinataColors.primaryOf(context),
+                          side: BorderSide(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.9)),
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
@@ -593,8 +593,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
                     OutlinedButton(
                       onPressed: () => _openPersonalise(t),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: GinataColors.secondary,
-                        side: BorderSide(color: GinataColors.outlineVariant.withValues(alpha: 0.9)),
+                        foregroundColor: GinataColors.secondaryOf(context),
+                        side: BorderSide(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.9)),
                         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
@@ -718,10 +718,10 @@ class _TemplateEditorDialogState extends State<_TemplateEditorDialog> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(color: GinataColors.secondaryContainer, borderRadius: BorderRadius.circular(10)),
-                        child: const Icon(Icons.edit_note, color: GinataColors.primary, size: 22),
+                        child: Icon(Icons.edit_note, color: GinataColors.primaryOf(context), size: 22),
                       ),
                       const SizedBox(width: 12),
-                      Expanded(child: Text(_isEditing ? 'Edit template' : 'New template', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: GinataColors.primary))),
+                      Expanded(child: Text(_isEditing ? 'Edit template' : 'New template', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: GinataColors.primaryOf(context)))),
                       IconButton(icon: const Icon(Icons.close, size: 20), onPressed: () => Navigator.pop(context)),
                     ],
                   ),
@@ -776,7 +776,7 @@ class _TemplateEditorDialogState extends State<_TemplateEditorDialog> {
                     children: _quickVars.map((v) => ActionChip(
                       label: Text('{{$v}}', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600)),
                       backgroundColor: GinataColors.surfaceSubduedOf(context),
-                      side: BorderSide(color: GinataColors.outlineVariant.withValues(alpha: 0.9)),
+                      side: BorderSide(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.9)),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       onPressed: () => _insertVar(v),
                     )).toList(),
@@ -841,8 +841,8 @@ class _TemplateEditorDialogState extends State<_TemplateEditorDialog> {
       fillColor: GinataColors.surfaceSubduedOf(context),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: GinataColors.outlineVariant.withValues(alpha: 0.7))),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: GinataColors.primary, width: 1.4)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.7))),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: GinataColors.primaryOf(context), width: 1.4)),
     );
   }
 }
@@ -974,8 +974,8 @@ class _PersonaliseSheetState extends State<_PersonaliseSheet> {
                             filled: true,
                             fillColor: GinataColors.surfaceSubduedOf(context),
                             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
-                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: GinataColors.outlineVariant.withValues(alpha: 0.7))),
-                            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: GinataColors.primary, width: 1.4)),
+                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.7))),
+                            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: GinataColors.primaryOf(context), width: 1.4)),
                           ),
                         ),
                       )),
@@ -989,7 +989,7 @@ class _PersonaliseSheetState extends State<_PersonaliseSheet> {
                       decoration: BoxDecoration(
                         color: GinataColors.surfaceSubduedOf(context),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.9)),
+                        border: Border.all(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.9)),
                       ),
                       child: Text(_preview, style: TextStyle(fontSize: 13, height: 1.5, color: GinataColors.textPrimaryOf(context))),
                     ),

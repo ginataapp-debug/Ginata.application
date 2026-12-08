@@ -62,6 +62,17 @@ class GinataColors {
 
   static Color textMutedOf(BuildContext context) =>
       Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.55);
+
+  // Theme-aware brand colors. Use these for foreground/text/icon accents so
+  // dark mode gets the lighter brand tint (colorScheme.primary/secondary)
+  // instead of the dark-green light-mode constant.
+  static Color primaryOf(BuildContext context) => Theme.of(context).colorScheme.primary;
+
+  static Color secondaryOf(BuildContext context) => Theme.of(context).colorScheme.secondary;
+
+  static Color outlineVariantOf(BuildContext context) => Theme.of(context).colorScheme.outlineVariant;
+
+  static Color outlineOf(BuildContext context) => Theme.of(context).colorScheme.outline;
 }
 
 class GinataFormatters {

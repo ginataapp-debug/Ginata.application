@@ -205,7 +205,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
             borderRadius: BorderRadius.circular(18),
             boxShadow: [
               BoxShadow(
-                color: GinataColors.primary.withValues(alpha: 0.18),
+                color: GinataColors.primaryOf(context).withValues(alpha: 0.18),
                 blurRadius: 22,
                 offset: const Offset(0, 9),
               ),
@@ -218,14 +218,14 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           ),
         ),
         const SizedBox(height: 14),
-        const Text(
+        Text(
           'Ginata Super Admin',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.6,
-            color: GinataColors.primary,
+            color: GinataColors.primaryOf(context),
           ),
         ),
         const SizedBox(height: 4),
@@ -241,13 +241,13 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
             color: GinataColors.secondaryContainer.withValues(alpha: 0.55),
             borderRadius: BorderRadius.circular(20),
           ),
-          child: const Row(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 Icons.shield_outlined,
                 size: 13,
-                color: GinataColors.primary,
+                color: GinataColors.primaryOf(context),
               ),
               SizedBox(width: 5),
               Text(
@@ -255,7 +255,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 style: TextStyle(
                   fontSize: 9.5,
                   fontWeight: FontWeight.w600,
-                  color: GinataColors.primary,
+                  color: GinataColors.primaryOf(context),
                 ),
               ),
             ],
@@ -274,7 +274,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         border: Border.all(color: const Color(0x1C003329)),
         boxShadow: [
           BoxShadow(
-            color: GinataColors.primary.withValues(alpha: 0.06),
+            color: GinataColors.primaryOf(context).withValues(alpha: 0.06),
             blurRadius: 42,
             offset: const Offset(0, 16),
           ),
@@ -286,12 +286,12 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              Text(
                 'Administrator sign in',
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
-                  color: GinataColors.primary,
+                  color: GinataColors.primaryOf(context),
                 ),
               ),
               const SizedBox(height: 2),

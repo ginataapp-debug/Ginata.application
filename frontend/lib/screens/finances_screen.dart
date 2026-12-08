@@ -199,35 +199,35 @@ class _FinancesScreenState extends State<FinancesScreen> {
         elevation: 0,
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh, color: GinataColors.primary),
+            icon: Icon(Icons.refresh, color: GinataColors.primaryOf(context)),
             onPressed: _loadData,
             tooltip: 'Refresh Ledger',
           ),
           IconButton(
-            icon: const Icon(
+            icon: Icon(
               Icons.file_download_outlined,
-              color: GinataColors.primary,
+              color: GinataColors.primaryOf(context),
             ),
             onPressed: _exportCsv,
             tooltip: 'Export CSV',
           ),
           IconButton(
             onPressed: _openRecordExpenseModal,
-            icon: const Icon(
+            icon: Icon(
               Icons.add_circle_outline,
-              color: GinataColors.primary,
+              color: GinataColors.primaryOf(context),
             ),
             tooltip: 'Add Expense',
           ),
         ],
       ),
       body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: GinataColors.primary),
+          ? Center(
+              child: CircularProgressIndicator(color: GinataColors.primaryOf(context)),
             )
           : RefreshIndicator(
               onRefresh: _loadData,
-              color: GinataColors.primary,
+              color: GinataColors.primaryOf(context),
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 10, 20, 90),
                 child: Column(
@@ -325,7 +325,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: GinataColors.outlineVariant.withValues(alpha: 0.3),
+          color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.3),
         ),
         boxShadow: [
           BoxShadow(
@@ -443,10 +443,10 @@ class _FinancesScreenState extends State<FinancesScreen> {
               ),
               Text(
                 '${(ratio * 100).toStringAsFixed(0)}% collected',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
-                  color: GinataColors.primary,
+                  color: GinataColors.primaryOf(context),
                 ),
               ),
             ],
@@ -575,7 +575,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
             color: GinataColors.surfaceOf(context),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: GinataColors.outlineVariant.withValues(alpha: 0.5),
+              color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.5),
             ),
           ),
           child: DropdownButtonHideUnderline(
@@ -691,7 +691,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   color: GinataColors.surfaceOf(context),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: GinataColors.outlineVariant.withValues(alpha: 0.3),
+                    color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.3),
                   ),
                 ),
                 child: Column(
@@ -705,10 +705,10 @@ class _FinancesScreenState extends State<FinancesScreen> {
                           backgroundColor: GinataColors.primary.withValues(
                             alpha: 0.1,
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.home,
                             size: 16,
-                            color: GinataColors.primary,
+                            color: GinataColors.primaryOf(context),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -738,19 +738,19 @@ class _FinancesScreenState extends State<FinancesScreen> {
                         ),
                         Row(
                           children: [
-                            const Text(
+                            Text(
                               'Filter Ledger',
                               style: TextStyle(
                                 fontSize: 11,
-                                color: GinataColors.primary,
+                                color: GinataColors.primaryOf(context),
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
                             const SizedBox(width: 2),
-                            const Icon(
+                            Icon(
                               Icons.chevron_right,
                               size: 14,
-                              color: GinataColors.primary,
+                              color: GinataColors.primaryOf(context),
                             ),
                           ],
                         ),
@@ -783,7 +783,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: GinataColors.outlineVariant.withValues(alpha: 0.5),
+          color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.5),
         ),
         boxShadow: [
           BoxShadow(
@@ -937,7 +937,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: GinataColors.outlineVariant.withValues(alpha: 0.3),
+          color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.3),
         ),
       ),
       child: Column(

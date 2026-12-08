@@ -179,7 +179,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       ),
       body: RefreshIndicator(
         onRefresh: _load,
-        color: GinataColors.primary,
+        color: GinataColors.primaryOf(context),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
@@ -191,10 +191,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ],
             const SizedBox(height: 16),
             if (_loading)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 60),
                 child: Center(
-                  child: CircularProgressIndicator(color: GinataColors.primary),
+                  child: CircularProgressIndicator(color: GinataColors.primaryOf(context)),
                 ),
               )
             else if (_error != null)
@@ -241,7 +241,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             side: BorderSide(
               color: selected
                   ? GinataColors.primary
-                  : GinataColors.outlineVariant,
+                  : GinataColors.outlineVariantOf(context),
             ),
             onSelected: (_) {
               if (value == 'custom') {
@@ -294,18 +294,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
       ),
       child: Column(
         children: [
-          const Icon(
+          Icon(
             Icons.cloud_off_outlined,
             size: 38,
-            color: GinataColors.secondary,
+            color: GinataColors.secondaryOf(context),
           ),
           const SizedBox(height: 10),
-          const Text(
+          Text(
             'Reports could not be loaded',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.bold,
-              color: GinataColors.primary,
+              color: GinataColors.primaryOf(context),
             ),
           ),
           const SizedBox(height: 4),
@@ -401,7 +401,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: GinataColors.outlineVariant),
+        border: Border.all(color: GinataColors.outlineVariantOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -430,10 +430,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
             alignment: Alignment.centerLeft,
             child: Text(
               metric.value,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: GinataColors.primary,
+                color: GinataColors.primaryOf(context),
               ),
             ),
           ),
@@ -467,20 +467,20 @@ class _ReportsScreenState extends State<ReportsScreen> {
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: GinataColors.outlineVariant),
+        border: Border.all(color: GinataColors.outlineVariantOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Revenue vs expenses',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
-                    color: GinataColors.primary,
+                    color: GinataColors.primaryOf(context),
                   ),
                 ),
               ),
@@ -618,12 +618,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Per-property performance',
           style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.bold,
-            color: GinataColors.primary,
+            color: GinataColors.primaryOf(context),
           ),
         ),
         const SizedBox(height: 2),
@@ -663,7 +663,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: GinataColors.outlineVariant),
+        border: Border.all(color: GinataColors.outlineVariantOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -675,10 +675,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   '${row['property_name'] ?? 'Property'}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
-                    color: GinataColors.primary,
+                    color: GinataColors.primaryOf(context),
                   ),
                 ),
               ),
@@ -695,10 +695,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 ),
                 child: Text(
                   '${row['status'] ?? 'active'}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.bold,
-                    color: GinataColors.primary,
+                    color: GinataColors.primaryOf(context),
                   ),
                 ),
               ),

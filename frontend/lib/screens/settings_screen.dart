@@ -315,9 +315,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Image.asset(
                   'assets/images/brand_mark.png',
                   height: 30,
-                  errorBuilder: (_, _, _) => const Icon(
+                  errorBuilder: (_, _, _) => Icon(
                     Icons.villa,
-                    color: GinataColors.primary,
+                    color: GinataColors.primaryOf(context),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -370,11 +370,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       padding: const EdgeInsets.only(left: 4, bottom: 8),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 10.5,
           letterSpacing: 1.2,
           fontWeight: FontWeight.w700,
-          color: GinataColors.secondary,
+          color: GinataColors.secondaryOf(context),
         ),
       ),
     );
