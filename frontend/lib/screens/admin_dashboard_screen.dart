@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
+import '../services/auth_service.dart';
 import '../theme/ginata_theme.dart';
 import '../widgets/pdf_viewer.dart';
 
@@ -21,7 +22,9 @@ const Map<String, String> _featureLabels = {
 /// verification, plan configuration, revenue reports and system settings.
 /// Visible only to hosts flagged `is_super_admin` by the backend.
 class AdminDashboardScreen extends StatefulWidget {
-  const AdminDashboardScreen({super.key});
+  const AdminDashboardScreen({super.key, this.onLogout});
+
+  final VoidCallback? onLogout;
 
   @override
   State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
@@ -99,7 +102,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       _guard(ApiService.fetchAdminDashboard()),
       _guard(ApiService.fetchAdminReports()),
       _guard(ApiService.fetchAdminRevenue()),
-      _guard(ApiService.fetchAdminOrganizations(search: _orgSearch.text.trim())),
+      _guard(
+        ApiService.fetchAdminOrganizations(search: _orgSearch.text.trim()),
+      ),
       _guard(ApiService.fetchAdminManualPayments()),
       _guard(ApiService.fetchAdminPlans()),
       _guard(ApiService.fetchAdminSettings()),
@@ -111,8 +116,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     if (!mounted) return;
     final failures = <String>[
       for (var i = 0; i < results.length; i++)
-        if (results[i].error != null)
-          '${_loadLabels[i]}: ${results[i].error}',
+        if (results[i].error != null) '${_loadLabels[i]}: ${results[i].error}',
     ];
     setState(() {
       final dashboard = results[0].value;
@@ -228,13 +232,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               onPressed: _loading ? null : _load,
               icon: const Icon(Icons.refresh),
             ),
+            if (widget.onLogout != null)
+              IconButton(
+                tooltip: 'Sign out',
+                onPressed: () async {
+                  await AuthService.logout();
+                  if (!mounted) return;
+                  widget.onLogout?.call();
+                },
+                icon: const Icon(Icons.logout),
+              ),
           ],
           bottom: TabBar(
             isScrollable: true,
             tabAlignment: TabAlignment.start,
-            labelColor: GinataColors.primary,
+            labelColor: GinataColors.primaryOf(context),
             unselectedLabelColor: GinataColors.textSecondaryOf(context),
-            indicatorColor: GinataColors.primary,
+            indicatorColor: GinataColors.primaryOf(context),
             tabs: [
               Tab(text: 'Overview'),
               Tab(text: 'Organisations'),
@@ -253,7 +267,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ),
         body: _loading
             ? Center(
-                child: CircularProgressIndicator(color: GinataColors.primaryOf(context)),
+                child: CircularProgressIndicator(
+                  color: GinataColors.primaryOf(context),
+                ),
               )
             : _error != null
             ? _errorState()
@@ -830,7 +846,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             runSpacing: 6,
             children: [
               _chip(plan.toUpperCase(), planColor),
-              _chip(status.replaceAll('_', ' '), GinataColors.textSecondaryOf(context)),
+              _chip(
+                status.replaceAll('_', ' '),
+                GinataColors.textSecondaryOf(context),
+              ),
               _chip('${org['property_count'] ?? 0} properties', null),
               _chip('${org['staff_count'] ?? 0} members', null),
               if (org['trial_ends_at'] != null)
@@ -849,7 +868,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: (color ?? GinataColors.textSecondaryOf(context)).withValues(alpha: 0.10),
+        color: (color ?? GinataColors.textSecondaryOf(context)).withValues(
+          alpha: 0.10,
+        ),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
@@ -863,7 +884,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  Future<void> _organizationAction(String action, Map<String, dynamic> org) async {
+  Future<void> _organizationAction(
+    String action,
+    Map<String, dynamic> org,
+  ) async {
     final id = '${org['id']}';
     if (action == 'export') {
       try {
@@ -915,7 +939,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     if (reason == null) return;
     try {
       await ApiService.adminOrganizationAction(id, action, reason);
-      _notice(action == 'suspend' ? 'Organisation suspended.' : 'Organisation reactivated.');
+      _notice(
+        action == 'suspend'
+            ? 'Organisation suspended.'
+            : 'Organisation reactivated.',
+      );
       await _load();
     } catch (error) {
       _notice(error.toString().replaceAll('Exception: ', ''), error: true);
@@ -925,10 +953,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Future<void> _changePlan(Map<String, dynamic> org) async {
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (ctx) => _ChangePlanDialog(
-        organization: org,
-        plans: _plans,
-      ),
+      builder: (ctx) => _ChangePlanDialog(organization: org, plans: _plans),
     );
     if (result == null) return;
     try {
@@ -967,7 +992,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               TextField(
                 controller: reasonController,
                 maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Reason (required)'),
+                decoration: const InputDecoration(
+                  labelText: 'Reason (required)',
+                ),
               ),
               if (error != null) ...[
                 const SizedBox(height: 8),
@@ -988,7 +1015,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: GinataColors.primary,
+                backgroundColor: GinataColors.primaryOf(context),
+                foregroundColor: GinataColors.onPrimaryOf(context),
               ),
               onPressed: () {
                 if (reasonController.text.trim().length < 3) {
@@ -1295,12 +1323,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   children: [
                     Expanded(child: searchField),
                     const SizedBox(width: 10),
-                    SizedBox(width: 200, child: statusField),
+                    SizedBox(width: 240, child: statusField),
                   ],
                 );
               }
               return Column(
-                children: [searchField, const SizedBox(height: 10), statusField],
+                children: [
+                  searchField,
+                  const SizedBox(height: 10),
+                  statusField,
+                ],
               );
             },
           ),
@@ -1474,7 +1506,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     Map<String, dynamic> subscription, {
     bool trialFocus = false,
   }) {
-    final orgId = '${subscription['organization_id'] ?? subscription['id'] ?? '—'}';
+    final orgId =
+        '${subscription['organization_id'] ?? subscription['id'] ?? '—'}';
     final name = '${subscription['organization_name'] ?? ''}'.trim();
     final plan = '${subscription['plan'] ?? 'starter'}';
     final status = '${subscription['status'] ?? 'unknown'}';
@@ -1570,10 +1603,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   )?.toLocal(),
                 ),
               ),
-              _miniFact(
-                'Properties',
-                '${subscription['property_count'] ?? 0}',
-              ),
+              _miniFact('Properties', '${subscription['property_count'] ?? 0}'),
             ],
           ),
           if (note.isNotEmpty) ...[
@@ -1603,9 +1633,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: GinataColors.alertTerracotta,
-                    side: const BorderSide(
-                      color: GinataColors.alertTerracotta,
-                    ),
+                    side: const BorderSide(color: GinataColors.alertTerracotta),
                   ),
                   onPressed: () => _revokeTrial(subscription),
                   icon: const Icon(Icons.timer_off_outlined, size: 16),
@@ -1647,19 +1675,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Widget _trialsTab() {
     final metrics = _metrics ?? {};
-    final trials = _subscriptions
-        .whereType<Map>()
-        .map((raw) => Map<String, dynamic>.from(raw))
-        .where((subscription) => '${subscription['status']}' == 'trialing')
-        .toList()
-      ..sort((a, b) {
-        final aEnd = DateTime.tryParse('${a['trial_ends_at'] ?? ''}');
-        final bEnd = DateTime.tryParse('${b['trial_ends_at'] ?? ''}');
-        if (aEnd == null && bEnd == null) return 0;
-        if (aEnd == null) return 1;
-        if (bEnd == null) return -1;
-        return aEnd.compareTo(bEnd);
-      });
+    final trials =
+        _subscriptions
+            .whereType<Map>()
+            .map((raw) => Map<String, dynamic>.from(raw))
+            .where((subscription) => '${subscription['status']}' == 'trialing')
+            .toList()
+          ..sort((a, b) {
+            final aEnd = DateTime.tryParse('${a['trial_ends_at'] ?? ''}');
+            final bEnd = DateTime.tryParse('${b['trial_ends_at'] ?? ''}');
+            if (aEnd == null && bEnd == null) return 0;
+            if (aEnd == null) return 1;
+            if (bEnd == null) return -1;
+            return aEnd.compareTo(bEnd);
+          });
     return RefreshIndicator(
       onRefresh: _reloadSubscriptions,
       color: GinataColors.primaryOf(context),
@@ -1754,7 +1783,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: GinataColors.primary,
+              backgroundColor: GinataColors.primaryOf(context),
+              foregroundColor: GinataColors.onPrimaryOf(context),
             ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Extend +7 days'),
@@ -1779,7 +1809,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final reason = await _reasonDialog(
       'Revoke trial for $label?',
       'The trial ends immediately and the organisation moves to the Starter '
-      'plan. The reason is required and audit-logged.',
+          'plan. The reason is required and audit-logged.',
     );
     if (reason == null) return;
     try {
@@ -1901,7 +1931,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ],
                 ),
               ),
-              _chip('${payment['status'] ?? 'pending'}', GinataColors.warningOchre),
+              _chip(
+                '${payment['status'] ?? 'pending'}',
+                GinataColors.warningOchre,
+              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -1985,13 +2018,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  Future<void> _verifyPayment(Map<String, dynamic> payment, String decision) async {
+  Future<void> _verifyPayment(
+    Map<String, dynamic> payment,
+    String decision,
+  ) async {
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (ctx) => _VerifyPaymentDialog(
-        decision: decision,
-        payment: payment,
-      ),
+      builder: (ctx) =>
+          _VerifyPaymentDialog(decision: decision, payment: payment),
     );
     if (result == null) return;
     try {
@@ -2032,7 +2066,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: GinataColors.primary,
+                  backgroundColor: GinataColors.primaryOf(context),
+                  foregroundColor: GinataColors.onPrimaryOf(context),
                 ),
                 onPressed: _createPlan,
                 icon: const Icon(Icons.add, size: 16),
@@ -2343,8 +2378,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                for (final raw
-                    in ((revenue['by_plan'] as List?) ?? const []))
+                for (final raw in ((revenue['by_plan'] as List?) ?? const []))
                   if (raw is Map)
                     _reportRow(
                       '${raw['plan']} (${raw['count']})',
@@ -2447,7 +2481,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       await saveDocumentToDevice(
         context,
         bytes: bytes,
-        fileName: 'ginata_revenue_${DateTime.now().toIso8601String().substring(0, 10)}.csv',
+        fileName:
+            'ginata_revenue_${DateTime.now().toIso8601String().substring(0, 10)}.csv',
         mimeType: 'text/csv',
       );
     } catch (error) {
@@ -2484,8 +2519,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           _sectionHeader(
             'Revenue & collections',
             'Verified collections are money actually received. Projected MRR '
-            'is the expected monthly value of active paid subscriptions and is '
-            'not collected cash.',
+                'is the expected monthly value of active paid subscriptions and is '
+                'not collected cash.',
             trailing: IconButton(
               tooltip: 'Refresh revenue',
               onPressed: _load,
@@ -2574,10 +2609,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           _breakdownCard(
             'Collected by plan',
             planRows
-                .map(
-                  (row) =>
-                      '${row['plan']} · ${row['count']} payments',
-                )
+                .map((row) => '${row['plan']} · ${row['count']} payments')
                 .toList(),
           ),
           const SizedBox(height: 8),
@@ -2896,7 +2928,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: GinataColors.primary,
+                  backgroundColor: GinataColors.primaryOf(context),
+                  foregroundColor: GinataColors.onPrimaryOf(context),
                 ),
                 onPressed: _addSetting,
                 icon: const Icon(Icons.add, size: 16),
@@ -3192,7 +3225,10 @@ class _ChangePlanDialogState extends State<_ChangePlanDialog> {
                   DropdownMenuItem(value: 'active', child: Text('Active')),
                   DropdownMenuItem(value: 'trialing', child: Text('Trialing')),
                   DropdownMenuItem(value: 'past_due', child: Text('Past due')),
-                  DropdownMenuItem(value: 'cancelled', child: Text('Cancelled')),
+                  DropdownMenuItem(
+                    value: 'cancelled',
+                    child: Text('Cancelled'),
+                  ),
                   DropdownMenuItem(value: 'expired', child: Text('Expired')),
                 ],
                 onChanged: (value) {
@@ -3246,7 +3282,10 @@ class _ChangePlanDialogState extends State<_ChangePlanDialog> {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: GinataColors.primary),
+          style: FilledButton.styleFrom(
+            backgroundColor: GinataColors.primaryOf(context),
+            foregroundColor: GinataColors.onPrimaryOf(context),
+          ),
           onPressed: () {
             if (_reason.text.trim().length < 3) {
               setState(() => _error = 'Give a short reason for the change.');
@@ -3370,7 +3409,10 @@ class _VerifyPaymentDialogState extends State<_VerifyPaymentDialog> {
           style: FilledButton.styleFrom(
             backgroundColor: widget.decision == 'reject'
                 ? GinataColors.alertTerracotta
-                : GinataColors.primary,
+                : GinataColors.primaryOf(context),
+            foregroundColor: widget.decision == 'reject'
+                ? Colors.white
+                : GinataColors.onPrimaryOf(context),
           ),
           onPressed: () {
             if (_reason.text.trim().length < 3) {
@@ -3625,7 +3667,10 @@ class _PlanDialogState extends State<_PlanDialog> {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: GinataColors.primary),
+          style: FilledButton.styleFrom(
+            backgroundColor: GinataColors.primaryOf(context),
+            foregroundColor: GinataColors.onPrimaryOf(context),
+          ),
           onPressed: () {
             if (creating &&
                 !RegExp(r'^[a-z][a-z0-9_]{1,29}$').hasMatch(_id.text.trim())) {
@@ -3783,7 +3828,10 @@ class _SettingDialogState extends State<_SettingDialog> {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: GinataColors.primary),
+          style: FilledButton.styleFrom(
+            backgroundColor: GinataColors.primaryOf(context),
+            foregroundColor: GinataColors.onPrimaryOf(context),
+          ),
           onPressed: () {
             if (_key.text.trim().isEmpty) {
               setState(() => _error = 'Enter a setting key.');

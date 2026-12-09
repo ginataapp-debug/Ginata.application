@@ -9,7 +9,7 @@ never show an M-Pesa or card checkout button.
 | --- | --- |
 | App name | Ginata |
 | Application ID | `com.ginata.app.ginata_app` |
-| Version | `pubspec.yaml` → `version: 1.0.1+3` (name+build) |
+| Version | `pubspec.yaml` → `version: 1.0.2+4` (name+build) |
 | Min SDK / target SDK | Flutter defaults (`flutter.minSdkVersion` / `flutter.targetSdkVersion`) |
 | Signing | `android/key.properties` + owner upload keystore |
 | API base URL | Build-time `--dart-define=API_URL=https://ginata-backend.onrender.com/api/v1` (default) |
@@ -165,6 +165,30 @@ add testers (owner + at least one staff account), and verify on a real Android d
    > It contains no checkout, no Play billing and no external payment links.
    > Demo credentials: <provide test owner email/password>.
 6. **Rollout**: staged 10% → 50% → 100%; watch Android vitals and support email.
+
+### Google Play Billing readiness
+
+Google Play Billing is **not implemented** in this release. The Android app is
+consumption-only: it can display server-provided plans and subscription status,
+but it has no Play Billing SDK, product IDs, purchase/restore flow, purchase-token
+verification, or Play Real-time Developer Notifications. Android does not expose
+M-Pesa checkout or plan-change controls.
+
+Before offering subscriptions for purchase inside Android, the owner must:
+
+1. Decide and confirm the Play distribution/payment model and create subscription
+   products/base plans in Play Console.
+2. Add the Play Billing client and purchase/restore UI with pending, cancelled,
+   acknowledged, and refunded states.
+3. Implement server-side purchase-token verification and bind each verified
+   purchase to the correct Ginata organisation before granting entitlements.
+4. Configure and verify Play Real-time Developer Notifications for renewals,
+   cancellations, grace periods, and refunds.
+5. Test with Play license testers on an internal track, then complete Play review.
+
+Until those steps are complete, do not claim that Play Billing works or enable
+in-app subscription purchases. The current web/M-Pesa subscription flow remains
+separate.
 
 ## 7. Post-release
 

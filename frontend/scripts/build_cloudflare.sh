@@ -27,8 +27,19 @@ cp "${REPO_ROOT}/ginata property website/index.html" \
   "${REPO_ROOT}/ginata property website/script.js" \
   "${REPO_ROOT}/ginata property website/styles.css" "$OUTPUT_DIR/"
 cat > "$OUTPUT_DIR/_redirects" <<'EOF'
+/admin /app/#/admin 302
 /app/admin /app/index.html 200
 /app/admin/* /app/index.html 200
+EOF
+cat > "$OUTPUT_DIR/_headers" <<'EOF'
+/app/
+  Cache-Control: no-cache, must-revalidate
+/app/index.html
+  Cache-Control: no-cache, must-revalidate
+/app/flutter_service_worker.js
+  Cache-Control: no-cache, no-store, must-revalidate
+/app/assets/*
+  Cache-Control: public, max-age=0, must-revalidate
 EOF
 
 cd "${REPO_ROOT}/frontend"
@@ -36,7 +47,8 @@ flutter pub get
 flutter build web \
   --release \
   --base-href /app/ \
-  --dart-define=API_URL=https://ginata-backend.onrender.com/api/v1 \
-  --output "${OUTPUT_DIR}/app"
+  --dart-define=API_URL=https://ginata-backend.onrender.com/api/v1
+mkdir -p "${OUTPUT_DIR}/app"
+cp -R "${REPO_ROOT}/frontend/build/web/." "${OUTPUT_DIR}/app/"
 
 python3 -c 'import json, pathlib, subprocess, sys; pathlib.Path(sys.argv[1], "deployment.json").write_text(json.dumps({"revision": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()}))' "$OUTPUT_DIR"

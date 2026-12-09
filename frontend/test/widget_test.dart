@@ -11,35 +11,100 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('restored original splash displays Ginata logo and completes cleanly', (
+  test('light and dark Ginata themes use legible action colors', () {
+    final light = buildGinataTheme();
+    final dark = buildGinataDarkTheme();
+    final lightButton = light.elevatedButtonTheme.style!;
+    final darkButton = dark.elevatedButtonTheme.style!;
+    double contrast(Color first, Color second) {
+      final firstLuminance = first.computeLuminance();
+      final secondLuminance = second.computeLuminance();
+      final lighter = firstLuminance > secondLuminance
+          ? firstLuminance
+          : secondLuminance;
+      final darker = firstLuminance > secondLuminance
+          ? secondLuminance
+          : firstLuminance;
+      return (lighter + 0.05) / (darker + 0.05);
+    }
+
+    expect(light.colorScheme.brightness, Brightness.light);
+    expect(dark.colorScheme.brightness, Brightness.dark);
+    expect(dark.cardColor, dark.colorScheme.surface);
+    expect(darkButton.backgroundColor!.resolve({}), dark.colorScheme.primary);
+    expect(darkButton.foregroundColor!.resolve({}), dark.colorScheme.onPrimary);
+    expect(
+      contrast(dark.colorScheme.onPrimary, dark.colorScheme.primary),
+      greaterThanOrEqualTo(4.5),
+    );
+    expect(lightButton.backgroundColor!.resolve({}), light.colorScheme.primary);
+    expect(
+      contrast(light.colorScheme.onPrimary, light.colorScheme.primary),
+      greaterThanOrEqualTo(4.5),
+    );
+  });
+
+  testWidgets('host login fits phone viewports in light and dark themes', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    var completed = false;
-    await tester.pumpWidget(
-      MaterialApp(home: SplashScreen(onComplete: () => completed = true)),
-    );
+    for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildGinataTheme(),
+          darkTheme: buildGinataDarkTheme(),
+          themeMode: mode,
+          home: LoginScreen(onLoginSuccess: () {}),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('GINATA'), findsOneWidget);
-    expect(find.text('Property Management'), findsOneWidget);
-    expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is Image &&
-            widget.image is AssetImage &&
-            (widget.image as AssetImage).assetName == 'assets/images/logo.png',
-      ),
-      findsOneWidget,
-    );
-
-    await tester.pump(const Duration(milliseconds: 1200));
-    await tester.pumpAndSettle();
-    expect(completed, isTrue);
+      final scaffoldContext = tester.element(find.byType(Scaffold).first);
+      expect(
+        Theme.of(scaffoldContext).brightness,
+        mode == ThemeMode.dark ? Brightness.dark : Brightness.light,
+      );
+      expect(find.text('Sign In to Host Portal'), findsOneWidget);
+      expect(find.text('Forgot password?'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
   });
+
+  testWidgets(
+    'restored original splash displays Ginata logo and completes cleanly',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      var completed = false;
+      await tester.pumpWidget(
+        MaterialApp(home: SplashScreen(onComplete: () => completed = true)),
+      );
+
+      expect(find.text('GINATA'), findsOneWidget);
+      expect(find.text('Property Management'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Image &&
+              widget.image is AssetImage &&
+              (widget.image as AssetImage).assetName ==
+                  'assets/images/logo.png',
+        ),
+        findsOneWidget,
+      );
+
+      await tester.pump(const Duration(milliseconds: 1200));
+      await tester.pumpAndSettle();
+      expect(completed, isTrue);
+    },
+  );
 
   testWidgets('host sign-in screen is usable on a phone viewport', (
     tester,
@@ -266,35 +331,36 @@ void main() {
     },
   );
 
-  testWidgets('app opens with the original splash and goes straight to host login', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({});
-    const channel = MethodChannel(
-      'plugins.it_nomads.com/flutter_secure_storage',
-    );
-    const appLinksChannel = MethodChannel('com.llfbandit.app_links/messages');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
-          if (call.method == 'read') return null;
-          return null;
-        });
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(appLinksChannel, (call) async => null);
-    addTearDown(() {
+  testWidgets(
+    'app opens with the original splash and goes straight to host login',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      const channel = MethodChannel(
+        'plugins.it_nomads.com/flutter_secure_storage',
+      );
+      const appLinksChannel = MethodChannel('com.llfbandit.app_links/messages');
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, null);
+          .setMockMethodCallHandler(channel, (call) async {
+            if (call.method == 'read') return null;
+            return null;
+          });
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(appLinksChannel, null);
-    });
+          .setMockMethodCallHandler(appLinksChannel, (call) async => null);
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(appLinksChannel, null);
+      });
 
-    await tester.pumpWidget(const GinataApp());
-    expect(find.text('GINATA'), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 1200));
-    await tester.pumpAndSettle();
-    expect(find.text('Sign In to Host Portal'), findsOneWidget);
-    expect(find.text('Skip'), findsNothing);
-  });
+      await tester.pumpWidget(const GinataApp());
+      expect(find.text('GINATA'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 1200));
+      await tester.pumpAndSettle();
+      expect(find.text('Sign In to Host Portal'), findsOneWidget);
+      expect(find.text('Skip'), findsNothing);
+    },
+  );
 
   testWidgets('reduced-motion splash completes exactly once', (tester) async {
     var completed = 0;

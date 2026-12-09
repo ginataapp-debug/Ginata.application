@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../theme/ginata_theme.dart';
+import 'login_screen.dart';
 
 /// Dedicated sign-in for platform administrators.
 ///
@@ -30,6 +31,12 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   bool _obscurePassword = true;
   bool _loading = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _email.text = 'ginata.app@gmail.com';
+  }
 
   @override
   void dispose() {
@@ -136,6 +143,25 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     widget.onBackToHost?.call();
   }
 
+  Future<void> _showPasswordReset() async {
+    final resetEmail = await showDialog<String>(
+      context: context,
+      builder: (_) => PasswordResetDialog(initialEmail: _email.text.trim()),
+    );
+    if (!mounted || resetEmail == null) return;
+    setState(() {
+      _email.text = resetEmail;
+      _password.clear();
+      _error = null;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Password updated. Sign in with your new password.'),
+        backgroundColor: GinataColors.primary,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -232,7 +258,10 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         Text(
           'Platform operations console',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context)),
+          style: TextStyle(
+            fontSize: 12,
+            color: GinataColors.textSecondaryOf(context),
+          ),
         ),
         const SizedBox(height: 10),
         Container(
@@ -250,12 +279,16 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 color: GinataColors.primaryOf(context),
               ),
               SizedBox(width: 5),
-              Text(
-                'Authorised platform administrators only',
-                style: TextStyle(
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w600,
-                  color: GinataColors.primaryOf(context),
+              Flexible(
+                child: Text(
+                  'Authorised platform administrators only',
+                  textAlign: TextAlign.center,
+                  softWrap: true,
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w600,
+                    color: GinataColors.primaryOf(context),
+                  ),
                 ),
               ),
             ],
@@ -344,6 +377,21 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                   ),
                 ),
               ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: _loading ? null : _showPasswordReset,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    foregroundColor: GinataColors.primaryOf(context),
+                    textStyle: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  child: const Text('Forgot password?'),
+                ),
+              ),
               if (_error != null) ...[
                 const SizedBox(height: 14),
                 Container(
@@ -385,7 +433,8 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 height: 48,
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: GinataColors.primary,
+                    backgroundColor: GinataColors.primaryOf(context),
+                    foregroundColor: GinataColors.onPrimaryOf(context),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),

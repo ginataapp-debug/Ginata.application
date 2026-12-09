@@ -32,8 +32,23 @@ fix_*.py
 .idea/
 .DS_Store
 Thumbs.db
+
+# Environment & Secrets
 *.env
+.env*
+*.secret
+*.key
+*.pem
+*.pub
+*.p12
+*.jks
+*.keystore
+*.crt
+
+# Signing keys and certificates
 frontend/android/key.properties
+frontend/android/app/*.keystore
+frontend/android/app/*.jks
 frontend/android/app/*.keystore
 frontend/android/app/*.jks
 

@@ -5,6 +5,7 @@ import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import 'manual_booking_dialog.dart';
 import 'subscription_screen.dart';
+import '../theme/theme_controller.dart';
 
 class HomeDashboardScreen extends StatefulWidget {
   final Function(int) onNavigateTab;
@@ -226,6 +227,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDarkTheme = Theme.of(context).brightness == Brightness.dark;
     final activeStays = _reservations.where((r) {
       final status = (r['reservation_status'] ?? '').toString().toLowerCase();
       return status != 'cancelled';
@@ -296,6 +298,16 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: isDarkTheme ? 'Switch to light theme' : 'Switch to dark theme',
+            icon: Icon(
+              isDarkTheme ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+              color: GinataColors.textPrimaryOf(context),
+            ),
+            onPressed: () => ThemeController.instance.setMode(
+              isDarkTheme ? ThemeMode.light : ThemeMode.dark,
+            ),
+          ),
           IconButton(
             icon: Stack(
               children: [

@@ -1,10 +1,41 @@
 import os
+import secrets
+import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
+
+# Cache for the generated SECRET_KEY to ensure consistency across the session
+_cached_secret_key: str | None = None
+
+
+def _get_cached_secret_key() -> str:
+    """Get or generate a persistent SECRET_KEY for this session."""
+    global _cached_secret_key
+    if _cached_secret_key is not None:
+        return _cached_secret_key
+    key = os.getenv("SECRET_KEY")
+    if key:
+        _cached_secret_key = key
+        return key
+
+    env = os.getenv("ENVIRONMENT", "development").lower()
+    if env in ("production", "staging"):
+        raise RuntimeError(
+            "SECRET_KEY environment variable must be set in production/staging!"
+        )
+
+    # Generate a secure random key for development/testing
+    _cached_secret_key = secrets.token_urlsafe(32)
+    print(
+        "WARNING: SECRET_KEY not set in environment. Generated temporary key for this session. "
+        "Set SECRET_KEY environment variable in production!",
+        file=sys.stderr
+    )
+    return _cached_secret_key
 
 
 def _normalize_redirect_url(value: str) -> str:
@@ -18,11 +49,61 @@ def _normalize_redirect_url(value: str) -> str:
     return value
 
 
+def _generate_secret_key() -> str:
+    """Generate a secure random secret key if not provided via environment variable."""
+    key = secrets.token_urlsafe(32)
+    print(f"WARNING: SECRET_KEY not set in environment. Generated temporary key for this session. "
+          f"Set SECRET_KEY environment variable in production!", file=sys.stderr)
+    return key
+
+
+def _get_default_cors_origins() -> str:
+    """Get default CORS origins based on environment."""
+    env = os.getenv("ENVIRONMENT", "development").lower()
+    if env == "production":
+        # Production: only specific domains
+        return "https://ginata-application.pages.dev,https://ginata-backend.onrender.com"
+    elif env == "staging":
+        # Staging: limited local access for testing
+        return "https://ginata-staging.pages.dev,https://localhost:3000"
+    else:
+        # Development/testing: localhost access
+        return "https://ginata-application.pages.dev,http://localhost:3000,http://127.0.0.1:3000,http://localhost:8080,http://127.0.0.1:8080"
+
+
+def _get_default_cors_regex() -> str:
+    """Get default CORS origin regex based on environment."""
+    env = os.getenv("ENVIRONMENT", "development").lower()
+    if env == "production":
+        # Production: only ginata domains
+        return r"^https://(ginata-application\.pages\.dev|ginata-backend\.onrender\.com)$"
+    elif env == "staging":
+        # Staging: ginata domains and localhost for testing
+        return r"^https?://(ginata-application\.pages\.dev|ginata-backend\.onrender\.com|localhost|127\.0\.0\.1)(:\d+)?$"
+    else:
+        # Development/testing: more permissive for local development
+        return r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"
+
+
+def get_cors_origins() -> list[str]:
+    """Get CORS origins based on environment."""
+    return [
+        origin.strip().rstrip("/")
+        for origin in _get_default_cors_origins().split(",") if origin.strip() and origin.strip() != "*"
+    ]
+
+
+def get_cors_regex() -> str:
+    """Get CORS regex based on environment."""
+    return _get_default_cors_regex()
+
+
 class Settings(BaseModel):
+    model_config = {"validate_assignment": True}
+
     PROJECT_NAME: str = "Ginata Property Management"
     API_V1_STR: str = "/api/v1"
     DATABASE_URL: str = os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR}/ginata.db")
-    SECRET_KEY: str = os.getenv("SECRET_KEY", "ginata-secret-forest-green-key-2024")
     DEFAULT_CURRENCY: str = "KES"
     STORAGE_DIR: Path = BASE_DIR / "storage"
     DOCUMENTS_DIR: Path = BASE_DIR / "storage" / "documents"
@@ -48,18 +129,18 @@ class Settings(BaseModel):
     SUPABASE_ANON_KEY: str = os.getenv("SUPABASE_ANON_KEY", "")
     SUPABASE_SERVICE_ROLE_KEY: str = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
     SUPABASE_STORAGE_BUCKET: str = os.getenv("SUPABASE_STORAGE_BUCKET", "ginata-media")
-    ADMIN_API_KEY: str = os.getenv("ADMIN_API_KEY", "")
+    ADMIN_API_KEY: str = Field(default_factory=lambda: os.getenv("ADMIN_API_KEY", ""))
     GINATA_SUPER_ADMIN_EMAIL: str = os.getenv("GINATA_SUPER_ADMIN_EMAIL", "")
     SUBSCRIPTION_GRANDFATHER_BEFORE: str = os.getenv("SUBSCRIPTION_GRANDFATHER_BEFORE", "2026-11-13")
     PUBLIC_API_BASE_URL: str = os.getenv("PUBLIC_API_BASE_URL", "https://ginata-backend.onrender.com").rstrip("/")
-    AUTH_REDIRECT_URLS: list[str] = [
+    AUTH_REDIRECT_URLS: list[str] = Field(default_factory=lambda: [
         _normalize_redirect_url(value)
         for value in os.getenv(
             "AUTH_REDIRECT_URLS",
             "com.ginata.app://login-callback,https://ginata-application.pages.dev/,https://ginata-application.pages.dev/app/,http://localhost:3000/app/,http://127.0.0.1:3000/app/",
         ).split(",")
         if value.strip()
-    ]
+    ])
     RATE_LIMIT_ENABLED: bool = os.getenv("RATE_LIMIT_ENABLED", "true").lower() == "true"
     TRIAL_DAYS: int = Field(default=int(os.getenv("TRIAL_DAYS", "7")), ge=1, le=90)
     GOOGLE_CLIENT_ID: str = os.getenv("GOOGLE_CLIENT_ID", "")
@@ -88,14 +169,25 @@ class Settings(BaseModel):
     GINATA_SUPER_ADMIN_SUPABASE_ID: str = os.getenv("GINATA_SUPER_ADMIN_SUPABASE_ID", "")
     GOOGLE_FORMS_PUBSUB_TOPIC: str = os.getenv("GOOGLE_FORMS_PUBSUB_TOPIC", "")
     GOOGLE_FORMS_PUSH_TOKEN: str = os.getenv("GOOGLE_FORMS_PUSH_TOKEN", "")
-    CORS_ALLOWED_ORIGINS: list[str] = [
-        origin.strip().rstrip("/")
-        for origin in os.getenv(
-            "CORS_ALLOWED_ORIGINS", "https://ginata-application.pages.dev,http://localhost:3000,http://127.0.0.1:3000,http://localhost:8080,http://127.0.0.1:8080"
-        ).split(",") if origin.strip() and origin.strip() != "*"
-    ]
-    CORS_ALLOWED_ORIGIN_REGEX: str = os.getenv(
-        "CORS_ALLOWED_ORIGIN_REGEX", r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"
-    )
+    CORS_ALLOWED_ORIGINS: list[str] = Field(default_factory=get_cors_origins)
+    CORS_ALLOWED_ORIGIN_REGEX: str = Field(default_factory=get_cors_regex)
 
+    @model_validator(mode="after")
+    def validate_admin_api_key_in_production(self) -> "Settings":
+        """Validate ADMIN_API_KEY - raise error in production if empty."""
+        env = os.getenv("ENVIRONMENT", "development").lower()
+        if self.ADMIN_API_KEY == "" and env in ("production", "staging"):
+            raise ValueError(
+                "ADMIN_API_KEY environment variable must be set in production/staging! "
+                "Super Admin endpoints require this key for security."
+            )
+        return self
+
+    @property
+    def SECRET_KEY(self) -> str:
+        """Get SECRET_KEY from environment or generate a secure random key."""
+        return _get_cached_secret_key()
+
+
+# Create settings instance
 settings = Settings()

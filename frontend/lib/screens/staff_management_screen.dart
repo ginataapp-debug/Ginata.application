@@ -95,9 +95,7 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
   Future<void> _invite() async {
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (ctx) => _StaffInviteDialog(
-        permissions: _availablePermissions,
-      ),
+      builder: (ctx) => _StaffInviteDialog(permissions: _availablePermissions),
     );
     if (result == null) return;
     setState(() => _busy = true);
@@ -128,10 +126,8 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
   Future<void> _editMember(Map<String, dynamic> member) async {
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (ctx) => _StaffEditDialog(
-        member: member,
-        permissions: _availablePermissions,
-      ),
+      builder: (ctx) =>
+          _StaffEditDialog(member: member, permissions: _availablePermissions),
     );
     if (result == null) return;
     setState(() => _busy = true);
@@ -199,7 +195,10 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
   Future<void> _copyInvite(Map<String, dynamic> invite) async {
     final url = '${invite['invite_url'] ?? ''}';
     if (url.isEmpty) {
-      _notice('The invite link is only available right after sending.', error: true);
+      _notice(
+        'The invite link is only available right after sending.',
+        error: true,
+      );
       return;
     }
     await Clipboard.setData(ClipboardData(text: url));
@@ -231,7 +230,9 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
           : null,
       body: _loading
           ? Center(
-              child: CircularProgressIndicator(color: GinataColors.primaryOf(context)),
+              child: CircularProgressIndicator(
+                color: GinataColors.primaryOf(context),
+              ),
             )
           : _error != null
           ? Center(
@@ -315,7 +316,9 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: GinataColors.brassGold.withValues(alpha: 0.5)),
+        border: Border.all(
+          color: GinataColors.brassGold.withValues(alpha: 0.5),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -360,7 +363,8 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
           const SizedBox(height: 12),
           FilledButton.icon(
             style: FilledButton.styleFrom(
-              backgroundColor: GinataColors.primary,
+              backgroundColor: GinataColors.primaryOf(context),
+              foregroundColor: GinataColors.onPrimaryOf(context),
             ),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const SubscriptionScreen()),
@@ -796,7 +800,10 @@ class _StaffInviteDialogState extends State<_StaffInviteDialog> {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: GinataColors.primary),
+          style: FilledButton.styleFrom(
+            backgroundColor: GinataColors.primaryOf(context),
+            foregroundColor: GinataColors.onPrimaryOf(context),
+          ),
           onPressed: _submit,
           child: const Text('Send invitation'),
         ),
@@ -910,7 +917,10 @@ class _StaffEditDialogState extends State<_StaffEditDialog> {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: GinataColors.primary),
+          style: FilledButton.styleFrom(
+            backgroundColor: GinataColors.primaryOf(context),
+            foregroundColor: GinataColors.onPrimaryOf(context),
+          ),
           onPressed: () => Navigator.pop(context, {
             'role': _role,
             'permissions': _selected.toList(),

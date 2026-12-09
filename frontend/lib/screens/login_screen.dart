@@ -313,7 +313,7 @@ class _LoginScreenState extends State<LoginScreen>
     final resetEmail = await showDialog<String>(
       context: context,
       builder: (_) =>
-          _PasswordResetDialog(initialEmail: _emailController.text.trim()),
+          PasswordResetDialog(initialEmail: _emailController.text.trim()),
     );
     if (!mounted || resetEmail == null) return;
     _emailController.text = resetEmail;
@@ -522,9 +522,8 @@ class _LoginScreenState extends State<LoginScreen>
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
-        statusBarColor: Colors.transparent,
-      ),
+      value: (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+          .copyWith(statusBarColor: Colors.transparent),
       child: Scaffold(
         backgroundColor: GinataColors.backgroundOf(context),
         body: SafeArea(
@@ -561,9 +560,9 @@ class _LoginScreenState extends State<LoginScreen>
                                 ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: GinataColors.primaryOf(context).withValues(
-                                      alpha: 0.06,
-                                    ),
+                                    color: GinataColors.primaryOf(
+                                      context,
+                                    ).withValues(alpha: 0.06),
                                     blurRadius: 48,
                                     offset: const Offset(0, 16),
                                   ),
@@ -667,7 +666,9 @@ class _LoginScreenState extends State<LoginScreen>
                           ),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: GinataColors.primaryOf(context).withValues(alpha: 0.18),
+                            color: GinataColors.primaryOf(
+                              context,
+                            ).withValues(alpha: 0.18),
                           ),
                         ),
                         child: Row(
@@ -909,11 +910,10 @@ class _LoginScreenState extends State<LoginScreen>
                           ),
                           child: Image.asset(
                             'assets/images/brand_mark.png',
-                            errorBuilder: (context, error, stackTrace) =>
-                                Icon(
-                                  Icons.park_outlined,
-                                  color: GinataColors.primaryOf(context),
-                                ),
+                            errorBuilder: (context, error, stackTrace) => Icon(
+                              Icons.park_outlined,
+                              color: GinataColors.primaryOf(context),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -1061,7 +1061,9 @@ class _LoginScreenState extends State<LoginScreen>
               border: Border.all(color: const Color(0x12101828)),
               boxShadow: [
                 BoxShadow(
-                  color: GinataColors.primaryOf(context).withValues(alpha: 0.055),
+                  color: GinataColors.primaryOf(
+                    context,
+                  ).withValues(alpha: 0.055),
                   blurRadius: 26,
                   offset: const Offset(0, 10),
                 ),
@@ -1366,7 +1368,9 @@ class _LoginScreenState extends State<LoginScreen>
         style: TextButton.styleFrom(
           minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-          backgroundColor: selected ? GinataColors.surfaceOf(context) : Colors.transparent,
+          backgroundColor: selected
+              ? GinataColors.surfaceOf(context)
+              : Colors.transparent,
           foregroundColor: selected
               ? GinataColors.primaryOf(context)
               : GinataColors.textSecondaryOf(context),
@@ -1428,16 +1432,16 @@ class _StoryIcon extends StatelessWidget {
   );
 }
 
-class _PasswordResetDialog extends StatefulWidget {
-  const _PasswordResetDialog({required this.initialEmail});
+class PasswordResetDialog extends StatefulWidget {
+  const PasswordResetDialog({super.key, required this.initialEmail});
 
   final String initialEmail;
 
   @override
-  State<_PasswordResetDialog> createState() => _PasswordResetDialogState();
+  State<PasswordResetDialog> createState() => _PasswordResetDialogState();
 }
 
-class _PasswordResetDialogState extends State<_PasswordResetDialog> {
+class _PasswordResetDialogState extends State<PasswordResetDialog> {
   late final TextEditingController _emailController;
   final _codeController = TextEditingController();
   final _passwordController = TextEditingController();

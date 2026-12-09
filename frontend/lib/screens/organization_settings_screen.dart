@@ -154,8 +154,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
 
   bool get _canCustomBranding =>
       _branding?['entitlements']?['custom_branding'] == true;
-  bool get _canUploadLogo =>
-      _branding?['entitlements']?['logo_upload'] == true;
+  bool get _canUploadLogo => _branding?['entitlements']?['logo_upload'] == true;
 
   Future<void> _saveBranding() async {
     if (_saving) return;
@@ -190,10 +189,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
       if (!mounted) return;
       final logo = ApiService.mediaUrl(result['logo_url'] ?? result['url']);
       setState(() {
-        _branding = {
-          ...?_branding,
-          'logo_url': logo,
-        };
+        _branding = {...?_branding, 'logo_url': logo};
       });
       _notice('Logo uploaded.');
       await _load();
@@ -225,9 +221,9 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
         title: const Text('Organisation & Branding'),
         bottom: TabBar(
           controller: _tabController,
-          labelColor: GinataColors.primary,
+          labelColor: GinataColors.primaryOf(context),
           unselectedLabelColor: GinataColors.textSecondaryOf(context),
-          indicatorColor: GinataColors.primary,
+          indicatorColor: GinataColors.primaryOf(context),
           tabs: const [
             Tab(text: 'Profile'),
             Tab(text: 'Branding'),
@@ -244,7 +240,9 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
       ),
       body: _loading
           ? Center(
-              child: CircularProgressIndicator(color: GinataColors.primaryOf(context)),
+              child: CircularProgressIndicator(
+                color: GinataColors.primaryOf(context),
+              ),
             )
           : _error != null
           ? Center(
@@ -279,11 +277,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
             )
           : TabBarView(
               controller: _tabController,
-              children: [
-                _profileTab(),
-                _brandingTab(),
-                _accountTab(),
-              ],
+              children: [_profileTab(), _brandingTab(), _accountTab()],
             ),
     );
   }
@@ -325,12 +319,21 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
               initialValue: _currency,
               decoration: const InputDecoration(labelText: 'Currency'),
               items: const [
-                DropdownMenuItem(value: 'KES', child: Text('KES — Kenyan Shilling')),
+                DropdownMenuItem(
+                  value: 'KES',
+                  child: Text('KES — Kenyan Shilling'),
+                ),
                 DropdownMenuItem(value: 'USD', child: Text('USD — US Dollar')),
                 DropdownMenuItem(value: 'EUR', child: Text('EUR — Euro')),
                 DropdownMenuItem(value: 'GBP', child: Text('GBP — Pound')),
-                DropdownMenuItem(value: 'UGX', child: Text('UGX — Ugandan Shilling')),
-                DropdownMenuItem(value: 'TZS', child: Text('TZS — Tanzanian Shilling')),
+                DropdownMenuItem(
+                  value: 'UGX',
+                  child: Text('UGX — Ugandan Shilling'),
+                ),
+                DropdownMenuItem(
+                  value: 'TZS',
+                  child: Text('TZS — Tanzanian Shilling'),
+                ),
               ],
               onChanged: (value) {
                 if (value != null) setState(() => _currency = value);
@@ -352,7 +355,8 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
           width: double.infinity,
           child: FilledButton.icon(
             style: FilledButton.styleFrom(
-              backgroundColor: GinataColors.primary,
+              backgroundColor: GinataColors.primaryOf(context),
+              foregroundColor: GinataColors.onPrimaryOf(context),
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
             onPressed: _saving ? null : _saveProfile,
@@ -484,10 +488,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
             Wrap(
               spacing: 10,
               runSpacing: 10,
-              children: [
-                for (final color in presets)
-                  _colorSwatch(color),
-              ],
+              children: [for (final color in presets) _colorSwatch(color)],
             ),
             const SizedBox(height: 14),
             if (_canCustomBranding)
@@ -557,7 +558,8 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
           width: double.infinity,
           child: FilledButton.icon(
             style: FilledButton.styleFrom(
-              backgroundColor: GinataColors.primary,
+              backgroundColor: GinataColors.primaryOf(context),
+              foregroundColor: GinataColors.onPrimaryOf(context),
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
             onPressed: _saving ? null : _saveBranding,
@@ -738,7 +740,8 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
             const SizedBox(height: 16),
             _sectionCard(
               title: 'Sessions',
-              subtitle: 'Sign out of every device if you suspect unauthorised access.',
+              subtitle:
+                  'Sign out of every device if you suspect unauthorised access.',
               children: [
                 OutlinedButton.icon(
                   onPressed: _logoutAllDevices,
@@ -1020,9 +1023,10 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
                           } catch (exception) {
                             setInnerState(() {
                               busy = false;
-                              error = exception
-                                  .toString()
-                                  .replaceAll('Exception: ', '');
+                              error = exception.toString().replaceAll(
+                                'Exception: ',
+                                '',
+                              );
                             });
                           }
                         },

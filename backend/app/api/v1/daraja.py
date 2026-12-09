@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import hmac
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, status
@@ -52,13 +53,17 @@ async def stk_push_callback(
 ):
     """Receive a Safaricom Daraja callback.
 
-    When DARAJA_CALLBACK_SECRET is configured, the callback URL includes the
-    secret and the header/query value must match. Processing is idempotent.
+    Callback verification must be configured before payment results can be
+    processed. Processing is idempotent.
     """
-    if settings.DARAJA_CALLBACK_SECRET:
-        supplied = x_daraja_secret or secret or ""
-        if supplied != settings.DARAJA_CALLBACK_SECRET:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid callback signature.")
+    if not settings.DARAJA_CALLBACK_SECRET:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Payment callback verification is not configured.",
+        )
+    supplied = x_daraja_secret or secret or ""
+    if not hmac.compare_digest(supplied, settings.DARAJA_CALLBACK_SECRET):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid callback signature.")
     result = await process_stk_push_callback(db=db, request_data=callback_data)
     return result
 

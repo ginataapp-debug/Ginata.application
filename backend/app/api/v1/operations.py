@@ -103,6 +103,47 @@ def delete_task(task_id: str, db: Session = Depends(get_db), org_id: str = Depen
     return Response(status_code=204)
 
 
+@router.get("/tasks/{task_id}")
+def get_task(task_id: str, db: Session = Depends(get_db), org_id: str = Depends(get_current_org_id)):
+    task = owned(db, OperationalTask, task_id, org_id)
+    return task_response(db, task)
+
+
+class GuestCreate(BaseModel):
+    first_name: str = Field(min_length=1, max_length=100)
+    last_name: str = Field(min_length=1, max_length=100)
+    email: str | None = Field(default=None, max_length=255)
+    phone: str | None = Field(default=None, max_length=50)
+    notes: str | None = Field(default=None, max_length=10000)
+
+
+@router.post("/guests", response_model=dict, status_code=201)
+def create_guest(guest_in: GuestCreate, db: Session = Depends(get_db), org_id: str = Depends(get_current_org_id)):
+    """Create a new guest. Typically guests are created automatically when reservations are made,
+    but this allows manual guest creation for testing or guest management."""
+    from backend.app.models.models import Guest
+    guest = Guest(
+        organization_id=org_id,
+        first_name=guest_in.first_name,
+        last_name=guest_in.last_name,
+        email=guest_in.email,
+        phone=guest_in.phone,
+        notes=guest_in.notes
+    )
+    db.add(guest)
+    db.commit()
+    db.refresh(guest)
+    return guest_response(guest)
+
+
+@router.delete("/guests/{guest_id}", status_code=204)
+def delete_guest(guest_id: str, db: Session = Depends(get_db), org_id: str = Depends(get_current_org_id)):
+    guest = owned(db, Guest, guest_id, org_id)
+    db.delete(guest)
+    db.commit()
+    return Response(status_code=204)
+
+
 @router.post("/reservations/{reservation_id}/check-in", response_model=ReservationResponse)
 def check_in(reservation_id: str, db: Session = Depends(get_db), org_id: str = Depends(get_current_org_id)):
     res = db.scalar(select(Reservation).where(Reservation.id == reservation_id, Reservation.organization_id == org_id).with_for_update())

@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select, create_engine, delete, event, inspect, text
 from sqlalchemy.exc import IntegrityError
 from backend.tests.test_auth import auth_env, signup, headers, PASSWORD, EMAIL, otp, now
-from backend.app.api.v1 import account, subscription, operations, properties, finances, guest_forms, reservations
+from backend.app.api.v1 import account, subscription, operations, properties, finances, guest_forms, reservations, daraja
 from backend.app.core.config import _normalize_redirect_url, settings
 from backend.app.core.migrations import run_migrations
 from backend.app.core.database import Base
@@ -85,6 +85,46 @@ def test_google_config_authorize_and_new_account(platform_env, monkeypatch):
     for response in (created, second):
         assert response.json()["host"]["is_verified"] is True
         assert client.get("/api/v1/auth/me", headers=headers(response.json()["token"])).status_code == 200
+
+
+def test_daraja_callback_fails_closed_without_verification(platform_env, monkeypatch):
+    client, _, _ = platform_env
+    client.app.include_router(daraja.router, prefix="/api/v1")
+    monkeypatch.setattr(settings, "DARAJA_CALLBACK_SECRET", "")
+
+    response = client.post(
+        "/api/v1/daraja/callback",
+        json={"Body": {"stkCallback": {"CheckoutRequestID": "known-checkout", "ResultCode": 0}}},
+    )
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Payment callback verification is not configured."
+
+
+def test_daraja_callback_requires_matching_verification(platform_env, monkeypatch):
+    client, _, _ = platform_env
+    client.app.include_router(daraja.router, prefix="/api/v1")
+    monkeypatch.setattr(settings, "DARAJA_CALLBACK_SECRET", "test-callback-secret")
+
+    rejected = client.post(
+        "/api/v1/daraja/callback?secret=wrong",
+        json={"Body": {"stkCallback": {"CheckoutRequestID": "known-checkout", "ResultCode": 0}}},
+    )
+
+    assert rejected.status_code == 403
+    assert rejected.json()["detail"] == "Invalid callback signature."
+
+    async def process_callback(db, request_data):
+        return {"success": True, "status": "processed"}
+
+    monkeypatch.setattr(daraja, "process_stk_push_callback", process_callback)
+    accepted = client.post(
+        "/api/v1/daraja/callback?secret=test-callback-secret",
+        json={"Body": {"stkCallback": {"CheckoutRequestID": "known-checkout", "ResultCode": 0}}},
+    )
+
+    assert accepted.status_code == 200
+    assert accepted.json()["status"] == "processed"
 
 
 @pytest.mark.parametrize("redirect_to,expected", [

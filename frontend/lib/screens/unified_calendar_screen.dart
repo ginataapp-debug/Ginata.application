@@ -57,10 +57,12 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
       } else if (status != _selectedStatus) {
         return false;
       }
-      if (_selectedChannel != 'all' && r['booking_source'] != _selectedChannel) {
+      if (_selectedChannel != 'all' &&
+          r['booking_source'] != _selectedChannel) {
         return false;
       }
-      if (_selectedPropertyId != 'all' && r['property_id'].toString() != _selectedPropertyId) {
+      if (_selectedPropertyId != 'all' &&
+          r['property_id'].toString() != _selectedPropertyId) {
         return false;
       }
       return true;
@@ -69,7 +71,9 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
 
   List<dynamic> get _filteredProperties {
     if (_selectedPropertyId == 'all') return _properties;
-    return _properties.where((p) => p['id'].toString() == _selectedPropertyId).toList();
+    return _properties
+        .where((p) => p['id'].toString() == _selectedPropertyId)
+        .toList();
   }
 
   bool _isDateInRange(DateTime d, String checkInStr, String checkOutStr) {
@@ -134,8 +138,18 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
     }
   }
 
-  void _openBookingForRange(DateTime checkIn, DateTime checkOut, {String? propertyId}) async {
-    final targetPropId = propertyId ?? (_selectedPropertyId != 'all' ? _selectedPropertyId : (_properties.isNotEmpty ? _properties.first['id'].toString() : null));
+  void _openBookingForRange(
+    DateTime checkIn,
+    DateTime checkOut, {
+    String? propertyId,
+  }) async {
+    final targetPropId =
+        propertyId ??
+        (_selectedPropertyId != 'all'
+            ? _selectedPropertyId
+            : (_properties.isNotEmpty
+                  ? _properties.first['id'].toString()
+                  : null));
     final created = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -153,12 +167,17 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
   }
 
   void _openBookingForPropertyDate(String propertyId, DateTime date) async {
-    _openBookingForRange(date, date.add(const Duration(days: 2)), propertyId: propertyId);
+    _openBookingForRange(
+      date,
+      date.add(const Duration(days: 2)),
+      propertyId: propertyId,
+    );
   }
 
   void _showBookingInspector(dynamic res) {
     final guest = res['primary_guest'] ?? {};
-    final guestName = '${guest['first_name'] ?? ''} ${guest['last_name'] ?? ''}'.trim();
+    final guestName = '${guest['first_name'] ?? ''} ${guest['last_name'] ?? ''}'
+        .trim();
     final prop = res['property'] ?? {};
     final propName = prop['name'] ?? 'Residence';
     final totalKes = GinataFormatters.formatKES(res['total_amount']);
@@ -224,11 +243,16 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                   ),
                   const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
                       color: _getChannelColor(source).withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: _getChannelColor(source).withValues(alpha: 0.4)),
+                      border: Border.all(
+                        color: _getChannelColor(source).withValues(alpha: 0.4),
+                      ),
                     ),
                     child: Text(
                       _formatChannelLabel(source).toUpperCase(),
@@ -251,12 +275,20 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                   ),
                   child: const Row(
                     children: [
-                      Icon(Icons.warning, size: 14, color: GinataColors.alertTerracotta),
+                      Icon(
+                        Icons.warning,
+                        size: 14,
+                        color: GinataColors.alertTerracotta,
+                      ),
                       SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           'Authorized Overridden Conflict',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: GinataColors.alertTerracotta),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: GinataColors.alertTerracotta,
+                          ),
                         ),
                       ),
                     ],
@@ -277,12 +309,26 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('TOTAL BILLED', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: GinataColors.textSecondaryOf(context))),
+                          Text(
+                            'TOTAL BILLED',
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                              color: GinataColors.textSecondaryOf(context),
+                            ),
+                          ),
                           const SizedBox(height: 2),
                           FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
-                            child: Text(totalKes, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context))),
+                            child: Text(
+                              totalKes,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: GinataColors.primaryOf(context),
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -291,7 +337,14 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('BALANCE DUE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: GinataColors.textSecondaryOf(context))),
+                          Text(
+                            'BALANCE DUE',
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                              color: GinataColors.textSecondaryOf(context),
+                            ),
+                          ),
                           const SizedBox(height: 2),
                           FittedBox(
                             fit: BoxFit.scaleDown,
@@ -300,7 +353,15 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                               balanceKes,
                               style: TextStyle(
                                 fontSize: 14,
-                                color: (double.tryParse(res['balance_due']?.toString() ?? '0') ?? 0) > 0 ? GinataColors.warningOchre : GinataColors.secondary,
+                                color:
+                                    (double.tryParse(
+                                              res['balance_due']?.toString() ??
+                                                  '0',
+                                            ) ??
+                                            0) >
+                                        0
+                                    ? GinataColors.warningOchre
+                                    : GinataColors.secondary,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -312,14 +373,25 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('GUEST FORM', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: GinataColors.textSecondaryOf(context))),
+                          Text(
+                            'GUEST FORM',
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                              color: GinataColors.textSecondaryOf(context),
+                            ),
+                          ),
                           const SizedBox(height: 2),
                           Text(
-                            formStatus == 'completed' ? '✓ Verified' : 'Pending',
+                            formStatus == 'completed'
+                                ? '✓ Verified'
+                                : 'Pending',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: formStatus == 'completed' ? GinataColors.secondary : GinataColors.warningOchre,
+                              color: formStatus == 'completed'
+                                  ? GinataColors.secondary
+                                  : GinataColors.warningOchre,
                             ),
                           ),
                         ],
@@ -335,13 +407,20 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                   Expanded(
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: GinataColors.primary,
+                        backgroundColor: GinataColors.primaryOf(context),
+                        foregroundColor: GinataColors.onPrimaryOf(context),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
                       icon: const Icon(Icons.edit, size: 15),
                       label: const FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text('Edit Booking', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                        child: Text(
+                          'Edit Booking',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
                       onPressed: () async {
                         Navigator.pop(sheetCtx);
@@ -357,24 +436,50 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 12)),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
                       icon: const Icon(Icons.payments_outlined, size: 15),
                       label: const FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text('Payment', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                        child: Text(
+                          'Payment',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
                       onPressed: () async {
                         Navigator.pop(sheetCtx);
                         final g = res['primary_guest'] ?? {};
-                        final gName = '${g['first_name'] ?? ''} ${g['last_name'] ?? ''}'.trim();
+                        final gName =
+                            '${g['first_name'] ?? ''} ${g['last_name'] ?? ''}'
+                                .trim();
                         final paid = await showDialog<bool>(
                           context: context,
                           builder: (_) => PaymentModal(
                             reservationId: res['id'].toString(),
-                            suggestedAmount: double.tryParse(res['balance_due']?.toString() ?? '0') ?? 0,
-                            totalAmount: double.tryParse(res['total_amount']?.toString() ?? '0') ?? 0,
-                            amountPaid: double.tryParse(res['amount_paid']?.toString() ?? '0') ?? 0,
-                            balanceDue: double.tryParse(res['balance_due']?.toString() ?? '0') ?? 0,
+                            suggestedAmount:
+                                double.tryParse(
+                                  res['balance_due']?.toString() ?? '0',
+                                ) ??
+                                0,
+                            totalAmount:
+                                double.tryParse(
+                                  res['total_amount']?.toString() ?? '0',
+                                ) ??
+                                0,
+                            amountPaid:
+                                double.tryParse(
+                                  res['amount_paid']?.toString() ?? '0',
+                                ) ??
+                                0,
+                            balanceDue:
+                                double.tryParse(
+                                  res['balance_due']?.toString() ?? '0',
+                                ) ??
+                                0,
                             guestName: gName.isEmpty ? null : gName,
                           ),
                         );
@@ -385,32 +490,55 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 12)),
-                      icon: Icon(Icons.receipt_long, size: 15, color: GinataColors.primaryOf(context)),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      icon: Icon(
+                        Icons.receipt_long,
+                        size: 15,
+                        color: GinataColors.primaryOf(context),
+                      ),
                       label: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text('Invoice', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context))),
+                        child: Text(
+                          'Invoice',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: GinataColors.primaryOf(context),
+                          ),
+                        ),
                       ),
                       onPressed: () async {
                         Navigator.pop(sheetCtx);
                         final messenger = ScaffoldMessenger.of(context);
                         try {
-                          final inv = await ApiService.createInvoice(res['id'].toString(), {'document_type': 'invoice'});
+                          final inv = await ApiService.createInvoice(
+                            res['id'].toString(),
+                            {'document_type': 'invoice'},
+                          );
                           messenger.showSnackBar(
                             SnackBar(
-                              content: Text('Invoice ${inv['invoice_number']} ready in Invoice Studio!'),
+                              content: Text(
+                                'Invoice ${inv['invoice_number']} ready in Invoice Studio!',
+                              ),
                               backgroundColor: GinataColors.primary,
                             ),
                           );
                         } catch (e) {
-                          messenger.showSnackBar(SnackBar(content: Text('Error: $e')));
+                          messenger.showSnackBar(
+                            SnackBar(content: Text('Error: $e')),
+                          );
                         }
                       },
                     ),
                   ),
                   const SizedBox(width: 6),
                   IconButton(
-                    icon: const Icon(Icons.delete_outline, color: GinataColors.alertTerracotta),
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      color: GinataColors.alertTerracotta,
+                    ),
                     tooltip: 'Cancel Stay',
                     onPressed: () async {
                       Navigator.pop(sheetCtx);
@@ -418,11 +546,18 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                         context: context,
                         builder: (_) => AlertDialog(
                           title: const Text('Cancel Reservation?'),
-                          content: Text('Are you sure you want to cancel the confirmed stay for $guestName?'),
+                          content: Text(
+                            'Are you sure you want to cancel the confirmed stay for $guestName?',
+                          ),
                           actions: [
-                            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep Stay')),
+                            TextButton(
+                              onPressed: () => Navigator.pop(context, false),
+                              child: const Text('Keep Stay'),
+                            ),
                             ElevatedButton(
-                              style: ElevatedButton.styleFrom(backgroundColor: GinataColors.alertTerracotta),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: GinataColors.alertTerracotta,
+                              ),
                               onPressed: () => Navigator.pop(context, true),
                               child: const Text('Cancel Reservation'),
                             ),
@@ -430,7 +565,10 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                         ),
                       );
                       if (confirm == true) {
-                        await ApiService.cancelReservation(res['id'].toString(), reason: 'Cancelled from calendar');
+                        await ApiService.cancelReservation(
+                          res['id'].toString(),
+                          reason: 'Cancelled from calendar',
+                        );
                         _loadCalendar();
                       }
                     },
@@ -449,7 +587,10 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Calendar', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        title: const Text(
+          'Calendar',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        ),
         actions: [
           IconButton(
             icon: Icon(Icons.refresh, color: GinataColors.primaryOf(context)),
@@ -459,7 +600,11 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: IconButton(
-              icon: Icon(Icons.add_circle, color: GinataColors.primaryOf(context), size: 28),
+              icon: Icon(
+                Icons.add_circle,
+                color: GinataColors.primaryOf(context),
+                size: 28,
+              ),
               tooltip: 'New Booking',
               onPressed: widget.onNewBooking,
             ),
@@ -467,7 +612,11 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
         ],
       ),
       body: _isLoading
-          ? Center(child: CircularProgressIndicator(color: GinataColors.primaryOf(context)))
+          ? Center(
+              child: CircularProgressIndicator(
+                color: GinataColors.primaryOf(context),
+              ),
+            )
           : Column(
               children: [
                 // Clean Single Navigation & Header Card
@@ -530,7 +679,11 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      icon: Icon(Icons.chevron_left, size: 22, color: GinataColors.primaryOf(context)),
+                      icon: Icon(
+                        Icons.chevron_left,
+                        size: 22,
+                        color: GinataColors.primaryOf(context),
+                      ),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
                       onPressed: () => _shiftCalendarAnchor(-1),
@@ -541,12 +694,20 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                         headerLabel,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context)),
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: GinataColors.primaryOf(context),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 6),
                     IconButton(
-                      icon: Icon(Icons.chevron_right, size: 22, color: GinataColors.primaryOf(context)),
+                      icon: Icon(
+                        Icons.chevron_right,
+                        size: 22,
+                        color: GinataColors.primaryOf(context),
+                      ),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
                       onPressed: () => _shiftCalendarAnchor(1),
@@ -559,12 +720,24 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                       }),
                       borderRadius: BorderRadius.circular(8),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
-                          color: GinataColors.secondaryContainer.withValues(alpha: 0.4),
+                          color: GinataColors.secondaryContainer.withValues(
+                            alpha: 0.4,
+                          ),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: Text('Today', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context))),
+                        child: Text(
+                          'Today',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: GinataColors.primaryOf(context),
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -579,10 +752,16 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                   PopupMenuItem(value: 'Month', child: Text('Month view')),
                   PopupMenuItem(value: 'Week', child: Text('Week view')),
                   PopupMenuItem(value: 'Day', child: Text('Day view')),
-                  PopupMenuItem(value: 'Timeline', child: Text('14-day timeline')),
+                  PopupMenuItem(
+                    value: 'Timeline',
+                    child: Text('14-day timeline'),
+                  ),
                 ],
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: GinataColors.surfaceContainerHighOf(context),
                     borderRadius: BorderRadius.circular(10),
@@ -590,13 +769,25 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.calendar_view_month_outlined, size: 14, color: GinataColors.primaryOf(context)),
+                      Icon(
+                        Icons.calendar_view_month_outlined,
+                        size: 14,
+                        color: GinataColors.primaryOf(context),
+                      ),
                       const SizedBox(width: 5),
                       Text(
                         _activeView,
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context)),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: GinataColors.primaryOf(context),
+                        ),
                       ),
-                      Icon(Icons.arrow_drop_down, size: 16, color: GinataColors.primaryOf(context)),
+                      Icon(
+                        Icons.arrow_drop_down,
+                        size: 16,
+                        color: GinataColors.primaryOf(context),
+                      ),
                     ],
                   ),
                 ),
@@ -615,7 +806,11 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                   decoration: BoxDecoration(
                     color: GinataColors.surfaceSubduedOf(context),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.4)),
+                    border: Border.all(
+                      color: GinataColors.outlineVariantOf(
+                        context,
+                      ).withValues(alpha: 0.4),
+                    ),
                   ),
                   child: DropdownButtonHideUnderline(
                     child: DropdownButton<String>(
@@ -623,15 +818,34 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                       isDense: true,
                       isExpanded: true,
                       icon: const Icon(Icons.arrow_drop_down, size: 18),
-                      style: TextStyle(fontSize: 12, color: GinataColors.textPrimaryOf(context)),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: GinataColors.textPrimaryOf(context),
+                      ),
                       items: [
-                        const DropdownMenuItem(value: 'all', child: Text('All Properties', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
-                        ..._properties.map((p) => DropdownMenuItem(
-                              value: p['id'].toString(),
-                              child: Text(p['name'] ?? 'Property', style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis),
-                            )),
+                        const DropdownMenuItem(
+                          value: 'all',
+                          child: Text(
+                            'All Properties',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        ..._properties.map(
+                          (p) => DropdownMenuItem(
+                            value: p['id'].toString(),
+                            child: Text(
+                              p['name'] ?? 'Property',
+                              style: const TextStyle(fontSize: 12),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
                       ],
-                      onChanged: (val) => setState(() => _selectedPropertyId = val ?? 'all'),
+                      onChanged: (val) =>
+                          setState(() => _selectedPropertyId = val ?? 'all'),
                     ),
                   ),
                 ),
@@ -644,7 +858,11 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                   decoration: BoxDecoration(
                     color: GinataColors.surfaceSubduedOf(context),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.4)),
+                    border: Border.all(
+                      color: GinataColors.outlineVariantOf(
+                        context,
+                      ).withValues(alpha: 0.4),
+                    ),
                   ),
                   child: DropdownButtonHideUnderline(
                     child: DropdownButton<String>(
@@ -652,16 +870,53 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                       isDense: true,
                       isExpanded: true,
                       icon: const Icon(Icons.filter_list, size: 16),
-                      style: TextStyle(fontSize: 12, color: GinataColors.textPrimaryOf(context)),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: GinataColors.textPrimaryOf(context),
+                      ),
                       items: const [
-                        DropdownMenuItem(value: 'all', child: Text('All Channels', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
-                        DropdownMenuItem(value: 'direct', child: Text('Direct (KES)', style: TextStyle(fontSize: 12))),
-                        DropdownMenuItem(value: 'airbnb', child: Text('Airbnb', style: TextStyle(fontSize: 12))),
-                        DropdownMenuItem(value: 'booking_com', child: Text('Booking.com', style: TextStyle(fontSize: 12))),
-                        DropdownMenuItem(value: 'walk_in', child: Text('Walk-in', style: TextStyle(fontSize: 12))),
-                        DropdownMenuItem(value: 'phone', child: Text('Phone', style: TextStyle(fontSize: 12))),
+                        DropdownMenuItem(
+                          value: 'all',
+                          child: Text(
+                            'All Channels',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'direct',
+                          child: Text(
+                            'Direct (KES)',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'airbnb',
+                          child: Text('Airbnb', style: TextStyle(fontSize: 12)),
+                        ),
+                        DropdownMenuItem(
+                          value: 'booking_com',
+                          child: Text(
+                            'Booking.com',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'walk_in',
+                          child: Text(
+                            'Walk-in',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'phone',
+                          child: Text('Phone', style: TextStyle(fontSize: 12)),
+                        ),
                       ],
-                      onChanged: (v) => setState(() => _selectedChannel = v ?? 'all'),
+                      onChanged: (v) =>
+                          setState(() => _selectedChannel = v ?? 'all'),
                     ),
                   ),
                 ),
@@ -736,9 +991,20 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
         const SizedBox(width: 4),
-        Text(label, style: TextStyle(fontSize: 10, color: GinataColors.textSecondaryOf(context), fontWeight: FontWeight.w500)),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            color: GinataColors.textSecondaryOf(context),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
       ],
     );
   }
@@ -760,12 +1026,18 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
           color: Colors.white,
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(
-            children: ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'].map((w) {
+            children: ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'].map((
+              w,
+            ) {
               return Expanded(
                 child: Center(
                   child: Text(
                     w,
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: GinataColors.secondaryOf(context)),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: GinataColors.secondaryOf(context),
+                    ),
                   ),
                 ),
               );
@@ -791,28 +1063,35 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
 
               final dayNum = idx - startWeekday + 1;
               final curDate = DateTime(year, month, dayNum);
-              final isToday = curDate.day == DateTime.now().day && curDate.month == DateTime.now().month && curDate.year == DateTime.now().year;
+              final isToday =
+                  curDate.day == DateTime.now().day &&
+                  curDate.month == DateTime.now().month &&
+                  curDate.year == DateTime.now().year;
 
               final activeBookings = _getBookingsOnDate(curDate);
               final hasBooking = activeBookings.isNotEmpty;
 
               // Check if date is in selected check-in / check-out range
-              final isCheckIn = _rangeCheckIn != null &&
+              final isCheckIn =
+                  _rangeCheckIn != null &&
                   _rangeCheckIn!.year == curDate.year &&
                   _rangeCheckIn!.month == curDate.month &&
                   _rangeCheckIn!.day == curDate.day;
 
-              final isCheckOut = _rangeCheckOut != null &&
+              final isCheckOut =
+                  _rangeCheckOut != null &&
                   _rangeCheckOut!.year == curDate.year &&
                   _rangeCheckOut!.month == curDate.month &&
                   _rangeCheckOut!.day == curDate.day;
 
-              final isInRange = _rangeCheckIn != null &&
+              final isInRange =
+                  _rangeCheckIn != null &&
                   _rangeCheckOut != null &&
                   curDate.isAfter(_rangeCheckIn!) &&
                   curDate.isBefore(_rangeCheckOut!);
 
-              final isSelectedSingle = _selectedDate != null &&
+              final isSelectedSingle =
+                  _selectedDate != null &&
                   _rangeCheckIn == null &&
                   _selectedDate!.year == curDate.year &&
                   _selectedDate!.month == curDate.month &&
@@ -827,12 +1106,23 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                 cellBg = GinataColors.secondaryContainer.withValues(alpha: 0.5);
               } else if (hasBooking) {
                 cellBg = Colors.white;
-                cellBorder = Border.all(color: _getChannelColor(activeBookings.first['booking_source'] ?? 'direct').withValues(alpha: 0.6), width: 1.2);
+                cellBorder = Border.all(
+                  color: _getChannelColor(
+                    activeBookings.first['booking_source'] ?? 'direct',
+                  ).withValues(alpha: 0.6),
+                  width: 1.2,
+                );
               } else if (isToday) {
                 cellBg = GinataColors.secondaryContainer.withValues(alpha: 0.2);
-                cellBorder = Border.all(color: GinataColors.primaryOf(context), width: 1.5);
+                cellBorder = Border.all(
+                  color: GinataColors.primaryOf(context),
+                  width: 1.5,
+                );
               } else if (isSelectedSingle) {
-                cellBorder = Border.all(color: GinataColors.secondaryOf(context), width: 1.5);
+                cellBorder = Border.all(
+                  color: GinataColors.secondaryOf(context),
+                  width: 1.5,
+                );
               } else {
                 cellBorder = Border.all(color: Colors.grey.shade200);
               }
@@ -840,12 +1130,14 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
               return InkWell(
                 onTap: () {
                   setState(() {
-                    if (_rangeCheckIn == null || (_rangeCheckIn != null && _rangeCheckOut != null)) {
+                    if (_rangeCheckIn == null ||
+                        (_rangeCheckIn != null && _rangeCheckOut != null)) {
                       // First tap: Select check-in date
                       _rangeCheckIn = curDate;
                       _rangeCheckOut = null;
                       _selectedDate = curDate;
-                    } else if (_rangeCheckIn != null && _rangeCheckOut == null) {
+                    } else if (_rangeCheckIn != null &&
+                        _rangeCheckOut == null) {
                       // Second tap: Select check-out date
                       if (curDate.isAfter(_rangeCheckIn!)) {
                         _rangeCheckOut = curDate;
@@ -860,13 +1152,22 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                 },
                 borderRadius: BorderRadius.circular(10),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: cellBg,
                     borderRadius: BorderRadius.circular(10),
                     border: cellBorder,
                     boxShadow: hasBooking
-                        ? [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 4, offset: const Offset(0, 1))]
+                        ? [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.04),
+                              blurRadius: 4,
+                              offset: const Offset(0, 1),
+                            ),
+                          ]
                         : null,
                   ),
                   child: Column(
@@ -881,10 +1182,14 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                             dayNum.toString(),
                             style: TextStyle(
                               fontSize: 11,
-                              fontWeight: isToday || isCheckIn || isCheckOut ? FontWeight.bold : FontWeight.w600,
+                              fontWeight: isToday || isCheckIn || isCheckOut
+                                  ? FontWeight.bold
+                                  : FontWeight.w600,
                               color: isCheckIn || isCheckOut
                                   ? Colors.white
-                                  : (isToday ? GinataColors.primary : GinataColors.textPrimaryOf(context)),
+                                  : (isToday
+                                        ? GinataColors.primary
+                                        : GinataColors.textPrimaryOf(context)),
                             ),
                           ),
                           if (hasBooking && !isCheckIn && !isCheckOut)
@@ -892,7 +1197,10 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                               width: 6,
                               height: 6,
                               decoration: BoxDecoration(
-                                color: _getChannelColor(activeBookings.first['booking_source'] ?? 'direct'),
+                                color: _getChannelColor(
+                                  activeBookings.first['booking_source'] ??
+                                      'direct',
+                                ),
                                 shape: BoxShape.circle,
                               ),
                             ),
@@ -903,19 +1211,39 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                       if (isCheckIn)
                         const FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: Text('IN', style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: Colors.white)),
+                          child: Text(
+                            'IN',
+                            style: TextStyle(
+                              fontSize: 8,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
                         )
                       else if (isCheckOut)
                         const FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: Text('OUT', style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: Colors.white)),
+                          child: Text(
+                            'OUT',
+                            style: TextStyle(
+                              fontSize: 8,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
                         )
                       else if (hasBooking)
                         Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1.5),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 2,
+                            vertical: 1.5,
+                          ),
                           decoration: BoxDecoration(
-                            color: _getChannelColor(activeBookings.first['booking_source'] ?? 'direct'),
+                            color: _getChannelColor(
+                              activeBookings.first['booking_source'] ??
+                                  'direct',
+                            ),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: FittedBox(
@@ -923,8 +1251,14 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                             child: Text(
                               activeBookings.length > 1
                                   ? '${activeBookings.length} Stays'
-                                  : (activeBookings.first['primary_guest']?['first_name'] ?? 'Stay'),
-                              style: const TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: Colors.white),
+                                  : (activeBookings
+                                            .first['primary_guest']?['first_name'] ??
+                                        'Stay'),
+                              style: const TextStyle(
+                                fontSize: 8,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                         )
@@ -952,7 +1286,9 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
     final singleDate = _selectedDate ?? _rangeCheckIn ?? DateTime.now();
 
     final bookingsOnSelected = _getBookingsOnDate(singleDate);
-    final rangeNights = hasRange ? _rangeCheckOut!.difference(_rangeCheckIn!).inDays : 0;
+    final rangeNights = hasRange
+        ? _rangeCheckOut!.difference(_rangeCheckIn!).inDays
+        : 0;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
@@ -960,7 +1296,11 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
         color: GinataColors.surfaceOf(context),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 10, offset: const Offset(0, -3)),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 10,
+            offset: const Offset(0, -3),
+          ),
         ],
       ),
       child: Column(
@@ -975,12 +1315,20 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                 Expanded(
                   child: Row(
                     children: [
-                      Icon(Icons.date_range, size: 18, color: GinataColors.primaryOf(context)),
+                      Icon(
+                        Icons.date_range,
+                        size: 18,
+                        color: GinataColors.primaryOf(context),
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           '${DateFormat('MMM d').format(_rangeCheckIn!)} → ${DateFormat('MMM d').format(_rangeCheckOut!)} ($rangeNights night${rangeNights > 1 ? "s" : ""})',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: GinataColors.primaryOf(context)),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            color: GinataColors.primaryOf(context),
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -993,7 +1341,10 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                     _rangeCheckIn = null;
                     _rangeCheckOut = null;
                   }),
-                  child: const Text('Reset', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                  child: const Text(
+                    'Reset',
+                    style: TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
                 ),
               ],
             ),
@@ -1005,14 +1356,20 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                   backgroundColor: GinataColors.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
                 icon: const Icon(Icons.add_circle_outline, size: 16),
                 label: Text(
                   'Book Stay for $rangeNights Night${rangeNights > 1 ? "s" : ""}',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
                 ),
-                onPressed: () => _openBookingForRange(_rangeCheckIn!, _rangeCheckOut!),
+                onPressed: () =>
+                    _openBookingForRange(_rangeCheckIn!, _rangeCheckOut!),
               ),
             ),
           ] else ...[
@@ -1021,23 +1378,42 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.event, size: 16, color: GinataColors.secondaryOf(context)),
+                    Icon(
+                      Icons.event,
+                      size: 16,
+                      color: GinataColors.secondaryOf(context),
+                    ),
                     const SizedBox(width: 6),
                     Text(
                       DateFormat('EEE, MMM d, yyyy').format(singleDate),
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: GinataColors.primaryOf(context)),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        color: GinataColors.primaryOf(context),
+                      ),
                     ),
                   ],
                 ),
                 if (_rangeCheckIn != null && _rangeCheckOut == null)
-                  Text('Tap checkout date', style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: GinataColors.secondaryOf(context)))
+                  Text(
+                    'Tap checkout date',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontStyle: FontStyle.italic,
+                      color: GinataColors.secondaryOf(context),
+                    ),
+                  )
                 else
                   Text(
-                    bookingsOnSelected.isNotEmpty ? '${bookingsOnSelected.length} Booking${bookingsOnSelected.length > 1 ? "s" : ""}' : 'Available',
+                    bookingsOnSelected.isNotEmpty
+                        ? '${bookingsOnSelected.length} Booking${bookingsOnSelected.length > 1 ? "s" : ""}'
+                        : 'Available',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
-                      color: bookingsOnSelected.isNotEmpty ? GinataColors.primary : GinataColors.secondary,
+                      color: bookingsOnSelected.isNotEmpty
+                          ? GinataColors.primary
+                          : GinataColors.secondary,
                     ),
                   ),
               ],
@@ -1048,7 +1424,9 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
             if (bookingsOnSelected.isNotEmpty) ...[
               ...bookingsOnSelected.map((b) {
                 final guest = b['primary_guest'] ?? {};
-                final guestName = '${guest['first_name'] ?? ''} ${guest['last_name'] ?? ''}'.trim();
+                final guestName =
+                    '${guest['first_name'] ?? ''} ${guest['last_name'] ?? ''}'
+                        .trim();
                 final prop = b['property'] ?? {};
                 final propName = prop['name'] ?? 'Estate';
                 final source = b['booking_source'] ?? 'direct';
@@ -1059,7 +1437,9 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                   decoration: BoxDecoration(
                     color: GinataColors.surfaceSubduedOf(context),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: _getChannelColor(source).withValues(alpha: 0.3)),
+                    border: Border.all(
+                      color: _getChannelColor(source).withValues(alpha: 0.3),
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -1078,13 +1458,19 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                           children: [
                             Text(
                               guestName.isNotEmpty ? guestName : 'Valued Guest',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                             Text(
                               '$propName · ${_formatChannelLabel(source)}',
-                              style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context)),
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: GinataColors.textSecondaryOf(context),
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -1096,13 +1482,24 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: GinataColors.primary,
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
                           minimumSize: Size.zero,
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(6),
+                          ),
                         ),
                         onPressed: () => _showBookingInspector(b),
-                        child: const Text('View', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                        child: const Text(
+                          'View',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -1115,11 +1512,19 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                       ),
                       icon: const Icon(Icons.add, size: 15),
-                      label: Text('Book for ${DateFormat('MMM d').format(singleDate)}', style: const TextStyle(fontSize: 12)),
-                      onPressed: () => _openBookingForRange(singleDate, singleDate.add(const Duration(days: 2))),
+                      label: Text(
+                        'Book for ${DateFormat('MMM d').format(singleDate)}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      onPressed: () => _openBookingForRange(
+                        singleDate,
+                        singleDate.add(const Duration(days: 2)),
+                      ),
                     ),
                   ),
                 ],
@@ -1140,7 +1545,10 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
       7 => _anchorDate.subtract(Duration(days: _anchorDate.weekday % 7)),
       _ => _anchorDate.subtract(const Duration(days: 2)),
     };
-    final days = List.generate(dayCount, (i) => startDay.add(Duration(days: i)));
+    final days = List.generate(
+      dayCount,
+      (i) => startDay.add(Duration(days: i)),
+    );
 
     if (_filteredProperties.isEmpty) {
       return Center(
@@ -1149,11 +1557,29 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.domain_disabled_outlined, size: 48, color: GinataColors.outlineVariantOf(context)),
+              Icon(
+                Icons.domain_disabled_outlined,
+                size: 48,
+                color: GinataColors.outlineVariantOf(context),
+              ),
               const SizedBox(height: 12),
-              Text('No Estates in Calendar', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context))),
+              Text(
+                'No Estates in Calendar',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: GinataColors.primaryOf(context),
+                ),
+              ),
               const SizedBox(height: 4),
-              Text('Add a property in Estates to view multi-day room availability.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context))),
+              Text(
+                'Add a property in Estates to view multi-day room availability.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: GinataColors.textSecondaryOf(context),
+                ),
+              ),
             ],
           ),
         ),
@@ -1173,9 +1599,17 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
           decoration: BoxDecoration(
             color: GinataColors.surfaceOf(context),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.4)),
+            border: Border.all(
+              color: GinataColors.outlineVariantOf(
+                context,
+              ).withValues(alpha: 0.4),
+            ),
             boxShadow: [
-              BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 2)),
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.03),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
             ],
           ),
           child: Column(
@@ -1188,12 +1622,23 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                   Expanded(
                     child: Row(
                       children: [
-                        Container(width: 8, height: 8, decoration: BoxDecoration(color: GinataColors.secondaryOf(context), shape: BoxShape.circle)),
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: GinataColors.secondaryOf(context),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             prop['name'] ?? 'Estate',
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context)),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: GinataColors.primaryOf(context),
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -1206,17 +1651,33 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                     onTap: () => _openBookingForPropertyDate(propId, startDay),
                     borderRadius: BorderRadius.circular(8),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
-                        color: GinataColors.secondaryContainer.withValues(alpha: 0.5),
+                        color: GinataColors.secondaryContainer.withValues(
+                          alpha: 0.5,
+                        ),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.add, size: 13, color: GinataColors.primaryOf(context)),
+                          Icon(
+                            Icons.add,
+                            size: 13,
+                            color: GinataColors.primaryOf(context),
+                          ),
                           SizedBox(width: 2),
-                          Text('Book', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context))),
+                          Text(
+                            'Book',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: GinataColors.primaryOf(context),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -1232,7 +1693,10 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                 child: Row(
                   children: days.map((d) {
                     final booking = _findReservationForDate(propId, d);
-                    final isToday = d.day == DateTime.now().day && d.month == DateTime.now().month && d.year == DateTime.now().year;
+                    final isToday =
+                        d.day == DateTime.now().day &&
+                        d.month == DateTime.now().month &&
+                        d.year == DateTime.now().year;
 
                     return Container(
                       width: 62,
@@ -1243,19 +1707,35 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(vertical: 4),
                             decoration: BoxDecoration(
-                              color: isToday ? GinataColors.primary : GinataColors.surfaceSubduedOf(context),
-                              borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+                              color: isToday
+                                  ? GinataColors.primary
+                                  : GinataColors.surfaceSubduedOf(context),
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(8),
+                              ),
                             ),
                             alignment: Alignment.center,
                             child: Column(
                               children: [
                                 Text(
                                   DateFormat('E').format(d).toUpperCase(),
-                                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: isToday ? Colors.white70 : GinataColors.textSecondaryOf(context)),
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold,
+                                    color: isToday
+                                        ? Colors.white70
+                                        : GinataColors.textSecondaryOf(context),
+                                  ),
                                 ),
                                 Text(
                                   d.day.toString(),
-                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isToday ? Colors.white : GinataColors.textPrimaryOf(context)),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: isToday
+                                        ? Colors.white
+                                        : GinataColors.textPrimaryOf(context),
+                                  ),
                                 ),
                               ],
                             ),
@@ -1266,44 +1746,80 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                             Builder(
                               builder: (context) {
                                 final guest = booking['primary_guest'] ?? {};
-                                final guestName = '${guest['first_name'] ?? ''}'.trim();
-                                final source = booking['booking_source'] ?? 'direct';
+                                final guestName = '${guest['first_name'] ?? ''}'
+                                    .trim();
+                                final source =
+                                    booking['booking_source'] ?? 'direct';
                                 final channelColor = _getChannelColor(source);
-                                final isCheckIn = booking['check_in_date'] == DateFormat('yyyy-MM-dd').format(d);
+                                final isCheckIn =
+                                    booking['check_in_date'] ==
+                                    DateFormat('yyyy-MM-dd').format(d);
 
                                 return InkWell(
                                   onTap: () => _showBookingInspector(booking),
-                                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
+                                  borderRadius: const BorderRadius.vertical(
+                                    bottom: Radius.circular(8),
+                                  ),
                                   child: Container(
                                     height: 52,
-                                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 4,
+                                    ),
                                     decoration: BoxDecoration(
-                                      color: channelColor.withValues(alpha: 0.9),
-                                      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
+                                      color: channelColor.withValues(
+                                        alpha: 0.9,
+                                      ),
+                                      borderRadius: const BorderRadius.vertical(
+                                        bottom: Radius.circular(8),
+                                      ),
                                     ),
                                     child: Column(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      crossAxisAlignment: CrossAxisAlignment.center,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.center,
                                       children: [
                                         FittedBox(
                                           fit: BoxFit.scaleDown,
                                           child: Text(
-                                            isCheckIn ? '▶ ARRIVAL' : (guestName.isNotEmpty ? guestName : 'Booked'),
-                                            style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white),
+                                            isCheckIn
+                                                ? '▶ ARRIVAL'
+                                                : (guestName.isNotEmpty
+                                                      ? guestName
+                                                      : 'Booked'),
+                                            style: const TextStyle(
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.bold,
+                                              color: Colors.white,
+                                            ),
                                           ),
                                         ),
                                         const SizedBox(height: 2),
                                         Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 4,
+                                            vertical: 1,
+                                          ),
                                           decoration: BoxDecoration(
-                                            color: Colors.black.withValues(alpha: 0.2),
-                                            borderRadius: BorderRadius.circular(4),
+                                            color: Colors.black.withValues(
+                                              alpha: 0.2,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
                                           ),
                                           child: FittedBox(
                                             fit: BoxFit.scaleDown,
                                             child: Text(
-                                              _formatChannelLabel(source).toUpperCase(),
-                                              style: const TextStyle(fontSize: 7.5, fontWeight: FontWeight.bold, color: Colors.white),
+                                              _formatChannelLabel(
+                                                source,
+                                              ).toUpperCase(),
+                                              style: const TextStyle(
+                                                fontSize: 7.5,
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.white,
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -1315,17 +1831,28 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                             ),
                           ] else ...[
                             InkWell(
-                              onTap: () => _openBookingForPropertyDate(propId, d),
-                              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
+                              onTap: () =>
+                                  _openBookingForPropertyDate(propId, d),
+                              borderRadius: const BorderRadius.vertical(
+                                bottom: Radius.circular(8),
+                              ),
                               child: Container(
                                 height: 52,
                                 decoration: BoxDecoration(
                                   color: GinataColors.surfaceSubduedOf(context),
-                                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
-                                  border: Border.all(color: Colors.grey.shade200),
+                                  borderRadius: const BorderRadius.vertical(
+                                    bottom: Radius.circular(8),
+                                  ),
+                                  border: Border.all(
+                                    color: Colors.grey.shade200,
+                                  ),
                                 ),
                                 child: const Center(
-                                  child: Icon(Icons.add, size: 16, color: Colors.grey),
+                                  child: Icon(
+                                    Icons.add,
+                                    size: 16,
+                                    color: Colors.grey,
+                                  ),
                                 ),
                               ),
                             ),

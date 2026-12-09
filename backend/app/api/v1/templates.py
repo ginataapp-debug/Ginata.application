@@ -233,6 +233,23 @@ async def upload_template_logo(
     return tpl
 
 
+@router.get("/{template_id}", response_model=DocumentTemplateResponse)
+def get_template(
+    template_id: str,
+    db: Session = Depends(get_db),
+    org_id: str = Depends(get_current_org_id)
+):
+    tpl = db.execute(
+        select(DocumentTemplate).where(
+            DocumentTemplate.id == template_id,
+            DocumentTemplate.organization_id == org_id
+        )
+    ).scalar_one_or_none()
+    if not tpl:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Template not found")
+    return tpl
+
+
 @router.post("/{template_id}/apply")
 def apply_template_to_documents(
     template_id: str,

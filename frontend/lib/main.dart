@@ -10,6 +10,7 @@ import 'services/oauth_callback_url.dart'
     if (dart.library.js_interop) 'services/oauth_callback_url_web.dart';
 import 'services/api_service.dart';
 import 'services/notification_center.dart';
+import 'widgets/ginata_nav_shell.dart';
 import 'screens/admin_dashboard_screen.dart';
 import 'screens/admin_login_screen.dart';
 import 'screens/login_screen.dart';
@@ -80,9 +81,12 @@ class _AppEntryPointState extends State<AppEntryPoint> {
     ApiService.onUnauthorized = _handleUnauthorized;
     final path = Uri.base.path.replaceAll(RegExp(r'/+$'), '');
     final rawFragment = Uri.base.fragment;
-    final fragment = rawFragment.startsWith('#') ? rawFragment.substring(1) : rawFragment;
+    final fragment = rawFragment.startsWith('#')
+        ? rawFragment.substring(1)
+        : rawFragment;
     final cleanFragment = fragment.split('?').first;
-    final isAdminHash = cleanFragment == '/admin' || cleanFragment.startsWith('/admin/');
+    final isAdminHash =
+        cleanFragment == '/admin' || cleanFragment.startsWith('/admin/');
     _isAdminRoute = path == '/admin' || path.endsWith('/admin') || isAdminHash;
     final query = Uri.base.queryParameters;
     if (query.containsKey('code') || query.containsKey('error')) {
@@ -273,7 +277,7 @@ class _AppEntryPointState extends State<AppEntryPoint> {
     if (_isAdminRoute) {
       if (_sessionValidation == SessionValidation.valid &&
           _adminVerified == true) {
-        return const AdminDashboardScreen();
+        return AdminDashboardScreen(onLogout: _signOut);
       }
       return AdminLoginScreen(onLoginSuccess: _onLoginSuccess);
     }
@@ -430,7 +434,9 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                     child: Text(
                       'No notifications yet. New guest check-ins will appear here.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: GinataColors.textSecondaryOf(context)),
+                      style: TextStyle(
+                        color: GinataColors.textSecondaryOf(context),
+                      ),
                     ),
                   )
                 else
@@ -448,7 +454,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                                 : Icons.how_to_reg_outlined,
                             color: n.isRead
                                 ? GinataColors.textMutedOf(context)
-                                : GinataColors.primary,
+                                : GinataColors.primaryOf(context),
                           ),
                           title: Text(
                             n.title,
@@ -766,11 +772,13 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
         color: isSelected
-            ? GinataColors.secondaryContainer.withValues(alpha: 0.3)
+            ? GinataColors.primaryContainerOf(context).withValues(alpha: 0.28)
             : GinataColors.surfaceSubduedOf(context),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isSelected ? GinataColors.primary : Colors.transparent,
+          color: isSelected
+              ? GinataColors.primaryOf(context)
+              : Colors.transparent,
           width: 1.2,
         ),
       ),
@@ -778,12 +786,16 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
         leading: Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: isSelected ? GinataColors.primary : Colors.white,
+            color: isSelected
+                ? GinataColors.primaryOf(context)
+                : GinataColors.surfaceOf(context),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Icon(
             icon,
-            color: isSelected ? Colors.white : GinataColors.primary,
+            color: isSelected
+                ? GinataColors.onPrimaryOf(context)
+                : GinataColors.primaryOf(context),
             size: 20,
           ),
         ),
@@ -792,7 +804,9 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
           style: TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 14,
-            color: isSelected ? GinataColors.primary : GinataColors.textPrimaryOf(context),
+            color: isSelected
+                ? GinataColors.primaryOf(context)
+                : GinataColors.textPrimaryOf(context),
           ),
         ),
         subtitle: Text(
@@ -841,12 +855,14 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
         leading: Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: highlight ? GinataColors.brassGold : Colors.white,
+            color: highlight
+                ? GinataColors.brassGold
+                : GinataColors.surfaceOf(context),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Icon(
             icon,
-            color: highlight ? Colors.white : GinataColors.primary,
+            color: highlight ? Colors.white : GinataColors.primaryOf(context),
             size: 20,
           ),
         ),
@@ -872,9 +888,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
         ),
         onTap: () {
           Navigator.pop(ctx);
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => screen),
-          );
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
         },
       ),
     );
@@ -889,139 +903,65 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       ReservationsScreen(onOpenNewBooking: _openNewBookingModal),
       const FinancesScreen(),
       const MessagesScreen(),
+      const TemplateSettingsScreen(),
       const GuestFormsScreen(),
       const InvoiceStudioScreen(),
-      const TemplateSettingsScreen(),
       TrackerScreen(onOpenStays: () => _onTabSelected(3)),
     ];
 
-    final isMoreSelected = _currentIndex >= 4;
+    const routesByIndex = [
+      '/',
+      '/properties',
+      '/calendar',
+      '/reservations',
+      '/finances',
+      '/messages',
+      '/templates',
+      '/guest-forms',
+      '/invoices',
+      '/tracker',
+    ];
 
     return Scaffold(
-      body: IndexedStack(index: _currentIndex, children: screens),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: GinataColors.surfaceOf(context),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
-              blurRadius: 10,
-              offset: const Offset(0, -2),
-            ),
-          ],
-        ),
-        child: SafeArea(
-          child: SizedBox(
-            height: 58,
-            child: Row(
-              children: [
-                _buildNavItem(
-                  0,
-                  Icons.dashboard_outlined,
-                  Icons.dashboard,
-                  'Home',
-                ),
-                _buildNavItem(
-                  1,
-                  Icons.domain_outlined,
-                  Icons.domain,
-                  'Estates',
-                ),
-                _buildNavItem(
-                  2,
-                  Icons.calendar_month_outlined,
-                  Icons.calendar_month,
-                  'Calendar',
-                ),
-                _buildNavItem(3, Icons.hotel_outlined, Icons.hotel, 'Stays'),
-                _buildMoreNavItem(isMoreSelected),
-              ],
-            ),
+      body: GinataNavShell(
+        key: ValueKey('nav_shell'),
+        currentRoute: routesByIndex[_currentIndex],
+        onMoreSelected: _showMoreMenu,
+        screens: {
+          '/': HomeDashboardScreen(onNavigateTab: _onTabSelected),
+          '/properties': PropertiesScreen(onNewBooking: _openNewBookingModal),
+          '/calendar': UnifiedCalendarScreen(
+            onNewBooking: _openNewBookingModal,
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNavItem(
-    int index,
-    IconData outlineIcon,
-    IconData filledIcon,
-    String label,
-  ) {
-    final isSelected = _currentIndex == index;
-    return Expanded(
-      child: InkWell(
-        onTap: () => _onTabSelected(index),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              isSelected ? filledIcon : outlineIcon,
-              size: 22,
-              color: isSelected
-                  ? GinataColors.primary
-                  : GinataColors.textSecondaryOf(context),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                color: isSelected
-                    ? GinataColors.primary
-                    : GinataColors.textSecondaryOf(context),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMoreNavItem(bool isSelected) {
-    String label = 'More';
-    if (_currentIndex == 4) label = 'Finances';
-    if (_currentIndex == 5) label = 'Templates';
-    if (_currentIndex == 6) label = 'Check-ins';
-    if (_currentIndex == 7) label = 'Studio';
-    if (_currentIndex == 8) label = 'Profile';
-    if (_currentIndex == 9) label = 'Tracker';
-    final unread = NotificationCenter.instance.unreadCount;
-
-    return Expanded(
-      child: InkWell(
-        onTap: _showMoreMenu,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Badge(
-              isLabelVisible: unread > 0,
-              label: Text(unread > 9 ? '9+' : '$unread'),
-              child: Icon(
-                isSelected ? Icons.grid_view_rounded : Icons.grid_view_outlined,
-                size: 22,
-                color: isSelected
-                    ? GinataColors.primary
-                    : GinataColors.textSecondaryOf(context),
-              ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                color: isSelected
-                    ? GinataColors.primary
-                    : GinataColors.textSecondaryOf(context),
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
+          '/reservations': ReservationsScreen(
+            onOpenNewBooking: _openNewBookingModal,
+          ),
+          '/finances': FinancesScreen(),
+          '/messages': MessagesScreen(),
+          '/templates': TemplateSettingsScreen(),
+          '/guest-forms': GuestFormsScreen(),
+          '/invoices': InvoiceStudioScreen(),
+          '/tracker': TrackerScreen(onOpenStays: () => _onTabSelected(3)),
+        },
+        onRouteChange: (route) {
+          final routeToIndex = {
+            '/': 0,
+            '/properties': 1,
+            '/calendar': 2,
+            '/reservations': 3,
+            '/finances': 4,
+            '/messages': 5,
+            '/templates': 6,
+            '/guest-forms': 7,
+            '/invoices': 8,
+            '/tracker': 9,
+          };
+          final newIndex = routeToIndex[route] ?? 0;
+          if (newIndex != _currentIndex) {
+            setState(() => _currentIndex = newIndex);
+          }
+        },
+        child: IndexedStack(index: _currentIndex, children: screens),
       ),
     );
   }

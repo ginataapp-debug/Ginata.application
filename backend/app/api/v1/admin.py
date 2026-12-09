@@ -1,4 +1,5 @@
 import csv
+import hmac
 import io
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
@@ -233,7 +234,7 @@ def bootstrap_super_admin(
         )
 
     # Bootstrap key verification - must match ADMIN_API_KEY for security
-    if not settings.ADMIN_API_KEY or not settings.ADMIN_API_KEY == x_bootstrap_key:
+    if not settings.ADMIN_API_KEY or not hmac.compare_digest(settings.ADMIN_API_KEY, x_bootstrap_key):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Invalid bootstrap key.",
@@ -245,8 +246,14 @@ def bootstrap_super_admin(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Host account {super_admin_email} not found. Sign in first with Google.",
         )
+    if not host.is_verified:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Verify the owner email address before provisioning Super Admin access.",
+        )
 
     host.is_super_admin = True
+    host.admin_role = "super_admin"
     db.commit()
     db.refresh(host)
 

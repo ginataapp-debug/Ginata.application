@@ -63,10 +63,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       await action();
     } catch (error) {
       if (mounted) {
-        _notice(
-          error.toString().replaceAll('Exception: ', ''),
-          error: true,
-        );
+        _notice(error.toString().replaceAll('Exception: ', ''), error: true);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -120,7 +117,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: GinataColors.primary,
+              backgroundColor: GinataColors.primaryOf(context),
+              foregroundColor: GinataColors.onPrimaryOf(context),
             ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Move to Starter'),
@@ -151,9 +149,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     );
     if (selected == null) return;
     await _run(() async {
-      final result = await ApiService.selectActiveProperties(
-        selected.toList(),
-      );
+      final result = await ApiService.selectActiveProperties(selected.toList());
       _notice('${result['message'] ?? 'Property selection saved.'}');
       await _load();
     });
@@ -166,10 +162,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       isScrollControlled: true,
       showDragHandle: true,
       backgroundColor: GinataColors.surfaceOf(context),
-      builder: (ctx) => _CheckoutSheet(
-        plan: plan,
-        billingPeriod: _billingPeriod,
-      ),
+      builder: (ctx) =>
+          _CheckoutSheet(plan: plan, billingPeriod: _billingPeriod),
     );
     if (result != null && mounted) {
       final payment = result['payment'];
@@ -206,11 +200,11 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
               style: const TextStyle(fontSize: 13, height: 1.4),
             ),
             const SizedBox(height: 14),
-            _receiptRow('Amount', GinataFormatters.formatKES(payment['amount'])),
             _receiptRow(
-              'Billing',
-              '${payment['billing_period'] ?? 'monthly'}',
+              'Amount',
+              GinataFormatters.formatKES(payment['amount']),
             ),
+            _receiptRow('Billing', '${payment['billing_period'] ?? 'monthly'}'),
             if (receipt.isNotEmpty) _receiptRow('M-Pesa receipt', receipt),
             _receiptRow(
               'Date',
@@ -227,7 +221,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
           ),
           FilledButton.icon(
             style: FilledButton.styleFrom(
-              backgroundColor: GinataColors.primary,
+              backgroundColor: GinataColors.primaryOf(context),
+              foregroundColor: GinataColors.onPrimaryOf(context),
             ),
             onPressed: () async {
               Navigator.pop(ctx);
@@ -289,7 +284,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       ),
       body: _loading
           ? Center(
-              child: CircularProgressIndicator(color: GinataColors.primaryOf(context)),
+              child: CircularProgressIndicator(
+                color: GinataColors.primaryOf(context),
+              ),
             )
           : _error != null
           ? _errorState()
@@ -392,14 +389,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
 
   Widget _statusCard() {
     final sub = _subscription ?? {};
-    final usage = Map<String, dynamic>.from(
-      (sub['usage'] as Map?) ?? const {},
-    );
+    final usage = Map<String, dynamic>.from((sub['usage'] as Map?) ?? const {});
     final active = int.tryParse('${usage['active_properties'] ?? 0}') ?? 0;
     final maxProps = usage['max_properties'];
-    final maxValue = maxProps == null
-        ? null
-        : (int.tryParse('$maxProps') ?? 0);
+    final maxValue = maxProps == null ? null : (int.tryParse('$maxProps') ?? 0);
     final storageUsed =
         double.tryParse('${usage['storage_used_mb'] ?? 0}') ?? 0;
     final storageLimit =
@@ -589,11 +582,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         children: [
           const Row(
             children: [
-              Icon(
-                Icons.tune,
-                size: 18,
-                color: GinataColors.warningOchre,
-              ),
+              Icon(Icons.tune, size: 18, color: GinataColors.warningOchre),
               SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -635,7 +624,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: GinataColors.brassGold.withValues(alpha: 0.4)),
+        border: Border.all(
+          color: GinataColors.brassGold.withValues(alpha: 0.4),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -678,7 +669,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                 const SizedBox(height: 10),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: GinataColors.primary,
+                    backgroundColor: GinataColors.primaryOf(context),
+                    foregroundColor: GinataColors.onPrimaryOf(context),
                   ),
                   onPressed: _busy ? null : _startTrial,
                   icon: const Icon(Icons.play_arrow_rounded, size: 18),
@@ -725,12 +717,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       ),
       child: Row(
         children: [
-          Expanded(
-            child: _toggleOption('Monthly', 'monthly'),
-          ),
-          Expanded(
-            child: _toggleOption('Annual', 'annual'),
-          ),
+          Expanded(child: _toggleOption('Monthly', 'monthly')),
+          Expanded(child: _toggleOption('Annual', 'annual')),
         ],
       ),
     );
@@ -789,16 +777,15 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       ];
     }
     return [
-      for (final raw in plans)
-        _planCard(Map<String, dynamic>.from(raw as Map)),
+      for (final raw in plans) _planCard(Map<String, dynamic>.from(raw as Map)),
     ];
   }
 
   Widget _planCard(Map<String, dynamic> plan) {
     final id = '${plan['id'] ?? ''}';
     final currentPlan = '${_subscription?['plan'] ?? 'starter'}';
-    final isCurrent = id == currentPlan ||
-        (currentPlan == 'trial' && id == 'pro');
+    final isCurrent =
+        id == currentPlan || (currentPlan == 'trial' && id == 'pro');
     final monthly = num.tryParse('${plan['price_kes_monthly'] ?? 0}') ?? 0;
     final annual = num.tryParse('${plan['price_kes_annual'] ?? 0}') ?? 0;
     final price = _billingPeriod == 'annual' ? annual : monthly;
@@ -895,9 +882,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    price <= 0
-                        ? 'Free'
-                        : GinataFormatters.formatKES(price),
+                    price <= 0 ? 'Free' : GinataFormatters.formatKES(price),
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -941,13 +926,15 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                   color: GinataColors.successSage,
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  currentPlan == 'trial'
-                      ? 'Your trial includes Pro features'
-                      : 'This is your current plan',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: GinataColors.textSecondaryOf(context),
+                Expanded(
+                  child: Text(
+                    currentPlan == 'trial'
+                        ? 'Your trial includes Pro features'
+                        : 'This is your current plan',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: GinataColors.textSecondaryOf(context),
+                    ),
                   ),
                 ),
               ],
@@ -979,7 +966,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
               width: double.infinity,
               child: FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: GinataColors.primary,
+                  backgroundColor: GinataColors.primaryOf(context),
+                  foregroundColor: GinataColors.onPrimaryOf(context),
                 ),
                 onPressed: _busy
                     ? null
@@ -1041,13 +1029,34 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     final rows = <Map<String, dynamic>>[
       {'label': 'Active properties', 'value': limit},
       {'label': 'Photo storage', 'value': storage},
-      {'label': 'Google Forms check-ins', 'value': (Map<String, dynamic> p) => flag(p, 'google_forms')},
-      {'label': 'Channel iCal sync', 'value': (Map<String, dynamic> p) => flag(p, 'ical_sync')},
-      {'label': 'Financial exports', 'value': (Map<String, dynamic> p) => flag(p, 'finance_export')},
-      {'label': 'Logo upload', 'value': (Map<String, dynamic> p) => flag(p, 'logo_upload')},
-      {'label': 'Custom branding', 'value': (Map<String, dynamic> p) => flag(p, 'custom_branding')},
-      {'label': 'Branded documents', 'value': (Map<String, dynamic> p) => flag(p, 'custom_documents')},
-      {'label': 'Staff accounts', 'value': (Map<String, dynamic> p) => flag(p, 'staff_accounts')},
+      {
+        'label': 'Google Forms check-ins',
+        'value': (Map<String, dynamic> p) => flag(p, 'google_forms'),
+      },
+      {
+        'label': 'Channel iCal sync',
+        'value': (Map<String, dynamic> p) => flag(p, 'ical_sync'),
+      },
+      {
+        'label': 'Financial exports',
+        'value': (Map<String, dynamic> p) => flag(p, 'finance_export'),
+      },
+      {
+        'label': 'Logo upload',
+        'value': (Map<String, dynamic> p) => flag(p, 'logo_upload'),
+      },
+      {
+        'label': 'Custom branding',
+        'value': (Map<String, dynamic> p) => flag(p, 'custom_branding'),
+      },
+      {
+        'label': 'Branded documents',
+        'value': (Map<String, dynamic> p) => flag(p, 'custom_documents'),
+      },
+      {
+        'label': 'Staff accounts',
+        'value': (Map<String, dynamic> p) => flag(p, 'staff_accounts'),
+      },
     ];
 
     Widget cell(String text, {bool header = false, bool center = false}) {
@@ -1095,13 +1104,17 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
           columnWidths: const {0: FixedColumnWidth(150)},
           border: TableBorder(
             horizontalInside: BorderSide(
-              color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.6),
+              color: GinataColors.outlineVariantOf(
+                context,
+              ).withValues(alpha: 0.6),
             ),
           ),
           children: [
             TableRow(
               decoration: BoxDecoration(
-                color: GinataColors.surfaceSubduedOf(context).withValues(alpha: 0.7),
+                color: GinataColors.surfaceSubduedOf(
+                  context,
+                ).withValues(alpha: 0.7),
               ),
               children: [
                 cell('Feature', header: true),
@@ -1216,7 +1229,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         ),
         child: Text(
           'No subscription payments yet. Your M-Pesa receipts will appear here.',
-          style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context)),
+          style: TextStyle(
+            fontSize: 12,
+            color: GinataColors.textSecondaryOf(context),
+          ),
         ),
       );
     }
@@ -1402,8 +1418,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
   num get _amount {
     final monthly =
         num.tryParse('${widget.plan['price_kes_monthly'] ?? 0}') ?? 0;
-    final annual =
-        num.tryParse('${widget.plan['price_kes_annual'] ?? 0}') ?? 0;
+    final annual = num.tryParse('${widget.plan['price_kes_annual'] ?? 0}') ?? 0;
     return widget.billingPeriod == 'annual' ? annual : monthly;
   }
 
@@ -1461,7 +1476,8 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: GinataColors.primary,
+              backgroundColor: GinataColors.primaryOf(context),
+              foregroundColor: GinataColors.onPrimaryOf(context),
             ),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(_manual ? 'Submit receipt' : 'Confirm & pay'),
@@ -1487,7 +1503,10 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
             width: 100,
             child: Text(
               label,
-              style: TextStyle(fontSize: 12, color: GinataColors.textMutedOf(context)),
+              style: TextStyle(
+                fontSize: 12,
+                color: GinataColors.textMutedOf(context),
+              ),
             ),
           ),
           Expanded(
@@ -1562,8 +1581,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
         for (final raw in payments) {
           final payment = Map<String, dynamic>.from(raw as Map);
           if (_checkoutRequestId != null &&
-              '${payment['checkout_request_id'] ?? ''}' ==
-                  _checkoutRequestId) {
+              '${payment['checkout_request_id'] ?? ''}' == _checkoutRequestId) {
             match = payment;
             break;
           }
@@ -1643,12 +1661,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
     final planName = '${widget.plan['name'] ?? _planId}';
     final media = MediaQuery.of(context);
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        0,
-        20,
-        media.viewInsets.bottom + 24,
-      ),
+      padding: EdgeInsets.fromLTRB(20, 0, 20, media.viewInsets.bottom + 24),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1680,12 +1693,8 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
               ),
               child: Row(
                 children: [
-                  Expanded(
-                    child: _modeButton('Pay with M-Pesa', false),
-                  ),
-                  Expanded(
-                    child: _modeButton('Already paid', true),
-                  ),
+                  Expanded(child: _modeButton('Pay with M-Pesa', false)),
+                  Expanded(child: _modeButton('Already paid', true)),
                 ],
               ),
             ),
@@ -1759,7 +1768,8 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
               width: double.infinity,
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: GinataColors.primary,
+                  backgroundColor: GinataColors.primaryOf(context),
+                  foregroundColor: GinataColors.onPrimaryOf(context),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
                 onPressed: _busy ? null : _reviewAndSubmit,
@@ -1869,7 +1879,9 @@ class _PropertySelectionDialogState extends State<_PropertySelectionDialog> {
                     for (final raw in widget.properties)
                       Builder(
                         builder: (context) {
-                          final property = Map<String, dynamic>.from(raw as Map);
+                          final property = Map<String, dynamic>.from(
+                            raw as Map,
+                          );
                           final id = '${property['id']}';
                           return CheckboxListTile(
                             contentPadding: EdgeInsets.zero,
@@ -1906,7 +1918,8 @@ class _PropertySelectionDialogState extends State<_PropertySelectionDialog> {
         ),
         FilledButton(
           style: FilledButton.styleFrom(
-            backgroundColor: GinataColors.primary,
+            backgroundColor: GinataColors.primaryOf(context),
+            foregroundColor: GinataColors.onPrimaryOf(context),
           ),
           onPressed: _selected.isEmpty
               ? null
