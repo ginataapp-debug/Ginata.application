@@ -318,9 +318,12 @@ class _LoginScreenState extends State<LoginScreen>
     if (!mounted || resetEmail == null) return;
     _emailController.text = resetEmail;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Password updated. Sign in with your new password.'),
-        backgroundColor: GinataColors.primary,
+      SnackBar(
+        content: Text(
+          'Password updated. Sign in with your new password.',
+          style: TextStyle(color: GinataColors.onPrimaryOf(context)),
+        ),
+        backgroundColor: GinataColors.primaryOf(context),
       ),
     );
   }
@@ -346,7 +349,9 @@ class _LoginScreenState extends State<LoginScreen>
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: GinataColors.secondaryContainer.withValues(alpha: 0.6),
+                color: GinataColors.secondaryOf(
+                  context,
+                ).withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(
@@ -427,8 +432,8 @@ class _LoginScreenState extends State<LoginScreen>
             width: double.infinity,
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: GinataColors.primary,
-                foregroundColor: Colors.white,
+                backgroundColor: GinataColors.primaryOf(context),
+                foregroundColor: GinataColors.onPrimaryOf(context),
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -487,20 +492,25 @@ class _LoginScreenState extends State<LoginScreen>
         SnackBar(
           content: Row(
             children: [
-              const Icon(Icons.error_outline, color: Colors.white, size: 20),
+              Icon(
+                Icons.error_outline,
+                color: Theme.of(context).colorScheme.onError,
+                size: 20,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   message,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
+                    color: Theme.of(context).colorScheme.onError,
                   ),
                 ),
               ),
             ],
           ),
-          backgroundColor: GinataColors.alertTerracotta,
+          backgroundColor: Theme.of(context).colorScheme.error,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
@@ -514,16 +524,24 @@ class _LoginScreenState extends State<LoginScreen>
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
-        SnackBar(content: Text(message), backgroundColor: GinataColors.primary),
+        SnackBar(
+          content: Text(
+            message,
+            style: TextStyle(color: GinataColors.onPrimaryOf(context)),
+          ),
+          backgroundColor: GinataColors.primaryOf(context),
+        ),
       );
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
-          .copyWith(statusBarColor: Colors.transparent),
+      value: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.light,
+      ),
       child: Scaffold(
         backgroundColor: GinataColors.backgroundOf(context),
         body: SafeArea(
@@ -556,7 +574,9 @@ class _LoginScreenState extends State<LoginScreen>
                                 color: GinataColors.surfaceOf(context),
                                 borderRadius: BorderRadius.circular(28),
                                 border: Border.all(
-                                  color: const Color(0x1C003329),
+                                  color: GinataColors.primaryOf(
+                                    context,
+                                  ).withValues(alpha: 0.15),
                                 ),
                                 boxShadow: [
                                   BoxShadow(
@@ -661,14 +681,12 @@ class _LoginScreenState extends State<LoginScreen>
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: GinataColors.secondaryContainer.withValues(
-                            alpha: 0.45,
-                          ),
+                          color: GinataColors.secondaryOf(
+                            context,
+                          ).withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: GinataColors.primaryOf(
-                              context,
-                            ).withValues(alpha: 0.18),
+                            color: GinataColors.outlineVariantOf(context),
                           ),
                         ),
                         child: Row(
@@ -850,16 +868,13 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   Widget _buildStoryPanel() {
+    // Light-appropriate gradient for the Ginata brand story panel
     return Stack(
       fit: StackFit.expand,
       children: [
-        const DecoratedBox(
+        DecoratedBox(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF174B3E), Color(0xFF062C25)],
-            ),
+            gradient: GinataColors.storyGradient,
           ),
         ),
         Positioned(
@@ -917,10 +932,10 @@ class _LoginScreenState extends State<LoginScreen>
                           ),
                         ),
                         const SizedBox(width: 12),
-                        const Text(
+                        Text(
                           'GINATA',
                           style: TextStyle(
-                            color: Colors.white,
+                            color: GinataColors.primaryOf(context),
                             fontSize: 17,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 3.6,
@@ -935,26 +950,26 @@ class _LoginScreenState extends State<LoginScreen>
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.1),
+                        color: GinataColors.primaryContainer.withValues(alpha: 0.3),
                         borderRadius: BorderRadius.circular(30),
                         border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.12),
+                          color: GinataColors.primary.withValues(alpha: 0.3),
                         ),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
                             Icons.auto_awesome_outlined,
-                            color: Color(0xFFE1C38B),
+                            color: GinataColors.primary,
                             size: 15,
                           ),
-                          SizedBox(width: 7),
+                          const SizedBox(width: 7),
                           Flexible(
                             child: Text(
                               'MADE FOR THE WAY YOU HOST',
                               style: TextStyle(
-                                color: Color(0xFFF0E8D7),
+                                color: GinataColors.textPrimary,
                                 fontSize: 10,
                                 height: 1.5,
                                 fontWeight: FontWeight.w700,
@@ -966,10 +981,10 @@ class _LoginScreenState extends State<LoginScreen>
                       ),
                     ),
                     const SizedBox(height: 26),
-                    const Text(
+                    Text(
                       'A more\nthoughtful stay\nstarts here.',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: GinataColors.textPrimary,
                         fontSize: 44,
                         height: 1.1,
                         fontWeight: FontWeight.w600,
@@ -977,10 +992,10 @@ class _LoginScreenState extends State<LoginScreen>
                       ),
                     ),
                     const SizedBox(height: 18),
-                    const Text(
+                    Text(
                       'Bring your properties, guests, and the little details of great hosting into one beautifully clear place.',
                       style: TextStyle(
-                        color: Color(0xFFD4E2D9),
+                        color: GinataColors.textSecondary,
                         fontSize: 15,
                         height: 1.65,
                       ),
@@ -989,16 +1004,16 @@ class _LoginScreenState extends State<LoginScreen>
                     Container(
                       padding: const EdgeInsets.all(18),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.09),
+                        color: GinataColors.primaryContainer.withValues(alpha: 0.25),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.12),
+                          color: GinataColors.primary.withValues(alpha: 0.3),
                         ),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
                           _StoryIcon(icon: Icons.calendar_month_outlined),
-                          SizedBox(width: 12),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1006,16 +1021,16 @@ class _LoginScreenState extends State<LoginScreen>
                                 Text(
                                   'Every stay, in rhythm',
                                   style: TextStyle(
-                                    color: Colors.white,
+                                    color: GinataColors.textPrimary,
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                                SizedBox(height: 4),
+                                const SizedBox(height: 4),
                                 Text(
                                   'Bookings, guest details, and finances together.',
                                   style: TextStyle(
-                                    color: Color(0xFFD4E2D9),
+                                    color: GinataColors.textSecondary,
                                     fontSize: 13,
                                     height: 1.5,
                                   ),
@@ -1025,17 +1040,17 @@ class _LoginScreenState extends State<LoginScreen>
                           ),
                           Icon(
                             Icons.arrow_outward_rounded,
-                            color: Color(0xFFE1C38B),
+                            color: GinataColors.primary,
                             size: 17,
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 16),
-                    const Text(
+                    Text(
                       'DESIGNED FOR INDEPENDENT HOSTS',
                       style: TextStyle(
-                        color: Color(0xFFCADACF),
+                        color: GinataColors.textSecondary,
                         fontSize: 10,
                         height: 1.5,
                         fontWeight: FontWeight.w600,
@@ -1058,7 +1073,7 @@ class _LoginScreenState extends State<LoginScreen>
           ? BoxDecoration(
               color: GinataColors.surfaceOf(context),
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: const Color(0x12101828)),
+              border: Border.all(color: GinataColors.outlineVariantOf(context)),
               boxShadow: [
                 BoxShadow(
                   color: GinataColors.primaryOf(
@@ -1127,7 +1142,7 @@ class _LoginScreenState extends State<LoginScreen>
                   ),
                   foregroundColor: GinataColors.textPrimaryOf(context),
                   side: BorderSide(
-                    color: const Color(0xFF172B24).withValues(alpha: 0.14),
+                    color: GinataColors.outlineVariantOf(context),
                   ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -1144,8 +1159,8 @@ class _LoginScreenState extends State<LoginScreen>
               Text(
                 widget.googleAuthMessage!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: GinataColors.alertTerracotta,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
                   fontSize: 12,
                 ),
               ),
@@ -1154,7 +1169,7 @@ class _LoginScreenState extends State<LoginScreen>
             Row(
               children: [
                 Expanded(
-                  child: Divider(color: Colors.black.withValues(alpha: 0.1)),
+                  child: Divider(color: GinataColors.outlineVariantOf(context)),
                 ),
                 Flexible(
                   flex: 4,
@@ -1172,7 +1187,7 @@ class _LoginScreenState extends State<LoginScreen>
                   ),
                 ),
                 Expanded(
-                  child: Divider(color: Colors.black.withValues(alpha: 0.1)),
+                  child: Divider(color: GinataColors.outlineVariantOf(context)),
                 ),
               ],
             ),
@@ -1324,18 +1339,18 @@ class _LoginScreenState extends State<LoginScreen>
               child: ElevatedButton(
                 onPressed: _isLoading ? null : _handleSubmit,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: GinataColors.primary,
-                  foregroundColor: Colors.white,
+                  backgroundColor: GinataColors.primaryOf(context),
+                  foregroundColor: GinataColors.onPrimaryOf(context),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
                 child: _isLoading
-                    ? const SizedBox(
+                    ? SizedBox(
                         height: 20,
                         width: 20,
                         child: CircularProgressIndicator(
-                          color: Colors.white,
+                          color: GinataColors.onPrimaryOf(context),
                           strokeWidth: 2,
                         ),
                       )
@@ -1425,10 +1440,10 @@ class _StoryIcon extends StatelessWidget {
     width: 42,
     height: 42,
     decoration: BoxDecoration(
-      color: const Color(0xFFE1C38B).withValues(alpha: 0.15),
+      color: GinataColors.primary.withValues(alpha: 0.15),
       borderRadius: BorderRadius.circular(13),
     ),
-    child: Icon(icon, color: const Color(0xFFE1C38B), size: 21),
+    child: Icon(icon, color: GinataColors.primary, size: 21),
   );
 }
 
@@ -1589,7 +1604,7 @@ class _PasswordResetDialogState extends State<PasswordResetDialog> {
             const SizedBox(height: 12),
             Text(
               _error!,
-              style: const TextStyle(color: GinataColors.alertTerracotta),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ],
         ],

@@ -5,7 +5,6 @@ import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import 'manual_booking_dialog.dart';
 import 'subscription_screen.dart';
-import '../theme/theme_controller.dart';
 
 class HomeDashboardScreen extends StatefulWidget {
   final Function(int) onNavigateTab;
@@ -227,7 +226,6 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDarkTheme = Theme.of(context).brightness == Brightness.dark;
     final activeStays = _reservations.where((r) {
       final status = (r['reservation_status'] ?? '').toString().toLowerCase();
       return status != 'cancelled';
@@ -298,16 +296,6 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: isDarkTheme ? 'Switch to light theme' : 'Switch to dark theme',
-            icon: Icon(
-              isDarkTheme ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-              color: GinataColors.textPrimaryOf(context),
-            ),
-            onPressed: () => ThemeController.instance.setMode(
-              isDarkTheme ? ThemeMode.light : ThemeMode.dark,
-            ),
-          ),
           IconButton(
             icon: Stack(
               children: [
@@ -420,13 +408,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(20),
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF003329), Color(0xFF174A3F), Color(0xFF0A241D)],
-                  begin: Alignment.topLeft, end: Alignment.bottomRight,
-                ),
+                gradient: GinataColors.revenueGradient,
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF003329).withValues(alpha: 0.3),
+                    color: GinataColors.primary.withValues(alpha: 0.15),
                     blurRadius: 20, offset: const Offset(0, 8),
                   ),
                 ],
@@ -654,10 +639,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   height: 120,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(16),
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF003329), Color(0xFF174A3F)],
-                      begin: Alignment.topLeft, end: Alignment.bottomRight,
-                    ),
+                    gradient: GinataColors.portfolioGradient,
                   ),
                   child: Stack(
                     fit: StackFit.expand,
@@ -665,7 +647,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                       Positioned(
                         right: -20, top: -20,
                         child: Icon(Icons.villa_outlined, size: 140,
-                          color: Colors.white.withValues(alpha: 0.05)),
+                          color: GinataColors.secondary.withValues(alpha: 0.1)),
                       ),
                       Padding(
                         padding: const EdgeInsets.all(20),
@@ -678,8 +660,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                                 children: [
                                   Text(
                                     _propertyCount == 0 ? 'GET STARTED' : 'YOUR PORTFOLIO',
-                                    style: const TextStyle(
-                                      color: Colors.white60, fontSize: 10,
+                                    style: TextStyle(
+                                      color: GinataColors.textMuted, fontSize: 10,
                                       letterSpacing: 1.2, fontWeight: FontWeight.bold,
                                     ),
                                   ),
@@ -688,8 +670,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                                     _propertyCount == 0
                                         ? 'Add Your First Estate'
                                         : '$_propertyCount ${_propertyCount == 1 ? "Property" : "Properties"} Managed',
-                                    style: const TextStyle(
-                                      color: Colors.white, fontSize: 16,
+                                    style: TextStyle(
+                                      color: GinataColors.primary, fontSize: 16,
                                       fontWeight: FontWeight.bold,
                                     ),
                                     maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -701,10 +683,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.15),
+                                color: GinataColors.primary.withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: const Icon(Icons.arrow_forward, color: Colors.white, size: 20),
+                              child: Icon(Icons.arrow_forward, color: GinataColors.primary, size: 20),
                             ),
                           ],
                         ),
@@ -741,7 +723,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0x14174A3F)),
+        border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.12)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -771,7 +753,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0x14174A3F)),
+            border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.12)),
           ),
           child: Row(
             children: [
@@ -832,7 +814,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0x14174A3F)),
+        border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.12)),
       ),
       child: Column(
         children: [

@@ -44,17 +44,12 @@ class GinataApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: ThemeController.instance,
-      builder: (context, _) => MaterialApp(
+    return MaterialApp(
         title: 'Ginata',
         debugShowCheckedModeBanner: false,
         theme: buildGinataTheme(),
-        darkTheme: buildGinataDarkTheme(),
-        themeMode: ThemeController.instance.mode,
         home: const AppEntryPoint(),
-      ),
-    );
+      );
   }
 }
 

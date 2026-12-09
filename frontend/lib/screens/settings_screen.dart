@@ -3,7 +3,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../services/auth_service.dart';
 import '../theme/ginata_theme.dart';
-import '../theme/theme_controller.dart';
 import 'organization_settings_screen.dart';
 import 'reports_screen.dart';
 import 'staff_management_screen.dart';
@@ -50,15 +49,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     });
   }
 
-  Future<void> _setTheme(ThemeMode mode) async {
-    await ThemeController.instance.setMode(mode);
-    // Mirror the preference to the account; local appearance still applies if
-    // the network request is unavailable.
-    await AuthService.updateProfile(
-      themePreference: ThemeController.valueOf(mode),
-    );
-  }
-
   Future<void> _open(Uri uri) async {
     final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!opened && mounted) {
@@ -103,7 +93,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final mode = ThemeController.instance.mode;
     final initial = _name.isEmpty ? 'H' : _name[0].toUpperCase();
 
     return Scaffold(
@@ -114,22 +103,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF003329), Color(0xFF174A3F)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
+              color: GinataColors.background,
               borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: GinataColors.primary.withValues(alpha: 0.1)),
             ),
             child: Row(
               children: [
                 CircleAvatar(
                   radius: 28,
-                  backgroundColor: Colors.white.withValues(alpha: 0.16),
+                  backgroundColor: GinataColors.primary.withValues(alpha: 0.12),
                   child: Text(
                     initial,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: GinataColors.primary,
                       fontSize: 22,
                       fontWeight: FontWeight.bold,
                     ),
@@ -142,8 +128,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     children: [
                       Text(
                         _loading ? 'Loading profile...' : _name,
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: GinataColors.textPrimary,
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
@@ -154,8 +140,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         const SizedBox(height: 3),
                         Text(
                           _email,
-                          style: const TextStyle(
-                            color: Colors.white70,
+                          style: TextStyle(
+                            color: GinataColors.textSecondary,
                             fontSize: 12,
                           ),
                           maxLines: 1,
@@ -166,8 +152,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         const SizedBox(height: 2),
                         Text(
                           _phone,
-                          style: const TextStyle(
-                            color: Colors.white60,
+                          style: TextStyle(
+                            color: GinataColors.textMuted,
                             fontSize: 11.5,
                           ),
                         ),
@@ -182,7 +168,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       builder: (_) => const OrganizationSettingsScreen(),
                     ),
                   ),
-                  icon: const Icon(Icons.edit_outlined, color: Colors.white),
+                  icon: Icon(Icons.edit_outlined, color: GinataColors.primary),
                 ),
               ],
             ),
@@ -200,49 +186,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Theme',
+                  'Appearance',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 14,
                     color: theme.colorScheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  'System follows your device setting automatically.',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SegmentedButton<ThemeMode>(
-                  segments: const [
-                    ButtonSegment(
-                      value: ThemeMode.system,
-                      icon: Icon(Icons.brightness_auto_outlined, size: 17),
-                      label: Text('System'),
-                    ),
-                    ButtonSegment(
-                      value: ThemeMode.light,
-                      icon: Icon(Icons.light_mode_outlined, size: 17),
-                      label: Text('Light'),
-                    ),
-                    ButtonSegment(
-                      value: ThemeMode.dark,
-                      icon: Icon(Icons.dark_mode_outlined, size: 17),
-                      label: Text('Dark'),
-                    ),
-                  ],
-                  selected: {mode},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (selection) =>
-                      _setTheme(selection.first),
-                  style: ButtonStyle(
-                    visualDensity: VisualDensity.compact,
-                    textStyle: WidgetStateProperty.all(
-                      const TextStyle(fontSize: 11.5),
-                    ),
                   ),
                 ),
               ],
@@ -425,9 +373,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: Icon(
             icon,
             size: 19,
-            color: theme.colorScheme.brightness == Brightness.dark
-                ? theme.colorScheme.secondary
-                : GinataColors.primary,
+            color: GinataColors.primary,
           ),
         ),
         title: Text(

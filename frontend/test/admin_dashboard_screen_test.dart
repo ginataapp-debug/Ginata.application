@@ -18,7 +18,7 @@ http.Response _json(Object body) => http.Response(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('Super Admin sign-in action remains legible in dark mode', (
+  testWidgets('Super Admin sign-in action remains legible in light mode', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(320, 568);
@@ -26,7 +26,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final theme = buildGinataDarkTheme();
+    final theme = buildGinataTheme();
     await tester.pumpWidget(
       MaterialApp(
         theme: theme,

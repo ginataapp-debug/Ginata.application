@@ -1835,12 +1835,12 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                           borderRadius: BorderRadius.circular(16),
                           boxShadow: const [
                             BoxShadow(
-                              color: Color(0x0F0D2620),
+                              color: Color(0x14000000),
                               blurRadius: 24,
                               offset: Offset(0, 6),
                             ),
                           ],
-                          border: Border.all(color: const Color(0x14174A3F)),
+                          border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.12)),
                         ),
                         child: _buildLiveInvoicePreviewContent(
                           _selectedInvoice!,
@@ -1956,12 +1956,12 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                           borderRadius: BorderRadius.circular(16),
                           boxShadow: const [
                             BoxShadow(
-                              color: Color(0x0F0D2620),
+                              color: Color(0x14000000),
                               blurRadius: 24,
                               offset: Offset(0, 6),
                             ),
                           ],
-                          border: Border.all(color: const Color(0x14174A3F)),
+                          border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.12)),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,

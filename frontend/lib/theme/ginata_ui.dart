@@ -50,28 +50,12 @@ class GStatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final (bg, fg) = switch (tone) {
-      GStatusTone.success =>
-        isDark
-            ? (const Color(0xFF163D2E), const Color(0xFF7ED6A7))
-            : (GinataColors.successContainer, GinataColors.successSage),
-      GStatusTone.warning =>
-        isDark
-            ? (const Color(0xFF493A16), const Color(0xFFFFC767))
-            : (GinataColors.warningContainer, GinataColors.warningOchre),
-      GStatusTone.danger =>
-        isDark
-            ? (const Color(0xFF4A2421), const Color(0xFFFFB4AB))
-            : (GinataColors.errorContainer, GinataColors.alertTerracotta),
-      GStatusTone.info =>
-        isDark
-            ? (const Color(0xFF1F3A32), const Color(0xFFB2DCC8))
-            : (GinataColors.secondaryContainer, GinataColors.primary),
-      GStatusTone.neutral =>
-        isDark
-            ? (const Color(0xFF1A2B26), const Color(0xFFB2C2BC))
-            : (GinataColors.surfaceSubdued, GinataColors.textSecondary),
+      GStatusTone.success => (GinataColors.successContainer, GinataColors.successSage),
+      GStatusTone.warning => (GinataColors.warningContainer, GinataColors.warningOchre),
+      GStatusTone.danger => (GinataColors.errorContainer, GinataColors.alertTerracotta),
+      GStatusTone.info => (GinataColors.secondaryContainer, GinataColors.primary),
+      GStatusTone.neutral => (GinataColors.surfaceSubdued, GinataColors.textSecondary),
     };
     return Semantics(
       label: 'Status: $label',
@@ -133,33 +117,18 @@ class GinataButton extends StatelessWidget {
   });
 
   Color _getButtonColor(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final scheme = Theme.of(context).colorScheme;
 
     if (disabled) {
-      if (isDark) {
-        return const Color(0xFF2A2A2A);
-      }
       return Colors.grey.shade300;
     }
 
     if (tone != null) {
       final (bg, fg) = switch (tone!) {
-        GStatusTone.success => isDark
-            ? (const Color(0xFF163D2E), const Color(0xFF7ED6A7))
-            : (GinataColors.successContainer, GinataColors.successSage),
-        GStatusTone.warning => isDark
-            ? (const Color(0xFF493A16), const Color(0xFFFFC767))
-            : (GinataColors.warningContainer, GinataColors.warningOchre),
-        GStatusTone.danger => isDark
-            ? (const Color(0xFF4A2421), const Color(0xFFFFB4AB))
-            : (GinataColors.errorContainer, GinataColors.alertTerracotta),
-        GStatusTone.info => isDark
-            ? (const Color(0xFF1F3A32), const Color(0xFFB2DCC8))
-            : (GinataColors.secondaryContainer, GinataColors.primary),
-        GStatusTone.neutral => isDark
-            ? (const Color(0xFF1A2B26), const Color(0xFFB2C2BC))
-            : (GinataColors.surfaceSubdued, GinataColors.textSecondary),
+        GStatusTone.success => (GinataColors.successContainer, GinataColors.successSage),
+        GStatusTone.warning => (GinataColors.warningContainer, GinataColors.warningOchre),
+        GStatusTone.danger => (GinataColors.errorContainer, GinataColors.alertTerracotta),
+        GStatusTone.info => (GinataColors.secondaryContainer, GinataColors.primary),
+        GStatusTone.neutral => (GinataColors.surfaceSubdued, GinataColors.textSecondary),
       };
       return bg;
     }
@@ -167,82 +136,45 @@ class GinataButton extends StatelessWidget {
     if (outlined) {
       if (elevated) {
         // Outlined with elevated feel
-        if (isDark) {
-          return scheme.surface;
-        }
         return Colors.white;
       }
       // Standard outlined
-      if (isDark) {
-        return scheme.surface;
-      }
       return Colors.white;
     }
 
     // Elevated button
     if (elevated) {
-      if (isDark) {
-        return const Color(0xFF1A1A1A);
-      }
       return GinataColors.primary;
     }
 
     // Default/transparent
-    if (isDark) {
-      return const Color(0xFF1A1A1A);
-    }
     return GinataColors.background;
   }
 
   Color _getTextColor(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final scheme = Theme.of(context).colorScheme;
-
     if (disabled) {
-      if (isDark) {
-        return Colors.grey.shade400;
-      }
       return Colors.grey.shade600;
     }
 
     if (tone != null) {
       final (_, fg) = switch (tone!) {
-        GStatusTone.success => isDark
-            ? (const Color(0xFF163D2E), const Color(0xFF7ED6A7))
-            : (GinataColors.successContainer, GinataColors.successSage),
-        GStatusTone.warning => isDark
-            ? (const Color(0xFF493A16), const Color(0xFFFFC767))
-            : (GinataColors.warningContainer, GinataColors.warningOchre),
-        GStatusTone.danger => isDark
-            ? (const Color(0xFF4A2421), const Color(0xFFFFB4AB))
-            : (GinataColors.errorContainer, GinataColors.alertTerracotta),
-        GStatusTone.info => isDark
-            ? (const Color(0xFF1F3A32), const Color(0xFFB2DCC8))
-            : (GinataColors.secondaryContainer, GinataColors.primary),
-        GStatusTone.neutral => isDark
-            ? (const Color(0xFF1A2B26), const Color(0xFFB2C2BC))
-            : (GinataColors.surfaceSubdued, GinataColors.textSecondary),
+        GStatusTone.success => (GinataColors.successContainer, GinataColors.successSage),
+        GStatusTone.warning => (GinataColors.warningContainer, GinataColors.warningOchre),
+        GStatusTone.danger => (GinataColors.errorContainer, GinataColors.alertTerracotta),
+        GStatusTone.info => (GinataColors.secondaryContainer, GinataColors.primary),
+        GStatusTone.neutral => (GinataColors.surfaceSubdued, GinataColors.textSecondary),
       };
       return fg;
     }
 
     if (outlined) {
-      if (isDark) {
-        return scheme.onSurface;
-      }
-      return scheme.primary;
+      return Theme.of(context).colorScheme.primary;
     }
 
     if (elevated) {
-      if (isDark) {
-        return Colors.white;
-      }
       return Colors.white;
     }
 
-    if (isDark) {
-      return Colors.white;
-    }
     return GinataColors.primary;
   }
 
@@ -367,9 +299,7 @@ class GinataInput extends StatelessWidget {
           ),
           filled: true,
           fillColor: enabled
-              ? (Theme.of(context).brightness == Brightness.light
-                  ? Colors.white
-                  : const Color(0xFF16201C))
+              ? Colors.white
               : Colors.grey.shade200,
           suffixIcon: suffixIcon,
         ),
@@ -392,25 +322,20 @@ class GSectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF12201C) : GinataColors.surface;
-    final border = isDark ? const Color(0xFF35463F) : const Color(0x14174A3F);
     return Container(
       margin: margin,
       padding: padding,
       decoration: BoxDecoration(
-        color: bg,
+        color: GinataColors.surface,
         borderRadius: BorderRadius.circular(GSpace.radiusLg),
-        border: Border.all(color: border),
-        boxShadow: isDark
-            ? null
-            : const [
-                BoxShadow(
-                  color: Color(0x08000000),
-                  blurRadius: 12,
-                  offset: Offset(0, 3),
-                ),
-              ],
+        border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.12), width: 1),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x08000000),
+            blurRadius: 12,
+            offset: Offset(0, 3),
+          ),
+        ],
       ),
       child: child,
     );
@@ -496,14 +421,11 @@ class GErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final errorColor = isDark
-        ? const Color(0xFFFFB4AB)
-        : GinataColors.alertTerracotta;
+    final errorColor = GinataColors.alertTerracotta;
     return Container(
       padding: const EdgeInsets.all(GSpace.sm),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF4A2421) : GinataColors.errorContainer,
+        color: GinataColors.errorContainer,
         borderRadius: BorderRadius.circular(GSpace.radiusMd),
       ),
       child: Row(

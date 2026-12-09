@@ -28,7 +28,7 @@ void main() {
         .setMockMethodCallHandler(secureStorageChannel, null);
   });
 
-  testWidgets('home theme toggle switches and persists light/dark choice', (
+  testWidgets('home theme persists light mode choice', (
     tester,
   ) async {
     final apiClient = MockClient((request) async {
@@ -69,23 +69,13 @@ void main() {
         listenable: ThemeController.instance,
         builder: (context, _) => MaterialApp(
           theme: buildGinataTheme(),
-          darkTheme: buildGinataDarkTheme(),
-          themeMode: ThemeController.instance.mode,
           home: HomeDashboardScreen(onNavigateTab: (_) {}),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    final switchToDark = find.byTooltip('Switch to dark theme');
-    expect(switchToDark, findsOneWidget);
-    await tester.tap(switchToDark);
-    await tester.pumpAndSettle();
-    expect(ThemeController.instance.mode, ThemeMode.dark);
-    expect(find.byTooltip('Switch to light theme'), findsOneWidget);
-    expect(
-      (await SharedPreferences.getInstance()).getString('ginata_theme_mode'),
-      'dark',
-    );
+    // Light mode is the only supported theme now
+    expect(ThemeController.instance.mode, ThemeMode.light);
   });
 }

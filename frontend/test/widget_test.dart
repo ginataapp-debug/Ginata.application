@@ -11,11 +11,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('light and dark Ginata themes use legible action colors', () {
-    final light = buildGinataTheme();
-    final dark = buildGinataDarkTheme();
-    final lightButton = light.elevatedButtonTheme.style!;
-    final darkButton = dark.elevatedButtonTheme.style!;
+  test('light Ginata theme uses legible action colors', () {
+    final theme = buildGinataTheme();
+    final button = theme.elevatedButtonTheme.style!;
     double contrast(Color first, Color second) {
       final firstLuminance = first.computeLuminance();
       final secondLuminance = second.computeLuminance();
@@ -28,23 +26,16 @@ void main() {
       return (lighter + 0.05) / (darker + 0.05);
     }
 
-    expect(light.colorScheme.brightness, Brightness.light);
-    expect(dark.colorScheme.brightness, Brightness.dark);
-    expect(dark.cardColor, dark.colorScheme.surface);
-    expect(darkButton.backgroundColor!.resolve({}), dark.colorScheme.primary);
-    expect(darkButton.foregroundColor!.resolve({}), dark.colorScheme.onPrimary);
+    expect(theme.colorScheme.brightness, Brightness.light);
+    expect(button.backgroundColor!.resolve({}), theme.colorScheme.primary);
+    expect(button.foregroundColor!.resolve({}), theme.colorScheme.onPrimary);
     expect(
-      contrast(dark.colorScheme.onPrimary, dark.colorScheme.primary),
-      greaterThanOrEqualTo(4.5),
-    );
-    expect(lightButton.backgroundColor!.resolve({}), light.colorScheme.primary);
-    expect(
-      contrast(light.colorScheme.onPrimary, light.colorScheme.primary),
+      contrast(theme.colorScheme.onPrimary, theme.colorScheme.primary),
       greaterThanOrEqualTo(4.5),
     );
   });
 
-  testWidgets('host login fits phone viewports in light and dark themes', (
+  testWidgets('host login fits phone viewports in light theme', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(360, 740);
@@ -52,26 +43,19 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: buildGinataTheme(),
-          darkTheme: buildGinataDarkTheme(),
-          themeMode: mode,
-          home: LoginScreen(onLoginSuccess: () {}),
-        ),
-      );
-      await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildGinataTheme(),
+        home: LoginScreen(onLoginSuccess: () {}),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      final scaffoldContext = tester.element(find.byType(Scaffold).first);
-      expect(
-        Theme.of(scaffoldContext).brightness,
-        mode == ThemeMode.dark ? Brightness.dark : Brightness.light,
-      );
-      expect(find.text('Sign In to Host Portal'), findsOneWidget);
-      expect(find.text('Forgot password?'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    }
+    final scaffoldContext = tester.element(find.byType(Scaffold).first);
+    expect(Theme.of(scaffoldContext).brightness, Brightness.light);
+    expect(find.text('Sign In to Host Portal'), findsOneWidget);
+    expect(find.text('Forgot password?'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(

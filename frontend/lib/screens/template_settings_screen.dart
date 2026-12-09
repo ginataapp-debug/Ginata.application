@@ -536,7 +536,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0x14174A3F)),
+        border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.12)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),

@@ -424,14 +424,15 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
   }
 
   String? _extractPropertyId(Map<String, dynamic> response) {
-    for (final key in ['id', 'property_id']) {
-      final id = _text(response[key]);
-      if (id.isNotEmpty && id != 'null') return id;
-    }
+    // Backend returns {'id': '<uuid-string>', ...} from FastAPI with SQLAlchemy
+    final id = _text(response['id']);
+    if (id.isNotEmpty) return id;
+
+    // Fallback to nested property.id for compatibility
     final nested = response['property'];
     if (nested is Map) {
-      final id = _text(nested['id']);
-      if (id.isNotEmpty && id != 'null') return id;
+      final nestedId = _text(nested['id']);
+      if (nestedId.isNotEmpty) return nestedId;
     }
     return null;
   }
