@@ -297,6 +297,76 @@ def list_expenses(
     return db.execute(query).scalars().all()
 
 
+@router.get("/expenses/export")
+def export_expenses_csv(
+    property_id: Optional[str] = None,
+    category: Optional[str] = None,
+    db: Session = Depends(get_db),
+    org_id: str = Depends(get_current_org_id),
+):
+    """Exports the expenses ledger as a CSV spreadsheet."""
+    from backend.app.services.subscription_service import require_feature
+
+    require_feature(db, org_id, "finance_export")
+
+    query = (
+        select(Expense, Property.name.label("property_name"))
+        .outerjoin(Property, Expense.property_id == Property.id)
+        .where(Expense.organization_id == org_id)
+    )
+    if property_id:
+        query = query.where(Expense.property_id == property_id)
+    if category:
+        query = query.where(func.lower(Expense.category) == category.lower())
+    query = query.order_by(Expense.expense_date.desc())
+
+    records = db.execute(query).all()
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        "Expense ID", "Date", "Property", "Category", "Title / Description",
+        "Amount (KES)", "Vendor / Fundi", "Receipt / Reference", "Payment Method", "Notes",
+    ])
+    for row in records:
+        exp = row[0]
+        values = [
+            exp.id,
+            str(exp.expense_date),
+            row[1] or "General",
+            exp.category,
+            exp.title,
+            f"{float(exp.amount):.2f}",
+            exp.vendor_name or "",
+            exp.receipt_reference or "",
+            exp.payment_method or "",
+            exp.notes or "",
+        ]
+        writer.writerow([
+            "'" + value if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")) else value
+            for value in values
+        ])
+
+    return Response(
+        content=output.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=ginata_expenses_{date.today().isoformat()}.csv"},
+    )
+
+
+@router.get("/expenses/{expense_id}", response_model=ExpenseResponse)
+def get_expense(
+    expense_id: str,
+    db: Session = Depends(get_db),
+    org_id: str = Depends(get_current_org_id),
+):
+    expense = db.execute(
+        select(Expense).where(Expense.id == expense_id, Expense.organization_id == org_id)
+    ).scalar_one_or_none()
+    if not expense:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Expense not found")
+    return expense
+
+
 @router.post("/expenses", response_model=ExpenseResponse, status_code=status.HTTP_201_CREATED)
 def create_expense(
     expense_in: ExpenseCreate,
@@ -618,60 +688,4 @@ def export_financial_report(
         content=buffer.getvalue(),
         media_type="application/pdf",
         headers={"Content-Disposition": f"attachment; filename={filename}.pdf"},
-    )
-
-
-@router.get("/expenses/export")
-def export_expenses_csv(
-    property_id: Optional[str] = None,
-    category: Optional[str] = None,
-    db: Session = Depends(get_db),
-    org_id: str = Depends(get_current_org_id),
-):
-    """Exports the expenses ledger as a CSV spreadsheet."""
-    from backend.app.services.subscription_service import require_feature
-
-    require_feature(db, org_id, "finance_export")
-
-    query = (
-        select(Expense, Property.name.label("property_name"))
-        .outerjoin(Property, Expense.property_id == Property.id)
-        .where(Expense.organization_id == org_id)
-    )
-    if property_id:
-        query = query.where(Expense.property_id == property_id)
-    if category:
-        query = query.where(func.lower(Expense.category) == category.lower())
-    query = query.order_by(Expense.expense_date.desc())
-
-    records = db.execute(query).all()
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow([
-        "Expense ID", "Date", "Property", "Category", "Title / Description",
-        "Amount (KES)", "Vendor / Fundi", "Receipt / Reference", "Payment Method", "Notes",
-    ])
-    for row in records:
-        exp = row[0]
-        values = [
-            exp.id,
-            str(exp.expense_date),
-            row[1] or "General",
-            exp.category,
-            exp.title,
-            f"{float(exp.amount):.2f}",
-            exp.vendor_name or "",
-            exp.receipt_reference or "",
-            exp.payment_method or "",
-            exp.notes or "",
-        ]
-        writer.writerow([
-            "'" + value if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")) else value
-            for value in values
-        ])
-
-    return Response(
-        content=output.getvalue(),
-        media_type="text/csv",
-        headers={"Content-Disposition": f"attachment; filename=ginata_expenses_{date.today().isoformat()}.csv"},
     )
