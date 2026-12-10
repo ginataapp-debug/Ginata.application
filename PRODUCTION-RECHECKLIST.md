@@ -1,4 +1,4 @@
-# Ginata Production Redesign -> Theme Extraction & Comprehensive Checklist
+# Ginata Production Redesign - Theme Extraction & Comprehensive Checklist
 
 ## 1. Exact theme colors extracted from the marketing website
 
@@ -22,7 +22,7 @@ Source: `ginata property website/index.html`, `ginata property website/styles.cs
 
 Fonts: `--serif: "DM Serif Display", Georgia, serif`; `--sans: "DM Sans", Arial, sans-serif`.
 
-Legacy values found in the Flutter web splash (`frontend/web/index.html`): gradient `#fbf8f1 ? #f3f6f1`, splash text `#466557`, brand label `#003329`, meta `#003329`. These were aligned to the canonical website values.
+Legacy values found in the Flutter web splash (`frontend/web/index.html`): gradient `#fbf8f1 -> #f3f6f1`, splash text `#466557`, brand label `#003329`, meta `#003329`. These were aligned to the canonical website values.
 
 ## 2. Comprehensive checklist
 
@@ -31,12 +31,12 @@ Legacy values found in the Flutter web splash (`frontend/web/index.html`): gradi
 - [x] Fix logo.png display (added explicit width/height to the fallback logo in `frontend/web/index.html` and the built copy).
 - [x] Remove the intermediate in-app splash page (logo + three pulsing dots) from the launch flow (`frontend/lib/main.dart` no longer shows `SplashScreen`; the web splash transitions directly to the login/loader).
 - [x] Clean up artificial delays in `frontend/lib/screens/splash_screen.dart` (no more `Future.delayed` sequencing).
-- [x] Apply the marketing website color scheme to the splash (theme-color `#173e35`, background `#fbf9f4`, gradient `#fbf9f4 ? #f1f3eb`, splash text `#253b33`, brand label `#173e35`).
+- [x] Apply the marketing website color scheme to the splash (theme-color `#173e35`, background `#fbf9f4`, gradient `#fbf9f4 -> #f1f3eb`, splash text `#253b33`, brand label `#173e35`).
 
 ### B. Property section enhancements
 
 - [x] Interactive, clickable property cards (portfolio dashboard redesign).
-- [x] Gallery management system (image upload via `ApiService.uploadImage` ? `/uploads/image`; cover update via `updateProperty({'image_url': ...})`).
+- [x] Gallery management system (image upload via `ApiService.uploadImage` -> `/uploads/image`; cover update via `updateProperty({'image_url': ...})`).
 - [x] Inventory tracking per property (`PropertyInventoryDialog`, `fetchPropertyInventory`).
 - [x] Financial summary per property (KPI tiles in the property workspace: collected, pending balance, net operating profit).
 - [x] Expenses tracking per property (`PropertyExpensesDialog`).
@@ -65,7 +65,7 @@ Legacy values found in the Flutter web splash (`frontend/web/index.html`): gradi
 
 ### F. Builds and deployment
 
-- [ ] Final Flutter web release build (`D:\flutter\bin\flutter.bat build web --no-wasm-dry-run --base-href /app/ --dart-define=API_URL=https://ginata-backend.onrender.com/api/v1`).
+- [x] Final Flutter web release build (`D:\flutter\bin\flutter.bat build web --no-wasm-dry-run --base-href /app/ --dart-define=API_URL=https://ginata-backend.onrender.com/api/v1`).
 - [ ] Final Android release build (keystore/signing config needed).
 - [ ] Deploy to Cloudflare Pages (redeploy trigger needed).
-- [x] Verify all image assets paths (splash logo/tree/wordmark preloads; done for `frontend/web/index.html`).
+- [x] Verify all image assets paths (splash logo/tree/wordmark preloads; confirmed in `frontend/web/index.html` and the build output).
