@@ -52,4 +52,8 @@ flutter build web \
 mkdir -p "${OUTPUT_DIR}/app"
 cp -R "${REPO_ROOT}/frontend/build/web/." "${OUTPUT_DIR}/app/"
 
+# Fail the Pages build if the marketing theme or nested app is missing.
+test -s "$OUTPUT_DIR/palette.css"
+grep -Fq '<base href="/app/">' "$OUTPUT_DIR/app/index.html"
+
 python3 -c 'import json, pathlib, subprocess, sys; pathlib.Path(sys.argv[1], "deployment.json").write_text(json.dumps({"revision": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()}))' "$OUTPUT_DIR"
