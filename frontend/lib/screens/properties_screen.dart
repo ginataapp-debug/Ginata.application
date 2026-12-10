@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
-import '../theme/ginata_theme.dart';
-import '../services/api_service.dart';
-import 'manual_booking_dialog.dart';
-import 'property_wizard_screen.dart';
 
+import '../services/api_service.dart';
+import '../theme/ginata_theme.dart';
+import '../theme/ginata_ui.dart';
+import 'manual_booking_dialog.dart';
+import 'property_dialogs.dart';
+import 'property_wizard_screen.dart';
+import 'property_workspace_screen.dart';
+import 'property_utils.dart';
 class PropertiesScreen extends StatefulWidget {
   final VoidCallback? onNewBooking;
 
@@ -16,2255 +19,18 @@ class PropertiesScreen extends StatefulWidget {
 }
 
 class _PropertiesScreenState extends State<PropertiesScreen> {
-  List<dynamic> _properties = [];
-  bool _isLoading = true;
+  final TextEditingController _searchCtrl = TextEditingController();
+
+  List<Map<String, dynamic>> _properties = [];
+  List<Map<String, dynamic>> _reservations = [];
+  List<Map<String, dynamic>> _blocks = [];
+  bool _loading = true;
+  String? _error;
   String _searchQuery = '';
   String _statusFilter = 'all';
   String _typeFilter = 'all';
   String _sortBy = 'newest';
-  String _viewMode = 'list';
-
-  @override
-  void initState() {
-    super.initState();
-    _loadProperties();
-  }
-
-  Future<void> _loadProperties() async {
-    setState(() => _isLoading = true);
-    final props = await ApiService.fetchProperties();
-    if (!mounted) return;
-    setState(() {
-      _properties = props;
-      _isLoading = false;
-    });
-  }
-
-  List<dynamic> get _filteredProperties {
-    final q = _searchQuery.trim().toLowerCase();
-    final matches = _properties.where((p) {
-      if (_statusFilter != 'all' &&
-          '${p['status'] ?? 'active'}'.toLowerCase() != _statusFilter) {
-        return false;
-      }
-      if (_typeFilter != 'all' &&
-          '${p['property_type'] ?? 'villa'}'.toLowerCase() != _typeFilter) {
-        return false;
-      }
-      if (q.isEmpty) return true;
-      final name = (p['name'] ?? '').toString().toLowerCase();
-      final city = (p['city'] ?? '').toString().toLowerCase();
-      final country = (p['country'] ?? '').toString().toLowerCase();
-      final address = (p['address'] ?? '').toString().toLowerCase();
-      final description = (p['description'] ?? '').toString().toLowerCase();
-      final amenities = (p['amenities'] is List ? p['amenities'] as List : const [])
-          .join(' ')
-          .toString()
-          .toLowerCase();
-      return [
-        name,
-        city,
-        country,
-        address,
-        description,
-        amenities,
-      ].any((value) => value.contains(q));
-    }).toList();
-
-    double price(dynamic p) =>
-        double.tryParse('${p['default_nightly_rate'] ?? 0}') ?? 0;
-    switch (_sortBy) {
-      case 'name':
-        matches.sort(
-          (a, b) => '${a['name'] ?? ''}'.toLowerCase().compareTo(
-            '${b['name'] ?? ''}'.toLowerCase(),
-          ),
-        );
-      case 'price_low':
-        matches.sort((a, b) => price(a).compareTo(price(b)));
-      case 'price_high':
-        matches.sort((a, b) => price(b).compareTo(price(a)));
-      case 'oldest':
-        matches.sort(
-          (a, b) => '${a['created_at'] ?? ''}'.compareTo(
-            '${b['created_at'] ?? ''}',
-          ),
-        );
-      default:
-        matches.sort(
-          (a, b) => '${b['created_at'] ?? ''}'.compareTo(
-            '${a['created_at'] ?? ''}',
-          ),
-        );
-    }
-    return matches;
-  }
-
-  Future<void> _openPropertyDialog({Map<String, dynamic>? property}) async {
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => PropertyWizardScreen(property: property),
-      ),
-    );
-    if (saved == true && mounted) {
-      await _loadProperties();
-    }
-  }
-
-  void _openInventoryModal(dynamic property) {
-    showDialog(
-      context: context,
-      builder: (ctx) => _PropertyInventoryDialog(property: property),
-    );
-  }
-
-  void _openCalendarSyncModal(dynamic property) {
-    showDialog(
-      context: context,
-      builder: (ctx) => _PropertySyncDialog(
-        property: property,
-        onUpdated: () => _loadProperties(),
-      ),
-    );
-  }
-
-  void _confirmDelete(dynamic property) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete Property?'),
-        content: Text('Are you sure you want to delete "${property['name']}"? This action cannot be undone.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: GinataColors.alertTerracotta),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm == true) {
-      try {
-        await ApiService.deleteProperty(property['id'].toString());
-        _loadProperties();
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Property removed.'), backgroundColor: GinataColors.primary),
-          );
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Could not delete: $e'), backgroundColor: GinataColors.alertTerracotta),
-          );
-        }
-      }
-    }
-  }
-
-  // ==========================================
-  // HOST TOOLS — 6 extra actions per property
-  // ==========================================
-
-  Future<void> _duplicateProperty(dynamic property) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Duplicate Property?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-        content: Text('Create a copy of "${property['name']}" with the same rates, fees, cover photo and calendar feeds. Bookings and inventory are not copied.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: GinataColors.primary, foregroundColor: Colors.white),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Duplicate'),
-          ),
-        ],
-      ),
-    );
-    if (confirm != true) return;
-
-    try {
-      final baseName = '${property['name'] ?? 'Property'} (Copy)';
-      final payload = {
-        'name': baseName,
-        'slug': '${baseName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')}-${DateTime.now().millisecondsSinceEpoch}',
-        'address': property['address']?.toString() ?? '',
-        'city': property['city']?.toString() ?? 'Nairobi',
-        'country': property['country']?.toString() ?? 'Kenya',
-        'default_nightly_rate': double.tryParse(property['default_nightly_rate']?.toString() ?? '0') ?? 0,
-        'currency': property['currency']?.toString() ?? 'KES',
-        'cleaning_fee': double.tryParse(property['cleaning_fee']?.toString() ?? '0') ?? 0,
-        'tax_rate': 0.0,
-        'image_url': property['image_url']?.toString(),
-        'description': property['description'],
-        'house_rules': property['house_rules'],
-        'amenities': property['amenities'] ?? [],
-        'bedrooms': property['bedrooms'],
-        'bathrooms': property['bathrooms'],
-        'max_guests': property['max_guests'],
-        'airbnb_ical_url': property['airbnb_ical_url']?.toString(),
-        'booking_com_ical_url': property['booking_com_ical_url']?.toString(),
-      };
-      await ApiService.createProperty(payload);
-      await _loadProperties();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('"$baseName" created and ready to edit.'), backgroundColor: GinataColors.successSage),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not duplicate: $e'), backgroundColor: GinataColors.alertTerracotta),
-        );
-      }
-    }
-  }
-
-  void _openAvailabilityDialog(dynamic property) {
-    showDialog(context: context, builder: (_) => _PropertyAvailabilityDialog(property: property));
-  }
-
-  void _openPerformanceDialog(dynamic property) {
-    showDialog(context: context, builder: (_) => _PropertyPerformanceDialog(property: property));
-  }
-
-  void _openPropertyExpensesDialog(dynamic property) {
-    showDialog(context: context, builder: (_) => _PropertyExpensesDialog(property: property));
-  }
-
-  void _shareListing(dynamic property) {
-    final feedUrl = '${ApiService.baseUrl}/properties/${property['id']}/feed.ics';
-    final rate = GinataFormatters.formatKES(property['default_nightly_rate']);
-    final cleaning = GinataFormatters.formatKES(property['cleaning_fee']);
-    final location = [property['address'], property['city'], property['country']]
-        .where((e) => e != null && e.toString().trim().isNotEmpty)
-        .map((e) => e.toString())
-        .join(', ');
-    final blurb = StringBuffer()
-      ..writeln('🏡 ${property['name'] ?? 'Property'}')
-      ..writeln(location.isEmpty ? 'Kenya' : location)
-      ..writeln('')
-      ..writeln('Nightly rate: $rate (0% VAT — direct booking)')
-      ..writeln('Cleaning fee: $cleaning')
-      ..writeln('')
-      ..writeln('Book direct with the host for the best rate.')
-      ..writeln('Live availability calendar: $feedUrl');
-    Clipboard.setData(ClipboardData(text: blurb.toString()));
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Listing details & availability link copied — paste into WhatsApp, Airbnb or email.'),
-        backgroundColor: GinataColors.primary,
-      ),
-    );
-  }
-
-  Future<void> _exportPropertyReport(dynamic property) async {
-    final propId = property['id'].toString();
-    try {
-      final summary = await ApiService.fetchFinancialSummary(propertyId: propId);
-      final inventory = await ApiService.fetchPropertyInventory(propId);
-      final reservations = await ApiService.fetchReservations(propertyId: propId);
-      final active = reservations.where((r) => r['reservation_status'] != 'cancelled').length;
-      final fmt = DateFormat('dd MMM yyyy, HH:mm');
-      final report = StringBuffer()
-        ..writeln('═══════════════════════════════════')
-        ..writeln('  GINATA PROPERTY REPORT')
-        ..writeln('  ${property['name'] ?? 'Property'}')
-        ..writeln('  Generated ${fmt.format(DateTime.now())}')
-        ..writeln('═══════════════════════════════════')
-        ..writeln('')
-        ..writeln('LOCATION')
-        ..writeln('  ${property['address'] ?? ''}, ${property['city'] ?? ''}, ${property['country'] ?? 'Kenya'}')
-        ..writeln('  ${property['description'] ?? ''}')
-        ..writeln('  Bedrooms: ${property['bedrooms'] ?? 'Not set'}')
-        ..writeln('  Bathrooms: ${property['bathrooms'] ?? 'Not set'}')
-        ..writeln('  Maximum guests: ${property['max_guests'] ?? 'Not set'}')
-        ..writeln('  Amenities: ${(property['amenities'] as List<dynamic>?)?.join(', ') ?? 'Not set'}')
-        ..writeln('')
-        ..writeln('RATES')
-        ..writeln('  Nightly: ${GinataFormatters.formatKES(property['default_nightly_rate'])}')
-        ..writeln('  Cleaning: ${GinataFormatters.formatKES(property['cleaning_fee'])}')
-        ..writeln('  VAT: 0.00% (Direct)')
-        ..writeln('')
-        ..writeln('CHANNEL SYNC')
-        ..writeln('  Airbnb: ${(property['airbnb_ical_url']?.toString().isNotEmpty ?? false) ? "Connected" : "Not set"}')
-        ..writeln('  Booking.com: ${(property['booking_com_ical_url']?.toString().isNotEmpty ?? false) ? "Connected" : "Not set"}')
-        ..writeln('')
-        ..writeln('PERFORMANCE')
-        ..writeln('  Active reservations: $active')
-        ..writeln('  Inventory items tracked: ${inventory.length}')
-        ..writeln('  Gross revenue: ${GinataFormatters.formatKES(summary['gross_revenue'])}')
-        ..writeln('  Collected: ${GinataFormatters.formatKES(summary['collected_revenue'])}')
-        ..writeln('  Pending balance: ${GinataFormatters.formatKES(summary['pending_balance'])}')
-        ..writeln('  Expenses: ${GinataFormatters.formatKES(summary['total_expenses'])}')
-        ..writeln('  Net operating profit: ${GinataFormatters.formatKES(summary['net_operating_profit'])}')
-        ..writeln('')
-        ..writeln('Availability feed: ${ApiService.baseUrl}/properties/$propId/feed.ics');
-      await Clipboard.setData(ClipboardData(text: report.toString()));
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Full property report copied to clipboard.'), backgroundColor: GinataColors.primary),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not build report: $e'), backgroundColor: GinataColors.alertTerracotta),
-        );
-      }
-    }
-  }
-
-  Widget _hostToolChip(IconData icon, String label, Color color, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(9),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(color: color.withValues(alpha: 0.28)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: color),
-            const SizedBox(width: 5),
-            Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: const FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text('Properties & Inventory', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-        ),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: Icon(Icons.refresh, color: GinataColors.primaryOf(context)),
-            tooltip: 'Reload',
-            onPressed: _loadProperties,
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: GinataColors.primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-              icon: const Icon(Icons.add, size: 16),
-              label: Text(MediaQuery.sizeOf(context).width < 480 ? 'Add' : 'Add Property', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-              onPressed: () => _openPropertyDialog(),
-            ),
-          ),
-        ],
-      ),
-      body: _isLoading
-          ? Center(child: CircularProgressIndicator(color: GinataColors.primaryOf(context)))
-          : Column(
-              children: [
-                // Search bar
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          onChanged: (val) => setState(() => _searchQuery = val),
-                          decoration: InputDecoration(
-                            hintText: 'Search properties...',
-                            prefixIcon: Icon(Icons.search, size: 20, color: GinataColors.textSecondaryOf(context)),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                            fillColor: GinataColors.surfaceOf(context),
-                            filled: true,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.5)),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Tooltip(
-                        message: _viewMode == 'list'
-                            ? 'Switch to compact grid'
-                            : 'Switch to list',
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: () => setState(
-                            () => _viewMode = _viewMode == 'list'
-                                ? 'grid'
-                                : 'list',
-                          ),
-                          child: Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: GinataColors.surfaceOf(context),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: GinataColors.outlineVariantOf(context).withValues(
-                                  alpha: 0.5,
-                                ),
-                              ),
-                            ),
-                            child: Icon(
-                              _viewMode == 'list'
-                                  ? Icons.grid_view_rounded
-                                  : Icons.view_agenda_outlined,
-                              size: 18,
-                              color: GinataColors.primaryOf(context),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: GinataColors.surfaceOf(context),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.5)),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(Icons.domain, size: 16, color: GinataColors.primaryOf(context)),
-                            const SizedBox(width: 6),
-                            Text(
-                              '${_properties.length}',
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context)),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Divider(height: 1),
-
-                // Filter & sort bar
-                SizedBox(
-                  height: 46,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                    children: [
-                      _filterDropdown(
-                        icon: Icons.circle,
-                        value: _statusFilter,
-                        hint: 'Status',
-                        items: const {
-                          'all': 'All statuses',
-                          'active': 'Active',
-                          'inactive': 'Inactive',
-                          'maintenance': 'Maintenance',
-                          'archived': 'Archived',
-                        },
-                        onChanged: (value) =>
-                            setState(() => _statusFilter = value),
-                      ),
-                      const SizedBox(width: 8),
-                      _filterDropdown(
-                        icon: Icons.home_work_outlined,
-                        value: _typeFilter,
-                        hint: 'Type',
-                        items: const {
-                          'all': 'All types',
-                          'villa': 'Villa',
-                          'apartment': 'Apartment',
-                          'townhouse': 'Townhouse',
-                          'cottage': 'Cottage',
-                          'bungalow': 'Bungalow',
-                          'penthouse': 'Penthouse',
-                          'studio': 'Studio',
-                          'guesthouse': 'Guesthouse',
-                          'hotel': 'Hotel',
-                          'other': 'Other',
-                        },
-                        onChanged: (value) =>
-                            setState(() => _typeFilter = value),
-                      ),
-                      const SizedBox(width: 8),
-                      _filterDropdown(
-                        icon: Icons.sort,
-                        value: _sortBy,
-                        hint: 'Sort',
-                        items: const {
-                          'newest': 'Newest first',
-                          'oldest': 'Oldest first',
-                          'name': 'Name A–Z',
-                          'price_low': 'Rate: low to high',
-                          'price_high': 'Rate: high to low',
-                        },
-                        onChanged: (value) =>
-                            setState(() => _sortBy = value),
-                      ),
-                      if (_statusFilter != 'all' ||
-                          _typeFilter != 'all' ||
-                          _sortBy != 'newest') ...[
-                        const SizedBox(width: 8),
-                        ActionChip(
-                          avatar: const Icon(Icons.clear, size: 14),
-                          label: const Text(
-                            'Reset',
-                            style: TextStyle(fontSize: 11),
-                          ),
-                          onPressed: () => setState(() {
-                            _statusFilter = 'all';
-                            _typeFilter = 'all';
-                            _sortBy = 'newest';
-                          }),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-
-                // Properties List / Cards
-                Expanded(
-                  child: _filteredProperties.isEmpty
-                      ? Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.home_work_outlined, size: 54, color: GinataColors.secondaryOf(context).withValues(alpha: 0.4)),
-                              const SizedBox(height: 12),
-                              Text('No properties found', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context))),
-                              const SizedBox(height: 4),
-                              Text('Add direct properties to manage bookings, rates, inventory, and iCal feeds.', style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context))),
-                              const SizedBox(height: 16),
-                              ElevatedButton.icon(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: GinataColors.primary,
-                                  foregroundColor: Colors.white,
-                                ),
-                                icon: const Icon(Icons.add, size: 16),
-                                label: const Text('Add Your First Property'),
-                                onPressed: () => _openPropertyDialog(),
-                              ),
-                            ],
-                          ),
-                        )
-                      : _viewMode == 'grid'
-                      ? _buildCompactGrid()
-                      : ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
-                          itemCount: _filteredProperties.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 16),
-                          itemBuilder: (ctx, idx) {
-                            final prop = _filteredProperties[idx];
-                            final nightlyRateKes = GinataFormatters.formatKES(prop['default_nightly_rate']);
-                            final cleaningFeeKes = GinataFormatters.formatKES(prop['cleaning_fee']);
-                            final imageUrl = prop['image_url']?.toString();
-                            final propertyType = prop['property_type']?.toString() ?? 'villa';
-                            final propertyStatus = prop['status']?.toString() ?? 'active';
-                            final galleryCount = (prop['gallery_urls'] as List?)?.length ?? 0;
-                            final description = prop['description']?.toString().trim() ?? '';
-                            final amenities = (prop['amenities'] is List
-                                    ? prop['amenities'] as List
-                                    : const [])
-                                .whereType<String>()
-                                .where((amenity) => amenity.trim().isNotEmpty)
-                                .toList();
-                            final bedrooms = prop['bedrooms'];
-                            final bathrooms = prop['bathrooms'];
-                            final maxGuests = prop['max_guests'];
-                            final hasAirbnbSync = (prop['airbnb_ical_url']?.toString().isNotEmpty ?? false);
-                            final hasBookingSync = (prop['booking_com_ical_url']?.toString().isNotEmpty ?? false);
-
-                            return Container(
-                              decoration: BoxDecoration(
-                                color: GinataColors.surfaceOf(context),
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: const Color(0x18174A3F)),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.04),
-                                    blurRadius: 16,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ],
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  // Top Banner with Cover Image
-                                  Container(
-                                    height: 150,
-                                    width: double.infinity,
-                                    decoration: BoxDecoration(
-                                      borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-                                      color: GinataColors.surfaceContainerHighOf(context),
-                                    ),
-                                    child: Stack(
-                                      fit: StackFit.expand,
-                                      children: [
-                                        if (imageUrl != null && imageUrl.isNotEmpty)
-                                          ClipRRect(
-                                            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-                                            child: Image.network(
-                                              ApiService.mediaUrl(imageUrl),
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (context, error, stackTrace) => Container(
-                                                color: GinataColors.secondaryContainer.withValues(alpha: 0.3),
-                                                child: Icon(Icons.apartment, size: 48, color: GinataColors.secondaryOf(context)),
-                                              ),
-                                            ),
-                                          )
-                                        else
-                                          Container(
-                                            color: GinataColors.secondaryContainer.withValues(alpha: 0.3),
-                                            child: Icon(Icons.apartment, size: 48, color: GinataColors.secondaryOf(context)),
-                                          ),
-                                        // Gradient overlay
-                                        Container(
-                                          decoration: BoxDecoration(
-                                            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-                                            gradient: LinearGradient(
-                                              begin: Alignment.topCenter,
-                                              end: Alignment.bottomCenter,
-                                              colors: [
-                                                Colors.transparent,
-                                                Colors.black.withValues(alpha: 0.7),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                        // Property Name & Location
-                                        Positioned(
-                                          left: 16,
-                                          bottom: 12,
-                                          right: 16,
-                                          child: Row(
-                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                            children: [
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                                  children: [
-                                                    Text(
-                                                      prop['name'] ?? 'Untitled Property',
-                                                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
-                                                    ),
-                                                    Text(
-                                                      '${prop['city'] ?? ''}, ${prop['country'] ?? 'Kenya'} · ${prop['address'] ?? ''}',
-                                                      style: const TextStyle(fontSize: 12, color: Colors.white70),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                                decoration: BoxDecoration(
-                                                  color: GinataColors.primaryOf(context),
-                                                  borderRadius: BorderRadius.circular(12),
-                                                  border: Border.all(color: Colors.white30),
-                                                ),
-                                                child: Text(
-                                                  '$nightlyRateKes / nt',
-                                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        // Sync Badges on top-right
-                                        Positioned(
-                                          top: 10,
-                                          right: 12,
-                                          child: Row(
-                                            children: [
-                                              if (hasAirbnbSync)
-                                                Container(
-                                                  margin: const EdgeInsets.only(left: 6),
-                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                                  decoration: BoxDecoration(
-                                                    color: const Color(0xFFFF5A5F),
-                                                    borderRadius: BorderRadius.circular(6),
-                                                  ),
-                                                  child: const Row(
-                                                    children: [
-                                                      Icon(Icons.sync, size: 10, color: Colors.white),
-                                                      SizedBox(width: 4),
-                                                      Text('Airbnb', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white)),
-                                                    ],
-                                                  ),
-                                                ),
-                                              if (hasBookingSync)
-                                                Container(
-                                                  margin: const EdgeInsets.only(left: 6),
-                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                                  decoration: BoxDecoration(
-                                                    color: const Color(0xFF003580),
-                                                    borderRadius: BorderRadius.circular(6),
-                                                  ),
-                                                  child: const Row(
-                                                    children: [
-                                                      Icon(Icons.sync, size: 10, color: Colors.white),
-                                                      SizedBox(width: 4),
-                                                      Text('Booking.com', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white)),
-                                                    ],
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-
-                                  // Details Badges
-                                  Padding(
-                                    padding: const EdgeInsets.all(16),
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Wrap(
-                                          spacing: 6,
-                                          runSpacing: 6,
-                                          children: [
-                                            _buildTag(
-                                              propertyType.replaceAll('_', ' ').toUpperCase(),
-                                              GinataColors.primary,
-                                              icon: Icons.home_work_outlined,
-                                            ),
-                                            _buildTag(
-                                              propertyStatus.toUpperCase(),
-                                              switch (propertyStatus) {
-                                                'active' => GinataColors.successSage,
-                                                'maintenance' => GinataColors.warningOchre,
-                                                'archived' => GinataColors.textMutedOf(context),
-                                                _ => GinataColors.secondary,
-                                              },
-                                              icon: Icons.circle,
-                                            ),
-                                            if (galleryCount > 0)
-                                              _buildTag(
-                                                '$galleryCount PHOTOS',
-                                                GinataColors.secondary,
-                                                icon: Icons.photo_library_outlined,
-                                              ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 10),
-                                        if (description.isNotEmpty) ...[
-                                          Text(
-                                            description,
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              height: 1.4,
-                                              color: GinataColors.textSecondaryOf(context),
-                                            ),
-                                          ),
-                                          const SizedBox(height: 12),
-                                        ],
-                                        if (bedrooms != null ||
-                                            bathrooms != null ||
-                                            maxGuests != null) ...[
-                                          Row(
-                                            children: [
-                                              if (bedrooms != null)
-                                                _buildMetricBadge(
-                                                  Icons.bedroom_parent_outlined,
-                                                  'Bedrooms',
-                                                  bedrooms.toString(),
-                                                ),
-                                              if (bedrooms != null &&
-                                                  (bathrooms != null ||
-                                                      maxGuests != null))
-                                                const SizedBox(width: 8),
-                                              if (bathrooms != null)
-                                                _buildMetricBadge(
-                                                  Icons.bathtub_outlined,
-                                                  'Bathrooms',
-                                                  bathrooms.toString(),
-                                                ),
-                                              if (bathrooms != null &&
-                                                  maxGuests != null)
-                                                const SizedBox(width: 8),
-                                              if (maxGuests != null)
-                                                _buildMetricBadge(
-                                                  Icons.people_outline,
-                                                  'Max guests',
-                                                  maxGuests.toString(),
-                                                ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 12),
-                                        ],
-                                        if (amenities.isNotEmpty) ...[
-                                          Wrap(
-                                            spacing: 6,
-                                            runSpacing: 6,
-                                            children: [
-                                              for (final amenity
-                                                  in amenities.take(6))
-                                                Container(
-                                                  padding: const EdgeInsets
-                                                      .symmetric(
-                                                    horizontal: 9,
-                                                    vertical: 5,
-                                                  ),
-                                                  decoration: BoxDecoration(
-                                                    color: GinataColors
-                                                        .secondaryContainer
-                                                        .withValues(alpha: 0.4),
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          20,
-                                                        ),
-                                                  ),
-                                                  child: Text(
-                                                    amenity,
-                                                    style: const TextStyle(
-                                                      fontSize: 10,
-                                                      color: GinataColors
-                                                          .primary,
-                                                    ),
-                                                  ),
-                                                ),
-                                              if (amenities.length > 6)
-                                                Text(
-                                                  '+${amenities.length - 6} more',
-                                                  style: const TextStyle(
-                                                    fontSize: 10,
-                                                    color: GinataColors
-                                                        .textSecondary,
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 12),
-                                        ],
-                                        Row(
-                                          children: [
-                                            _buildMetricBadge(Icons.cleaning_services_outlined, 'Cleaning', cleaningFeeKes),
-                                            const SizedBox(width: 8),
-                                            _buildMetricBadge(Icons.shield_outlined, 'VAT', '0.0% Direct'),
-                                            const SizedBox(width: 8),
-                                            _buildMetricBadge(Icons.inventory_2_outlined, 'Inventory', 'Tracked'),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 16),
-                                        // Actions Row
-                                        Wrap(
-                                          spacing: 8,
-                                          runSpacing: 8,
-                                          crossAxisAlignment: WrapCrossAlignment.center,
-                                          children: [
-                                            ElevatedButton.icon(
-                                              style: ElevatedButton.styleFrom(
-                                                backgroundColor: GinataColors.primary,
-                                                foregroundColor: Colors.white,
-                                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                              ),
-                                              icon: const Icon(Icons.add_circle_outline, size: 15),
-                                              label: const Text('Book', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                                              onPressed: () async {
-                                                final created = await showDialog<bool>(
-                                                  context: context,
-                                                  barrierDismissible: false,
-                                                  builder: (_) => ManualBookingDialog(
-                                                    initialData: {'property_id': prop['id'].toString()},
-                                                  ),
-                                                );
-                                                if (created == true && context.mounted) {
-                                                  ScaffoldMessenger.of(context).showSnackBar(
-                                                    const SnackBar(content: Text('Reservation created successfully!'), backgroundColor: GinataColors.primary),
-                                                  );
-                                                }
-                                              },
-                                            ),
-                                            OutlinedButton.icon(
-                                              style: OutlinedButton.styleFrom(
-                                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                              ),
-                                              icon: Icon(Icons.inventory_2_outlined, size: 15, color: GinataColors.primaryOf(context)),
-                                              label: Text('Inventory', style: TextStyle(fontSize: 12, color: GinataColors.primaryOf(context), fontWeight: FontWeight.w600)),
-                                              onPressed: () => _openInventoryModal(prop),
-                                            ),
-                                            OutlinedButton.icon(
-                                              style: OutlinedButton.styleFrom(
-                                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                              ),
-                                              icon: const Icon(Icons.sync_alt, size: 15, color: Colors.blueGrey),
-                                              label: const Text('Sync iCal', style: TextStyle(fontSize: 12, color: Colors.blueGrey, fontWeight: FontWeight.w600)),
-                                              onPressed: () => _openCalendarSyncModal(prop),
-                                            ),
-                                            OutlinedButton.icon(
-                                              style: OutlinedButton.styleFrom(
-                                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                              ),
-                                              icon: const Icon(Icons.edit_outlined, size: 15),
-                                              label: const Text('Edit', style: TextStyle(fontSize: 12)),
-                                              onPressed: () => _openPropertyDialog(property: prop),
-                                            ),
-                                            IconButton(
-                                              icon: const Icon(Icons.delete_outline, color: GinataColors.alertTerracotta, size: 20),
-                                              tooltip: 'Delete Property',
-                                              onPressed: () => _confirmDelete(prop),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 14),
-                                        const Divider(height: 1),
-                                        const SizedBox(height: 12),
-                                        Row(
-                                          children: [
-                                            Icon(Icons.auto_awesome, size: 13, color: GinataColors.brassGold),
-                                            const SizedBox(width: 6),
-                                            Text(
-                                              'HOST TOOLS',
-                                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: GinataColors.textSecondaryOf(context)),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 10),
-                                        Wrap(
-                                          spacing: 8,
-                                          runSpacing: 8,
-                                          children: [
-                                            _hostToolChip(Icons.copy_all, 'Duplicate', GinataColors.primary, () => _duplicateProperty(prop)),
-                                            _hostToolChip(Icons.event_available, 'Availability', const Color(0xFF1D4ED8), () => _openAvailabilityDialog(prop)),
-                                            _hostToolChip(Icons.insights, 'Performance', GinataColors.successSage, () => _openPerformanceDialog(prop)),
-                                            _hostToolChip(Icons.receipt_long, 'Expenses', GinataColors.warningOchre, () => _openPropertyExpensesDialog(prop)),
-                                            _hostToolChip(Icons.ios_share, 'Share Listing', const Color(0xFFBE185D), () => _shareListing(prop)),
-                                            _hostToolChip(Icons.summarize, 'Export Report', GinataColors.secondary, () => _exportPropertyReport(prop)),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                ),
-              ],
-            ),
-    );
-  }
-
-  Widget _buildCompactGrid() {
-    return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 430,
-        mainAxisExtent: 128,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-      ),
-      itemCount: _filteredProperties.length,
-      itemBuilder: (context, index) =>
-          _compactPropertyCard(_filteredProperties[index]),
-    );
-  }
-
-  Widget _compactPropertyCard(dynamic prop) {
-    final imageUrl = prop['image_url']?.toString() ?? '';
-    final status = '${prop['status'] ?? 'active'}';
-    final type = '${prop['property_type'] ?? 'villa'}';
-    final location = [
-      '${prop['city'] ?? ''}',
-      '${prop['country'] ?? ''}',
-    ].where((value) => value.trim().isNotEmpty).join(', ');
-    final rate = GinataFormatters.formatKES(prop['default_nightly_rate']);
-    final statusColor = switch (status) {
-      'active' => GinataColors.successSage,
-      'maintenance' => GinataColors.warningOchre,
-      'archived' => GinataColors.textMutedOf(context),
-      _ => GinataColors.secondary,
-    };
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => _openPropertyDialog(property: prop),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0x18174A3F)),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Row(
-            children: [
-              SizedBox(
-                width: 108,
-                height: double.infinity,
-                child: imageUrl.isEmpty
-                    ? Container(
-                        color: GinataColors.surfaceSubduedOf(context),
-                        child: Icon(
-                          Icons.home_work_outlined,
-                          size: 26,
-                          color: GinataColors.secondaryOf(context),
-                        ),
-                      )
-                    : Image.network(
-                        ApiService.mediaUrl(imageUrl),
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Container(
-                          color: GinataColors.surfaceSubduedOf(context),
-                          child: Icon(
-                            Icons.broken_image_outlined,
-                            size: 22,
-                            color: GinataColors.textMutedOf(context),
-                          ),
-                        ),
-                      ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(11, 9, 4, 9),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${prop['name'] ?? 'Property'}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: GinataColors.primaryOf(context),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        location.isEmpty ? 'No location yet' : location,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          color: GinataColors.textSecondaryOf(context),
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Wrap(
-                        spacing: 4,
-                        runSpacing: 3,
-                        children: [
-                          _buildTag(
-                            type.replaceAll('_', ' ').toUpperCase(),
-                            GinataColors.primary,
-                            icon: Icons.home_work_outlined,
-                          ),
-                          _buildTag(
-                            status.toUpperCase(),
-                            statusColor,
-                            icon: Icons.circle,
-                          ),
-                        ],
-                      ),
-                      const Spacer(),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '$rate / night',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: GinataColors.primaryOf(context),
-                              ),
-                            ),
-                          ),
-                          PopupMenuButton<String>(
-                            tooltip: 'Property actions',
-                            padding: EdgeInsets.zero,
-                            iconSize: 18,
-                            onSelected: (value) {
-                              if (value == 'edit') {
-                                _openPropertyDialog(property: prop);
-                              } else if (value == 'delete') {
-                                _confirmDelete(prop);
-                              }
-                            },
-                            itemBuilder: (context) => const [
-                              PopupMenuItem(
-                                value: 'edit',
-                                child: Text('Open property'),
-                              ),
-                              PopupMenuItem(
-                                value: 'delete',
-                                child: Text('Delete property'),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _filterDropdown({
-    required IconData icon,
-    required String value,
-    required String hint,
-    required Map<String, String> items,
-    required ValueChanged<String> onChanged,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        color: GinataColors.surfaceOf(context),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: value == 'all' || value == 'newest'
-              ? GinataColors.outlineVariantOf(context).withValues(alpha: 0.5)
-              : GinataColors.primary.withValues(alpha: 0.5),
-        ),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: value,
-          isDense: true,
-          icon: Icon(
-            Icons.arrow_drop_down,
-            size: 18,
-            color: GinataColors.primaryOf(context),
-          ),
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w600,
-            color: GinataColors.primaryOf(context),
-          ),
-          items: [
-            for (final entry in items.entries)
-              DropdownMenuItem(
-                value: entry.key,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, size: 13, color: GinataColors.textSecondaryOf(context)),
-                    const SizedBox(width: 6),
-                    Text(entry.value),
-                  ],
-                ),
-              ),
-          ],
-          onChanged: (next) {
-            if (next != null) onChanged(next);
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTag(String text, Color color, {IconData? icon}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withValues(alpha: 0.22)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 9, color: color),
-            const SizedBox(width: 4),
-          ],
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.5,
-              color: color,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMetricBadge(IconData icon, String label, String value) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-        decoration: BoxDecoration(
-          color: GinataColors.surfaceSubduedOf(context),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(icon, size: 12, color: GinataColors.secondaryOf(context)),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(
-                    label,
-                    style: TextStyle(fontSize: 9, color: GinataColors.textSecondaryOf(context), fontWeight: FontWeight.w600),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(value, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context))),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ==========================================
-// PROPERTY INVENTORY MANAGEMENT DIALOG
-// ==========================================
-class _PropertyInventoryDialog extends StatefulWidget {
-  final dynamic property;
-
-  const _PropertyInventoryDialog({required this.property});
-
-  @override
-  State<_PropertyInventoryDialog> createState() => _PropertyInventoryDialogState();
-}
-
-class _PropertyInventoryDialogState extends State<_PropertyInventoryDialog> {
-  bool _loading = true;
-  List<dynamic> _items = [];
-  bool _showAddForm = false;
-
-  final _nameCtrl = TextEditingController();
-  final _roomCtrl = TextEditingController();
-  final _qtyCtrl = TextEditingController(text: '1');
-  final _costCtrl = TextEditingController();
-  final _notesCtrl = TextEditingController();
-  String _category = 'Furniture';
-  String _condition = 'Excellent';
-  bool _isSaving = false;
-
-  final List<String> _categories = ['Furniture', 'Linen', 'Electronics', 'Kitchenware', 'Bath & Amenities', 'Decor', 'Other'];
-  final List<String> _conditions = ['Excellent', 'Good', 'Fair', 'Damaged', 'Needs Replacement'];
-
-  @override
-  void initState() {
-    super.initState();
-    _fetchInventory();
-  }
-
-  Future<void> _fetchInventory() async {
-    setState(() => _loading = true);
-    try {
-      final items = await ApiService.fetchPropertyInventory(widget.property['id'].toString());
-      if (mounted) {
-        setState(() {
-          _items = items;
-          _loading = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _saveItem() async {
-    if (_nameCtrl.text.trim().isEmpty) return;
-    setState(() => _isSaving = true);
-
-    try {
-      final propId = widget.property['id'].toString();
-      await ApiService.createInventoryItem(propId, {
-        'property_id': propId,
-        'name': _nameCtrl.text.trim(),
-        'category': _category,
-        'quantity': int.tryParse(_qtyCtrl.text.trim()) ?? 1,
-        'condition': _condition,
-        'room_location': _roomCtrl.text.trim().isEmpty ? null : _roomCtrl.text.trim(),
-        'replacement_cost_kes': double.tryParse(_costCtrl.text.trim()),
-        'notes': _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
-      });
-
-      _nameCtrl.clear();
-      _costCtrl.clear();
-      _notesCtrl.clear();
-      setState(() {
-        _showAddForm = false;
-        _isSaving = false;
-      });
-      _fetchInventory();
-    } catch (e) {
-      if (mounted) {
-        setState(() => _isSaving = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error saving item: $e')));
-      }
-    }
-  }
-
-  Future<void> _deleteItem(String itemId) async {
-    try {
-      await ApiService.deleteInventoryItem(widget.property['id'].toString(), itemId);
-      _fetchInventory();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error deleting item: $e')));
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final screenHeight = MediaQuery.of(context).size.height;
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 680, maxHeight: screenHeight * 0.9),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: GinataColors.secondaryContainer.withValues(alpha: 0.4),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Icon(Icons.inventory_2_outlined, color: GinataColors.primaryOf(context), size: 20),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Inventory: ${widget.property['name'] ?? "Estate"}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15), overflow: TextOverflow.ellipsis),
-                              const Text('Track items, condition, and replacement costs', style: TextStyle(fontSize: 11, color: Colors.grey), overflow: TextOverflow.ellipsis),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
-                ],
-              ),
-              const SizedBox(height: 16),
-              const Divider(height: 1),
-              const SizedBox(height: 12),
-
-              // Action Bar
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('${_items.length} Tracked Items', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: GinataColors.textPrimaryOf(context))),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _showAddForm ? Colors.grey : GinataColors.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    ),
-                    icon: Icon(_showAddForm ? Icons.close : Icons.add, size: 16),
-                    label: Text(_showAddForm ? 'Cancel' : 'Add Item', style: const TextStyle(fontSize: 12)),
-                    onPressed: () => setState(() => _showAddForm = !_showAddForm),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              // Scrollable Area containing Add Form and Items List
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (_showAddForm) ...[
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade50,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Colors.grey.shade300),
-                          ),
-                          child: Column(
-                            children: [
-                              TextField(
-                                controller: _nameCtrl,
-                                decoration: const InputDecoration(labelText: 'Item Name *', hintText: 'e.g. Smart TV, Linen Set, Coffee Machine'),
-                              ),
-                              const SizedBox(height: 10),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: DropdownButtonFormField<String>(
-                                      initialValue: _category,
-                                      decoration: const InputDecoration(labelText: 'Category'),
-                                      items: _categories.map((c) => DropdownMenuItem(value: c, child: Text(c, style: const TextStyle(fontSize: 12)))).toList(),
-                                      onChanged: (val) => setState(() => _category = val ?? _category),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  SizedBox(
-                                    width: 80,
-                                    child: TextField(
-                                      controller: _qtyCtrl,
-                                      keyboardType: TextInputType.number,
-                                      decoration: const InputDecoration(labelText: 'Qty', hintText: '1'),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              TextField(
-                                controller: _roomCtrl,
-                                decoration: const InputDecoration(labelText: 'Room Location', hintText: 'e.g. Master Suite, Kitchen, Lounge'),
-                              ),
-                              const SizedBox(height: 10),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: DropdownButtonFormField<String>(
-                                      initialValue: _condition,
-                                      decoration: const InputDecoration(labelText: 'Condition'),
-                                      items: _conditions.map((c) => DropdownMenuItem(value: c, child: Text(c, style: const TextStyle(fontSize: 12)))).toList(),
-                                      onChanged: (val) => setState(() => _condition = val ?? _condition),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: TextField(
-                                      controller: _costCtrl,
-                                      keyboardType: TextInputType.number,
-                                      decoration: const InputDecoration(labelText: 'Cost (KES)', prefixText: 'KES ', hintText: '0'),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              TextField(
-                                controller: _notesCtrl,
-                                decoration: const InputDecoration(labelText: 'Notes / Serial No.', hintText: 'Model SN or warranty details'),
-                              ),
-                              const SizedBox(height: 12),
-                              SizedBox(
-                                width: double.infinity,
-                                child: ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: GinataColors.primary,
-                                    foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(vertical: 12),
-                                  ),
-                                  onPressed: _isSaving ? null : _saveItem,
-                                  child: _isSaving
-                                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                                      : const Text('Save Inventory Item', style: TextStyle(fontWeight: FontWeight.bold)),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                      ],
-                      _loading
-                          ? Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: GinataColors.primaryOf(context))))
-                          : _items.isEmpty
-                              ? Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(24),
-                                    child: Column(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Icon(Icons.inventory_2_outlined, size: 40, color: Colors.grey.shade400),
-                                        const SizedBox(height: 8),
-                                        const Text('No inventory items logged yet.', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
-                                        const SizedBox(height: 4),
-                                        const Text('Click "Add Item" above to track linens, furniture, and appliances.', style: TextStyle(color: Colors.grey, fontSize: 12)),
-                                      ],
-                                    ),
-                                  ),
-                                )
-                              : ListView.separated(
-                                  shrinkWrap: true,
-                                  physics: const NeverScrollableScrollPhysics(),
-                            itemCount: _items.length,
-                            separatorBuilder: (_, _) => const Divider(height: 1),
-                            itemBuilder: (ctx, i) {
-                              final item = _items[i];
-                              final cond = item['condition'] ?? 'Good';
-                              final cost = item['replacement_cost_kes'];
-
-                              return ListTile(
-                                dense: true,
-                                leading: CircleAvatar(
-                                  radius: 14,
-                                  backgroundColor: GinataColors.secondaryContainer.withValues(alpha: 0.4),
-                                  child: Text('${item['quantity'] ?? 1}x', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context))),
-                                ),
-                                title: Text(item['name'] ?? 'Item', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                subtitle: Text(
-                                  '${item['category'] ?? ''} • ${item['room_location'] ?? 'House'} ${cost != null ? "• Rep: ${GinataFormatters.formatKES(cost)}" : ""}',
-                                  style: const TextStyle(fontSize: 11, color: Colors.grey),
-                                ),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: _getConditionColor(cond).withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        cond,
-                                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: _getConditionColor(cond)),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    IconButton(
-                                      icon: const Icon(Icons.delete_outline, size: 18, color: Colors.grey),
-                                      onPressed: () => _deleteItem(item['id'].toString()),
-                                      tooltip: 'Remove',
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Color _getConditionColor(String cond) {
-    switch (cond.toLowerCase()) {
-      case 'excellent':
-        return Colors.green;
-      case 'good':
-        return Colors.teal;
-      case 'fair':
-        return Colors.amber.shade800;
-      case 'damaged':
-      case 'needs replacement':
-        return GinataColors.alertTerracotta;
-      default:
-        return Colors.blueGrey;
-    }
-  }
-}
-
-// ==========================================
-// AIRBNB & BOOKING.COM ICAL SYNC MODAL
-// ==========================================
-class _PropertySyncDialog extends StatefulWidget {
-  final dynamic property;
-  final VoidCallback onUpdated;
-
-  const _PropertySyncDialog({required this.property, required this.onUpdated});
-
-  @override
-  State<_PropertySyncDialog> createState() => _PropertySyncDialogState();
-}
-
-class _PropertySyncDialogState extends State<_PropertySyncDialog> {
-  late TextEditingController _airbnbCtrl;
-  late TextEditingController _bookingCtrl;
-  bool _saving = false;
-  bool _syncing = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _airbnbCtrl = TextEditingController(text: widget.property['airbnb_ical_url']?.toString() ?? '');
-    _bookingCtrl = TextEditingController(text: widget.property['booking_com_ical_url']?.toString() ?? '');
-  }
-
-  String get _exportFeedUrl {
-    final id = widget.property['id'].toString();
-    return '${ApiService.baseUrl}/properties/$id/feed.ics';
-  }
-
-  Future<void> _saveIcalUrls() async {
-    setState(() => _saving = true);
-    try {
-      final propId = widget.property['id'].toString();
-      await ApiService.updateProperty(propId, {
-        'airbnb_ical_url': _airbnbCtrl.text.trim().isEmpty ? null : _airbnbCtrl.text.trim(),
-        'booking_com_ical_url': _bookingCtrl.text.trim().isEmpty ? null : _bookingCtrl.text.trim(),
-      });
-      widget.onUpdated();
-      if (mounted) {
-        setState(() => _saving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('iCal feeds saved!'), backgroundColor: GinataColors.primary),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _saving = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
-      }
-    }
-  }
-
-  Future<void> _syncNow() async {
-    setState(() => _syncing = true);
-    try {
-      final propId = widget.property['id'].toString();
-      final res = await ApiService.syncPropertyChannels(propId);
-      widget.onUpdated();
-      if (mounted) {
-        setState(() => _syncing = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(res['message'] ?? 'Calendar sync completed!'), backgroundColor: GinataColors.primary),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _syncing = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Sync error: $e')));
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 540),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: GinataColors.secondaryContainer.withValues(alpha: 0.4),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Icon(Icons.sync_alt, color: GinataColors.primaryOf(context), size: 20),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Channel Calendar Sync (iCal)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15), overflow: TextOverflow.ellipsis),
-                              Text(widget.property['name'] ?? 'Property', style: const TextStyle(fontSize: 11, color: Colors.grey), overflow: TextOverflow.ellipsis),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
-                ],
-              ),
-              const SizedBox(height: 16),
-              const Divider(height: 1),
-              const SizedBox(height: 16),
-
-              // Export Feed (Ginata to OTA)
-              Text('1. Export Feed (Paste this into Airbnb & Booking.com)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: GinataColors.textPrimaryOf(context))),
-              const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade50,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.grey.shade300),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _exportFeedUrl,
-                        style: TextStyle(fontSize: 11, fontFamily: 'monospace', color: GinataColors.textPrimaryOf(context)),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.copy, size: 16, color: GinataColors.primaryOf(context)),
-                      tooltip: 'Copy Feed URL',
-                      onPressed: () {
-                        Clipboard.setData(ClipboardData(text: _exportFeedUrl));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Feed URL copied to clipboard!'), duration: Duration(seconds: 2)),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Import Feeds (OTA to Ginata)
-              Text('2. Import Feeds (Paste links from Airbnb / Booking.com here)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: GinataColors.textPrimaryOf(context))),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _airbnbCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Airbnb iCal Feed URL',
-                  hintText: 'https://www.airbnb.com/calendar/ical/...',
-                  prefixIcon: Icon(Icons.home_work_outlined, size: 16, color: Color(0xFFFF5A5F)),
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _bookingCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Booking.com iCal Feed URL',
-                  hintText: 'https://admin.booking.com/hotel/hoteladmin/ical.html?...',
-                  prefixIcon: Icon(Icons.hotel, size: 16, color: Color(0xFF003580)),
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // Actions
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    ),
-                    icon: _syncing
-                        ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.sync, size: 16),
-                    label: const Text('Sync Channels Now', style: TextStyle(fontSize: 12)),
-                    onPressed: _syncing ? null : _syncNow,
-                  ),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: GinataColors.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    ),
-                    onPressed: _saving ? null : _saveIcalUrls,
-                    child: _saving
-                        ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                        : const Text('Save Feeds'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ==========================================
-// HOST TOOL 1 — AVAILABILITY / UPCOMING STAYS
-// ==========================================
-class _PropertyAvailabilityDialog extends StatefulWidget {
-  final dynamic property;
-  const _PropertyAvailabilityDialog({required this.property});
-
-  @override
-  State<_PropertyAvailabilityDialog> createState() => _PropertyAvailabilityDialogState();
-}
-
-class _PropertyAvailabilityDialogState extends State<_PropertyAvailabilityDialog> {
-  bool _loading = true;
-  List<dynamic> _stays = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    setState(() => _loading = true);
-    try {
-      final res = await ApiService.fetchReservations(propertyId: widget.property['id'].toString());
-      final stays = res.where((r) => r['reservation_status'] != 'cancelled').toList();
-      stays.sort((a, b) {
-        final da = DateTime.tryParse(a['check_in_date']?.toString() ?? '') ?? DateTime(2100);
-        final db = DateTime.tryParse(b['check_in_date']?.toString() ?? '') ?? DateTime(2100);
-        return da.compareTo(db);
-      });
-      if (mounted) setState(() { _stays = stays; _loading = false; });
-    } catch (_) {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  DateTime? _parse(dynamic v) => DateTime.tryParse(v?.toString() ?? '');
-
-  @override
-  Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final upcoming = _stays.where((s) {
-      final out = _parse(s['check_out_date']);
-      return out != null && !out.isBefore(today);
-    }).toList();
-    final nextIn = upcoming.isNotEmpty ? _parse(upcoming.first['check_in_date']) : null;
-    final df = DateFormat('EEE, dd MMM yyyy');
-
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 560, maxHeight: MediaQuery.of(context).size.height * 0.85),
-        child: Padding(
-          padding: const EdgeInsets.all(22),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(9),
-                    decoration: BoxDecoration(color: const Color(0xFF1D4ED8).withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
-                    child: const Icon(Icons.event_available, color: Color(0xFF1D4ED8), size: 20),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('Availability & Stays', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                        Text(widget.property['name']?.toString() ?? 'Property', style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context)), overflow: TextOverflow.ellipsis),
-                      ],
-                    ),
-                  ),
-                  IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [Color(0xFF1D4ED8), Color(0xFF3B82F6)]),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('${upcoming.length}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Colors.white)),
-                          const Text('Upcoming / active stays', style: TextStyle(fontSize: 11, color: Colors.white70)),
-                        ],
-                      ),
-                    ),
-                    if (nextIn != null)
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          const Text('NEXT CHECK-IN', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1, color: Colors.white70)),
-                          const SizedBox(height: 3),
-                          Text(df.format(nextIn), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white)),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              Expanded(
-                child: _loading
-                    ? Center(child: CircularProgressIndicator(color: GinataColors.primaryOf(context)))
-                    : _stays.isEmpty
-                        ? Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.event_busy, size: 44, color: Colors.grey.shade400),
-                                const SizedBox(height: 10),
-                                Text('No stays booked yet', style: TextStyle(fontWeight: FontWeight.bold, color: GinataColors.textPrimaryOf(context))),
-                                const SizedBox(height: 4),
-                                Text('This property is fully available. Create a booking to fill the calendar.', style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context)), textAlign: TextAlign.center),
-                              ],
-                            ),
-                          )
-                        : ListView.separated(
-                            itemCount: _stays.length,
-                            separatorBuilder: (_, _) => const SizedBox(height: 10),
-                            itemBuilder: (_, i) {
-                              final s = _stays[i];
-                              final inD = _parse(s['check_in_date']);
-                              final outD = _parse(s['check_out_date']);
-                              final nights = (inD != null && outD != null) ? outD.difference(inD).inDays : 0;
-                              final guest = s['primary_guest'];
-                              final guestName = guest is Map ? '${guest['first_name'] ?? ''} ${guest['last_name'] ?? ''}'.trim() : 'Guest';
-                              final status = (s['reservation_status'] ?? 'confirmed').toString();
-                              final isPast = outD != null && outD.isBefore(today);
-                              final statusColor = isPast
-                                  ? GinataColors.textMutedOf(context)
-                                  : status == 'checked_in'
-                                      ? GinataColors.successSage
-                                      : const Color(0xFF1D4ED8);
-                              return Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: GinataColors.surfaceOf(context),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.5)),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 4,
-                                      height: 44,
-                                      decoration: BoxDecoration(color: statusColor, borderRadius: BorderRadius.circular(4)),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(guestName.isEmpty ? 'Guest' : guestName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13), overflow: TextOverflow.ellipsis),
-                                          const SizedBox(height: 3),
-                                          Text(
-                                            '${inD != null ? df.format(inD) : '?'}  →  ${outD != null ? df.format(outD) : '?'}',
-                                            style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context)),
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Column(
-                                      crossAxisAlignment: CrossAxisAlignment.end,
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                          decoration: BoxDecoration(color: statusColor.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6)),
-                                          child: Text(isPast ? 'completed' : status.replaceAll('_', ' '), style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: statusColor)),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text('$nights ${nights == 1 ? "night" : "nights"}', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: GinataColors.textSecondaryOf(context))),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ==========================================
-// HOST TOOL 2 — PERFORMANCE & REVENUE
-// ==========================================
-class _PropertyPerformanceDialog extends StatefulWidget {
-  final dynamic property;
-  const _PropertyPerformanceDialog({required this.property});
-
-  @override
-  State<_PropertyPerformanceDialog> createState() => _PropertyPerformanceDialogState();
-}
-
-class _PropertyPerformanceDialogState extends State<_PropertyPerformanceDialog> {
-  bool _loading = true;
-  Map<String, dynamic> _summary = {};
-  int _bookings = 0;
-  int _activeBookings = 0;
-  int _totalNights = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    setState(() => _loading = true);
-    final propId = widget.property['id'].toString();
-    try {
-      final results = await Future.wait([
-        ApiService.fetchFinancialSummary(propertyId: propId),
-        ApiService.fetchReservations(propertyId: propId),
-      ]);
-      final summary = results[0] as Map<String, dynamic>;
-      final reservations = results[1] as List<dynamic>;
-      int active = 0, nights = 0;
-      for (final r in reservations) {
-        if (r['reservation_status'] == 'cancelled') continue;
-        active++;
-        final inD = DateTime.tryParse(r['check_in_date']?.toString() ?? '');
-        final outD = DateTime.tryParse(r['check_out_date']?.toString() ?? '');
-        if (inD != null && outD != null) nights += outD.difference(inD).inDays;
-      }
-      if (mounted) {
-        setState(() {
-          _summary = summary;
-          _bookings = reservations.length;
-          _activeBookings = active;
-          _totalNights = nights < 0 ? 0 : nights;
-          _loading = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  double _num(String key) => double.tryParse(_summary[key]?.toString() ?? '0') ?? 0.0;
-
-  Widget _metric(String label, String value, IconData icon, Color color, {String? sub}) {
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: GinataColors.surfaceOf(context),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.22)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 15, color: color),
-              const SizedBox(width: 6),
-              Expanded(child: Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: GinataColors.textSecondaryOf(context)), overflow: TextOverflow.ellipsis)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: color))),
-          if (sub != null) ...[
-            const SizedBox(height: 2),
-            Text(sub, style: TextStyle(fontSize: 9, color: GinataColors.textMutedOf(context))),
-          ],
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final gross = _num('gross_revenue');
-    final collected = _num('collected_revenue');
-    final pending = _num('pending_balance');
-    final expenses = _num('total_expenses');
-    final commissions = _num('total_agent_commissions');
-    final net = _num('net_operating_profit');
-    final collectionRate = gross > 0 ? (collected / gross).clamp(0.0, 1.0) : 0.0;
-    final avgNightly = _totalNights > 0 ? gross / _totalNights : 0.0;
-
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 600, maxHeight: MediaQuery.of(context).size.height * 0.88),
-        child: Padding(
-          padding: const EdgeInsets.all(22),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(9),
-                    decoration: BoxDecoration(color: GinataColors.successSage.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
-                    child: const Icon(Icons.insights, color: GinataColors.successSage, size: 20),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('Performance & Revenue', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                        Text(widget.property['name']?.toString() ?? 'Property', style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context)), overflow: TextOverflow.ellipsis),
-                      ],
-                    ),
-                  ),
-                  IconButton(icon: const Icon(Icons.refresh, size: 20), onPressed: _load, tooltip: 'Refresh'),
-                  IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Expanded(
-                child: _loading
-                    ? Center(child: CircularProgressIndicator(color: GinataColors.primaryOf(context)))
-                    : SingleChildScrollView(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(18),
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(colors: [GinataColors.primary, GinataColors.primaryContainer]),
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text('NET OPERATING PROFIT', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: Colors.white70)),
-                                  const SizedBox(height: 6),
-                                  FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(GinataFormatters.formatKES(net), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: Colors.white))),
-                                  const SizedBox(height: 4),
-                                  Text('Gross ${GinataFormatters.formatKES(gross)} − expenses ${GinataFormatters.formatKES(expenses)} − commissions ${GinataFormatters.formatKES(commissions)}', style: const TextStyle(fontSize: 10, color: Colors.white70)),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            GridView.count(
-                              crossAxisCount: 2,
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              mainAxisSpacing: 10,
-                              crossAxisSpacing: 10,
-                              childAspectRatio: 1.7,
-                              children: [
-                                _metric('Gross Revenue', GinataFormatters.formatKES(gross), Icons.trending_up, GinataColors.primary),
-                                _metric('Collected', GinataFormatters.formatKES(collected), Icons.payments_outlined, GinataColors.successSage),
-                                _metric('Pending Balance', GinataFormatters.formatKES(pending), Icons.hourglass_bottom, GinataColors.warningOchre),
-                                _metric('Total Expenses', GinataFormatters.formatKES(expenses), Icons.receipt_long, GinataColors.alertTerracotta),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            Container(
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(color: GinataColors.surfaceSubduedOf(context), borderRadius: BorderRadius.circular(12)),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text('Collection progress', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: GinataColors.textPrimaryOf(context))),
-                                      Text('${(collectionRate * 100).toStringAsFixed(0)}%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: GinataColors.successSage)),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(6),
-                                    child: LinearProgressIndicator(value: collectionRate, minHeight: 9, backgroundColor: GinataColors.outlineVariantOf(context).withValues(alpha: 0.4), color: GinataColors.successSage),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text('${GinataFormatters.formatKES(collected)} collected of ${GinataFormatters.formatKES(gross)} booked', style: TextStyle(fontSize: 10, color: GinataColors.textSecondaryOf(context))),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            Text('BOOKING ACTIVITY', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: GinataColors.textSecondaryOf(context))),
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                Expanded(child: _metric('Total Bookings', '$_bookings', Icons.book_online, const Color(0xFF1D4ED8))),
-                                const SizedBox(width: 10),
-                                Expanded(child: _metric('Active', '$_activeBookings', Icons.event_available, GinataColors.successSage)),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                Expanded(child: _metric('Nights Booked', '$_totalNights', Icons.nightlight_round, GinataColors.secondary)),
-                                const SizedBox(width: 10),
-                                Expanded(child: _metric('Avg / Night', GinataFormatters.formatKES(avgNightly), Icons.bedroom_parent, GinataColors.brassGold, sub: 'realized rate')),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ==========================================
-// HOST TOOL 3 — PROPERTY EXPENSE LOG
-// ==========================================
-class _PropertyExpensesDialog extends StatefulWidget {
-  final dynamic property;
-  const _PropertyExpensesDialog({required this.property});
-
-  @override
-  State<_PropertyExpensesDialog> createState() => _PropertyExpensesDialogState();
-}
-
-class _PropertyExpensesDialogState extends State<_PropertyExpensesDialog> {
-  bool _loading = true;
-  bool _showForm = false;
-  bool _saving = false;
-  List<dynamic> _expenses = [];
-
-  final _titleCtrl = TextEditingController();
-  final _amountCtrl = TextEditingController();
-  final _vendorCtrl = TextEditingController();
-  String _category = 'maintenance';
-  String _method = 'mpesa';
-
-  static const _categories = {
-    'maintenance': 'Maintenance',
-    'cleaning': 'Cleaning',
-    'utilities': 'Utilities',
-    'supplies': 'Supplies',
-    'repairs': 'Repairs',
-    'marketing': 'Marketing',
-    'other': 'Other',
-  };
-  static const _methods = {'mpesa': 'M-Pesa', 'cash': 'Cash', 'bank': 'Bank Transfer', 'card': 'Card'};
+  String _viewMode = 'grid';
 
   @override
   void initState() {
@@ -2274,243 +40,1446 @@ class _PropertyExpensesDialogState extends State<_PropertyExpensesDialog> {
 
   @override
   void dispose() {
-    _titleCtrl.dispose();
-    _amountCtrl.dispose();
-    _vendorCtrl.dispose();
+    _searchCtrl.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
-    try {
-      final exp = await ApiService.fetchExpenses(propertyId: widget.property['id'].toString());
-      if (mounted) setState(() { _expenses = exp; _loading = false; });
-    } catch (_) {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _save() async {
-    final title = _titleCtrl.text.trim();
-    final amount = double.tryParse(_amountCtrl.text.trim());
-    if (title.isEmpty || amount == null || amount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a title and a valid amount.'), backgroundColor: GinataColors.alertTerracotta));
-      return;
-    }
-    setState(() => _saving = true);
-    try {
-      await ApiService.createExpense({
-        'property_id': widget.property['id'].toString(),
-        'title': title,
-        'category': _category,
-        'amount': amount,
-        'currency': 'KES',
-        'expense_date': DateTime.now().toIso8601String().substring(0, 10),
-        'vendor_name': _vendorCtrl.text.trim().isEmpty ? null : _vendorCtrl.text.trim(),
-        'payment_method': _method,
+    if (mounted) {
+      setState(() {
+        _loading = _properties.isEmpty;
+        _error = null;
       });
-      _titleCtrl.clear();
-      _amountCtrl.clear();
-      _vendorCtrl.clear();
-      if (mounted) setState(() { _showForm = false; _saving = false; });
-      await _load();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Expense recorded.'), backgroundColor: GinataColors.successSage));
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _saving = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: GinataColors.alertTerracotta));
-      }
+    }
+    final today = propertyDay(DateTime.now());
+    final horizon = today.add(const Duration(days: 45));
+    try {
+      final results = await Future.wait<dynamic>([
+        ApiService.fetchProperties(),
+        ApiService.fetchReservations(),
+        ApiService.fetchExternalBlocks(
+          start: today.toIso8601String().substring(0, 10),
+          end: horizon.toIso8601String().substring(0, 10),
+        ).catchError((_) => <dynamic>[]),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _properties = propertyMapList(results[0]);
+        _reservations = propertyActiveReservations(results[1]);
+        _blocks = propertyMapList(results[2]);
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Could not load your portfolio. Check your connection and '
+            'try again.';
+        _loading = false;
+      });
     }
   }
 
-  Future<void> _delete(String id) async {
-    try {
-      await ApiService.deleteExpense(id);
-      await _load();
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+  Map<String, List<Map<String, dynamic>>> _groupReservations() {
+    final grouped = <String, List<Map<String, dynamic>>>{};
+    for (final reservation in _reservations) {
+      final id = propertyText(reservation['property_id']);
+      if (id.isEmpty) continue;
+      grouped.putIfAbsent(id, () => []).add(reservation);
     }
+    return grouped;
+  }
+
+  Map<String, List<Map<String, dynamic>>> _groupBlocks() {
+    final grouped = <String, List<Map<String, dynamic>>>{};
+    for (final block in _blocks) {
+      final id = propertyText(block['property_id']);
+      if (id.isEmpty) continue;
+      grouped.putIfAbsent(id, () => []).add(block);
+    }
+    return grouped;
+  }
+
+  bool _propertyBookedOn(
+    String propertyId,
+    DateTime day,
+    Map<String, List<Map<String, dynamic>>> grouped,
+  ) {
+    return (grouped[propertyId] ?? const [])
+        .any((reservation) => propertyCoversDay(reservation, day));
+  }
+
+  int _bookedNights(
+    String propertyId,
+    DateTime start,
+    int days,
+    Map<String, List<Map<String, dynamic>>> grouped,
+  ) {
+    var count = 0;
+    for (var index = 0; index < days; index++) {
+      if (_propertyBookedOn(propertyId, start.add(Duration(days: index)), grouped)) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  int get _upcomingStays {
+    final today = propertyDay(DateTime.now());
+    final limit = today.add(const Duration(days: 30));
+    return _reservations.where((reservation) {
+      final checkIn = propertyDate(reservation['check_in_date']);
+      return checkIn != null &&
+          !checkIn.isBefore(today) &&
+          checkIn.isBefore(limit);
+    }).length;
+  }
+
+  double _portfolioOccupancy(
+    Map<String, List<Map<String, dynamic>>> grouped,
+  ) {
+    final active = _properties.where((property) {
+      final status = propertyText(property['status']).ifEmpty('active');
+      return status == 'active';
+    }).toList();
+    if (active.isEmpty) return 0;
+    final today = propertyDay(DateTime.now());
+    var booked = 0;
+    for (final property in active) {
+      booked += _bookedNights(
+        propertyText(property['id']),
+        today,
+        30,
+        grouped,
+      );
+    }
+    return booked / (active.length * 30) * 100;
+  }
+
+  List<Map<String, dynamic>> get _filteredProperties {
+    final query = _searchQuery.trim().toLowerCase();
+    final list = _properties.where((property) {
+      final status =
+          propertyText(property['status']).ifEmpty('active').toLowerCase();
+      final type =
+          propertyText(property['property_type']).ifEmpty('villa').toLowerCase();
+      if (_statusFilter != 'all' && status != _statusFilter) return false;
+      if (_typeFilter != 'all' && type != _typeFilter) return false;
+      if (query.isEmpty) return true;
+      final haystack = [
+        property['name'],
+        property['city'],
+        property['country'],
+        property['address'],
+        property['description'],
+        (property['amenities'] is List
+            ? (property['amenities'] as List).join(' ')
+            : ''),
+      ].map(propertyText).join(' ').toLowerCase();
+      return haystack.contains(query);
+    }).toList();
+
+    double rate(Map<String, dynamic> property) =>
+        double.tryParse(propertyText(property['default_nightly_rate'])) ?? 0;
+    switch (_sortBy) {
+      case 'name':
+        list.sort((a, b) => propertyText(a['name'])
+            .toLowerCase()
+            .compareTo(propertyText(b['name']).toLowerCase()));
+      case 'price_low':
+        list.sort((a, b) => rate(a).compareTo(rate(b)));
+      case 'price_high':
+        list.sort((a, b) => rate(b).compareTo(rate(a)));
+      case 'oldest':
+        list.sort((a, b) => propertyText(a['created_at'])
+            .compareTo(propertyText(b['created_at'])));
+      default:
+        list.sort((a, b) => propertyText(b['created_at'])
+            .compareTo(propertyText(a['created_at'])));
+    }
+    return list;
+  }
+
+  Future<void> _openWorkspace(Map<String, dynamic> property) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PropertyWorkspaceScreen(
+          property: property,
+          onNewBooking: widget.onNewBooking,
+        ),
+      ),
+    );
+    if (mounted) _load();
+  }
+
+  Future<void> _openWizard({Map<String, dynamic>? property}) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => PropertyWizardScreen(property: property),
+      ),
+    );
+    if (saved == true && mounted) _load();
+  }
+
+  Future<void> _bookProperty(Map<String, dynamic> property) async {
+    await showDialog(
+      context: context,
+      builder: (_) => ManualBookingDialog(
+        initialData: {
+          'property_id': property['id'],
+        },
+      ),
+    );
+    if (mounted) _load();
+  }
+
+  Future<void> _handleAction(
+    String action,
+    Map<String, dynamic> property,
+  ) async {
+    switch (action) {
+      case 'open':
+        await _openWorkspace(property);
+      case 'edit':
+        await _openWizard(property: property);
+      case 'book':
+        await _bookProperty(property);
+      case 'inventory':
+        await showDialog(
+          context: context,
+          builder: (_) => PropertyInventoryDialog(property: property),
+        );
+      case 'sync':
+        await showDialog(
+          context: context,
+          builder: (_) => PropertySyncDialog(
+            property: property,
+            onUpdated: _load,
+          ),
+        );
+      case 'availability':
+        await showDialog(
+          context: context,
+          builder: (_) => PropertyAvailabilityDialog(property: property),
+        );
+      case 'performance':
+        await showDialog(
+          context: context,
+          builder: (_) => PropertyPerformanceDialog(property: property),
+        );
+      case 'expenses':
+        await showDialog(
+          context: context,
+          builder: (_) => PropertyExpensesDialog(property: property),
+        );
+      case 'duplicate':
+        await _duplicate(property);
+      case 'share':
+        _share(property);
+      case 'report':
+        await _copyReport(property);
+      case 'delete':
+        await _delete(property);
+    }
+  }
+
+  Future<void> _duplicate(Map<String, dynamic> property) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Duplicate this home?'),
+        content: Text(
+          'Create a copy of "${property['name']}" with the same rates, fees, '
+          'cover photo, gallery and calendar feeds. Bookings are not copied.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Duplicate'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    final baseName = '${propertyText(property['name']).ifEmpty('Home')} (Copy)';
+    final slugBase = baseName
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    try {
+      await ApiService.createProperty({
+        'name': baseName,
+        'slug': '$slugBase-${DateTime.now().millisecondsSinceEpoch}',
+        'address': property['address'],
+        'city': property['city'],
+        'country': propertyText(property['country']).ifEmpty('Kenya'),
+        'property_type': propertyText(property['property_type']).ifEmpty('villa'),
+        'status': 'inactive',
+        'default_nightly_rate': property['default_nightly_rate'],
+        'currency': propertyText(property['currency']).ifEmpty('KES'),
+        'cleaning_fee': property['cleaning_fee'],
+        'tax_rate': 0,
+        'image_url': property['image_url'],
+        'description': property['description'],
+        'house_rules': property['house_rules'],
+        'amenities': property['amenities'] ?? [],
+        'gallery_urls': property['gallery_urls'] ?? [],
+        'bedrooms': property['bedrooms'],
+        'bathrooms': property['bathrooms'],
+        'max_guests': property['max_guests'],
+        'airbnb_ical_url': property['airbnb_ical_url'],
+        'booking_com_ical_url': property['booking_com_ical_url'],
+      });
+      if (!mounted) return;
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('"$baseName" created as inactive. Review it, then go live.'),
+          backgroundColor: GinataColors.successSage,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not duplicate: $error'),
+          backgroundColor: GinataColors.alertTerracotta,
+        ),
+      );
+    }
+  }
+
+  Future<void> _delete(Map<String, dynamic> property) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Delete property?'),
+        content: Text(
+          'Delete "${property['name']}"? Its listing details will be removed. '
+          'This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: GinataColors.alertTerracotta,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await ApiService.deleteProperty(propertyText(property['id']));
+      if (!mounted) return;
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Property removed.'),
+          backgroundColor: GinataColors.primary,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not delete: $error'),
+          backgroundColor: GinataColors.alertTerracotta,
+        ),
+      );
+    }
+  }
+
+  void _share(Map<String, dynamic> property) {
+    final rate = GinataFormatters.formatKES(property['default_nightly_rate']);
+    final cleaning = GinataFormatters.formatKES(property['cleaning_fee']);
+    final blurb = StringBuffer()
+      ..writeln('ðŸ¡ ${property['name'] ?? 'Property'}')
+      ..writeln(propertyLocation(property))
+      ..writeln()
+      ..writeln('Nightly rate: $rate')
+      ..writeln('Cleaning fee: $cleaning')
+      ..writeln()
+      ..writeln('Book direct with the host for the best rate.')
+      ..writeln('Live availability: ${ApiService.propertyFeedUrl(property)}');
+    Clipboard.setData(ClipboardData(text: blurb.toString()));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Listing details and the live calendar link copied. Paste into '
+          'WhatsApp, Airbnb or email.',
+        ),
+        backgroundColor: GinataColors.primary,
+      ),
+    );
+  }
+
+  Future<void> _copyReport(Map<String, dynamic> property) async {
+    final id = propertyText(property['id']);
+    try {
+      final summary = await ApiService.fetchFinancialSummary(propertyId: id);
+      final inventory = await ApiService.fetchPropertyInventory(id);
+      final reservations = await ApiService.fetchReservations(propertyId: id);
+      final active = propertyActiveReservations(reservations).length;
+      final report = StringBuffer()
+        ..writeln('GINATA PROPERTY REPORT')
+        ..writeln(property['name'] ?? 'Property')
+        ..writeln(propertyLocation(property))
+        ..writeln()
+        ..writeln('RATES')
+        ..writeln('  Nightly: ${GinataFormatters.formatKES(property['default_nightly_rate'])}')
+        ..writeln('  Cleaning: ${GinataFormatters.formatKES(property['cleaning_fee'])}')
+        ..writeln()
+        ..writeln('PERFORMANCE')
+        ..writeln('  Active reservations: $active')
+        ..writeln('  Inventory items: ${inventory.length}')
+        ..writeln('  Gross revenue: ${GinataFormatters.formatKES(summary['gross_revenue'])}')
+        ..writeln('  Collected: ${GinataFormatters.formatKES(summary['collected_revenue'])}')
+        ..writeln('  Pending balance: ${GinataFormatters.formatKES(summary['pending_balance'])}')
+        ..writeln('  Expenses: ${GinataFormatters.formatKES(summary['total_expenses'])}')
+        ..writeln('  Net operating profit: ${GinataFormatters.formatKES(summary['net_operating_profit'])}')
+        ..writeln()
+        ..writeln('Availability feed: ${ApiService.propertyFeedUrl(property)}');
+      await Clipboard.setData(ClipboardData(text: report.toString()));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Property report copied to clipboard.'),
+          backgroundColor: GinataColors.primary,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not build the report: $error'),
+          backgroundColor: GinataColors.alertTerracotta,
+        ),
+      );
+    }
+  }
+
+  void _resetFilters() {
+    _searchCtrl.clear();
+    setState(() {
+      _searchQuery = '';
+      _statusFilter = 'all';
+      _typeFilter = 'all';
+      _sortBy = 'newest';
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final total = _expenses.fold<double>(0.0, (sum, e) => sum + (double.tryParse(e['amount']?.toString() ?? '0') ?? 0.0));
-    final df = DateFormat('dd MMM yyyy');
+    final width = MediaQuery.sizeOf(context).width;
+    final sidePadding = width > 1360 ? (width - 1280) / 2 : (width < 640 ? 14.0 : 24.0);
+    final grouped = _groupReservations();
 
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 580, maxHeight: MediaQuery.of(context).size.height * 0.88),
-        child: Padding(
-          padding: const EdgeInsets.all(22),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(9),
-                    decoration: BoxDecoration(color: GinataColors.warningOchre.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
-                    child: const Icon(Icons.receipt_long, color: GinataColors.warningOchre, size: 20),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('Property Expenses', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                        Text(widget.property['name']?.toString() ?? 'Property', style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context)), overflow: TextOverflow.ellipsis),
-                      ],
-                    ),
-                  ),
-                  IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
-                ],
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        titleSpacing: sidePadding,
+        title: const Text(
+          'Property Portfolio',
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 19),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Reload portfolio',
+            onPressed: _loading ? null : _load,
+            icon: Icon(Icons.refresh, color: GinataColors.primaryOf(context)),
+          ),
+          Padding(
+            padding: EdgeInsets.only(right: sidePadding, left: 4),
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: GinataColors.primary,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      decoration: BoxDecoration(color: GinataColors.warningOchre.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('TOTAL SPENT', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1, color: GinataColors.warningOchre)),
-                          const SizedBox(height: 3),
-                          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(GinataFormatters.formatKES(total), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: GinataColors.warningOchre))),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _showForm ? Colors.grey : GinataColors.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    icon: Icon(_showForm ? Icons.close : Icons.add, size: 16),
-                    label: Text(_showForm ? 'Cancel' : 'Add', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                    onPressed: () => setState(() => _showForm = !_showForm),
-                  ),
-                ],
+              onPressed: () => _openWizard(),
+              icon: const Icon(Icons.add, size: 17),
+              label: Text(width < 480 ? 'Add' : 'Add property'),
+            ),
+          ),
+        ],
+      ),
+      body: _loading
+          ? Center(
+              child: CircularProgressIndicator(
+                color: GinataColors.primaryOf(context),
               ),
-              const SizedBox(height: 14),
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            )
+          : _error != null && _properties.isEmpty
+              ? GErrorState(message: _error!, onRetry: _load)
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  color: GinataColors.primary,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: EdgeInsets.fromLTRB(
+                      sidePadding,
+                      8,
+                      sidePadding,
+                      110,
+                    ),
                     children: [
-                      if (_showForm) ...[
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(color: GinataColors.surfaceSubduedOf(context), borderRadius: BorderRadius.circular(12), border: Border.all(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.5))),
-                          child: Column(
-                            children: [
-                              TextField(controller: _titleCtrl, decoration: const InputDecoration(labelText: 'Expense title *', hintText: 'e.g. Plumbing repair, cleaning crew')),
-                              const SizedBox(height: 10),
-                              Row(
-                                children: [
-                                  Expanded(child: TextField(controller: _amountCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Amount (KES) *', prefixText: 'KES '))),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: DropdownButtonFormField<String>(
-                                      initialValue: _category,
-                                      isExpanded: true,
-                                      decoration: const InputDecoration(labelText: 'Category'),
-                                      items: _categories.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value, style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis))).toList(),
-                                      onChanged: (v) => setState(() => _category = v ?? _category),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              Row(
-                                children: [
-                                  Expanded(child: TextField(controller: _vendorCtrl, decoration: const InputDecoration(labelText: 'Vendor / Payee', hintText: 'Optional'))),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: DropdownButtonFormField<String>(
-                                      initialValue: _method,
-                                      isExpanded: true,
-                                      decoration: const InputDecoration(labelText: 'Paid via'),
-                                      items: _methods.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value, style: const TextStyle(fontSize: 12)))).toList(),
-                                      onChanged: (v) => setState(() => _method = v ?? _method),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              SizedBox(
-                                width: double.infinity,
-                                child: ElevatedButton(
-                                  style: ElevatedButton.styleFrom(backgroundColor: GinataColors.primary, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 13)),
-                                  onPressed: _saving ? null : _save,
-                                  child: _saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Text('Record Expense', style: TextStyle(fontWeight: FontWeight.bold)),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                      ],
-                      _loading
-                          ? Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: GinataColors.primaryOf(context))))
-                          : _expenses.isEmpty
-                              ? Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(24),
-                                    child: Column(
-                                      children: [
-                                        Icon(Icons.receipt_long_outlined, size: 42, color: Colors.grey.shade400),
-                                        const SizedBox(height: 8),
-                                        Text('No expenses logged', style: TextStyle(fontWeight: FontWeight.bold, color: GinataColors.textPrimaryOf(context))),
-                                        const SizedBox(height: 4),
-                                        Text('Track maintenance, cleaning and utilities to see true net profit.', style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context)), textAlign: TextAlign.center),
-                                      ],
-                                    ),
-                                  ),
-                                )
-                              : ListView.separated(
-                                  shrinkWrap: true,
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  itemCount: _expenses.length,
-                                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                                  itemBuilder: (_, i) {
-                                    final e = _expenses[i];
-                                    final cat = (e['category'] ?? 'other').toString();
-                                    final catLabel = _categories[cat] ?? cat;
-                                    final date = DateTime.tryParse(e['expense_date']?.toString() ?? '');
-                                    return Container(
-                                      padding: const EdgeInsets.all(12),
-                                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.5))),
-                                      child: Row(
-                                        children: [
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
-                                              children: [
-                                                Text(e['title']?.toString() ?? 'Expense', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13), overflow: TextOverflow.ellipsis),
-                                                const SizedBox(height: 3),
-                                                Text('$catLabel • ${date != null ? df.format(date) : ''}${e['vendor_name'] != null && e['vendor_name'].toString().isNotEmpty ? " • ${e['vendor_name']}" : ""}', style: TextStyle(fontSize: 10, color: GinataColors.textSecondaryOf(context)), overflow: TextOverflow.ellipsis),
-                                              ],
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Text(GinataFormatters.formatKES(e['amount']), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: GinataColors.alertTerracotta)),
-                                          IconButton(icon: const Icon(Icons.delete_outline, size: 18, color: Colors.grey), onPressed: () => _delete(e['id'].toString()), tooltip: 'Remove'),
-                                        ],
-                                      ),
-                                    );
-                                  },
-                                ),
+                      _buildPortfolioHero(context, grouped),
+                      const SizedBox(height: 18),
+                      _buildFilterBar(context),
+                      const SizedBox(height: 14),
+                      _buildResultsHeader(context),
+                      const SizedBox(height: 12),
+                      if (_filteredProperties.isEmpty)
+                        _buildEmpty(context)
+                      else if (_viewMode == 'grid')
+                        _buildGrid(grouped)
+                      else
+                        _buildList(grouped),
                     ],
                   ),
                 ),
+    );
+  }
+
+  Widget _buildPortfolioHero(
+    BuildContext context,
+    Map<String, List<Map<String, dynamic>>> grouped,
+  ) {
+    final activeCount = _properties.where((property) {
+      final status = propertyText(property['status']).ifEmpty('active');
+      return status == 'active';
+    }).length;
+    final occupancy = _portfolioOccupancy(grouped);
+    final maintenance = _properties.where(
+      (property) => propertyText(property['status']) == 'maintenance',
+    ).length;
+
+    return Container(
+      decoration: BoxDecoration(
+        gradient: GinataColors.portfolioGradient,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: GinataColors.primary.withValues(alpha: 0.12),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          Positioned(
+            right: -50,
+            top: -70,
+            child: Container(
+              width: 210,
+              height: 210,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.32),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 70,
+            bottom: -85,
+            child: Container(
+              width: 180,
+              height: 180,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: GinataColors.secondary.withValues(alpha: 0.08),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(9),
+                      decoration: BoxDecoration(
+                        color: GinataColors.primary,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.villa_outlined,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      'GINATA PORTFOLIO',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.6,
+                        color: GinataColors.primary.withValues(alpha: 0.7),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  _properties.isEmpty
+                      ? 'Your first home starts here.'
+                      : 'Every home, every booking, one view.',
+                  style: const TextStyle(
+                    fontSize: 25,
+                    height: 1.15,
+                    fontWeight: FontWeight.w900,
+                    color: GinataColors.primary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Open a home to see its calendar, gallery, finances, '
+                  'inventory and guest stays â€” or add another property.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.45,
+                    color: GinataColors.textSecondaryOf(context),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _PortfolioPill(
+                      icon: Icons.home_work_outlined,
+                      value: '${_properties.length}',
+                      label: _properties.length == 1 ? 'home' : 'homes',
+                    ),
+                    _PortfolioPill(
+                      icon: Icons.check_circle_outline,
+                      value: '$activeCount',
+                      label: 'active',
+                    ),
+                    _PortfolioPill(
+                      icon: Icons.event_available_outlined,
+                      value: '$_upcomingStays',
+                      label: 'stays Â· 30d',
+                    ),
+                    _PortfolioPill(
+                      icon: Icons.percent_rounded,
+                      value: '${occupancy.toStringAsFixed(0)}%',
+                      label: 'occupancy Â· 30d',
+                    ),
+                    if (maintenance > 0)
+                      _PortfolioPill(
+                        icon: Icons.handyman_outlined,
+                        value: '$maintenance',
+                        label: 'needs attention',
+                        accent: GinataColors.warningOchre,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: GinataColors.primary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 13,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: () => _openWizard(),
+                      icon: const Icon(Icons.add_home_work_outlined, size: 18),
+                      label: const Text(
+                        'Add property',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: GinataColors.primary,
+                        backgroundColor: Colors.white.withValues(alpha: 0.6),
+                        side: BorderSide(
+                          color: GinataColors.primary.withValues(alpha: 0.28),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 13,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: widget.onNewBooking ??
+                          () {
+                            if (_properties.isEmpty) {
+                              _openWizard();
+                              return;
+                            }
+                            _bookProperty(_properties.first);
+                          },
+                      icon: const Icon(Icons.add_task, size: 18),
+                      label: const Text(
+                        'New booking',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilterBar(BuildContext context) {
+    final counts = <String, int>{'all': _properties.length};
+    for (final property in _properties) {
+      final status = propertyText(property['status']).ifEmpty('active');
+      counts[status] = (counts[status] ?? 0) + 1;
+    }
+    final hasFilters = _statusFilter != 'all' ||
+        _typeFilter != 'all' ||
+        _sortBy != 'newest' ||
+        _searchQuery.trim().isNotEmpty;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _searchCtrl,
+                onChanged: (value) => setState(() => _searchQuery = value),
+                decoration: InputDecoration(
+                  hintText: 'Search homes, cities, amenitiesâ€¦',
+                  prefixIcon: Icon(
+                    Icons.search,
+                    size: 20,
+                    color: GinataColors.textSecondaryOf(context),
+                  ),
+                  suffixIcon: _searchQuery.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear search',
+                          icon: const Icon(Icons.close, size: 18),
+                          onPressed: () {
+                            _searchCtrl.clear();
+                            setState(() => _searchQuery = '');
+                          },
+                        ),
+                  filled: true,
+                  fillColor: GinataColors.surfaceOf(context),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(
+                      color: GinataColors.outlineVariantOf(context),
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(
+                      color: GinataColors.outlineVariantOf(context),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            _ViewToggle(
+              mode: _viewMode,
+              onChanged: (mode) => setState(() => _viewMode = mode),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final status in const [
+                'all',
+                'active',
+                'inactive',
+                'maintenance',
+                'archived',
+              ]) ...[
+                _StatusFilterChip(
+                  label: status == 'all'
+                      ? 'All'
+                      : kPropertyStatusLabels[status] ?? status,
+                  count: counts[status] ?? 0,
+                  selected: _statusFilter == status,
+                  color: status == 'all'
+                      ? GinataColors.primary
+                      : propertyStatusColor(status),
+                  onTap: () => setState(() => _statusFilter = status),
+                ),
+                const SizedBox(width: 7),
+              ],
+              PopupMenuButton<String>(
+                tooltip: 'Filter by property type',
+                initialValue: _typeFilter,
+                onSelected: (value) => setState(() => _typeFilter = value),
+                itemBuilder: (context) => [
+                  const PopupMenuItem(value: 'all', child: Text('All types')),
+                  for (final type in kPropertyTypeLabels.keys)
+                    PopupMenuItem(
+                      value: type,
+                      child: Text(kPropertyTypeLabels[type] ?? type),
+                    ),
+                ],
+                child: _FilterPill(
+                  icon: Icons.home_work_outlined,
+                  label: _typeFilter == 'all'
+                      ? 'Type'
+                      : kPropertyTypeLabels[_typeFilter] ?? _typeFilter,
+                  active: _typeFilter != 'all',
+                ),
+              ),
+              const SizedBox(width: 7),
+              PopupMenuButton<String>(
+                tooltip: 'Sort homes',
+                initialValue: _sortBy,
+                onSelected: (value) => setState(() => _sortBy = value),
+                itemBuilder: (context) => const [
+                  PopupMenuItem(value: 'newest', child: Text('Newest first')),
+                  PopupMenuItem(value: 'oldest', child: Text('Oldest first')),
+                  PopupMenuItem(value: 'name', child: Text('Name Aâ€“Z')),
+                  PopupMenuItem(
+                    value: 'price_low',
+                    child: Text('Rate: low to high'),
+                  ),
+                  PopupMenuItem(
+                    value: 'price_high',
+                    child: Text('Rate: high to low'),
+                  ),
+                ],
+                child: _FilterPill(
+                  icon: Icons.sort,
+                  label: switch (_sortBy) {
+                    'oldest' => 'Oldest',
+                    'name' => 'Aâ€“Z',
+                    'price_low' => 'Rate â†‘',
+                    'price_high' => 'Rate â†“',
+                    _ => 'Newest',
+                  },
+                  active: _sortBy != 'newest',
+                ),
+              ),
+              if (hasFilters) ...[
+                const SizedBox(width: 7),
+                TextButton.icon(
+                  onPressed: _resetFilters,
+                  icon: const Icon(Icons.restart_alt, size: 16),
+                  label: const Text('Reset'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildResultsHeader(BuildContext context) {
+    final total = _properties.length;
+    final shown = _filteredProperties.length;
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            shown == total ? '$total ${total == 1 ? 'home' : 'homes'}' : '$shown of $total homes',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: GinataColors.textSecondaryOf(context),
+            ),
+          ),
+        ),
+        Text(
+          _viewMode == 'grid' ? 'Tap a home to open it' : 'Compact view',
+          style: TextStyle(
+            fontSize: 11,
+            color: GinataColors.textMutedOf(context),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEmpty(BuildContext context) {
+    if (_properties.isEmpty) {
+      return GEmptyState(
+        icon: Icons.villa_outlined,
+        title: 'Add your first property',
+        message: 'Create a home to manage its calendar, rates, gallery, '
+            'inventory, expenses and guest stays in one place.',
+        action: FilledButton.icon(
+          onPressed: () => _openWizard(),
+          icon: const Icon(Icons.add, size: 18),
+          label: const Text('Add property'),
+        ),
+      );
+    }
+    return GEmptyState(
+      icon: Icons.search_off,
+      title: 'No homes match those filters',
+      message: 'Try a different search or reset the filters to see your '
+          'whole portfolio.',
+      action: TextButton.icon(
+        onPressed: _resetFilters,
+        icon: const Icon(Icons.restart_alt),
+        label: const Text('Reset filters'),
+      ),
+    );
+  }
+
+  Widget _buildGrid(Map<String, List<Map<String, dynamic>>> grouped) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 1080
+            ? 3
+            : constraints.maxWidth >= 720
+                ? 2
+                : 1;
+        const gap = 16.0;
+        final cardWidth =
+            (constraints.maxWidth - gap * (columns - 1)) / columns;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final property in _filteredProperties)
+              SizedBox(
+                width: cardWidth,
+                child: _PropertyCard(
+                  property: property,
+                  reservations:
+                      grouped[propertyText(property['id'])] ?? const [],
+                  onOpen: () => _openWorkspace(property),
+                  onBook: () => _bookProperty(property),
+                  onAction: (action) => _handleAction(action, property),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildList(Map<String, List<Map<String, dynamic>>> grouped) {
+    return Column(
+      children: [
+        for (final property in _filteredProperties) ...[
+          _PropertyListTile(
+            property: property,
+            reservations: grouped[propertyText(property['id'])] ?? const [],
+            onOpen: () => _openWorkspace(property),
+            onBook: () => _bookProperty(property),
+            onAction: (action) => _handleAction(action, property),
+          ),
+          const SizedBox(height: 10),
+        ],
+      ],
+    );
+  }
+}
+
+class _PortfolioPill extends StatelessWidget {
+  final IconData icon;
+  final String value;
+  final String label;
+  final Color? accent;
+
+  const _PortfolioPill({
+    required this.icon,
+    required this.value,
+    required this.label,
+    this.accent,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = accent ?? GinataColors.primary;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.66),
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: color.withValues(alpha: 0.14)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: color.withValues(alpha: 0.9)),
+          const SizedBox(width: 6),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w900,
+              color: color,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: GinataColors.textSecondaryOf(context),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusFilterChip extends StatelessWidget {
+  final String label;
+  final int count;
+  final bool selected;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _StatusFilterChip({
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected
+              ? color.withValues(alpha: 0.12)
+              : GinataColors.surfaceOf(context),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected
+                ? color.withValues(alpha: 0.55)
+                : GinataColors.outlineVariantOf(context),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                color: selected ? color : GinataColors.textSecondaryOf(context),
+              ),
+            ),
+            const SizedBox(width: 5),
+            Text(
+              '$count',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: color.withValues(alpha: 0.9),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterPill extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool active;
+
+  const _FilterPill({
+    required this.icon,
+    required this.label,
+    required this.active,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      decoration: BoxDecoration(
+        color: active
+            ? GinataColors.secondaryContainer.withValues(alpha: 0.55)
+            : GinataColors.surfaceOf(context),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: active
+              ? GinataColors.secondary.withValues(alpha: 0.35)
+              : GinataColors.outlineVariantOf(context),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: GinataColors.secondaryOf(context)),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: active
+                  ? GinataColors.secondaryOf(context)
+                  : GinataColors.textSecondaryOf(context),
+            ),
+          ),
+          const SizedBox(width: 3),
+          Icon(
+            Icons.keyboard_arrow_down,
+            size: 15,
+            color: GinataColors.textMutedOf(context),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ViewToggle extends StatelessWidget {
+  final String mode;
+  final ValueChanged<String> onChanged;
+
+  const _ViewToggle({required this.mode, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: GinataColors.surfaceOf(context),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: GinataColors.outlineVariantOf(context)),
+      ),
+      child: Row(
+        children: [
+          _toggleButton(Icons.grid_view_rounded, 'grid', 'Grid view'),
+          _toggleButton(Icons.view_agenda_outlined, 'list', 'List view'),
+        ],
+      ),
+    );
+  }
+
+  Widget _toggleButton(IconData icon, String value, String tooltip) {
+    final selected = mode == value;
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: () => onChanged(value),
+        borderRadius: BorderRadius.circular(9),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+          decoration: BoxDecoration(
+            color: selected
+                ? GinataColors.primary.withValues(alpha: 0.1)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Icon(
+            icon,
+            size: 17,
+            color: selected
+                ? GinataColors.primaryOf(context)
+                : GinataColors.textMutedOf(context),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+List<PopupMenuEntry<String>> _propertyMenuItems() {
+  PopupMenuItem<String> item(
+    String value,
+    IconData icon,
+    String label, {
+    Color? color,
+  }) {
+    return PopupMenuItem<String>(
+      value: value,
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: color ?? GinataColors.secondary),
+          const SizedBox(width: 10),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: color ?? GinataColors.textPrimary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  return [
+    item('open', Icons.open_in_new, 'Open property'),
+    item('edit', Icons.edit_outlined, 'Edit details'),
+    item('book', Icons.add_task, 'New booking'),
+    item('inventory', Icons.inventory_2_outlined, 'Inventory'),
+    item('sync', Icons.sync, 'iCal channels'),
+    item('availability', Icons.calendar_month_outlined, 'Availability'),
+    item('performance', Icons.insights_outlined, 'Performance'),
+    item('expenses', Icons.payments_outlined, 'Expenses'),
+    item('duplicate', Icons.copy_all_outlined, 'Duplicate'),
+    item('share', Icons.ios_share, 'Share listing'),
+    item('report', Icons.summarize_outlined, 'Copy report'),
+    const PopupMenuDivider(),
+    item(
+      'delete',
+      Icons.delete_outline,
+      'Delete property',
+      color: GinataColors.alertTerracotta,
+    ),
+  ];
+}
+
+class _PropertyListTile extends StatelessWidget {
+  final Map<String, dynamic> property;
+  final List<Map<String, dynamic>> reservations;
+  final VoidCallback onOpen;
+  final VoidCallback onBook;
+  final ValueChanged<String> onAction;
+
+  const _PropertyListTile({
+    required this.property,
+    required this.reservations,
+    required this.onOpen,
+    required this.onBook,
+    required this.onAction,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final photos = propertyGallery(property);
+    final status = propertyText(property['status']).ifEmpty('active');
+    final statusColor = propertyStatusColor(status);
+    final type =
+        kPropertyTypeLabels[propertyText(property['property_type'])] ?? 'Home';
+    final today = propertyDay(DateTime.now());
+    var bookedDays = 0;
+    for (var index = 0; index < 14; index++) {
+      final day = today.add(Duration(days: index));
+      if (reservations.any((reservation) => propertyCoversDay(reservation, day))) {
+        bookedDays++;
+      }
+    }
+
+    return Material(
+      color: GinataColors.surfaceOf(context),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onOpen,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: GinataColors.outlineVariantOf(context)),
+          ),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  width: 94,
+                  height: 88,
+                  child: photos.isEmpty
+                      ? Container(
+                          color: GinataColors.surfaceContainerOf(context),
+                          child: Icon(
+                            Icons.villa_outlined,
+                            color: GinataColors.primaryOf(context),
+                          ),
+                        )
+                      : Image.network(
+                          photos.first,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Container(
+                            color: GinataColors.surfaceContainerOf(context),
+                            child: Icon(
+                              Icons.villa_outlined,
+                              color: GinataColors.primaryOf(context),
+                            ),
+                          ),
+                        ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            propertyText(property['name']).ifEmpty('Untitled home'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: GinataColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: statusColor.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            kPropertyStatusLabels[status] ?? status,
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                              color: statusColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      propertyLocation(property),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: GinataColors.textSecondaryOf(context),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 3,
+                      children: [
+                        _inlineSpec(Icons.bed_outlined, '${property['bedrooms'] ?? 'â€”'}'),
+                        _inlineSpec(Icons.bathtub_outlined, '${property['bathrooms'] ?? 'â€”'}'),
+                        _inlineSpec(Icons.people_outline, '${property['max_guests'] ?? 'â€”'}'),
+                        Text(
+                          '$bookedDays/14 nights booked',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: GinataColors.textMutedOf(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    GinataFormatters.formatKES(property['default_nightly_rate']),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w900,
+                      color: GinataColors.primary,
+                    ),
+                  ),
+                  Text(
+                    'per night Â· $type',
+                    style: TextStyle(
+                      fontSize: 9,
+                      color: GinataColors.textMutedOf(context),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextButton(
+                        onPressed: onBook,
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(0, 30),
+                          padding: const EdgeInsets.symmetric(horizontal: 7),
+                        ),
+                        child: const Text(
+                          'Book',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                      ),
+                      PopupMenuButton<String>(
+                        tooltip: 'Property actions',
+                        padding: EdgeInsets.zero,
+                        iconSize: 19,
+                        onSelected: onAction,
+                        itemBuilder: (_) => _propertyMenuItems(),
+                        icon: Icon(
+                          Icons.more_horiz,
+                          color: GinataColors.textSecondaryOf(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),
@@ -2518,4 +1487,610 @@ class _PropertyExpensesDialogState extends State<_PropertyExpensesDialog> {
       ),
     );
   }
+
+  Widget _inlineSpec(IconData icon, String value) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 12, color: GinataColors.textMuted),
+        const SizedBox(width: 3),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+            color: GinataColors.textMuted,
+          ),
+        ),
+      ],
+    );
+  }
 }
+
+class _PropertyCard extends StatefulWidget {
+  final Map<String, dynamic> property;
+  final List<Map<String, dynamic>> reservations;
+  final VoidCallback onOpen;
+  final VoidCallback onBook;
+  final ValueChanged<String> onAction;
+
+  const _PropertyCard({
+    required this.property,
+    required this.reservations,
+    required this.onOpen,
+    required this.onBook,
+    required this.onAction,
+  });
+
+  @override
+  State<_PropertyCard> createState() => _PropertyCardState();
+}
+
+class _PropertyCardState extends State<_PropertyCard> {
+  int _page = 0;
+
+  @override
+  void didUpdateWidget(covariant _PropertyCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (propertyText(oldWidget.property['id']) !=
+        propertyText(widget.property['id'])) {
+      _page = 0;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final property = widget.property;
+    final photos = propertyGallery(property);
+    final status = propertyText(property['status']).ifEmpty('active');
+    final statusColor = propertyStatusColor(status);
+    final type =
+        kPropertyTypeLabels[propertyText(property['property_type'])] ?? 'Home';
+    final amenities = (property['amenities'] is List
+            ? property['amenities'] as List
+            : const [])
+        .map(propertyText)
+        .map((value) => value.trim())
+        .where((value) => value.isNotEmpty)
+        .toList();
+    final units = property['units'] is List
+        ? (property['units'] as List).length
+        : 0;
+    final today = propertyDay(DateTime.now());
+    var bookedDays = 0;
+    for (var index = 0; index < 14; index++) {
+      final day = today.add(Duration(days: index));
+      if (widget.reservations
+          .any((reservation) => propertyCoversDay(reservation, day))) {
+        bookedDays++;
+      }
+    }
+    final airbnb = propertyText(property['airbnb_ical_url']).trim().isNotEmpty;
+    final booking =
+        propertyText(property['booking_com_ical_url']).trim().isNotEmpty;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: GinataColors.surfaceOf(context),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.9),
+        ),
+        boxShadow: const [GinataDesign.shadowSm],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: 178,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (photos.isEmpty)
+                  Container(
+                    decoration: const BoxDecoration(
+                      gradient: GinataColors.portfolioGradient,
+                    ),
+                    child: Center(
+                      child: Icon(
+                        Icons.villa_outlined,
+                        size: 50,
+                        color: GinataColors.primary.withValues(alpha: 0.4),
+                      ),
+                    ),
+                  )
+                else
+                  PageView.builder(
+                    itemCount: photos.length,
+                    onPageChanged: (value) => setState(() => _page = value),
+                    itemBuilder: (context, index) => GestureDetector(
+                      onTap: widget.onOpen,
+                      child: Image.network(
+                        photos[index],
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          decoration: const BoxDecoration(
+                            gradient: GinataColors.portfolioGradient,
+                          ),
+                          child: Center(
+                            child: Icon(
+                              Icons.broken_image_outlined,
+                              color: GinataColors.primary.withValues(alpha: 0.4),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.black.withValues(alpha: 0.18),
+                          Colors.transparent,
+                          Colors.black.withValues(alpha: 0.24),
+                        ],
+                        stops: const [0, 0.45, 1],
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 10,
+                  top: 10,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.94),
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: statusColor,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          kPropertyStatusLabels[status] ?? status,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: statusColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: 10,
+                  top: 10,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.48),
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.photo_library_outlined,
+                          size: 12,
+                          color: Colors.white,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${photos.length}',
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (photos.length > 1)
+                  Positioned(
+                    left: 12,
+                    right: 12,
+                    bottom: 9,
+                    child: Row(
+                      children: [
+                        for (var index = 0; index < photos.length; index++)
+                          Expanded(
+                            child: Container(
+                              height: 3,
+                              margin: const EdgeInsets.symmetric(horizontal: 2),
+                              decoration: BoxDecoration(
+                                color: index == _page
+                                    ? Colors.white
+                                    : Colors.white.withValues(alpha: 0.38),
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            propertyText(property['name']).ifEmpty('Untitled home'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                              color: GinataColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.place_outlined,
+                                size: 13,
+                                color: GinataColors.textMutedOf(context),
+                              ),
+                              const SizedBox(width: 3),
+                              Expanded(
+                                child: Text(
+                                  propertyLocation(property),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: GinataColors.textSecondaryOf(context),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    PopupMenuButton<String>(
+                      tooltip: 'Property actions',
+                      icon: Icon(
+                        Icons.more_horiz,
+                        color: GinataColors.textSecondaryOf(context),
+                      ),
+                      onSelected: widget.onAction,
+                      itemBuilder: (_) => _propertyMenuItems(),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _CardSpec(
+                      icon: Icons.bed_outlined,
+                      label: '${property['bedrooms'] ?? 'â€”'} beds',
+                    ),
+                    _CardSpec(
+                      icon: Icons.bathtub_outlined,
+                      label: '${property['bathrooms'] ?? 'â€”'} baths',
+                    ),
+                    _CardSpec(
+                      icon: Icons.people_outline,
+                      label: '${property['max_guests'] ?? 'â€”'} guests',
+                    ),
+                    if (units > 0)
+                      _CardSpec(
+                        icon: Icons.meeting_room_outlined,
+                        label: '$units ${units == 1 ? 'unit' : 'units'}',
+                      ),
+                  ],
+                ),
+                if (amenities.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 5,
+                    runSpacing: 5,
+                    children: [
+                      for (final amenity in amenities.take(3))
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: GinataColors.surfaceContainerLowOf(context),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            amenity,
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w600,
+                              color: GinataColors.textSecondaryOf(context),
+                            ),
+                          ),
+                        ),
+                      if (amenities.length > 3)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: GinataColors.secondaryContainer
+                                .withValues(alpha: 0.5),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '+${amenities.length - 3}',
+                            style: const TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                              color: GinataColors.onSecondaryContainer,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 10),
+                _MiniAvailability(
+                  reservations: widget.reservations,
+                  bookedDays: bookedDays,
+                  onTap: widget.onOpen,
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            GinataFormatters.formatKES(
+                              property['default_nightly_rate'],
+                            ),
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w900,
+                              color: GinataColors.primary,
+                            ),
+                          ),
+                          Text(
+                            '$type Â· per night',
+                            style: TextStyle(
+                              fontSize: 9,
+                              color: GinataColors.textMutedOf(context),
+                            ),
+                          ),
+                          if (airbnb || booking) ...[
+                            const SizedBox(height: 3),
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.sync,
+                                  size: 11,
+                                  color: GinataColors.successSage
+                                      .withValues(alpha: 0.85),
+                                ),
+                                const SizedBox(width: 3),
+                                Flexible(
+                                  child: Text(
+                                    [
+                                      if (airbnb) 'Airbnb',
+                                      if (booking) 'Booking.com',
+                                    ].join(' + '),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w600,
+                                      color: GinataColors.successSage,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: widget.onBook,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 34),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      child: const Text(
+                        'Book',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    FilledButton(
+                      onPressed: widget.onOpen,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: GinataColors.primary,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(0, 34),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                      ),
+                      child: const Text(
+                        'Open',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CardSpec extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  const _CardSpec({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+      decoration: BoxDecoration(
+        color: GinataColors.surfaceContainerLowOf(context),
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(
+          color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.7),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            size: 12,
+            color: GinataColors.secondaryOf(context),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: GinataColors.textSecondaryOf(context),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MiniAvailability extends StatelessWidget {
+  final List<Map<String, dynamic>> reservations;
+  final int bookedDays;
+  final VoidCallback onTap;
+
+  const _MiniAvailability({
+    required this.reservations,
+    required this.bookedDays,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final today = propertyDay(DateTime.now());
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  'Next 14 days',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: GinataColors.textSecondaryOf(context),
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  '$bookedDays booked',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: bookedDays == 0
+                        ? GinataColors.successSage
+                        : GinataColors.secondaryOf(context),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                for (var index = 0; index < 14; index++)
+                  Expanded(
+                    child: _dayCell(
+                      context,
+                      today.add(Duration(days: index)),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _dayCell(BuildContext context, DateTime day) {
+    final booked = reservations
+        .any((reservation) => propertyCoversDay(reservation, day));
+    final isToday = propertyDay(DateTime.now()) == day;
+    final label =
+        '${day.day}/${day.month} Â· ${booked ? 'Booked' : 'Available'}';
+    return Tooltip(
+      message: label,
+      child: Container(
+        height: 18,
+        margin: const EdgeInsets.symmetric(horizontal: 1),
+        decoration: BoxDecoration(
+          color: booked
+              ? GinataColors.primary.withValues(alpha: 0.82)
+              : GinataColors.surfaceContainerHighOf(context),
+          borderRadius: BorderRadius.circular(3),
+          border: isToday
+              ? Border.all(color: GinataColors.brassGold, width: 1.2)
+              : null,
+        ),
+      ),
+    );
+  }
+}
+
+

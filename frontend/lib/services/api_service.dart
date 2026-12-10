@@ -95,6 +95,7 @@ class ApiService {
   static Future<List<dynamic>> _list(String path, {Map<String, String>? query}) async => await request('GET', path, query: query) as List<dynamic>;
 
   static Future<List<dynamic>> fetchProperties() => _list('/properties');
+  static Future<Map<String, dynamic>> fetchProperty(String id) => _map('GET', '/properties/$id');
   static Future<Map<String, dynamic>?> fetchPropertyCalendar(String id) => _map('GET', '/properties/$id/calendar');
   static Future<Map<String, dynamic>> createProperty(Map<String, dynamic> data) => _map('POST', '/properties', body: data);
   static Future<Map<String, dynamic>> updateProperty(String id, Map<String, dynamic> data) => _map('PATCH', '/properties/$id', body: data);
@@ -211,6 +212,18 @@ class ApiService {
     final uri = Uri.tryParse(text);
     if (uri != null && uri.hasScheme) return text;
     return Uri.parse(baseUrl).resolve(text).toString();
+  }
+
+  /// Shareable iCal export link. The backend requires the per-property token,
+  /// so links copied for Airbnb/Booking.com/WhatsApp must include it.
+  static String propertyFeedUrl(dynamic property) {
+    final id = property is Map ? property['id']?.toString() ?? '' : '';
+    final token = property is Map
+        ? property['ical_feed_token']?.toString() ?? ''
+        : '';
+    final uri = Uri.parse('$baseUrl/properties/$id/feed.ics');
+    if (token.isEmpty) return uri.toString();
+    return uri.replace(queryParameters: {'token': token}).toString();
   }
 
   // --- Subscription & billing (DB-driven plans; prices are never hardcoded) ---

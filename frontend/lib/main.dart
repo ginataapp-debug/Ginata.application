@@ -655,7 +655,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                       Icons.receipt_long_outlined,
                       'Invoice Studio',
                       'Generate guest receipts, invoices & vouchers',
-                      7,
+                      8,
                       ctx,
                     ),
                     _moreMenuRouteItem(
