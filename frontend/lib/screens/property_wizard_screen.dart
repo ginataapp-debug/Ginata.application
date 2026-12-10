@@ -2154,6 +2154,7 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
       child: SafeArea(
         top: false,
         child: Center(
+          heightFactor: 1,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1100),
             child: Padding(

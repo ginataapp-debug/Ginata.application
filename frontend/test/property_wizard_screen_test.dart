@@ -27,6 +27,22 @@ void main() {
     });
   });
 
+  for (final size in [const Size(390, 844), const Size(1440, 900)]) {
+    testWidgets(
+      'save bar leaves property fields reachable at width ${size.width}',
+      (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await openWizard(tester);
+
+        final nameField = find.widgetWithText(TextField, 'Property name *');
+        expect(nameField.hitTestable(), findsOneWidget);
+      },
+    );
+  }
+
   testWidgets('new property lets the API assign its slug', (tester) async {
     await openWizard(tester);
     await enterField(tester, 'Property name *', 'Garden Villa');
