@@ -471,6 +471,72 @@ def test_trial_expiry_property_limit_admin_and_finance_gate(platform_env, monkey
     assert client.get("/api/v1/subscription", headers=h).json()["plan"] == "pro"
 
 
+
+def test_property_creation_assigns_unique_slugs_and_rename_preserves_slug(platform_env):
+    client, _, _ = platform_env
+    endpoint = "/api/v1/properties"
+    host = headers(signup(client).json()["token"])
+    other = headers(signup(client, "another-host@example.com").json()["token"])
+
+    first = client.post(endpoint, headers=host, json={"name": "Garden Villa"})
+    second = client.post(endpoint, headers=host, json={"name": "Garden Villa!"})
+    separate = client.post(endpoint, headers=other, json={"name": "Garden Villa"})
+    assert first.status_code == second.status_code == separate.status_code == 201
+    assert first.json()["slug"] == separate.json()["slug"] == "garden-villa"
+    assert second.json()["slug"] == "garden-villa-2"
+
+    first_url = f"{endpoint}/{first.json()['id']}"
+    renamed = client.patch(first_url, headers=host, json={"name": "Garden Villa!"})
+    assert renamed.status_code == 200
+    assert renamed.json()["name"] == "Garden Villa!"
+    assert renamed.json()["slug"] == "garden-villa"
+
+    conflict = client.patch(first_url, headers=host, json={"slug": "garden-villa-2"})
+    assert conflict.status_code == 409
+    conflict = client.post(
+        endpoint, headers=host, json={"name": "Custom slug", "slug": "garden-villa"}
+    )
+    assert conflict.status_code == 409
+    assert client.get(first_url, headers=host).json()["slug"] == "garden-villa"
+
+
+def test_property_save_and_read_do_not_revalidate_stored_feed_urls(platform_env, monkeypatch):
+    from backend.app.services import ical_service
+
+    client, _, _ = platform_env
+    host = headers(signup(client).json()["token"])
+    endpoint = "/api/v1/properties"
+    feed = "https://www.airbnb.com/calendar/ical/test.ics"
+    validate_feed = Mock(side_effect=[None, ValueError("Calendar host could not be resolved")])
+    monkeypatch.setattr(ical_service, "validate_feed_url", validate_feed)
+
+    created = client.post(
+        endpoint,
+        headers=host,
+        json={"name": "Garden Villa", "airbnb_ical_url": feed, "city": "Nairobi"},
+    )
+    assert created.status_code == 201
+    assert created.json()["airbnb_ical_url"] == feed
+    assert client.get(endpoint, headers=host).status_code == 200
+    property_url = f"{endpoint}/{created.json()['id']}"
+    saved = client.patch(property_url, headers=host, json={"city": None})
+    assert saved.status_code == 200
+    assert saved.json()["city"] is None
+    assert saved.json()["airbnb_ical_url"] == feed
+    validate_feed.assert_called_once_with(feed)
+
+    rejected = client.patch(
+        property_url,
+        headers=host,
+        json={"airbnb_ical_url": "https://www.airbnb.com/calendar/ical/new.ics"},
+    )
+    assert rejected.status_code == 422
+    assert rejected.json()["detail"][0]["loc"] == ["body", "airbnb_ical_url"]
+    cleared = client.patch(property_url, headers=host, json={"airbnb_ical_url": None})
+    assert cleared.status_code == 200
+    assert cleared.json()["airbnb_ical_url"] is None
+
+
 def test_property_calendar_tasks_guests_and_tenant_boundaries(platform_env, monkeypatch):
     client, factory, _ = platform_env
     first, second = signup(client).json(), signup(client, "second@example.com").json()

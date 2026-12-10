@@ -1,4 +1,6 @@
+import re
 from datetime import date
+from itertools import count
 from typing import List, Optional
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
@@ -68,6 +70,30 @@ def _validate_property_fields(property_type: Optional[str], status_value: Option
         )
 
 
+def _property_slug_exists(db: Session, org_id: str, slug: str, property_id: Optional[str] = None) -> bool:
+    query = select(Property.id).where(Property.organization_id == org_id, Property.slug == slug)
+    if property_id is not None:
+        query = query.where(Property.id != property_id)
+    return db.scalar(query) is not None
+
+
+def _check_property_slug(db: Session, org_id: str, slug: str, property_id: Optional[str] = None) -> None:
+    if _property_slug_exists(db, org_id, slug, property_id):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This organization already has a property with that slug.",
+        )
+
+
+def _generate_property_slug(db: Session, org_id: str, name: str) -> str:
+    base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "property"
+    for index in count(1):
+        suffix = "" if index == 1 else f"-{index}"
+        slug = base[:255 - len(suffix)].rstrip("-") + suffix
+        if not _property_slug_exists(db, org_id, slug):
+            return slug
+
+
 def _gallery(prop: Property) -> List[str]:
     return list(prop.gallery_urls or [])
 
@@ -118,10 +144,11 @@ def create_property(
     _validate_property_fields(prop_in.property_type, prop_in.status)
     if prop_in.status == "active":
         check_property_limit(db, org_id)
-    # Auto-generate slug if missing or blank
-    slug = prop_in.slug.strip() if prop_in.slug else ""
-    if not slug:
-        slug = prop_in.name.lower().replace(" ", "-").replace("'", "")
+    slug = (prop_in.slug or "").strip()
+    if slug:
+        _check_property_slug(db, org_id, slug)
+    else:
+        slug = _generate_property_slug(db, org_id, prop_in.name)
 
     prop = Property(
         organization_id=org_id,
@@ -187,6 +214,8 @@ def update_property(
     db: Session = Depends(get_db),
     org_id: str = Depends(get_current_org_id)
 ):
+    if prop_in.slug is not None or prop_in.status == "active":
+        db.scalar(select(Organization).where(Organization.id == org_id).with_for_update())
     prop = db.execute(
         select(Property).where(Property.id == property_id, Property.organization_id == org_id)
     ).scalar_one_or_none()
@@ -200,10 +229,11 @@ def update_property(
     if prop_in.name is not None:
         prop.name = prop_in.name
     if prop_in.slug is not None:
+        _check_property_slug(db, org_id, prop_in.slug, property_id)
         prop.slug = prop_in.slug
-    if prop_in.address is not None:
+    if "address" in prop_in.model_fields_set:
         prop.address = prop_in.address
-    if prop_in.city is not None:
+    if "city" in prop_in.model_fields_set:
         prop.city = prop_in.city
     if prop_in.country is not None:
         prop.country = prop_in.country

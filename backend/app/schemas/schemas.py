@@ -1,7 +1,7 @@
 from datetime import datetime, date
 from decimal import Decimal
-from typing import List, Optional, Any, Dict
-from pydantic import BaseModel, EmailStr, Field, model_validator
+from typing import Annotated, List, Optional, Any, Dict
+from pydantic import AfterValidator, BaseModel, EmailStr, Field, model_validator
 
 # Base & Shared
 class OrmModel(BaseModel):
@@ -74,14 +74,15 @@ class PropertyDetails(BaseModel):
     bathrooms: Optional[int] = Field(default=None, ge=0, le=100)
     max_guests: Optional[int] = Field(default=None, ge=1, le=1000)
 
-    @model_validator(mode="after")
-    def validate_channel_urls(self):
-        from backend.app.services.ical_service import validate_feed_url
-        for name in ("airbnb_ical_url", "booking_com_ical_url"):
-            value = getattr(self, name, None)
-            if value:
-                validate_feed_url(value)
-        return self
+def _validate_property_feed_url(value: str) -> str:
+    from backend.app.services.ical_service import validate_feed_url
+
+    if value:
+        validate_feed_url(value)
+    return value
+
+
+PropertyFeedUrl = Annotated[str, Field(max_length=500), AfterValidator(_validate_property_feed_url)]
 
 
 class PropertyBase(PropertyDetails):
@@ -101,11 +102,14 @@ class PropertyBase(PropertyDetails):
     booking_com_ical_url: Optional[str] = None
 
 class PropertyCreate(PropertyBase):
+    slug: Optional[str] = Field(default=None, max_length=255)
+    airbnb_ical_url: Optional[PropertyFeedUrl] = None
+    booking_com_ical_url: Optional[PropertyFeedUrl] = None
     units: Optional[List[PropertyUnitCreate]] = None
 
 class PropertyUpdate(PropertyDetails):
-    name: Optional[str] = None
-    slug: Optional[str] = None
+    name: Optional[str] = Field(default=None, min_length=1, max_length=255)
+    slug: Optional[str] = Field(default=None, max_length=255)
     address: Optional[str] = None
     city: Optional[str] = None
     country: Optional[str] = None
@@ -116,8 +120,8 @@ class PropertyUpdate(PropertyDetails):
     cleaning_fee: Optional[Decimal] = None
     tax_rate: Optional[Decimal] = None
     image_url: Optional[str] = None
-    airbnb_ical_url: Optional[str] = None
-    booking_com_ical_url: Optional[str] = None
+    airbnb_ical_url: Optional[PropertyFeedUrl] = None
+    booking_com_ical_url: Optional[PropertyFeedUrl] = None
 
 class GalleryReorderRequest(BaseModel):
     image_urls: List[str] = Field(min_length=1, max_length=30)
