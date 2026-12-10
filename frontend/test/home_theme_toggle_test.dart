@@ -28,6 +28,17 @@ void main() {
         .setMockMethodCallHandler(secureStorageChannel, null);
   });
 
+  test('muted light theme keeps shared text and surfaces legible', () {
+    final theme = buildGinataTheme();
+    final surface = theme.colorScheme.surface.computeLuminance();
+    final canvas = theme.scaffoldBackgroundColor.computeLuminance();
+    final text = GinataColors.textMuted.computeLuminance();
+
+    expect(canvas, lessThan(surface));
+    expect(surface, lessThan(0.89));
+    expect((canvas + 0.05) / (text + 0.05), greaterThanOrEqualTo(4.5));
+  });
+
   testWidgets('home theme persists light mode choice', (
     tester,
   ) async {

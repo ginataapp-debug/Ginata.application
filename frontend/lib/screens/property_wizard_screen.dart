@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../services/api_service.dart';
 import '../theme/ginata_theme.dart';
@@ -83,6 +84,7 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
   bool get _isEditing => widget.property != null;
   bool get _busy => _saving || _galleryBusy;
   String get _propertyId => _text(widget.property?['id']);
+  String get _currency => _text(widget.property?['currency'], fallback: 'KES');
 
   @override
   void initState() {
@@ -92,7 +94,7 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
     _nameCtrl = TextEditingController(text: _text(property?['name']));
     _addressCtrl = TextEditingController(text: _text(property?['address']));
     _cityCtrl = TextEditingController(
-      text: _text(property?['city'], fallback: 'Nairobi'),
+      text: _text(property?['city'], fallback: _isEditing ? '' : 'Nairobi'),
     );
     _countryCtrl = TextEditingController(
       text: _text(property?['country'], fallback: 'Kenya'),
@@ -215,12 +217,10 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
         .toList();
   }
 
-  String _slugify(String value) {
-    final slug = value
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
-        .replaceAll(RegExp(r'^-+|-+$'), '');
-    return slug.isEmpty ? 'property' : slug;
+  String _formatPrice(double amount) {
+    if (_currency == 'KES') return GinataFormatters.formatKES(amount);
+    return NumberFormat.currency(name: _currency, symbol: '$_currency ')
+        .format(amount);
   }
 
   String _cleanError(Object error) {
@@ -233,7 +233,8 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
   double? _parseDecimal(String raw) {
     final text = raw.replaceAll(',', '').trim();
     if (text.isEmpty) return null;
-    return double.tryParse(text);
+    final value = double.tryParse(text);
+    return value != null && value.isFinite ? value : null;
   }
 
   int? _parseWholeNumber(String raw) {
@@ -258,10 +259,10 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
     if (_nameCtrl.text.trim().isEmpty) {
       return 'Please provide a property name.';
     }
-    if (_addressCtrl.text.trim().isEmpty) {
+    if (!_isEditing && _addressCtrl.text.trim().isEmpty) {
       return 'Please provide the property address.';
     }
-    if (_cityCtrl.text.trim().isEmpty) {
+    if (!_isEditing && _cityCtrl.text.trim().isEmpty) {
       return 'Please provide the city or location.';
     }
 
@@ -291,7 +292,7 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
     final cleaningText = _cleaningCtrl.text.trim();
     final cleaning = _parseDecimal(cleaningText);
     if (cleaningText.isNotEmpty && (cleaning == null || cleaning < 0)) {
-      return 'Cleaning fee cannot be negative.';
+      return 'Cleaning fee must be zero or a positive number.';
     }
 
     if (_parseAmenities().length > 50) {
@@ -306,19 +307,21 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
   }
 
   Map<String, dynamic> _buildPayload() {
+    final address = _addressCtrl.text.trim();
+    final city = _cityCtrl.text.trim();
     final rate = _parseDecimal(_rateCtrl.text) ?? 0;
     final cleaning = _parseDecimal(_cleaningCtrl.text) ?? 0;
     final description = _descriptionCtrl.text.trim();
     final houseRules = _houseRulesCtrl.text.trim();
     final airbnb = _airbnbCtrl.text.trim();
     final booking = _bookingCtrl.text.trim();
-    final cover = _coverUrl.trim();
 
     return {
       'name': _nameCtrl.text.trim(),
-      'slug': _slugify(_nameCtrl.text),
-      'address': _addressCtrl.text.trim(),
-      'city': _cityCtrl.text.trim(),
+      if (!_isEditing || address != _text(widget.property?['address']))
+        'address': address.isEmpty ? null : address,
+      if (!_isEditing || city != _text(widget.property?['city']))
+        'city': city.isEmpty ? null : city,
       'country': _countryCtrl.text.trim(),
       'property_type': _propertyType,
       'status': _status,
@@ -328,12 +331,11 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
       'bathrooms': _parseWholeNumber(_bathroomsCtrl.text),
       'max_guests': _parseWholeNumber(_maxGuestsCtrl.text),
       'default_nightly_rate': rate,
-      'currency': 'KES',
       'cleaning_fee': cleaning,
-      'tax_rate': 0.0,
-      'image_url': _isEditing && cover.isNotEmpty ? cover : null,
-      'airbnb_ical_url': airbnb.isEmpty ? null : airbnb,
-      'booking_com_ical_url': booking.isEmpty ? null : booking,
+      if (airbnb != _text(widget.property?['airbnb_ical_url']))
+        'airbnb_ical_url': airbnb.isEmpty ? null : airbnb,
+      if (booking != _text(widget.property?['booking_com_ical_url']))
+        'booking_com_ical_url': booking.isEmpty ? null : booking,
       'house_rules': houseRules.isEmpty ? null : houseRules,
     };
   }
@@ -1152,30 +1154,6 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
             if (value != null) setState(() => _status = value);
           },
         ),
-        const SizedBox(height: 10),
-        ValueListenableBuilder<TextEditingValue>(
-          valueListenable: _nameCtrl,
-          builder: (context, value, _) {
-            final slug = _slugify(value.text);
-            return Row(
-              children: [
-                Icon(Icons.link, size: 14, color: GinataColors.textMutedOf(context)),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'Listing slug: $slug',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: GinataColors.textSecondaryOf(context),
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
       ],
     );
   }
@@ -1233,8 +1211,8 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
         TextField(
           controller: _addressCtrl,
           textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(
-            labelText: 'Physical address *',
+          decoration: InputDecoration(
+            labelText: _isEditing ? 'Physical address' : 'Physical address *',
             hintText: 'e.g. Mbagathi Ridge, Gate 4',
           ),
         ),
@@ -1245,8 +1223,8 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
             TextField(
               controller: _cityCtrl,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                labelText: 'City / Location *',
+              decoration: InputDecoration(
+                labelText: _isEditing ? 'City / Location' : 'City / Location *',
                 hintText: 'Nairobi',
               ),
             ),
@@ -1446,10 +1424,10 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              decoration: const InputDecoration(
-                labelText: 'Nightly rate (KES) *',
+              decoration: InputDecoration(
+                labelText: 'Nightly rate ($_currency) *',
                 hintText: '15000',
-                prefixText: 'KES ',
+                prefixText: '$_currency ',
               ),
             ),
             TextField(
@@ -1457,19 +1435,21 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              decoration: const InputDecoration(
-                labelText: 'Cleaning fee (KES)',
+              decoration: InputDecoration(
+                labelText: 'Cleaning fee ($_currency)',
                 hintText: '3500',
-                prefixText: 'KES ',
+                prefixText: '$_currency ',
               ),
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        _noteBox(
-          'Currency: KES (fixed) · 0% VAT on direct bookings.',
-          icon: Icons.verified_outlined,
-        ),
+        if (!_isEditing) ...[
+          const SizedBox(height: 12),
+          _noteBox(
+            'Currency: KES (fixed) · 0% VAT on direct bookings.',
+            icon: Icons.verified_outlined,
+          ),
+        ],
       ],
     );
   }
@@ -2035,9 +2015,12 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
               'Nightly rate',
               rate == null || rate <= 0
                   ? 'Not set'
-                  : GinataFormatters.formatKES(rate),
+                  : _formatPrice(rate),
             ),
-            _reviewRow('Cleaning fee', GinataFormatters.formatKES(cleaning)),
+            _reviewRow(
+              'Cleaning fee',
+              _formatPrice(cleaning),
+            ),
             _reviewRow(
               'Amenities',
               '${amenities.length} added${amenities.length > 50 ? ' (max 50)' : ''}',

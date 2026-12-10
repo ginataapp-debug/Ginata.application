@@ -38,20 +38,20 @@ class GinataColors {
   static const Color secondaryContainer = Color(0xFFE9EEE4);
   static const Color onSecondaryContainer = Color(0xFF253B33);
 
-  // Apple-style Canvas & Card Surfaces (Light mode only)
-  static const Color background = Color(0xFFFBF9F4); // Marketing site cream
-  static const Color surface = Color(0xFFFEFAFA); // Marketing site paper
-  static const Color surfaceSubdued = Color(0xFFE9EEE4);
-  static const Color surfaceContainer = Color(0xFFDFE3D8);
-  static const Color surfaceContainerLow = Color(0xFFF1F3EC);
-  static const Color surfaceContainerHigh = Color(0xFFDFE3D8);
-  static const Color outline = Color(0xFFDFE3D8);
-  static const Color outlineVariant = Color(0xFFE9EEE4);
+  // Muted canvas and card surfaces
+  static const Color background = Color(0xFFE7E8DC);
+  static const Color surface = Color(0xFFEFF0E6);
+  static const Color surfaceSubdued = Color(0xFFDBE3D4);
+  static const Color surfaceContainer = Color(0xFFDAE0D3);
+  static const Color surfaceContainerLow = Color(0xFFE2E6D9);
+  static const Color surfaceContainerHigh = Color(0xFFCDD7C9);
+  static const Color outline = Color(0xFF7D8A7B);
+  static const Color outlineVariant = Color(0xFFC7CDBF);
 
   // Modern Typography (Deep Slate & Charcoal)
   static const Color textPrimary = Color(0xFF253B33);
-  static const Color textSecondary = Color(0xFF6E756C);
-  static const Color textMuted = Color(0xFF6E756C);
+  static const Color textSecondary = Color(0xFF455647);
+  static const Color textMuted = Color(0xFF4D5F51);
 
   // Semantic Accents
   static const Color warningOchre = Color(0xFFAD8652);
@@ -71,21 +71,21 @@ class GinataColors {
   // Light-appropriate gradients for key components
   // Revenue Overview Card gradient - soft sage to forest
   static const Gradient revenueGradient = LinearGradient(
-    colors: [Color(0xFFE8F5E9), Color(0xFFD4F1E0), Color(0xFFC8F4D8)],
+    colors: [surfaceSubdued, surfaceContainer, surfaceContainerHigh],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   // Portfolio Banner gradient - soft sage to muted forest
   static const Gradient portfolioGradient = LinearGradient(
-    colors: [Color(0xFFE8F5E9), Color(0xFFD4F1E0)],
+    colors: [surfaceSubdued, surfaceContainerHigh],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   // Story Panel gradient - warm cream to soft sage
   static const Gradient storyGradient = LinearGradient(
-    colors: [Color(0xFFFBF9F4), Color(0xFFE9EEE4)],
+    colors: [background, surfaceSubdued],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
@@ -113,9 +113,9 @@ class GinataColors {
   // Light-mode only text accessors
   static Color textPrimaryOf(BuildContext context) => textPrimary;
 
-  static Color textSecondaryOf(BuildContext context) => textSecondary.withValues(alpha: 0.72);
+  static Color textSecondaryOf(BuildContext context) => textSecondary;
 
-  static Color textMutedOf(BuildContext context) => textMuted.withValues(alpha: 0.55);
+  static Color textMutedOf(BuildContext context) => textMuted;
 
   // Light-mode only brand colors
   static Color primaryOf(BuildContext context) => primary;
@@ -186,6 +186,13 @@ ThemeData buildGinataTheme() {
       error: GinataColors.alertTerracotta,
       onError: Colors.white,
       surface: GinataColors.surface,
+      surfaceBright: GinataColors.surface,
+      surfaceDim: GinataColors.surfaceContainerHigh,
+      surfaceContainerLowest: GinataColors.surface,
+      surfaceContainerLow: GinataColors.surfaceContainerLow,
+      surfaceContainer: GinataColors.surfaceContainer,
+      surfaceContainerHigh: GinataColors.surfaceContainerHigh,
+      surfaceContainerHighest: GinataColors.surfaceContainerHigh,
       onSurface: GinataColors.textPrimary,
       onSurfaceVariant: GinataColors.textSecondary,
       outline: GinataColors.outline,
@@ -218,11 +225,11 @@ ThemeData buildGinataTheme() {
       contentPadding: EdgeInsets.symmetric(horizontal: GinataDesign.spacingSm, vertical: GinataDesign.spacingXs),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: GinataColors.outlineVariant.withValues(alpha: 0.3)),
+        borderSide: const BorderSide(color: GinataColors.outline),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: GinataColors.outlineVariant.withValues(alpha: 0.3)),
+        borderSide: const BorderSide(color: GinataColors.outline),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
@@ -230,7 +237,7 @@ ThemeData buildGinataTheme() {
       ),
       hintStyle: TextStyle(color: GinataColors.textMuted, fontSize: 13),
       labelStyle: TextStyle(
-        color: GinataColors.textSecondary.withValues(alpha: 0.85),
+        color: GinataColors.textSecondary,
         fontSize: 13,
         fontWeight: FontWeight.w500,
       ),

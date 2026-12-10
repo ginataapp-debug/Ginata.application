@@ -41,14 +41,35 @@ Future<void> main() async {
 class GinataApp extends StatelessWidget {
   const GinataApp({super.key});
 
+  static bool _isAdminPath(String value) {
+    final path = value.split('?').first.replaceFirst(RegExp(r'^#'), '');
+    return path == '/admin' || path.startsWith('/admin/') ||
+        path.replaceFirst(RegExp(r'/+$'), '').endsWith('/admin');
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-        title: 'Ginata',
-        debugShowCheckedModeBanner: false,
-        theme: buildGinataTheme(),
-        home: const AppEntryPoint(),
-      );
+      title: 'Ginata',
+      debugShowCheckedModeBanner: false,
+      theme: buildGinataTheme(),
+      routes: {
+        '/': (_) => const AppEntryPoint(),
+        '/admin': (_) => const AppEntryPoint(adminRoute: true),
+      },
+      onGenerateInitialRoutes: (route) {
+        final location = Uri.base;
+        final adminRoute = _isAdminPath(route) ||
+            _isAdminPath(location.path) ||
+            _isAdminPath(location.fragment);
+        return [
+          MaterialPageRoute<void>(
+            settings: RouteSettings(name: adminRoute ? '/admin' : '/'),
+            builder: (_) => AppEntryPoint(adminRoute: adminRoute),
+          ),
+        ];
+      },
+    );
   }
 }
 
@@ -67,14 +88,15 @@ class _LaunchLoader extends StatelessWidget {
 
 /// Determines the launch flow: auth check (loader) then login → main app.
 class AppEntryPoint extends StatefulWidget {
-  const AppEntryPoint({super.key});
+  const AppEntryPoint({super.key, this.adminRoute = false});
+
+  final bool adminRoute;
 
   @override
   State<AppEntryPoint> createState() => _AppEntryPointState();
 }
 
 class _AppEntryPointState extends State<AppEntryPoint> {
-  bool _isAdminRoute = false;
   bool? _adminVerified;
   SessionValidation? _sessionValidation;
   String? _googleAuthMessage;
@@ -85,15 +107,6 @@ class _AppEntryPointState extends State<AppEntryPoint> {
   void initState() {
     super.initState();
     ApiService.onUnauthorized = _handleUnauthorized;
-    final path = Uri.base.path.replaceAll(RegExp(r'/+$'), '');
-    final rawFragment = Uri.base.fragment;
-    final fragment = rawFragment.startsWith('#')
-        ? rawFragment.substring(1)
-        : rawFragment;
-    final cleanFragment = fragment.split('?').first;
-    final isAdminHash =
-        cleanFragment == '/admin' || cleanFragment.startsWith('/admin/');
-    _isAdminRoute = path == '/admin' || path.endsWith('/admin') || isAdminHash;
     _initializeAuth();
   }
 
@@ -178,7 +191,7 @@ class _AppEntryPointState extends State<AppEntryPoint> {
         ? await AuthService.validateSession()
         : SessionValidation.invalid;
     bool? adminVerified;
-    if (_isAdminRoute && validation == SessionValidation.valid) {
+    if (widget.adminRoute && validation == SessionValidation.valid) {
       adminVerified = await _verifyAdminSession();
     }
     if (mounted) {
@@ -242,7 +255,9 @@ class _AppEntryPointState extends State<AppEntryPoint> {
 
   @override
   void dispose() {
-    ApiService.onUnauthorized = null;
+    if (ApiService.onUnauthorized == _handleUnauthorized) {
+      ApiService.onUnauthorized = null;
+    }
     _deepLinkSubscription?.cancel();
     super.dispose();
   }
@@ -271,12 +286,15 @@ class _AppEntryPointState extends State<AppEntryPoint> {
     final wantsSignUp =
         query['mode'] == 'signup' || (query['invite'] ?? '').trim().isNotEmpty;
 
-    if (_isAdminRoute) {
+    if (widget.adminRoute) {
       if (_sessionValidation == SessionValidation.valid &&
           _adminVerified == true) {
         return AdminDashboardScreen(onLogout: _signOut);
       }
-      return AdminLoginScreen(onLoginSuccess: _onLoginSuccess);
+      return AdminLoginScreen(
+        onLoginSuccess: _onLoginSuccess,
+        onBackToHost: () => Navigator.of(context).pushReplacementNamed('/'),
+      );
     }
 
     return switch (_sessionValidation!) {

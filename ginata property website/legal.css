@@ -1,4 +1,5 @@
 /* Shared styling for Ginata legal pages (privacy, account deletion). */
+@import url("palette.css");
 @font-face {
   font-family: "DM Serif Display";
   src: url("assets/dm-serif.ttf") format("truetype");
@@ -13,12 +14,8 @@
 :root {
   --forest: #173e35;
   --forest-deep: #0b2a23;
-  --cream: #fbf9f4;
-  --paper: #fffefa;
   --gold: #ad8652;
   --ink: #253b33;
-  --muted: #6e756c;
-  --line: rgba(23, 62, 53, 0.14);
 }
 
 * { box-sizing: border-box; }

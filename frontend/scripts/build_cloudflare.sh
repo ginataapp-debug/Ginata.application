@@ -24,6 +24,7 @@ cp "${REPO_ROOT}/ginata property website/index.html" \
   "${REPO_ROOT}/ginata property website/privacy.html" \
   "${REPO_ROOT}/ginata property website/account-deletion.html" \
   "${REPO_ROOT}/ginata property website/legal.css" \
+  "${REPO_ROOT}/ginata property website/palette.css" \
   "${REPO_ROOT}/ginata property website/script.js" \
   "${REPO_ROOT}/ginata property website/styles.css" "$OUTPUT_DIR/"
 cat > "$OUTPUT_DIR/_redirects" <<'EOF'
@@ -46,7 +47,7 @@ cd "${REPO_ROOT}/frontend"
 flutter pub get
 flutter build web \
   --release \
-  --base-href /app/ \
+  --base-href=/app/ \
   --dart-define=API_URL=https://ginata-backend.onrender.com/api/v1
 mkdir -p "${OUTPUT_DIR}/app"
 cp -R "${REPO_ROOT}/frontend/build/web/." "${OUTPUT_DIR}/app/"

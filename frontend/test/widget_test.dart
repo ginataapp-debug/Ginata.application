@@ -346,6 +346,33 @@ void main() {
     },
   );
 
+
+  testWidgets('admin deep link can return to host sign-in', (tester) async {
+    tester.platformDispatcher.defaultRouteNameTestValue = '/admin';
+    addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
+    SharedPreferences.setMockInitialValues({});
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const channels = [
+      MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
+      MethodChannel('com.llfbandit.app_links/messages'),
+    ];
+    for (final channel in channels) {
+      messenger.setMockMethodCallHandler(channel, (_) async => null);
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    }
+
+    await tester.pumpWidget(const GinataApp());
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in to console'), findsOneWidget);
+    final consoleButton = tester.element(find.text('Sign in to console'));
+    expect(ModalRoute.of(consoleButton)?.settings.name, '/admin');
+
+    await tester.tap(find.text('Back to host sign in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign In to Host Portal'), findsOneWidget);
+  });
+
   testWidgets('reduced-motion splash completes exactly once', (tester) async {
     var completed = 0;
     await tester.pumpWidget(

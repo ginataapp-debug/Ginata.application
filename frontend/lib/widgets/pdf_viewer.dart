@@ -116,7 +116,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
   int _page = 1;
   int _pages = 0;
   bool _checking = true;
-  bool _supported = true;
+  bool _supported = false;
   bool _saving = false;
   Size _viewport = Size.zero;
   bool _needsFit = true;
@@ -126,9 +126,6 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
   @override
   void initState() {
     super.initState();
-    // PDF.js transfers its buffer to a worker; retain the original for downloads.
-    _controller = PdfControllerPinch(document: PdfDocument.openData(Uint8List.fromList(widget.bytes)));
-    _controller.addListener(_scheduleInitialFit);
     _checkSupport();
   }
 
@@ -139,12 +136,23 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
     } catch (_) {
       ok = false;
     }
-    if (mounted) setState(() { _supported = ok; _checking = false; });
+    if (!mounted) return;
+    if (ok) {
+      // PDF.js transfers its buffer to a worker. Keep the original for downloads.
+      _controller = PdfControllerPinch(
+        document: PdfDocument.openData(Uint8List.fromList(widget.bytes)),
+      );
+      _controller.addListener(_scheduleInitialFit);
+    }
+    setState(() {
+      _supported = ok;
+      _checking = false;
+    });
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    if (_supported) _controller.dispose();
     super.dispose();
   }
 
@@ -201,7 +209,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final zoomPct = (_controller.zoomRatio * 100).round();
+    final zoomPct = _supported ? (_controller.zoomRatio * 100).round() : 100;
     return Scaffold(
       backgroundColor: const Color(0xFF1B2430),
       appBar: AppBar(
