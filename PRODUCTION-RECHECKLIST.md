@@ -66,6 +66,6 @@ Legacy values found in the Flutter web splash (`frontend/web/index.html`): gradi
 ### F. Builds and deployment
 
 - [x] Final Flutter web release build (`D:\flutter\bin\flutter.bat build web --no-wasm-dry-run --base-href /app/ --dart-define=API_URL=https://ginata-backend.onrender.com/api/v1`).
-- [ ] Final Android release build (keystore/signing config needed).
+- [ ] Final Android release build (keystore file missing at `C:\Users\gkuni\.ginata-signing\gammaata-upload.jks`; debug APK produced at `frontend/build/app/outputs/flutter-apk/app-debug.apk`)
 - [ ] Deploy to Cloudflare Pages (redeploy trigger needed).
 - [x] Verify all image assets paths (splash logo/tree/wordmark preloads; confirmed in `frontend/web/index.html` and the build output).
