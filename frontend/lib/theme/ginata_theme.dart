@@ -32,34 +32,34 @@ class GinataDesign {
 
 class GinataColors {
   // Brand Forest Green & Sage (Apple Elegance meets Kenyan Estate Warmth)
-  static const Color primary = Color(0xFF003329);
-  static const Color primaryContainer = Color(0xFF134237);
-  static const Color secondary = Color(0xFF466557);
-  static const Color secondaryContainer = Color(0xFFD8EFE4);
-  static const Color onSecondaryContainer = Color(0xFF2C4E40);
+  static const Color primary = Color(0xFF173E35);
+  static const Color primaryContainer = Color(0xFF3F6658);
+  static const Color secondary = Color(0xFF3F6658);
+  static const Color secondaryContainer = Color(0xFFE9EEE4);
+  static const Color onSecondaryContainer = Color(0xFF253B33);
 
   // Apple-style Canvas & Card Surfaces (Light mode only)
-  static const Color background = Color(0xFFF7F8FA); // Crisp clean Apple light background
-  static const Color surface = Color(0xFFFFFFFF);
-  static const Color surfaceSubdued = Color(0xFFF2F4F7);
-  static const Color surfaceContainer = Color(0xFFEAECF0);
-  static const Color surfaceContainerLow = Color(0xFFF8F9FB);
-  static const Color surfaceContainerHigh = Color(0xFFE4E7EC);
-  static const Color outline = Color(0xFF98A2B3);
-  static const Color outlineVariant = Color(0xFFE4E7EC);
+  static const Color background = Color(0xFFFBF9F4); // Marketing site cream
+  static const Color surface = Color(0xFFFEFAFA); // Marketing site paper
+  static const Color surfaceSubdued = Color(0xFFE9EEE4);
+  static const Color surfaceContainer = Color(0xFFDFE3D8);
+  static const Color surfaceContainerLow = Color(0xFFF1F3EC);
+  static const Color surfaceContainerHigh = Color(0xFFDFE3D8);
+  static const Color outline = Color(0xFFDFE3D8);
+  static const Color outlineVariant = Color(0xFFE9EEE4);
 
   // Modern Typography (Deep Slate & Charcoal)
-  static const Color textPrimary = Color(0xFF101828);
-  static const Color textSecondary = Color(0xFF475467);
-  static const Color textMuted = Color(0xFF667085);
+  static const Color textPrimary = Color(0xFF253B33);
+  static const Color textSecondary = Color(0xFF6E756C);
+  static const Color textMuted = Color(0xFF6E756C);
 
   // Semantic Accents
-  static const Color warningOchre = Color(0xFFB54708);
+  static const Color warningOchre = Color(0xFFAD8652);
   static const Color warningContainer = Color(0xFFFEF0C7);
   static const Color alertTerracotta = Color(0xFFD92D20);
   static const Color errorContainer = Color(0xFFFEE4E2);
-  static const Color brassGold = Color(0xFFB89758);
-  static const Color successSage = Color(0xFF079455);
+  static const Color brassGold = Color(0xFFAD8652);
+  static const Color successSage = Color(0xFF5A745E);
   static const Color successContainer = Color(0xFFD1FADF);
 
   // WCAG AAA High-Contrast Palette for Light mode only
@@ -85,7 +85,7 @@ class GinataColors {
 
   // Story Panel gradient - warm cream to soft sage
   static const Gradient storyGradient = LinearGradient(
-    colors: [Color(0xFFF8F9FA), Color(0xFFEEF4ED)],
+    colors: [Color(0xFFFBF9F4), Color(0xFFE9EEE4)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );

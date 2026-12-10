@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../services/api_service.dart';
@@ -9,7 +10,7 @@ import '../theme/ginata_theme.dart';
 class PropertyInventoryDialog extends StatefulWidget {
   final dynamic property;
 
-  const PropertyInventoryDialog({required this.property});
+  const PropertyInventoryDialog({required this.property, super.key});
 
   @override
   State<PropertyInventoryDialog> createState() => PropertyInventoryDialogState();
@@ -370,7 +371,7 @@ class PropertySyncDialog extends StatefulWidget {
   final dynamic property;
   final VoidCallback onUpdated;
 
-  const PropertySyncDialog({required this.property, required this.onUpdated});
+  const PropertySyncDialog({required this.property, required this.onUpdated, super.key});
 
   @override
   State<PropertySyncDialog> createState() => PropertySyncDialogState();
@@ -591,7 +592,7 @@ class PropertySyncDialogState extends State<PropertySyncDialog> {
 // ==========================================
 class PropertyAvailabilityDialog extends StatefulWidget {
   final dynamic property;
-  const PropertyAvailabilityDialog({required this.property});
+  const PropertyAvailabilityDialog({required this.property, super.key});
 
   @override
   State<PropertyAvailabilityDialog> createState() => PropertyAvailabilityDialogState();
@@ -790,7 +791,7 @@ class PropertyAvailabilityDialogState extends State<PropertyAvailabilityDialog> 
 // ==========================================
 class PropertyPerformanceDialog extends StatefulWidget {
   final dynamic property;
-  const PropertyPerformanceDialog({required this.property});
+  const PropertyPerformanceDialog({required this.property, super.key});
 
   @override
   State<PropertyPerformanceDialog> createState() => PropertyPerformanceDialogState();
@@ -1013,7 +1014,7 @@ class PropertyPerformanceDialogState extends State<PropertyPerformanceDialog> {
 // ==========================================
 class PropertyExpensesDialog extends StatefulWidget {
   final dynamic property;
-  const PropertyExpensesDialog({required this.property});
+  const PropertyExpensesDialog({required this.property, super.key});
 
   @override
   State<PropertyExpensesDialog> createState() => PropertyExpensesDialogState();

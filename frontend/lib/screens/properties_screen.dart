@@ -23,7 +23,6 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
 
   List<Map<String, dynamic>> _properties = [];
   List<Map<String, dynamic>> _reservations = [];
-  List<Map<String, dynamic>> _blocks = [];
   bool _loading = true;
   String? _error;
   String _searchQuery = '';
@@ -51,22 +50,15 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
         _error = null;
       });
     }
-    final today = propertyDay(DateTime.now());
-    final horizon = today.add(const Duration(days: 45));
     try {
       final results = await Future.wait<dynamic>([
         ApiService.fetchProperties(),
         ApiService.fetchReservations(),
-        ApiService.fetchExternalBlocks(
-          start: today.toIso8601String().substring(0, 10),
-          end: horizon.toIso8601String().substring(0, 10),
-        ).catchError((_) => <dynamic>[]),
       ]);
       if (!mounted) return;
       setState(() {
         _properties = propertyMapList(results[0]);
         _reservations = propertyActiveReservations(results[1]);
-        _blocks = propertyMapList(results[2]);
         _loading = false;
       });
     } catch (error) {
@@ -85,16 +77,6 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
       final id = propertyText(reservation['property_id']);
       if (id.isEmpty) continue;
       grouped.putIfAbsent(id, () => []).add(reservation);
-    }
-    return grouped;
-  }
-
-  Map<String, List<Map<String, dynamic>>> _groupBlocks() {
-    final grouped = <String, List<Map<String, dynamic>>>{};
-    for (final block in _blocks) {
-      final id = propertyText(block['property_id']);
-      if (id.isEmpty) continue;
-      grouped.putIfAbsent(id, () => []).add(block);
     }
     return grouped;
   }
@@ -1234,8 +1216,8 @@ class _ViewToggle extends StatelessWidget {
             icon,
             size: 17,
             color: selected
-                ? GinataColors.primaryOf(context)
-                : GinataColors.textMutedOf(context),
+                ? GinataColors.primary
+                : GinataColors.textMuted,
           ),
         ),
       ),

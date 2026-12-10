@@ -39,7 +39,7 @@ class PropertyWorkspaceScreen extends StatefulWidget {
 
   @override
   State<PropertyWorkspaceScreen> createState() =>
-      _PropertyWorkspaceScreenState;
+      _PropertyWorkspaceScreenState();
 }
 
 class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
@@ -50,7 +50,6 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
   Map<String, dynamic>? _summary;
   bool _loading = true;
   bool _refreshing = false;
-  String? _notice;
   int _galleryPage = 0;
   bool _showAllStays = false;
   late DateTime _month;
@@ -1334,7 +1333,7 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
               child: TextButton(
                 onPressed: () => setState(() => _showAllStays = !_showAllStays),
                 child: Text(
-                  _showAllStains
+                  _showAllStays
                       ? 'Show fewer'
                       : 'Show all ${all.length} stays',
                 ),
@@ -1937,7 +1936,7 @@ class _KpiData {
 class _KpiTile extends StatelessWidget {
   final _KpiData data;
 
-  _KpiTile({required this.data});
+  const _KpiTile({required this.data});
 
   @override
   Widget build(BuildContext context) {
@@ -2050,13 +2049,6 @@ class _CalendarDay extends StatelessWidget {
       if (isToday) return todayText;
       if (isPast) return GinataColors.textMuted;
       return GinataColors.textPrimary;
-    }
-
-    bool get hasStay {
-      if (isPast) return false;
-      if (isBooked) return true;
-      if (isBlocked) return true;
-      return false;
     }
 
     return InkWell(

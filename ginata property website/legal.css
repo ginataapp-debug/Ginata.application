@@ -13,11 +13,11 @@
 :root {
   --forest: #173e35;
   --forest-deep: #0b2a23;
-  --cream: #f7f5f0;
-  --paper: #fffdf8;
-  --gold: #b18a4a;
-  --ink: #24312d;
-  --muted: #5f6b66;
+  --cream: #fbf9f4;
+  --paper: #fffefa;
+  --gold: #ad8652;
+  --ink: #253b33;
+  --muted: #6e756c;
   --line: rgba(23, 62, 53, 0.14);
 }
 

@@ -17,7 +17,6 @@ import 'screens/login_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/organization_settings_screen.dart';
 import 'screens/reports_screen.dart';
-import 'screens/splash_screen.dart';
 import 'screens/staff_management_screen.dart';
 import 'screens/subscription_screen.dart';
 import 'screens/server_unavailable_screen.dart';
@@ -53,7 +52,20 @@ class GinataApp extends StatelessWidget {
   }
 }
 
-/// Determines the launch flow: splash → login (if needed) → main app.
+/// Lightweight pre-auth loader shown only while the session is being checked.
+class _LaunchLoader extends StatelessWidget {
+  const _LaunchLoader();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      backgroundColor: GinataColors.background,
+      body: Center(child: CircularProgressIndicator()),
+    );
+  }
+}
+
+/// Determines the launch flow: auth check (loader) then login → main app.
 class AppEntryPoint extends StatefulWidget {
   const AppEntryPoint({super.key});
 
@@ -62,7 +74,6 @@ class AppEntryPoint extends StatefulWidget {
 }
 
 class _AppEntryPointState extends State<AppEntryPoint> {
-  bool _splashComplete = false;
   bool _isAdminRoute = false;
   bool? _adminVerified;
   SessionValidation? _sessionValidation;
@@ -83,10 +94,6 @@ class _AppEntryPointState extends State<AppEntryPoint> {
     final isAdminHash =
         cleanFragment == '/admin' || cleanFragment.startsWith('/admin/');
     _isAdminRoute = path == '/admin' || path.endsWith('/admin') || isAdminHash;
-    final query = Uri.base.queryParameters;
-    if (query.containsKey('code') || query.containsKey('error')) {
-      _splashComplete = true;
-    }
     _initializeAuth();
   }
 
@@ -240,15 +247,10 @@ class _AppEntryPointState extends State<AppEntryPoint> {
     super.dispose();
   }
 
-  void _onSplashComplete() {
-    if (mounted) setState(() => _splashComplete = true);
-  }
-
   Future<void> _onLoginSuccess() async {
     if (mounted) {
       setState(() {
         _sessionValidation = null;
-        _splashComplete = true;
       });
     }
     await _checkAuth();
@@ -261,8 +263,8 @@ class _AppEntryPointState extends State<AppEntryPoint> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_splashComplete || _sessionValidation == null) {
-      return SplashScreen(onComplete: _onSplashComplete);
+    if (_sessionValidation == null) {
+      return const _LaunchLoader();
     }
 
     final query = Uri.base.queryParameters;

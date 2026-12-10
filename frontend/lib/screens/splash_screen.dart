@@ -96,7 +96,7 @@ class _SplashScreenState extends State<SplashScreen>
       _subtitleController.value = 1.0;
       _indicatorController.value = 1.0;
       _pulseController.value = 1.0;
-      Future<void>.delayed(const Duration(milliseconds: 80), _finish);
+      _finish();
     } else {
       _startAnimations();
     }
@@ -109,24 +109,15 @@ class _SplashScreenState extends State<SplashScreen>
     widget.onComplete();
   }
 
-  Future<void> _startAnimations() async {
+  void _startAnimations() {
     _logoController.forward();
-
-    await Future.delayed(const Duration(milliseconds: 100));
-    if (!mounted) return;
     _titleController.forward();
-
-    await Future.delayed(const Duration(milliseconds: 100));
-    if (!mounted) return;
     _subtitleController.forward();
-
-    await Future.delayed(const Duration(milliseconds: 100));
-    if (!mounted) return;
     _indicatorController.forward();
     _pulseController.repeat(reverse: true);
-
-    await Future.delayed(const Duration(milliseconds: 300));
-    _finish();
+    _indicatorController.addStatusListener((_) {
+      _finish();
+    });
   }
 
   @override

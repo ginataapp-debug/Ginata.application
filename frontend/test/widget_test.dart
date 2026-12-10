@@ -316,7 +316,7 @@ void main() {
   );
 
   testWidgets(
-    'app opens with the original splash and goes straight to host login',
+    'app opens straight to host login (web splash handles pre-load)',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       const channel = MethodChannel(
@@ -338,7 +338,7 @@ void main() {
       });
 
       await tester.pumpWidget(const GinataApp());
-      expect(find.text('GINATA'), findsOneWidget);
+      expect(find.text('GINATA'), findsNothing);
       await tester.pump(const Duration(milliseconds: 1200));
       await tester.pumpAndSettle();
       expect(find.text('Sign In to Host Portal'), findsOneWidget);

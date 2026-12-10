@@ -16,7 +16,7 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Ginata - Property management for hosts, stays, finances, and guest documents.">
-  <meta name="theme-color" content="#003329">
+  <meta name="theme-color" content="#173e35">
 
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -33,12 +33,12 @@
   <title>Ginata</title>
   <link rel="manifest" href="manifest.json">
   <style>
-    html, body { margin: 0; height: 100%; background: #f7f5f0; }
+    html, body { margin: 0; height: 100%; background: #fbf9f4; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     .splash-container {
       position: fixed; inset: 0; z-index: 9999;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      background: linear-gradient(180deg, #fbf8f1, #f3f6f1);
+      background: linear-gradient(180deg, #fbf9f4, #f1f3eb);
       transition: opacity .18s ease-out;
     }
     .splash-container.is-leaving { opacity: 0; pointer-events: none; }
@@ -52,9 +52,9 @@
     .splash-container.assets-ready .tree-top { animation: top-in .8s .32s cubic-bezier(.2,.8,.2,1) forwards; }
     .brand-word { width: 190px; margin-top: 20px; opacity: 0; }
     .splash-container.assets-ready .brand-word { animation: word-in .6s .75s ease-out forwards; }
-    .splash-text { margin-top: 10px; color: #466557; font-size: 10px; letter-spacing: 3px; font-weight: 600; opacity: 1; }
+    .splash-text { margin-top: 10px; color: #253b33; font-size: 10px; letter-spacing: 3px; font-weight: 600; opacity: 1; }
     .splash-container.assets-ready .splash-text { animation: word-in .6s .9s ease-out both; }
-    .brand-fallback-label { position: absolute; top: 50%; transform: translateY(-50%); color: #003329; font-size: 22px; font-weight: 700; letter-spacing: 5px; }
+    .brand-fallback-label { position: absolute; top: 50%; transform: translateY(-50%); color: #173e35; font-size: 22px; font-weight: 700; letter-spacing: 5px; }
     @keyframes trunk-in { from { opacity: 0; transform: translateY(34px) scale(.9); } to { opacity: 1; transform: none; } }
     @keyframes left-in { from { opacity: 0; transform: translate(-34px,12px) rotate(-6deg) scale(.9); } to { opacity: 1; transform: none; } }
     @keyframes right-in { from { opacity: 0; transform: translate(34px,12px) rotate(6deg) scale(.9); } to { opacity: 1; transform: none; } }
@@ -77,7 +77,7 @@
   }
   </script>
   <div class="splash-container" id="splash" aria-label="Loading Ginata">
-    <img src="assets/assets/images/logo.png" class="brand-fallback" id="brand-fallback" alt="Ginata">
+    <img src="assets/assets/images/logo.png" class="brand-fallback" id="brand-fallback" alt="Ginata" width="150" height="167">
     <span class="brand-fallback-label" id="brand-fallback-label" hidden>GINATA</span>
     <div class="brand-tree" aria-hidden="true">
       <img src="assets/assets/images/tree_trunk.png" class="tree-trunk" alt="">
