@@ -418,6 +418,17 @@ def get_subscription(db: Session, org_id: str) -> Tuple[Subscription, str]:
                 )
                 db.flush()
             effective_plan = "starter"
+        elif sub.status == "active" and sub.plan in ("pro", "premium"):
+            period_end = sub.current_period_end
+            if period_end is not None and now < period_end <= now + timedelta(days=7):
+                _notify_org(
+                    db,
+                    org_id,
+                    kind="subscription_renewal_reminder",
+                    title="Your subscription period ends soon",
+                    body=f"Your {sub.plan.title()} period ends on {period_end:%d %b %Y}. Open Subscription to review renewal.",
+                    dedupe_key=f"sub-renewal-{org_id}-{period_end.date().isoformat()}",
+                )
 
     if effective_plan not in PLANS:
         effective_plan = "starter"

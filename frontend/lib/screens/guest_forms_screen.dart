@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -16,7 +17,9 @@ class GuestRecordFocus {
 }
 
 class GuestFormsScreen extends StatefulWidget {
-  const GuestFormsScreen({super.key});
+  const GuestFormsScreen({super.key, this.refreshVersion = 0});
+
+  final int refreshVersion;
 
   static final ValueNotifier<GuestRecordFocus?> focusRequest =
       ValueNotifier<GuestRecordFocus?>(null);
@@ -33,6 +36,8 @@ class _GuestFormsScreenState extends State<GuestFormsScreen>
   bool _busy = false;
   bool _awaitingGoogle = false;
   String? _googleError;
+  bool _checkInLoadFailed = false;
+  int _loadVersion = 0;
   Map<String, dynamic> _account = const {};
   Map<String, dynamic> _form = const {};
   List<Map<String, dynamic>> _responses = [];
@@ -48,6 +53,14 @@ class _GuestFormsScreenState extends State<GuestFormsScreen>
     NotificationCenter.instance.addListener(_onNotifications);
     GuestFormsScreen.focusRequest.addListener(_onFocusRequest);
     _loadData().then((_) => _onFocusRequest());
+  }
+
+  @override
+  void didUpdateWidget(covariant GuestFormsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshVersion != widget.refreshVersion) {
+      _loadData(silent: true);
+    }
   }
 
   @override
@@ -105,6 +118,7 @@ class _GuestFormsScreenState extends State<GuestFormsScreen>
   }
 
   Future<void> _loadData({bool silent = false}) async {
+    final version = ++_loadVersion;
     if (!silent) setState(() => _isLoading = true);
     String? googleError;
     var account = _account;
@@ -127,13 +141,19 @@ class _GuestFormsScreenState extends State<GuestFormsScreen>
     } catch (e) {
       googleError = '$e';
     }
-    final submissions = await ApiService.fetchGuestSubmissions();
-    final properties = _properties.isEmpty
-        ? await ApiService.fetchProperties()
-        : _properties;
-    if (!mounted) return;
+    var submissions = _submissions;
+    var properties = _properties;
+    var checkInLoadFailed = false;
+    try {
+      submissions = await ApiService.fetchGuestSubmissions();
+      if (properties.isEmpty) properties = await ApiService.fetchProperties();
+    } catch (_) {
+      checkInLoadFailed = true;
+    }
+    if (!mounted || version != _loadVersion) return;
     setState(() {
       _googleError = googleError;
+      _checkInLoadFailed = checkInLoadFailed;
       _account = account;
       _form = form;
       _responses = responses;
@@ -168,11 +188,46 @@ class _GuestFormsScreenState extends State<GuestFormsScreen>
   }
 
   Future<void> _connectGoogle() => _run(() async {
-    final url = await ApiService.getGoogleAuthorizationUrl();
-    final opened = await launchUrl(
-      Uri.parse(url),
-      mode: LaunchMode.externalApplication,
-    );
+    final uri = Uri.parse(await ApiService.getGoogleAuthorizationUrl());
+    if (uri.scheme != 'https' ||
+        uri.host != 'accounts.google.com' ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasPort) {
+      throw const ApiException(
+        0,
+        'Ginata could not verify the Google authorization address.',
+      );
+    }
+    if (!mounted) return;
+    Future<bool> openGoogle() =>
+        launchUrl(uri, mode: LaunchMode.externalApplication);
+
+    final opened = kIsWeb
+        ? await showDialog<bool>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: const Text('Connect Google Forms'),
+              content: const Text(
+                'Google will open in a new tab. Return here when you finish.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () async {
+                    final opened = await openGoogle();
+                    if (dialogContext.mounted)
+                      Navigator.pop(dialogContext, opened);
+                  },
+                  child: const Text('Continue to Google'),
+                ),
+              ],
+            ),
+          )
+        : await openGoogle();
+    if (opened == null || !mounted) return;
     if (!opened) {
       throw const ApiException(0, 'Could not open the Google sign-in page.');
     }
@@ -300,6 +355,16 @@ class _GuestFormsScreenState extends State<GuestFormsScreen>
                   const SizedBox(height: GSpace.lg),
                   ..._buildGoogleResponses(),
                   const SizedBox(height: GSpace.lg),
+                  if (_checkInLoadFailed)
+                    ListTile(
+                      title: const Text(
+                        'Guest check-ins could not be refreshed.',
+                      ),
+                      trailing: TextButton(
+                        onPressed: () => _loadData(silent: true),
+                        child: const Text('Retry'),
+                      ),
+                    ),
                   ..._buildHostedSubmissions(),
                 ],
               ),

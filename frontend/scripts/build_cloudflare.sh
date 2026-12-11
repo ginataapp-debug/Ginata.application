@@ -38,6 +38,14 @@ cat > "$OUTPUT_DIR/_headers" <<'EOF'
   Cache-Control: no-cache, must-revalidate
 /app/index.html
   Cache-Control: no-cache, must-revalidate
+/deployment.json
+  Cache-Control: no-store
+/app/flutter_bootstrap.js
+  Cache-Control: no-cache, must-revalidate
+/app/main.dart.js
+  Cache-Control: no-cache, must-revalidate
+/app/release-update.js
+  Cache-Control: no-cache, must-revalidate
 /app/flutter_service_worker.js
   Cache-Control: no-cache, no-store, must-revalidate
 /app/assets/*
@@ -49,6 +57,7 @@ flutter pub get
 flutter build web \
   --release \
   --no-web-resources-cdn \
+  --pwa-strategy=none \
   --base-href=/app/ \
   --dart-define=API_URL=https://ginata-backend.onrender.com/api/v1
 mkdir -p "${OUTPUT_DIR}/app"
@@ -58,4 +67,16 @@ cp -R "${REPO_ROOT}/frontend/build/web/." "${OUTPUT_DIR}/app/"
 test -s "$OUTPUT_DIR/palette.css"
 grep -Fq '<base href="/app/">' "$OUTPUT_DIR/app/index.html"
 
-python3 -c 'import json, pathlib, subprocess, sys; pathlib.Path(sys.argv[1], "deployment.json").write_text(json.dumps({"revision": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()}))' "$OUTPUT_DIR"
+python3 - "$OUTPUT_DIR" <<'PY'
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+output = Path(sys.argv[1])
+revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+(output / "deployment.json").write_text(json.dumps({"revision": revision}), encoding="utf-8")
+index = output / "app" / "index.html"
+html = index.read_text(encoding="utf-8")
+index.write_text(html.replace("</head>", f'<meta name="ginata-revision" content="{revision}">\n</head>', 1), encoding="utf-8")
+PY

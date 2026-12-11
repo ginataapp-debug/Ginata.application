@@ -119,6 +119,11 @@ The dashboard and Settings profile circles open the existing profile photo uploa
 
 ## Subscription ideas and host upgrades
 
+- [ ] Verify that Starter, Pro, and Premium display the backend's current prices and permissions. Test monthly and annual choices on web and their visibility in the Android app.
+- [ ] Verify upgrades and paid-tier changes with sandbox M-Pesa and manual receipt review. Test the scheduled downgrade to Starter, renewal cancellation, failed and pending payments, and the account's access after each change.
+- [ ] Verify that closing a trial or renewal notice keeps it dismissed for the current period on that browser or device. Confirm that a future billing period can create a new reminder and that closing a notice leaves the subscription itself in place.
+
+
 The priorities below are proposals for future entitlements. The current plan rules and prices stay in the backend.
 
 | Tier | What a host would upgrade for |

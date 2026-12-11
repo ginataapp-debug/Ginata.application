@@ -43,7 +43,8 @@ class GinataApp extends StatelessWidget {
 
   static bool _isAdminPath(String value) {
     final path = value.split('?').first.replaceFirst(RegExp(r'^#'), '');
-    return path == '/admin' || path.startsWith('/admin/') ||
+    return path == '/admin' ||
+        path.startsWith('/admin/') ||
         path.replaceFirst(RegExp(r'/+$'), '').endsWith('/admin');
   }
 
@@ -61,7 +62,8 @@ class GinataApp extends StatelessWidget {
         },
         onGenerateInitialRoutes: (route) {
           final location = Uri.base;
-          final adminRoute = _isAdminPath(route) ||
+          final adminRoute =
+              _isAdminPath(route) ||
               _isAdminPath(location.path) ||
               _isAdminPath(location.fragment);
           return [
@@ -82,9 +84,7 @@ class _LaunchLoader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(child: CircularProgressIndicator()),
-    );
+    return const Scaffold(body: Center(child: CircularProgressIndicator()));
   }
 }
 
@@ -321,14 +321,29 @@ class MainNavigationShell extends StatefulWidget {
   State<MainNavigationShell> createState() => _MainNavigationShellState();
 }
 
-class _MainNavigationShellState extends State<MainNavigationShell> {
+class _MainNavigationShellState extends State<MainNavigationShell>
+    with WidgetsBindingObserver {
   int _currentIndex = 0;
+  final _refreshVersions = List<int>.filled(_routes.length, 0);
+  static const _routes = [
+    '/',
+    '/properties',
+    '/calendar',
+    '/reservations',
+    '/finances',
+    '/messages',
+    '/templates',
+    '/guest-forms',
+    '/invoices',
+    '/tracker',
+  ];
   bool _isSuperAdmin = false;
   StreamSubscription<HostNotification>? _notificationSub;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadSuperAdmin();
     final center = NotificationCenter.instance;
     _notificationSub = center.incoming.listen(_onIncomingNotification);
@@ -338,6 +353,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _notificationSub?.cancel();
     NotificationCenter.instance.removeListener(_onCenterChanged);
     NotificationCenter.instance.stop();
@@ -394,14 +410,19 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
   void _openNotification(HostNotification n) {
     NotificationCenter.instance.markRead(n);
     final type = n.entityType;
-    if (type == 'google_form_response' || type == 'guest_form_submission') {
+    if (type == 'subscription') {
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const SubscriptionScreen()));
+    } else if (type == 'google_form_response' ||
+        type == 'guest_form_submission') {
       GuestFormsScreen.focusRequest.value = GuestRecordFocus(
         type!,
         n.entityId ?? '',
       );
-      setState(() => _currentIndex = 6);
+      _onTabSelected(7);
     } else if (n.isGuestUpdate || type == 'guest_form') {
-      setState(() => _currentIndex = 6);
+      _onTabSelected(7);
     }
   }
 
@@ -449,7 +470,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                   Padding(
                     padding: EdgeInsets.fromLTRB(24, 16, 24, 32),
                     child: Text(
-                      'No notifications yet. New guest check-ins will appear here.',
+                      'No notifications yet.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: GinataColors.textSecondaryOf(context),
@@ -466,7 +487,9 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                         final n = center.recent[i];
                         return ListTile(
                           leading: Icon(
-                            n.kind == 'google_reconnect'
+                            n.entityType == 'subscription'
+                                ? Icons.notifications_outlined
+                                : n.kind == 'google_reconnect'
                                 ? Icons.link_off
                                 : Icons.how_to_reg_outlined,
                             color: n.isRead
@@ -523,7 +546,26 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
   }
 
   void _onTabSelected(int index) {
-    setState(() => _currentIndex = index);
+    if (index == _currentIndex) return;
+    setState(() {
+      _currentIndex = index;
+      _refreshVersions[index]++;
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      setState(() => _refreshVersions[_currentIndex]++);
+    }
+  }
+
+  void _openSettings() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SettingsScreen(onSignOut: _signOutToEntry),
+      ),
+    );
   }
 
   void _openNewBookingModal() async {
@@ -533,7 +575,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       builder: (_) => const ManualBookingDialog(),
     );
     if (created == true && mounted) {
-      setState(() {});
+      setState(() => _refreshVersions[_currentIndex]++);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Reservation created and property calendar updated!'),
@@ -599,6 +641,13 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                   shrinkWrap: true,
                   physics: const BouncingScrollPhysics(),
                   children: [
+                    _moreMenuRouteItem(
+                      Icons.settings_outlined,
+                      'Settings',
+                      'Appearance, account, billing, team & support',
+                      ctx,
+                      SettingsScreen(onSignOut: _signOutToEntry),
+                    ),
                     ListTile(
                       leading: Container(
                         padding: const EdgeInsets.all(8),
@@ -670,7 +719,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                       Icons.how_to_reg_outlined,
                       'Guest Check-ins',
                       'Google Forms sync & guest check-in review',
-                      6,
+                      7,
                       ctx,
                     ),
                     _moreMenuItem(
@@ -679,13 +728,6 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                       'Generate guest receipts, invoices & vouchers',
                       8,
                       ctx,
-                    ),
-                    _moreMenuRouteItem(
-                      Icons.settings_outlined,
-                      'Settings',
-                      'Appearance, account, billing, team & support',
-                      ctx,
-                      SettingsScreen(onSignOut: _signOutToEntry),
                     ),
                     _moreMenuRouteItem(
                       Icons.workspace_premium_outlined,
@@ -840,7 +882,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
         ),
         onTap: () {
           Navigator.pop(ctx);
-          setState(() => _currentIndex = tabIndex);
+          _onTabSelected(tabIndex);
         },
       ),
     );
@@ -915,77 +957,45 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
   Widget build(BuildContext context) {
     final screens = [
       HomeDashboardScreen(
+        refreshVersion: _refreshVersions[0],
         onNavigateTab: _onTabSelected,
         onShowNotifications: _showNotifications,
       ),
-      PropertiesScreen(onNewBooking: _openNewBookingModal),
-      UnifiedCalendarScreen(onNewBooking: _openNewBookingModal),
-      ReservationsScreen(onOpenNewBooking: _openNewBookingModal),
-      const FinancesScreen(),
+      PropertiesScreen(
+        refreshVersion: _refreshVersions[1],
+        onNewBooking: _openNewBookingModal,
+      ),
+      UnifiedCalendarScreen(
+        refreshVersion: _refreshVersions[2],
+        onNewBooking: _openNewBookingModal,
+      ),
+      ReservationsScreen(
+        refreshVersion: _refreshVersions[3],
+        onOpenNewBooking: _openNewBookingModal,
+      ),
+      FinancesScreen(refreshVersion: _refreshVersions[4]),
       const MessagesScreen(),
       const TemplateSettingsScreen(),
-      const GuestFormsScreen(),
+      GuestFormsScreen(refreshVersion: _refreshVersions[7]),
       const InvoiceStudioScreen(),
-      TrackerScreen(onOpenStays: () => _onTabSelected(3)),
-    ];
-
-    const routesByIndex = [
-      '/',
-      '/properties',
-      '/calendar',
-      '/reservations',
-      '/finances',
-      '/messages',
-      '/templates',
-      '/guest-forms',
-      '/invoices',
-      '/tracker',
-    ];
-
-    return Scaffold(
-      body: GinataNavShell(
-        key: ValueKey('nav_shell'),
-        currentRoute: routesByIndex[_currentIndex],
-        onMoreSelected: _showMoreMenu,
-        screens: {
-          '/': HomeDashboardScreen(
-            onNavigateTab: _onTabSelected,
-            onShowNotifications: _showNotifications,
-          ),
-          '/properties': PropertiesScreen(onNewBooking: _openNewBookingModal),
-          '/calendar': UnifiedCalendarScreen(
-            onNewBooking: _openNewBookingModal,
-          ),
-          '/reservations': ReservationsScreen(
-            onOpenNewBooking: _openNewBookingModal,
-          ),
-          '/finances': FinancesScreen(),
-          '/messages': MessagesScreen(),
-          '/templates': TemplateSettingsScreen(),
-          '/guest-forms': GuestFormsScreen(),
-          '/invoices': InvoiceStudioScreen(),
-          '/tracker': TrackerScreen(onOpenStays: () => _onTabSelected(3)),
-        },
-        onRouteChange: (route) {
-          final routeToIndex = {
-            '/': 0,
-            '/properties': 1,
-            '/calendar': 2,
-            '/reservations': 3,
-            '/finances': 4,
-            '/messages': 5,
-            '/templates': 6,
-            '/guest-forms': 7,
-            '/invoices': 8,
-            '/tracker': 9,
-          };
-          final newIndex = routeToIndex[route] ?? 0;
-          if (newIndex != _currentIndex) {
-            setState(() => _currentIndex = newIndex);
-          }
-        },
-        child: IndexedStack(index: _currentIndex, children: screens),
+      TrackerScreen(
+        refreshVersion: _refreshVersions[9],
+        onOpenStays: () => _onTabSelected(3),
       ),
+    ];
+
+    return GinataNavShell(
+      currentRoute: _routes[_currentIndex],
+      onMoreSelected: _showMoreMenu,
+      onRouteChange: (route) {
+        if (route == '/settings') {
+          _openSettings();
+          return;
+        }
+        final index = _routes.indexOf(route);
+        if (index >= 0) _onTabSelected(index);
+      },
+      child: IndexedStack(index: _currentIndex, children: screens),
     );
   }
 }

@@ -49,3 +49,26 @@ Keep proposed plan upgrades in the [roadmap](ginata-product-roadmap.md) until th
 3. Keep frontend and backend PRs paired when a change spans both. Confirm the deployment order with the service owner. For independent work, use separate branches and link them in the handoff issue.
 
 > Continue Ginata from the branch and checkpoint in the handoff issue. Read the roadmap, reproduce the first unresolved item, check the current branch and deployed revision, then update the handoff with what passed and the next step.
+
+## Follow-up review checkpoint
+
+The shared review branch is `codex/ginata-handoff-fixes`, based on web release `4042584` and the Render repository's backend revision `ed26438`. The existing local `main` has independent commits. Keep it available while reviewing the shared source.
+
+### Changes ready for review
+
+- Desktop Settings and the phone More menu expose Appearance. Home, Estates, Calendar, Stays, Finances and Stay Tracker reload their data on tab activation and when the app resumes. Creating a booking via the app shell updates the current view. The web build checks the deployed revision and shows an update action for open tabs.
+- The dashboard uses lightly layered, glass-style cards with hover and press feedback that respects reduced motion. Trial and renewal notices can be dismissed for the current period on the device. The dashboard uses high-contrast forest green for revenue and notification-style trial and renewal reminders. Subscription entries in the notifications panel open Subscription. The paid reminder appears once per billing period when the end date is within one week.
+- Property sharing offers the main photo and public-facing listing details. It keeps private calendar feed URLs out of the share. Property mutation routes check the existing properties permission for staff.
+- A4 invoice, payment receipt, subscription receipt, and finance PDFs use consistent layout, proportional logos, and clearer financial headings. The Android download button activates when the GitHub release contains the APK.
+- The Android release requires the existing signing key for a signed package. Its release manifest disables app backup and cleartext traffic.
+- The marketing site uses screenshots from the Flutter dashboard with fictional data. The website and Flutter web share Appearance on the same browser origin.
+
+### Production evidence and rollout checks
+
+Supabase and Render were inspected read-only. Ginata had zero platform-admin accounts, and Render had no SMTP configuration. The recovery endpoint returned HTTP 503. Successful Supabase PKCE exchanges verified part of Google sign-in. Render also recorded Google sign-in 409s. Confirm whether those involved a pending account link, a different previously linked identity, or a concurrent signup before changing account bindings. The admin sign-in form now uses the email entered by the administrator and clears an unverified admin session when server confirmation fails.
+
+Google Forms has separate Render configuration. Its required configuration keys were present and production had one connected Google credential, zero linked form sync records, and zero imported Google responses. The Forms screen now handles browser popup restrictions and can retry a failed guest check-in load. Test linking and importing a controlled Google Form before release.
+
+The database had RLS enabled on all 42 public tables. The browser roles had no direct table CRUD grants. Render connects using a database role with RLS bypass privileges, so API tenant and role checks protect these requests. Property permissions are enforced for mutations in this branch. Per-property staff assignment and permission checks in other workflows remain to be implemented.
+
+Before production release, provision the intended admin and verified SMTP sender with separate authorization. Verify OTP and password reset delivery on staging and confirm web and Android Google sign-in. Obtain an Android fresh-install and upgrade check on a real device. Promote the backend before the web or Android clients. Production startup includes database initialization, so deployment was kept outside the read-only audit. The [product roadmap](ginata-product-roadmap.md) still tracks the direct booking pilot, staff operations, expense approvals, reviews, and guest payment work.

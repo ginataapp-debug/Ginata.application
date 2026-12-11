@@ -122,7 +122,7 @@ except Exception as e:
 
         result = subprocess.run(
             [sys.executable, "-c", test_script],
-            cwd="E:/ginata Property Management/backend",
+            cwd=project_root,
             capture_output=True,
             text=True,
             env=env
@@ -178,7 +178,7 @@ sys.exit(0)
 
         result = subprocess.run(
             [sys.executable, "-c", test_script],
-            cwd="E:/ginata Property Management/backend",
+            cwd=project_root,
             capture_output=True,
             text=True,
             env=env
@@ -250,7 +250,7 @@ sys.exit(0)
 
         result = subprocess.run(
             [sys.executable, "-c", test_script],
-            cwd="E:/ginata Property Management/backend",
+            cwd=project_root,
             capture_output=True,
             text=True,
             env=env
@@ -303,7 +303,7 @@ sys.exit(0)
 
         result = subprocess.run(
             [sys.executable, "-c", test_script],
-            cwd="E:/ginata Property Management/backend",
+            cwd=project_root,
             capture_output=True,
             text=True,
             env=env
@@ -360,7 +360,7 @@ sys.exit(0)
 
         result = subprocess.run(
             [sys.executable, "-c", test_script],
-            cwd="E:/ginata Property Management/backend",
+            cwd=project_root,
             capture_output=True,
             text=True,
             env=env
@@ -426,7 +426,7 @@ print("Settings created for {env}", file=sys.stderr)
 
             result = subprocess.run(
                 [sys.executable, "-c", test_script],
-                cwd="E:/ginata Property Management/backend",
+                cwd=project_root,
                 capture_output=True,
                 text=True,
                 env=env

@@ -11,9 +11,10 @@ import 'property_workspace_screen.dart';
 import 'property_share.dart';
 import 'property_utils.dart';
 class PropertiesScreen extends StatefulWidget {
+  final int refreshVersion;
   final VoidCallback? onNewBooking;
 
-  const PropertiesScreen({super.key, this.onNewBooking});
+  const PropertiesScreen({super.key, this.onNewBooking, this.refreshVersion = 0});
 
   @override
   State<PropertiesScreen> createState() => _PropertiesScreenState();
@@ -42,6 +43,12 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant PropertiesScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshVersion != widget.refreshVersion) _load();
   }
 
   Future<void> _load() async {

@@ -700,3 +700,31 @@ dialog h2{font-size:36px}
   color:var(--ink);
   font:400 clamp(15px,2vw,24px)/1.1 var(--serif);
 }
+
+.workspace-screens { margin: 1.25rem auto 0; max-width: 75rem; }
+.workspace-screens picture { display: none; }
+:root:not([data-appearance]) [data-workspace-appearance="classic"],
+:root[data-appearance="classic"] [data-workspace-appearance="classic"],
+:root[data-appearance="sage"] [data-workspace-appearance="sage"],
+:root[data-appearance="boutique"] [data-workspace-appearance="boutique"] { display: block; }
+.workspace-screens img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid rgb(24 62 52 / 20%);
+  border-radius: 1.25rem;
+  box-shadow: 0 1.25rem 2.5rem rgb(23 62 53 / 14%);
+}
+.workspace-screens figcaption { margin-top: .85rem; text-align: center; font-size: .875rem; }
+.workspace-demo { margin: 1.5rem auto 0; }
+.workspace-demo > summary {
+  width: fit-content;
+  margin-inline: auto;
+  padding: .65rem .9rem;
+  cursor: pointer;
+  font-weight: 600;
+}
+.workspace-demo[open] > summary { margin-bottom: 1.25rem; }
+@media (max-width: 680px) {
+  .workspace-screens { max-width: 24.375rem; }
+}

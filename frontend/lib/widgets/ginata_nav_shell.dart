@@ -14,7 +14,6 @@ class GinataNavShell extends StatelessWidget {
   const GinataNavShell({
     super.key,
     required this.child,
-    required this.screens,
     this.currentRoute = '/',
     this.onRouteChange,
     this.onMoreSelected,
@@ -22,9 +21,6 @@ class GinataNavShell extends StatelessWidget {
 
   /// The main view content (typically an IndexedStack).
   final Widget child;
-
-  /// Map of route paths to screen widgets.
-  final Map<String, Widget> screens;
 
   /// Current active route path.
   final String currentRoute;
@@ -44,7 +40,6 @@ class GinataNavShell extends StatelessWidget {
             NavSidebar(
               currentRoute: currentRoute,
               onRouteChanged: onRouteChange ?? (_) {},
-              screens: screens,
             ),
             const VerticalDivider(width: 1, thickness: 1),
             Expanded(child: child),
@@ -58,7 +53,6 @@ class GinataNavShell extends StatelessWidget {
           currentRoute: currentRoute,
           onRouteChanged: onRouteChange ?? (_) {},
           onMoreSelected: onMoreSelected,
-          screens: screens,
         ),
       );
     }
@@ -152,12 +146,10 @@ class NavSidebar extends StatelessWidget {
     super.key,
     required this.currentRoute,
     required this.onRouteChanged,
-    required this.screens,
   });
 
   final String currentRoute;
   final void Function(String) onRouteChanged;
-  final Map<String, Widget> screens;
 
   @override
   Widget build(BuildContext context) {
@@ -223,6 +215,16 @@ class NavSidebar extends StatelessWidget {
                 ...kSidebarSecondaryNavItems.map(
                   (item) => _buildMenuItem(context, item),
                 ),
+                const Divider(height: 16),
+                _buildMenuItem(
+                  context,
+                  const NavItemData(
+                    route: '/settings',
+                    label: 'Settings',
+                    icon: Icons.settings_outlined,
+                    iconActive: Icons.settings,
+                  ),
+                ),
               ],
             ),
           ),
@@ -275,13 +277,11 @@ class NavMobileBar extends StatelessWidget {
     super.key,
     required this.currentRoute,
     required this.onRouteChanged,
-    required this.screens,
     this.onMoreSelected,
   });
 
   final String currentRoute;
   final void Function(String) onRouteChanged;
-  final Map<String, Widget> screens;
   final VoidCallback? onMoreSelected;
 
   @override

@@ -624,7 +624,8 @@ def export_financial_report(
         ["Unverified payments", f"KES {report['unverified_payments']:,.2f}"],
         ["Pending balance", f"KES {report['pending_balance']:,.2f}"],
         ["Expenses", f"KES {report['total_expenses']:,.2f}"],
-        ["Net profit", f"KES {report['net_operating_profit']:,.2f}"],
+        ["Projected host profit", f"KES {report['net_operating_profit']:,.2f}"],
+        ["Verified revenue less expenses", f"KES {report['verified_net_profit']:,.2f}"],
         ["Occupancy", f"{report['occupancy_rate']:.1f}%"],
         ["ADR", f"KES {report['adr']:,.2f}"],
     ]

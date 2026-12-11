@@ -7,7 +7,6 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from reportlab.lib.pagesizes import A4
-from reportlab.pdfgen import canvas
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -246,100 +245,76 @@ def list_org_subscription_payments(org_id: str = Depends(get_current_org_id), db
 
 
 def _payment_receipt_pdf(org: Organization, payment: SubscriptionPayment) -> bytes:
-    """Render a branded, downloadable subscription payment receipt."""
+    """Render the host's downloaded subscription receipt."""
+    from xml.sax.saxutils import escape
+
+    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+    from backend.app.services.document_generator import (
+        BORDER_COLOR, CHARCOAL, FOREST_GREEN, LIGHT_BG, WHITE, draw_pdf_footer, format_kes,
+    )
+
     buffer = BytesIO()
-    page = canvas.Canvas(buffer, pagesize=A4)
-    width, height = A4
-    margin = 54
-
-    # Header band
-    page.setFillColorRGB(0.0, 0.2, 0.16)
-    page.rect(0, height - 140, width, 140, stroke=0, fill=1)
-    page.setFillColorRGB(0.95, 0.9, 0.77)
-    page.setFont("Helvetica-Bold", 22)
-    page.drawString(margin, height - 72, "GINATA")
-    page.setFillColorRGB(1, 1, 1)
-    page.setFont("Helvetica", 10)
-    page.drawString(margin, height - 92, "PROPERTY MANAGEMENT")
-    page.setFont("Helvetica-Bold", 14)
-    page.drawRightString(width - margin, height - 72, "PAYMENT RECEIPT")
-    page.setFont("Helvetica", 9)
-    page.drawRightString(width - margin, height - 90, "Subscription billing")
-
-    y = height - 185
-    page.setFillColorRGB(0.06, 0.09, 0.12)
-    page.setFont("Helvetica-Bold", 12)
-    page.drawString(margin, y, org.name or "Ginata Host")
-    page.setFont("Helvetica", 9)
-    page.setFillColorRGB(0.35, 0.4, 0.44)
-    for line in [org.email, org.phone, ", ".join(part for part in (org.city, org.country) if part)]:
-        if line:
-            y -= 14
-            page.drawString(margin, y, str(line)[:90])
-
+    document = SimpleDocTemplate(
+        buffer, pagesize=A4, title="Ginata subscription receipt",
+        leftMargin=42, rightMargin=42, topMargin=42, bottomMargin=42,
+    )
+    width = document.width - 12
+    styles = getSampleStyleSheet()
+    body = ParagraphStyle("ReceiptText", parent=styles["Normal"], fontSize=10, leading=15, textColor=CHARCOAL)
+    title = ParagraphStyle("ReceiptTitle", parent=styles["Heading1"], fontSize=25, leading=30, textColor=FOREST_GREEN)
+    paid_label = ParagraphStyle("ReceiptPaidLabel", parent=body, fontName="Helvetica-Bold", textColor=WHITE)
+    paid_value = ParagraphStyle("ReceiptPaidValue", parent=paid_label, fontSize=22, leading=28)
     reference = payment.mpesa_receipt_number or payment.submitted_receipt_reference or payment.id
-    paid_at = payment.transaction_date or payment.created_at
+    date_received = payment.transaction_date or payment.created_at
+    amount = format_kes(payment.amount or 0, payment.currency or "KES")
     rows = [
-        ("Receipt number", str(reference)),
-        ("Payment date", paid_at.strftime("%d %b %Y, %H:%M") if paid_at else "Pending"),
+        ("Receipt reference", reference),
+        ("Payment date", date_received.strftime("%d %b %Y, %H:%M") if date_received else "Pending"),
         ("Plan", payment.plan.title()),
         ("Billing period", (payment.billing_period or "monthly").title()),
         ("Payment method", "M-Pesa"),
-        ("Phone number", payment.phone_number or "-"),
+        ("Phone number", payment.phone_number or "Unavailable"),
         ("Status", "Paid" if payment.status == "successful" else payment.status.replace("_", " ").title()),
         ("Ginata reference", payment.id),
     ]
-
-    table_top = y - 34
-    row_height = 30
-    page.setStrokeColorRGB(0.89, 0.91, 0.93)
-    page.setFillColorRGB(0.97, 0.98, 0.99)
-    page.roundRect(margin, table_top - row_height * len(rows) - 10, width - margin * 2, row_height * len(rows) + 20, 8, stroke=1, fill=1)
-    for index, (label, value) in enumerate(rows):
-        row_y = table_top - index * row_height - 12
-        page.setFillColorRGB(0.35, 0.4, 0.44)
-        page.setFont("Helvetica", 9)
-        page.drawString(margin + 14, row_y, label)
-        page.setFillColorRGB(0.06, 0.09, 0.12)
-        page.setFont("Helvetica-Bold", 9.5)
-        page.drawRightString(width - margin - 14, row_y, str(value)[:70])
-
-    amount_y = table_top - row_height * len(rows) - 64
-    page.setFillColorRGB(0.0, 0.2, 0.16)
-    page.setFont("Helvetica-Bold", 12)
-    page.drawString(margin, amount_y, "Amount paid")
-    page.setFont("Helvetica-Bold", 26)
-    page.drawRightString(width - margin, amount_y - 4, f"{payment.currency or 'KES'} {float(payment.amount or 0):,.2f}")
-
-    page.setStrokeColorRGB(0.89, 0.91, 0.93)
-    page.line(margin, amount_y - 28, width - margin, amount_y - 28)
-    page.setFillColorRGB(0.35, 0.4, 0.44)
-    page.setFont("Helvetica", 8.5)
-    note = (
-        "This receipt confirms a subscription payment received by Ginata Property Management. "
-        "Plan entitlements activate immediately after verification. Keep this receipt for your records."
+    amount_panel = Table(
+        [[[Paragraph("Amount paid", paid_label), Paragraph(escape(amount), paid_value)]]],
+        colWidths=[width],
     )
-    text = page.beginText(margin, amount_y - 52)
-    text.setFont("Helvetica", 8.5)
-    text.setLeading(12)
-    words = note.split()
-    line = ""
-    for word in words:
-        candidate = f"{line} {word}".strip()
-        if page.stringWidth(candidate, "Helvetica", 8.5) > width - margin * 2:
-            text.textLine(line)
-            line = word
-        else:
-            line = candidate
-    if line:
-        text.textLine(line)
-    page.drawText(text)
-
-    page.setFont("Helvetica", 7.5)
-    page.drawString(margin, 42, "Ginata Property Management · Nairobi, Kenya · ginata.app@gmail.com")
-    page.drawRightString(width - margin, 42, f"Generated {datetime.now(timezone.utc):%d %b %Y %H:%M} UTC")
-    page.showPage()
-    page.save()
+    amount_panel.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), FOREST_GREEN),
+        ("LEFTPADDING", (0, 0), (-1, -1), 14),
+        ("TOPPADDING", (0, 0), (-1, -1), 10),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
+    ]))
+    details = Table(
+        [[Paragraph(label, body), Paragraph(escape(str(value)), body)] for label, value in rows],
+        colWidths=[width * 0.34, width * 0.66],
+    )
+    details.setStyle(TableStyle([
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("ROWBACKGROUNDS", (0, 0), (-1, -1), [WHITE, LIGHT_BG]),
+        ("LINEBELOW", (0, 0), (-1, -1), 0.4, BORDER_COLOR),
+        ("TOPPADDING", (0, 0), (-1, -1), 7),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+    ]))
+    location = ", ".join(part for part in (org.city, org.country) if part)
+    contact_rows = [org.email, org.phone, location]
+    story = [
+        Paragraph("Ginata Property Management", body),
+        Paragraph("Subscription receipt", title),
+        Paragraph(f"<b>{escape(org.name or 'Ginata Host')}</b>", body),
+        *[Paragraph(escape(str(line)), body) for line in contact_rows if line],
+        Spacer(1, 16),
+        amount_panel,
+        Spacer(1, 16),
+        details,
+        Spacer(1, 14),
+        Paragraph("Keep this receipt for your subscription records.", body),
+    ]
+    document.build(story, onFirstPage=draw_pdf_footer, onLaterPages=draw_pdf_footer)
     return buffer.getvalue()
 
 

@@ -472,6 +472,36 @@ def test_trial_expiry_property_limit_admin_and_finance_gate(platform_env, monkey
 
 
 
+def test_property_changes_require_permissions_for_staff(platform_env):
+    client, factory, _ = platform_env
+    account = signup(client).json()
+    auth_headers = headers(account["token"])
+    endpoint = "/api/v1/properties"
+    created = client.post(endpoint, headers=auth_headers, json={"name": "Garden Villa"})
+    assert created.status_code == 201
+    property_url = f"{endpoint}/{created.json()['id']}"
+
+    with factory() as db:
+        host = db.scalar(select(HostUser).where(HostUser.organization_id == account["organization_id"]))
+        host.role = "staff"
+        host.permissions = ["reservations"]
+        db.commit()
+
+    assert client.post(endpoint, headers=auth_headers, json={"name": "New Cabin"}).status_code == 403
+    assert client.patch(property_url, headers=auth_headers, json={"name": "New name"}).status_code == 403
+    assert client.delete(property_url, headers=auth_headers).status_code == 403
+    assert client.get(property_url, headers=auth_headers).json()["name"] == "Garden Villa"
+
+    with factory() as db:
+        host = db.scalar(select(HostUser).where(HostUser.organization_id == account["organization_id"]))
+        host.permissions = ["properties"]
+        db.commit()
+
+    updated = client.patch(property_url, headers=auth_headers, json={"name": "Renamed Villa"})
+    assert updated.status_code == 200
+    assert updated.json()["name"] == "Renamed Villa"
+
+
 def test_property_creation_assigns_unique_slugs_and_rename_preserves_slug(platform_env):
     client, _, _ = platform_env
     endpoint = "/api/v1/properties"

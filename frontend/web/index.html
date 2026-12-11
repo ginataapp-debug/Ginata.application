@@ -60,6 +60,17 @@
     @keyframes right-in { from { opacity: 0; transform: translate(34px,12px) rotate(6deg) scale(.9); } to { opacity: 1; transform: none; } }
     @keyframes top-in { from { opacity: 0; transform: translateY(-30px) scale(.86); } to { opacity: 1; transform: none; } }
     @keyframes word-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    #ginata-update:not([hidden]) {
+      position: fixed; z-index: 10000; top: 12px; right: 12px; left: 12px;
+      margin-left: auto; width: max-content; max-width: calc(100vw - 24px);
+      box-sizing: border-box; display: flex; align-items: center; gap: 12px;
+      padding: 10px 12px; border-radius: 14px; background: #173e35; color: #f5fcf7;
+      box-shadow: 0 8px 22px #173e354d; font: 600 14px system-ui, sans-serif;
+    }
+    #ginata-update button {
+      border: 0; border-radius: 8px; padding: 8px 10px; cursor: pointer;
+      background: #dfefe4; color: #173e35; font: inherit; white-space: nowrap;
+    }
     @media (prefers-reduced-motion: reduce) {
       .brand-tree img, .brand-word, .splash-text { animation: none !important; opacity: 1; }
     }
@@ -117,6 +128,11 @@
       });
     }, { once: true });
   </script>
+  <div id="ginata-update" role="region" aria-label="Ginata update" hidden>
+    <span role="status">A new version of Ginata is ready.</span>
+    <button type="button">Update app</button>
+  </div>
+  <script src="release-update.js" defer></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

@@ -39,7 +39,8 @@ String paymentLabel(String key) {
 }
 
 class FinancesScreen extends StatefulWidget {
-  const FinancesScreen({super.key});
+  final int refreshVersion;
+  const FinancesScreen({super.key, this.refreshVersion = 0});
 
   @override
   State<FinancesScreen> createState() => _FinancesScreenState();
@@ -62,6 +63,12 @@ class _FinancesScreenState extends State<FinancesScreen> {
   void initState() {
     super.initState();
     _loadData();
+  }
+
+  @override
+  void didUpdateWidget(covariant FinancesScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshVersion != widget.refreshVersion) _loadData();
   }
 
   Future<void> _loadData() async {

@@ -12,12 +12,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      const MaterialApp(
-        home: GinataNavShell(
-          screens: {'/': SizedBox()},
-          child: Text('Content'),
-        ),
-      ),
+      const MaterialApp(home: GinataNavShell(child: Text('Content'))),
     );
     await tester.pumpAndSettle();
 
@@ -34,12 +29,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      const MaterialApp(
-        home: GinataNavShell(
-          screens: {'/': SizedBox()},
-          child: Text('Content'),
-        ),
-      ),
+      const MaterialApp(home: GinataNavShell(child: Text('Content'))),
     );
     await tester.pumpAndSettle();
 
@@ -60,7 +50,6 @@ void main() {
         MaterialApp(
           home: GinataNavShell(
             currentRoute: '/finances',
-            screens: const {'/': SizedBox()},
             onMoreSelected: () => moreOpened = true,
             child: const Text('Content'),
           ),

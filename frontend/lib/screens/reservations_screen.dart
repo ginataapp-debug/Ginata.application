@@ -6,9 +6,10 @@ import 'manual_booking_dialog.dart';
 import 'payment_modal.dart';
 
 class ReservationsScreen extends StatefulWidget {
+  final int refreshVersion;
   final VoidCallback onOpenNewBooking;
 
-  const ReservationsScreen({super.key, required this.onOpenNewBooking});
+  const ReservationsScreen({super.key, required this.onOpenNewBooking, this.refreshVersion = 0});
 
   @override
   State<ReservationsScreen> createState() => _ReservationsScreenState();
@@ -26,6 +27,12 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
   void initState() {
     super.initState();
     _loadReservations();
+  }
+
+  @override
+  void didUpdateWidget(covariant ReservationsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshVersion != widget.refreshVersion) _loadReservations();
   }
 
   Future<void> _loadReservations() async {

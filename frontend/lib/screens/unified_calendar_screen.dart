@@ -6,9 +6,10 @@ import 'manual_booking_dialog.dart';
 import 'payment_modal.dart';
 
 class UnifiedCalendarScreen extends StatefulWidget {
+  final int refreshVersion;
   final VoidCallback onNewBooking;
 
-  const UnifiedCalendarScreen({super.key, required this.onNewBooking});
+  const UnifiedCalendarScreen({super.key, required this.onNewBooking, this.refreshVersion = 0});
 
   @override
   State<UnifiedCalendarScreen> createState() => _UnifiedCalendarScreenState();
@@ -35,6 +36,12 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
     super.initState();
     _selectedDate = DateTime.now();
     _loadCalendar();
+  }
+
+  @override
+  void didUpdateWidget(covariant UnifiedCalendarScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshVersion != widget.refreshVersion) _loadCalendar();
   }
 
   Future<void> _loadCalendar() async {

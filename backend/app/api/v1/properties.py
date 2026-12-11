@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select
 
 from backend.app.core.database import get_db
-from backend.app.api.deps import get_current_org_id
+from backend.app.api.deps import get_current_org_id, require_permission
 from backend.app.models.models import (
     Property,
     PropertyUnit,
@@ -41,6 +41,7 @@ from backend.app.schemas.schemas import (
 from backend.app.services.audit_service import log_audit_event
 
 router = APIRouter(prefix="/properties", tags=["Properties"])
+manage_properties = Depends(require_permission("properties"))
 
 PROPERTY_TYPES = (
     "villa",
@@ -134,7 +135,7 @@ def get_property(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Property not found")
     return prop
 
-@router.post("", response_model=PropertyResponse, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=PropertyResponse, status_code=status.HTTP_201_CREATED, dependencies=[manage_properties])
 def create_property(
     prop_in: PropertyCreate,
     db: Session = Depends(get_db),
@@ -207,7 +208,7 @@ def create_property(
     db.refresh(prop)
     return prop
 
-@router.patch("/{property_id}", response_model=PropertyResponse)
+@router.patch("/{property_id}", response_model=PropertyResponse, dependencies=[manage_properties])
 def update_property(
     property_id: str,
     prop_in: PropertyUpdate,
@@ -269,7 +270,7 @@ def update_property(
     db.refresh(prop)
     return prop
 
-@router.delete("/{property_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{property_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[manage_properties])
 def delete_property(
     property_id: str,
     db: Session = Depends(get_db),
@@ -392,7 +393,7 @@ def export_property_ical_feed(
     return PlainTextResponse("\r\n".join(lines), media_type="text/calendar")
 
 
-@router.post("/{property_id}/sync-channels")
+@router.post("/{property_id}/sync-channels", dependencies=[manage_properties])
 def sync_property_channels(
     property_id: str,
     db: Session = Depends(get_db),
@@ -428,7 +429,7 @@ def list_property_inventory(
     return items
 
 
-@router.post("/{property_id}/inventory", response_model=PropertyInventoryItemResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/{property_id}/inventory", response_model=PropertyInventoryItemResponse, status_code=status.HTTP_201_CREATED, dependencies=[manage_properties])
 def create_property_inventory_item(
     property_id: str,
     item_in: PropertyInventoryItemCreate,
@@ -453,7 +454,7 @@ def create_property_inventory_item(
     return item
 
 
-@router.patch("/{property_id}/inventory/{item_id}", response_model=PropertyInventoryItemResponse)
+@router.patch("/{property_id}/inventory/{item_id}", response_model=PropertyInventoryItemResponse, dependencies=[manage_properties])
 def update_property_inventory_item(
     property_id: str,
     item_id: str,
@@ -487,7 +488,7 @@ def update_property_inventory_item(
     return item
 
 
-@router.delete("/{property_id}/inventory/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{property_id}/inventory/{item_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[manage_properties])
 def delete_property_inventory_item(
     property_id: str,
     item_id: str,
@@ -509,7 +510,7 @@ def delete_property_inventory_item(
     return None
 
 # --- Property Gallery (persistent storage, cover photo, ordering) ---
-@router.post("/{property_id}/gallery", status_code=status.HTTP_201_CREATED)
+@router.post("/{property_id}/gallery", status_code=status.HTTP_201_CREATED, dependencies=[manage_properties])
 def upload_property_gallery_image(
     property_id: str,
     file: UploadFile = File(...),
@@ -563,7 +564,7 @@ def upload_property_gallery_image(
     }
 
 
-@router.delete("/{property_id}/gallery")
+@router.delete("/{property_id}/gallery", dependencies=[manage_properties])
 def delete_property_gallery_image(
     property_id: str,
     image_url: str,
@@ -608,7 +609,7 @@ def delete_property_gallery_image(
     }
 
 
-@router.post("/{property_id}/gallery/reorder")
+@router.post("/{property_id}/gallery/reorder", dependencies=[manage_properties])
 def reorder_property_gallery(
     property_id: str,
     req: GalleryReorderRequest,
@@ -633,7 +634,7 @@ def reorder_property_gallery(
     return {"success": True, "gallery_urls": _gallery(prop)}
 
 
-@router.post("/{property_id}/gallery/cover")
+@router.post("/{property_id}/gallery/cover", dependencies=[manage_properties])
 def set_property_cover_image(
     property_id: str,
     req: GalleryCoverRequest,

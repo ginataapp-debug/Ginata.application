@@ -163,8 +163,9 @@ Future<void> showPropertyShare(
                                     ),
                                   );
                                   if (result.status !=
-                                      ShareResultStatus.unavailable)
+                                      ShareResultStatus.unavailable) {
                                     return;
+                                  }
                                 } catch (_) {
                                   // Provide the same fallback for share targets unavailable on this device.
                                 }

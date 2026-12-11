@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 from sqlalchemy import select
@@ -6,7 +6,7 @@ from sqlalchemy import select
 from backend.tests.test_auth import auth_env, headers, signup
 from backend.app.api.v1 import account, documents, subscription, uploads
 from backend.app.core.config import settings
-from backend.app.models.models import HostNotification, SubscriptionPayment
+from backend.app.models.models import HostNotification, Subscription, SubscriptionPayment
 from backend.app.services.storage_service import read_document, store_document
 
 
@@ -53,6 +53,27 @@ def test_trial_start_creates_notification(documents_env):
         )
         assert notification is not None
         assert "7-day Pro trial" in notification.title
+
+
+def test_paid_subscription_renewal_notifies_once_per_period(documents_env):
+    client, factory = documents_env
+    account = signup(client).json()
+    with factory() as db:
+        plan = db.get(Subscription, account["organization_id"])
+        plan.status = "active"
+        plan.plan = "pro"
+        plan.current_period_end = datetime.utcnow() + timedelta(days=3)
+        db.commit()
+
+    for _ in range(2):
+        response = client.get("/api/v1/subscription", headers=headers(account["token"]))
+        assert response.status_code == 200
+    with factory() as db:
+        reminder = db.scalars(select(HostNotification).where(
+            HostNotification.kind == "subscription_renewal_reminder"
+        )).one()
+        assert reminder.entity_type == "subscription"
+        assert reminder.organization_id == account["organization_id"]
 
 
 def test_subscription_receipt_downloads_only_for_own_successful_payment(documents_env):

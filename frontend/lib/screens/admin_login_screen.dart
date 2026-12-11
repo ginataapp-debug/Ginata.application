@@ -33,12 +33,6 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   String? _error;
 
   @override
-  void initState() {
-    super.initState();
-    _email.text = 'ginata.app@gmail.com';
-  }
-
-  @override
   void dispose() {
     _email.dispose();
     _password.dispose();
@@ -108,9 +102,10 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           });
           return;
         }
-      } on ApiException catch (error) {
-        if (error.statusCode == 401 || error.statusCode == 403) {
-          await AuthService.logout();
+      } catch (error) {
+        await AuthService.logout();
+        if (error is ApiException &&
+            (error.statusCode == 401 || error.statusCode == 403)) {
           if (!mounted) return;
           setState(() {
             _error = 'This account does not have Super Admin access.';

@@ -1,3 +1,4 @@
+import java.io.File
 import java.io.FileInputStream
 import java.util.Properties
 
@@ -8,7 +9,8 @@ plugins {
 }
 
 val keystoreProperties = Properties()
-val keystorePropertiesFile = rootProject.file("key.properties")
+val keystorePropertiesFile = providers.environmentVariable("GINATA_SIGNING_PROPERTIES")
+    .orNull?.let { file(it) } ?: rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
     FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
 }
@@ -36,7 +38,9 @@ android {
             create("release") {
                 keyAlias = keystoreProperties["keyAlias"] as String
                 keyPassword = keystoreProperties["keyPassword"] as String
-                storeFile = file(keystoreProperties["storeFile"] as String)
+                val literalStore = File(keystoreProperties["storeFile"] as String)
+                storeFile = if (literalStore.isAbsolute) literalStore else
+                    keystorePropertiesFile.parentFile.resolve("app").resolve(literalStore.path)
                 storePassword = keystoreProperties["storePassword"] as String
             }
         }
