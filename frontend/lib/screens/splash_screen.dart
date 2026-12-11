@@ -195,7 +195,7 @@ class _SplashScreenState extends State<SplashScreen>
               FadeTransition(
                 opacity: _titleFade,
                 child: Text(
-                  'GINATA',
+                  'Ginata',
                   style: TextStyle(
                     fontSize: 32,
                     fontWeight: FontWeight.w700,

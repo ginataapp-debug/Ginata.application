@@ -39,9 +39,23 @@ void main() {
     expect((canvas + 0.05) / (text + 0.05), greaterThanOrEqualTo(4.5));
   });
 
-  testWidgets('home theme persists light mode choice', (
-    tester,
-  ) async {
+  test('all three appearances are distinct and persist locally', () async {
+    final controller = ThemeController.instance;
+    await controller.load();
+    expect(controller.appearance, GinataAppearance.classic);
+    final backgrounds = GinataAppearance.values
+        .map((choice) => buildGinataTheme(choice).scaffoldBackgroundColor)
+        .toSet();
+    expect(backgrounds, hasLength(3));
+    for (final choice in GinataAppearance.values) {
+      await controller.setAppearance(choice);
+      await controller.load();
+      expect(controller.appearance, choice);
+    }
+    await controller.setAppearance(GinataAppearance.classic);
+  });
+
+  testWidgets('dashboard avatar opens the picture editor', (tester) async {
     final apiClient = MockClient((request) async {
       switch (request.url.path) {
         case '/':
@@ -79,14 +93,58 @@ void main() {
       ListenableBuilder(
         listenable: ThemeController.instance,
         builder: (context, _) => MaterialApp(
-          theme: buildGinataTheme(),
+          theme: buildGinataTheme(ThemeController.instance.appearance),
           home: HomeDashboardScreen(onNavigateTab: (_) {}),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    // Light mode is the only supported theme now
-    expect(ThemeController.instance.mode, ThemeMode.light);
+    expect(ThemeController.instance.appearance, GinataAppearance.classic);
+    await tester.tap(find.byTooltip('Profile picture'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose photo'), findsOneWidget);
+    Navigator.of(tester.element(find.text('Choose photo'))).pop();
+    await tester.pumpAndSettle();
+    await ThemeController.instance.setAppearance(GinataAppearance.sage);
+    await tester.binding.setSurfaceSize(const Size(1200, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpAndSettle();
+    expect(find.text('Today’s schedule'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await ThemeController.instance.setAppearance(GinataAppearance.classic);
+  });
+
+  test('profile photo uses the avatar API and clears after removal', () async {
+    final oldClient = ApiService.client;
+    final oldToken = ApiService.authToken;
+    addTearDown(() {
+      ApiService.client = oldClient;
+      ApiService.authToken = oldToken;
+      ApiService.profileAvatar.value = '';
+    });
+    ApiService.authToken = 'example-session';
+    ApiService.client = MockClient((request) async {
+      expect(request.url.path, '/api/v1/auth/avatar');
+      expect(request.headers['authorization'], 'Bearer example-session');
+      if (request.method == 'POST') {
+        expect(
+          request.headers['content-type'],
+          startsWith('multipart/form-data'),
+        );
+        expect(request.body, contains('filename="profile.png"'));
+        return http.Response('{"avatar_url":"/api/v1/media/profile.png"}', 200);
+      }
+      expect(request.method, 'DELETE');
+      return http.Response('{"avatar_url":null}', 200);
+    });
+
+    await ApiService.uploadProfileAvatar([1, 2, 3], 'profile.png');
+    expect(
+      ApiService.profileAvatar.value,
+      endsWith('/api/v1/media/profile.png'),
+    );
+    await ApiService.removeProfileAvatar();
+    expect(ApiService.profileAvatar.value, isEmpty);
   });
 }

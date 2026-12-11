@@ -6,7 +6,6 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'api_service.dart';
-import '../theme/theme_controller.dart';
 
 enum SessionValidation { valid, invalid, unavailable }
 
@@ -434,11 +433,8 @@ class AuthService {
       lastLoginAt: host['last_login_at']?.toString(),
       isVerified: host['is_verified'] == true,
       isSuperAdmin: host['is_super_admin'] == true,
+      avatarUrl: host['avatar_url']?.toString(),
     );
-    final themePreference = host['theme_preference']?.toString();
-    if (themePreference != null && themePreference.isNotEmpty) {
-      await ThemeController.instance.applyServerPreference(themePreference);
-    }
     return body;
   }
 
@@ -528,6 +524,7 @@ class AuthService {
           lastLoginAt: host['last_login_at']?.toString(),
           isVerified: host['is_verified'] == true,
           isSuperAdmin: host['is_super_admin'] == true,
+      avatarUrl: host['avatar_url']?.toString(),
         );
         return SessionValidation.valid;
       }
@@ -550,6 +547,7 @@ class AuthService {
     String? lastLoginAt,
     bool? isVerified,
     bool? isSuperAdmin,
+    String? avatarUrl,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_keyToken);
@@ -569,6 +567,9 @@ class AuthService {
       if (isSuperAdmin != null) prefs.setBool(_keySuperAdmin, isSuperAdmin),
     ]);
     await ApiService.loadSession();
+    if (ApiService.authToken == token) {
+      ApiService.profileAvatar.value = ApiService.mediaUrl(avatarUrl);
+    }
   }
 
   static Future<bool> isSuperAdmin() async {

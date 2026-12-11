@@ -47,6 +47,7 @@ cd "${REPO_ROOT}/frontend"
 flutter pub get
 flutter build web \
   --release \
+  --no-web-resources-cdn \
   --base-href=/app/ \
   --dart-define=API_URL=https://ginata-backend.onrender.com/api/v1
 mkdir -p "${OUTPUT_DIR}/app"

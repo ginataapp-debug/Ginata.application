@@ -7,3 +7,29 @@
   --muted: #4d5f51;
   --line: #c7cdbf;
 }
+
+:root[data-appearance="sage"] {
+  --cream: #e1ebe0;
+  --paper: #f4f7f0;
+  --sage: #d3e3d4;
+  --surface-subdued: #e4eee2;
+  --surface-raised: #edf3e8;
+  --muted: #456652;
+  --line: #c4d6c7;
+  --green: #194f3a;
+  --green-mid: #456652;
+  --ink: #1d3a30;
+}
+
+:root[data-appearance="boutique"] {
+  --cream: #f2eadd;
+  --paper: #fcf8ee;
+  --sage: #e5d9c2;
+  --surface-subdued: #f1e7d6;
+  --surface-raised: #f7efe1;
+  --muted: #555d44;
+  --line: #d9cdb7;
+  --green: #324b31;
+  --green-mid: #555d44;
+  --ink: #303c29;
+}

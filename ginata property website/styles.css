@@ -649,3 +649,54 @@ dialog h2{font-size:36px}
   html:focus-within{scroll-behavior:auto}
   .button:hover,.feature-card:hover,.text-link:hover .icon{transform:none}
 }
+
+.preview-appearance{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
+  margin:0 auto 18px;
+  color:var(--ink);
+  font-size:13px;
+  font-weight:700;
+}
+.preview-appearance select{
+  min-height:42px;
+  border:1px solid var(--line);
+  border-radius:12px;
+  padding:7px 15px;
+  color:var(--ink);
+  background:var(--paper);
+}
+[data-appearance="sage"] .app-preview{
+  border-color:var(--line);
+  background:var(--surface-raised);
+  box-shadow:0 22px 60px -35px #194f3a80;
+}
+[data-appearance="sage"] .preview-main{
+  background:radial-gradient(ellipse at the top left,var(--sage),transparent 65%),var(--paper);
+}
+[data-appearance="sage"] .preview-main .today-card,
+[data-appearance="sage"] .preview-main .metrics>div{
+  background:color-mix(in srgb,var(--paper) 90%,transparent);
+  border-color:var(--line);
+}
+[data-appearance="boutique"] .preview-main .app-columns{
+  grid-template-columns:minmax(0,1fr);
+}
+[data-appearance="boutique"] .preview-main .property-preview{
+  order:-1;
+  display:grid;
+  grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);
+  align-items:center;
+  background:var(--surface-subdued);
+}
+[data-appearance="boutique"] .preview-main .property-preview img{
+  height:clamp(120px,16vw,195px);
+  width:100%;
+  object-fit:cover;
+}
+[data-appearance="boutique"] .preview-main .property-preview strong{
+  color:var(--ink);
+  font:400 clamp(15px,2vw,24px)/1.1 var(--serif);
+}

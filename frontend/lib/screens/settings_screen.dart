@@ -3,6 +3,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../services/auth_service.dart';
 import '../theme/ginata_theme.dart';
+import '../theme/theme_controller.dart';
+import '../widgets/profile_avatar_button.dart';
 import 'organization_settings_screen.dart';
 import 'reports_screen.dart';
 import 'staff_management_screen.dart';
@@ -93,7 +95,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final initial = _name.isEmpty ? 'H' : _name[0].toUpperCase();
+    final appearance = ThemeController.instance;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -103,24 +105,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: GinataColors.background,
+              color: theme.scaffoldBackgroundColor,
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: GinataColors.primary.withValues(alpha: 0.1)),
             ),
             child: Row(
               children: [
-                CircleAvatar(
-                  radius: 28,
-                  backgroundColor: GinataColors.primary.withValues(alpha: 0.12),
-                  child: Text(
-                    initial,
-                    style: TextStyle(
-                      color: GinataColors.primary,
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
+                ProfileAvatarButton(name: _name, size: 52),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -191,6 +182,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     fontWeight: FontWeight.bold,
                     fontSize: 14,
                     color: theme.colorScheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ListenableBuilder(
+                  listenable: appearance,
+                  builder: (context, _) => Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final option in GinataAppearance.values)
+                        ChoiceChip(
+                          label: Text(option.label),
+                          selected: appearance.appearance == option,
+                          onSelected: (selected) async {
+                            if (!selected) return;
+                            final messenger = ScaffoldMessenger.of(context);
+                            try {
+                              await appearance.setAppearance(option);
+                            } catch (_) {
+                              if (messenger.mounted) {
+                                messenger.showSnackBar(
+                                  const SnackBar(content: Text('The theme is active but could not be saved on this device.')),
+                                );
+                              }
+                            }
+                          },
+                        ),
+                    ],
                   ),
                 ),
               ],

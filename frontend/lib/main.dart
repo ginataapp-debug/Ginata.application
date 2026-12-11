@@ -49,26 +49,29 @@ class GinataApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Ginata',
-      debugShowCheckedModeBanner: false,
-      theme: buildGinataTheme(),
-      routes: {
-        '/': (_) => const AppEntryPoint(),
-        '/admin': (_) => const AppEntryPoint(adminRoute: true),
-      },
-      onGenerateInitialRoutes: (route) {
-        final location = Uri.base;
-        final adminRoute = _isAdminPath(route) ||
-            _isAdminPath(location.path) ||
-            _isAdminPath(location.fragment);
-        return [
-          MaterialPageRoute<void>(
-            settings: RouteSettings(name: adminRoute ? '/admin' : '/'),
-            builder: (_) => AppEntryPoint(adminRoute: adminRoute),
-          ),
-        ];
-      },
+    return ListenableBuilder(
+      listenable: ThemeController.instance,
+      builder: (context, _) => MaterialApp(
+        title: 'Ginata',
+        debugShowCheckedModeBanner: false,
+        theme: buildGinataTheme(ThemeController.instance.appearance),
+        routes: {
+          '/': (_) => const AppEntryPoint(),
+          '/admin': (_) => const AppEntryPoint(adminRoute: true),
+        },
+        onGenerateInitialRoutes: (route) {
+          final location = Uri.base;
+          final adminRoute = _isAdminPath(route) ||
+              _isAdminPath(location.path) ||
+              _isAdminPath(location.fragment);
+          return [
+            MaterialPageRoute<void>(
+              settings: RouteSettings(name: adminRoute ? '/admin' : '/'),
+              builder: (_) => AppEntryPoint(adminRoute: adminRoute),
+            ),
+          ];
+        },
+      ),
     );
   }
 }
@@ -80,7 +83,6 @@ class _LaunchLoader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      backgroundColor: GinataColors.background,
       body: Center(child: CircularProgressIndicator()),
     );
   }
@@ -912,7 +914,10 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
   @override
   Widget build(BuildContext context) {
     final screens = [
-      HomeDashboardScreen(onNavigateTab: _onTabSelected),
+      HomeDashboardScreen(
+        onNavigateTab: _onTabSelected,
+        onShowNotifications: _showNotifications,
+      ),
       PropertiesScreen(onNewBooking: _openNewBookingModal),
       UnifiedCalendarScreen(onNewBooking: _openNewBookingModal),
       ReservationsScreen(onOpenNewBooking: _openNewBookingModal),
@@ -943,7 +948,10 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
         currentRoute: routesByIndex[_currentIndex],
         onMoreSelected: _showMoreMenu,
         screens: {
-          '/': HomeDashboardScreen(onNavigateTab: _onTabSelected),
+          '/': HomeDashboardScreen(
+            onNavigateTab: _onTabSelected,
+            onShowNotifications: _showNotifications,
+          ),
           '/properties': PropertiesScreen(onNewBooking: _openNewBookingModal),
           '/calendar': UnifiedCalendarScreen(
             onNewBooking: _openNewBookingModal,

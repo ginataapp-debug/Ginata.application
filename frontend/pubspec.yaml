@@ -61,6 +61,10 @@ dev_dependencies:
 # The following section is specific to Flutter packages.
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Ginata Serif
+      fonts:
+        - asset: assets/fonts/dm-serif.ttf
   assets:
     - assets/images/logo.png
     - assets/images/brand_mark.png

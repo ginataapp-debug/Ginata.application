@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <script src="assets/appearance.js"></script>
   <meta charset="UTF-8">
   <meta name="referrer" content="no-referrer">
   <script>
@@ -51,7 +52,7 @@
   <div class="announcement"><svg class="icon"><use href="#i-leaf"/></svg> A little less admin. A lot more hospitality. <a href="#workspace">Meet Ginata <span aria-hidden="true">↗</span></a></div>
   <header class="site-header" id="site-header">
     <div class="container nav-container">
-      <a class="brand" href="#" aria-label="Ginata home"><img src="assets/ginata-tree.webp" alt="" width="37" height="42"><span>ginata<small>PROPERTY MANAGEMENT</small></span></a>
+      <a class="brand" href="#" aria-label="Ginata home"><img src="assets/ginata-tree.webp" alt="" width="37" height="42"><span>Ginata<small>PROPERTY MANAGEMENT</small></span></a>
       <a class="mobile-signin" href="app/">Sign in</a>
       <button class="menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav"><span></span><span></span></button>
       <nav class="site-nav" id="site-nav" aria-label="Main navigation">
@@ -96,6 +97,14 @@
     <section class="workspace-section section" id="workspace">
       <div class="container">
         <div class="section-heading centered reveal"><p class="eyebrow">A PLACE FOR EVERYTHING</p><h2>Your hosting day.<br> <em>With a little more clarity.</em></h2><p>From the first hello to the final receipt, see what matters.<br> Without jumping between spreadsheets and conversations.</p></div>
+        <div class="preview-appearance">
+          <label for="site-appearance">Appearance</label>
+          <select id="site-appearance">
+            <option value="classic">Current Ginata</option>
+            <option value="sage">Sage Glass</option>
+            <option value="boutique">Boutique Stays</option>
+          </select>
+        </div>
         <div class="preview-tabs" role="tablist" aria-label="Explore Ginata features">
           <button id="tab-overview" role="tab" aria-selected="true" aria-controls="panel-overview" data-tab="overview"><svg class="icon"><use href="#i-grid"/></svg> At a glance</button>
           <button id="tab-calendar" role="tab" aria-selected="false" aria-controls="panel-calendar" tabindex="-1" data-tab="calendar"><svg class="icon"><use href="#i-calendar"/></svg> Stay organised</button>
@@ -105,7 +114,7 @@
         <div class="app-preview reveal">
           <div class="preview-chrome"><div class="window-dots" aria-hidden="true"><i></i><i></i><i></i></div><span><svg class="icon"><use href="#i-shield"/></svg> Your Ginata workspace</span><span class="preview-label">INTERACTIVE PREVIEW</span></div>
           <div class="preview-layout">
-            <aside class="preview-sidebar" aria-label="Preview navigation"><span class="preview-brand"><img src="assets/ginata-tree.webp" alt="" width="25" height="29"> ginata</span><small>YOUR WORKSPACE</small><button class="side-tab active" data-preview-target="overview"><svg class="icon"><use href="#i-grid"/></svg> Overview</button><button class="side-tab" data-preview-target="calendar"><svg class="icon"><use href="#i-calendar"/></svg> Stay tracker</button><button class="side-tab" data-preview-target="finances"><svg class="icon"><use href="#i-wallet"/></svg> Finances</button><button class="side-tab" data-preview-target="messages"><svg class="icon"><use href="#i-message"/></svg> Messages</button><div class="sidebar-bottom"><span class="avatar avatar-sage">AK</span><div>Amani's spaces<small>HOST WORKSPACE</small></div></div></aside>
+            <aside class="preview-sidebar" aria-label="Preview navigation"><span class="preview-brand"><img src="assets/ginata-tree.webp" alt="" width="25" height="29"> Ginata</span><small>YOUR WORKSPACE</small><button class="side-tab active" data-preview-target="overview"><svg class="icon"><use href="#i-grid"/></svg> Overview</button><button class="side-tab" data-preview-target="calendar"><svg class="icon"><use href="#i-calendar"/></svg> Stay tracker</button><button class="side-tab" data-preview-target="finances"><svg class="icon"><use href="#i-wallet"/></svg> Finances</button><button class="side-tab" data-preview-target="messages"><svg class="icon"><use href="#i-message"/></svg> Messages</button><div class="sidebar-bottom"><span class="avatar avatar-sage">AK</span><div>Amani's spaces<small>HOST WORKSPACE</small></div></div></aside>
             <div class="preview-main">
               <section class="preview-panel" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" tabindex="0">
                 <div class="app-heading"><div><span class="app-eyebrow">WEDNESDAY, 11 NOVEMBER</span><h3>A good day to host, Amani <svg class="icon sun-icon"><use href="#i-sun"/></svg></h3><p>Here's how your spaces are doing today.</p></div><span class="app-status"><span class="status-dot"></span> All in view</span></div>
@@ -167,7 +176,6 @@
               <li>Payment records &amp; balances</li>
               <li>Invoices, receipts &amp; PDF downloads</li>
               <li>100 MB photo storage</li>
-              <li>iCal import &amp; export</li>
             </ul>
             <a class="button button-outline price-cta" href="app/?mode=signup">Create free account</a>
           </article>
@@ -180,10 +188,10 @@
             <ul class="price-list">
               <li>Up to 15 active properties</li>
               <li>Google Forms guest check-ins</li>
-              <li>Branded documents &amp; custom layouts</li>
+              <li>Host branding and logo uploads</li>
               <li>Financial reports &amp; exports</li>
               <li>2 GB photo storage</li>
-              <li>Team accounts &amp; permissions</li>
+              <li>iCal calendar sync</li>
             </ul>
             <a class="button button-dark price-cta" href="app/?mode=signup">Start 7-day free trial</a>
             <p class="price-fine">Then KES 999/month. Cancel or change plan anytime.</p>
@@ -199,7 +207,7 @@
               <li>Advanced branding &amp; document controls</li>
               <li>Priority support</li>
               <li>10 GB photo storage</li>
-              <li>Built for larger teams</li>
+              <li>Team accounts &amp; permissions</li>
             </ul>
             <a class="button button-outline price-cta" href="app/?mode=signup">Start 7-day free trial</a>
             <p class="price-fine">Then KES 2,499/month. Cancel or change plan anytime.</p>
@@ -227,7 +235,7 @@
     <section class="closing-section container"><div class="closing-card reveal"><div class="closing-copy"><p class="eyebrow">MAKE ROOM FOR WHAT MATTERS</p><h2>Less managing.<br> <em>More welcoming.</em></h2><p>Your next chapter in hosting starts with a calmer day.</p><div class="closing-actions"><a class="button button-cream" href="app/?mode=signup">Create your host account <svg class="icon"><use href="#i-arrow"/></svg></a><a href="download.html">Download mobile app <span aria-hidden="true">↗</span></a></div></div><svg class="botanical" viewBox="0 0 360 440" fill="none" aria-hidden="true"><path d="M167 446c-15-95-10-184 31-294M158 378C61 371 25 307 31 232c83 6 131 63 127 146Zm3-52c87-7 149-75 141-155-85 2-135 71-141 155Zm24-119C107 185 88 113 103 53c69 19 110 88 82 154Zm23-61C262 119 281 61 260 9c-63 25-78 80-52 137Z" stroke="currentColor" stroke-width="1.5"/><path d="M41 252c54 37 92 74 117 126m127-186c-52 44-91 90-124 134M111 72c25 51 54 92 74 135m70-177c-15 42-31 72-47 116" stroke="currentColor" stroke-width="1"/></svg></div></section>
   </main>
 
-  <footer class="site-footer container"><div class="footer-top"><div><a class="brand" href="#" aria-label="Ginata home"><img src="assets/ginata-tree.webp" alt="" width="37" height="42"><span>ginata<small>PROPERTY MANAGEMENT</small></span></a><p>Thoughtfully made for hosts.<br> And the spaces they care about.</p><p class="footer-contact">Contact us: <a class="contact-link" href="mailto:ginata.app@gmail.com">ginata.app@gmail.com</a></p></div><div class="footer-links"><div><h3>Explore</h3><a href="#features">Why Ginata</a><a href="#workspace">The experience</a><a href="#how-it-works">Getting started</a><a href="#pricing">Plans &amp; pricing</a></div><div><h3>Your account</h3><a href="app/">Sign in</a><a href="app/?mode=signup">Create an account</a><a href="download.html">Download mobile app</a></div><div><h3>A little more</h3><a href="#faq">Common questions</a><a href="mailto:ginata.app@gmail.com">Email us</a><a href="privacy.html">Privacy policy</a><a href="account-deletion.html">Delete your account</a><button type="button" id="privacy-button">Website privacy</button></div></div><span class="footer-signoff">A little more<br> <em>peace of mind.</em><svg class="icon"><use href="#i-leaf"/></svg></span></div><div class="footer-bottom"><span>© <span id="year">2026</span> Ginata Property Management.</span><span>Made with intention. Built for hospitality.</span><a href="#main">Back to top ↑</a></div></footer>
+  <footer class="site-footer container"><div class="footer-top"><div><a class="brand" href="#" aria-label="Ginata home"><img src="assets/ginata-tree.webp" alt="" width="37" height="42"><span>Ginata<small>PROPERTY MANAGEMENT</small></span></a><p>Thoughtfully made for hosts.<br> And the spaces they care about.</p><p class="footer-contact">Contact us: <a class="contact-link" href="mailto:ginata.app@gmail.com">ginata.app@gmail.com</a></p></div><div class="footer-links"><div><h3>Explore</h3><a href="#features">Why Ginata</a><a href="#workspace">The experience</a><a href="#how-it-works">Getting started</a><a href="#pricing">Plans &amp; pricing</a></div><div><h3>Your account</h3><a href="app/">Sign in</a><a href="app/?mode=signup">Create an account</a><a href="download.html">Download mobile app</a></div><div><h3>A little more</h3><a href="#faq">Common questions</a><a href="mailto:ginata.app@gmail.com">Email us</a><a href="privacy.html">Privacy policy</a><a href="account-deletion.html">Delete your account</a><button type="button" id="privacy-button">Website privacy</button></div></div><span class="footer-signoff">A little more<br> <em>peace of mind.</em><svg class="icon"><use href="#i-leaf"/></svg></span></div><div class="footer-bottom"><span>© <span id="year">2026</span> Ginata Property Management.</span><span>Made with intention. Built for hospitality.</span><a href="#main">Back to top ↑</a></div></footer>
 
   <dialog class="privacy-dialog" id="privacy-dialog" aria-labelledby="privacy-title"><button class="dialog-close icon-button" type="button" data-close-dialog aria-label="Close privacy information"><svg class="icon"><use href="#i-close"/></svg></button><p class="eyebrow">A NOTE ON THIS WEBSITE</p><h2 id="privacy-title">Your visit.<br> <em>Simply explained.</em></h2><p>This promotional website does not include analytics, advertising trackers or a mailing-list form. Sign-in and account creation happen inside the Ginata web app, which connects securely to the Ginata service. Images and fonts are served locally. Your hosting provider may keep standard request logs.</p><p>The interactive workspace uses fictional sample data. Changes you make in the preview stay in the current page and are not sent to a server. The copy button writes the message you choose to your clipboard.</p><p>This is website information, not a privacy policy for the Ginata app. The app connects to its hosted service when you sign in. Questions: <a class="contact-link" href="mailto:ginata.app@gmail.com">ginata.app@gmail.com</a>.</p><p class="image-credit">Property photography sourced from Unsplash. Images illustrate the hosting experience and are not Ginata-owned rental listings.</p></dialog>
   <noscript><div class="noscript-note">JavaScript is off. You can still explore the site and FAQs. <a href="app/">Sign in</a> · <a href="download.html">Download the mobile app</a>.</div></noscript>

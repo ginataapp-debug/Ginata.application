@@ -1,15 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../theme/ginata_theme.dart';
+import '../theme/theme_controller.dart';
+import '../widgets/profile_avatar_button.dart';
+import 'property_utils.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
+import '../services/notification_center.dart';
 import 'manual_booking_dialog.dart';
 import 'subscription_screen.dart';
 
 class HomeDashboardScreen extends StatefulWidget {
   final Function(int) onNavigateTab;
+  final VoidCallback? onShowNotifications;
 
-  const HomeDashboardScreen({super.key, required this.onNavigateTab});
+  const HomeDashboardScreen({
+    super.key,
+    required this.onNavigateTab,
+    this.onShowNotifications,
+  });
 
   @override
   State<HomeDashboardScreen> createState() => _HomeDashboardScreenState();
@@ -21,9 +30,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   Map<String, dynamic>? _subscription;
   int _propertyCount = 0;
   bool _isLoading = true;
+  bool _dashboardLoadFailed = false;
   bool? _isOnline;
   String _hostName = 'Host';
-  String _hostInitial = 'H';
+  String _profileName = 'Host';
+  Map<String, dynamic>? _featuredProperty;
 
   @override
   void initState() {
@@ -36,30 +47,46 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     final name = await AuthService.getHostName();
     if (mounted && name.isNotEmpty) {
       setState(() {
-        _hostName = name.split(' ').first;
-        _hostInitial = _hostName[0].toUpperCase();
+        _profileName = name.trim();
+        _hostName = _profileName.split(RegExp(r'\s+')).first;
       });
     }
   }
 
   Future<void> _loadDashboardData() async {
-    setState(() => _isLoading = true);
-    final results = await Future.wait([
-      ApiService.fetchReservations(),
-      ApiService.fetchFinancialSummary(),
-      ApiService.fetchProperties(),
-      ApiService.checkServerConnection(),
-      ApiService.fetchSubscriptionDetails(),
-    ]);
-    if (mounted) {
+    setState(() {
+      _isLoading = true;
+      _dashboardLoadFailed = false;
+    });
+    try {
+      final results = await Future.wait([
+        ApiService.fetchReservations(),
+        ApiService.fetchFinancialSummary(),
+        ApiService.fetchProperties(),
+        ApiService.checkServerConnection(),
+        ApiService.fetchSubscriptionDetails(),
+      ]);
+      if (!mounted) return;
+      final properties = propertyMapList(results[2]);
       setState(() {
         _reservations = results[0] as List<dynamic>;
         _financialSummary = results[1] as Map<String, dynamic>;
-        _propertyCount = (results[2] as List<dynamic>).length;
+        _propertyCount = properties.length;
+        _featuredProperty = properties
+            .where((property) => propertyGallery(property).isNotEmpty)
+            .firstOrNull;
         _isOnline = (results[3] as ServerConnection).isOnline;
         _subscription = Map<String, dynamic>.from(results[4] as Map);
-        _isLoading = false;
       });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _dashboardLoadFailed = true;
+          _isOnline = null;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -261,6 +288,128 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         ? 0
         : ((occupiedStays / _propertyCount) * 100).clamp(0, 100).round();
 
+    final colors = Theme.of(context).colorScheme;
+    final appearance = ThemeController.instance.appearance;
+    final todaysStays = activeStays.where((stay) {
+      return _isSameDay(_dateOnly(stay['check_in_date']), today) ||
+          _isSameDay(_dateOnly(stay['check_out_date']), today);
+    }).take(3);
+
+    final agenda = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Today’s schedule',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            TextButton(
+              onPressed: () => widget.onNavigateTab(2),
+              child: const Text('Calendar'),
+            ),
+          ],
+        ),
+        if (todaysStays.isEmpty)
+          Text(_isLoading ? 'Loading stays…' : 'No arrivals or departures today.'),
+        ...todaysStays.map((stay) => _buildScheduleCard(stay)),
+      ],
+    );
+    final revenueCard = Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: LinearGradient(
+          colors: [colors.surfaceContainerHigh, colors.surfaceContainer],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: GinataColors.primary.withValues(alpha: 0.15),
+            blurRadius: 20, offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'REVENUE OVERVIEW',
+                style: TextStyle(
+                  color: colors.onSurfaceVariant, fontSize: 10,
+                  fontWeight: FontWeight.w700, letterSpacing: 1.2,
+                ),
+              ),
+              GestureDetector(
+                onTap: () => widget.onNavigateTab(4),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: colors.onSurface.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    'Details →',
+                    style: TextStyle(
+                      color: colors.onSurfaceVariant, fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              GinataFormatters.formatKES(netProfit),
+              style: TextStyle(
+                color: colors.onSurface, fontSize: 28,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Projected Net Host Profit',
+            style: TextStyle(
+              color: colors.onSurfaceVariant, fontSize: 12,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 16),
+          // Gross | Collected | Pending
+          Row(
+            children: [
+              _revenueMetric('Gross', GinataFormatters.formatKES(gross)),
+              Container(width: 1, height: 28, color: colors.onSurfaceVariant, margin: const EdgeInsets.symmetric(horizontal: 12)),
+              _revenueMetric('Collected', GinataFormatters.formatKES(collected)),
+              Container(width: 1, height: 28, color: colors.onSurfaceVariant, margin: const EdgeInsets.symmetric(horizontal: 12)),
+              _revenueMetric('Pending', GinataFormatters.formatKES(pendingBal)),
+            ],
+          ),
+          if (gross > 0) ...[
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                value: (gross > 0) ? (collected / gross).clamp(0.0, 1.0) : 0.0,
+                backgroundColor: colors.onSurface.withValues(alpha: 0.15),
+                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF79E0A8)),
+                minHeight: 4,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 16,
@@ -278,9 +427,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'GINATA',
+                  'Ginata',
                   style: TextStyle(
-                    fontSize: 10, letterSpacing: 2.0,
+                    fontSize: 10, letterSpacing: 0.9,
                     fontWeight: FontWeight.w700, color: GinataColors.secondaryOf(context),
                   ),
                 ),
@@ -297,10 +446,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         ),
         actions: [
           IconButton(
+            tooltip: 'Notifications',
             icon: Stack(
               children: [
                 Icon(Icons.notifications_outlined, color: GinataColors.textPrimaryOf(context)),
-                if (activeStays.isNotEmpty)
+                if (NotificationCenter.instance.unreadCount > 0)
                   Positioned(
                     top: 2, right: 2,
                     child: Container(
@@ -312,20 +462,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   ),
               ],
             ),
-            onPressed: () => widget.onNavigateTab(9),
+            onPressed: widget.onShowNotifications ?? () => widget.onNavigateTab(9),
           ),
           Padding(
             padding: const EdgeInsets.only(right: 16, left: 4),
-            child: CircleAvatar(
-              radius: 16,
-              backgroundColor: GinataColors.primaryContainer,
-              child: Text(
-                _hostInitial,
-                style: const TextStyle(
-                  color: Colors.white, fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
+            child: ProfileAvatarButton(name: _profileName),
           ),
         ],
       ),
@@ -359,6 +500,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                           '${_getGreeting()}, $_hostName',
                           style: TextStyle(
                             fontSize: 22, fontWeight: FontWeight.w700,
+                            fontFamily: appearance == GinataAppearance.boutique ? 'Ginata Serif' : null,
                             color: GinataColors.primaryOf(context),
                           ),
                         ),
@@ -399,102 +541,45 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               ],
             ),
 
+            if (_dashboardLoadFailed)
+              ListTile(
+                leading: const Icon(Icons.cloud_off_outlined),
+                title: const Text('Could not refresh the dashboard'),
+                trailing: TextButton(
+                  onPressed: _loadDashboardData,
+                  child: const Text('Retry'),
+                ),
+              ),
             _trialBanner(),
 
             const SizedBox(height: 20),
 
-            // Revenue Overview Card
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
-                gradient: GinataColors.revenueGradient,
-                boxShadow: [
-                  BoxShadow(
-                    color: GinataColors.primary.withValues(alpha: 0.15),
-                    blurRadius: 20, offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            if (appearance == GinataAppearance.boutique &&
+                _featuredProperty != null) ...[
+              _propertySpotlight(_featuredProperty!),
+              const SizedBox(height: 12),
+            ],
+            if (appearance == GinataAppearance.classic)
+              revenueCard
+            else
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  if (constraints.maxWidth < 760) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [agenda, const SizedBox(height: 14), revenueCard],
+                    );
+                  }
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'REVENUE OVERVIEW',
-                        style: TextStyle(
-                          color: Colors.white60, fontSize: 10,
-                          fontWeight: FontWeight.w700, letterSpacing: 1.2,
-                        ),
-                      ),
-                      GestureDetector(
-                        onTap: () => widget.onNavigateTab(4),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Text(
-                            'Details →',
-                            style: TextStyle(
-                              color: Colors.white70, fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
+                      Expanded(flex: 3, child: agenda),
+                      const SizedBox(width: 18),
+                      Expanded(flex: 2, child: revenueCard),
                     ],
-                  ),
-                  const SizedBox(height: 12),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      GinataFormatters.formatKES(netProfit),
-                      style: const TextStyle(
-                        color: Colors.white, fontSize: 28,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  const Text(
-                    'Projected Net Host Profit',
-                    style: TextStyle(
-                      color: Colors.white60, fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  // Gross | Collected | Pending
-                  Row(
-                    children: [
-                      _revenueMetric('Gross', GinataFormatters.formatKES(gross)),
-                      Container(width: 1, height: 28, color: Colors.white24, margin: const EdgeInsets.symmetric(horizontal: 12)),
-                      _revenueMetric('Collected', GinataFormatters.formatKES(collected)),
-                      Container(width: 1, height: 28, color: Colors.white24, margin: const EdgeInsets.symmetric(horizontal: 12)),
-                      _revenueMetric('Pending', GinataFormatters.formatKES(pendingBal)),
-                    ],
-                  ),
-                  if (gross > 0) ...[
-                    const SizedBox(height: 14),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(3),
-                      child: LinearProgressIndicator(
-                        value: (gross > 0) ? (collected / gross).clamp(0.0, 1.0) : 0.0,
-                        backgroundColor: Colors.white.withValues(alpha: 0.15),
-                        valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF79E0A8)),
-                        minHeight: 4,
-                      ),
-                    ),
-                  ],
-                ],
+                  );
+                },
               ),
-            ),
-
             const SizedBox(height: 16),
 
             // Operational snapshot
@@ -701,16 +786,47 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     );
   }
 
+  Widget _propertySpotlight(Map<String, dynamic> property) {
+    final photo = propertyGallery(property).first;
+    final name = propertyText(property['name']).ifEmpty('Property');
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => widget.onNavigateTab(1),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: 150,
+              child: Image.network(
+                photo,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => ColoredBox(
+                  color: Theme.of(context).colorScheme.surfaceContainer,
+                  child: const Icon(Icons.home_work_outlined),
+                ),
+              ),
+            ),
+            ListTile(
+              title: Text(name, style: const TextStyle(fontFamily: 'Ginata Serif', fontSize: 20)),
+              trailing: const Icon(Icons.chevron_right),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _revenueMetric(String label, String value) {
     return Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(color: Colors.white54, fontSize: 10, fontWeight: FontWeight.w600)),
+          Text(label, style: TextStyle(color: GinataColors.textMutedOf(context), fontSize: 10, fontWeight: FontWeight.w600)),
           const SizedBox(height: 2),
           FittedBox(
             fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
-            child: Text(value, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+            child: Text(value, style: TextStyle(color: GinataColors.textPrimaryOf(context), fontSize: 13, fontWeight: FontWeight.w600)),
           ),
         ],
       ),

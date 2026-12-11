@@ -71,7 +71,7 @@ void main() {
         MaterialApp(home: SplashScreen(onComplete: () => completed = true)),
       );
 
-      expect(find.text('GINATA'), findsOneWidget);
+      expect(find.text('Ginata'), findsOneWidget);
       expect(find.text('Property Management'), findsOneWidget);
       expect(
         find.byWidgetPredicate(
@@ -338,7 +338,7 @@ void main() {
       });
 
       await tester.pumpWidget(const GinataApp());
-      expect(find.text('GINATA'), findsNothing);
+      expect(find.text('Ginata'), findsNothing);
       await tester.pump(const Duration(milliseconds: 1200));
       await tester.pumpAndSettle();
       expect(find.text('Sign In to Host Portal'), findsOneWidget);

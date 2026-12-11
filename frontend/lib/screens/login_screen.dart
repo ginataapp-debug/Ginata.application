@@ -778,7 +778,7 @@ class _LoginScreenState extends State<LoginScreen>
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'GINATA',
+                  'Ginata',
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
@@ -826,7 +826,7 @@ class _LoginScreenState extends State<LoginScreen>
             ),
             const SizedBox(width: 10),
             Text(
-              'GINATA',
+              'Ginata',
               style: TextStyle(
                 color: GinataColors.primaryOf(context),
                 fontSize: 16,
@@ -933,7 +933,7 @@ class _LoginScreenState extends State<LoginScreen>
                         ),
                         const SizedBox(width: 12),
                         Text(
-                          'GINATA',
+                          'Ginata',
                           style: TextStyle(
                             color: GinataColors.primaryOf(context),
                             fontSize: 17,

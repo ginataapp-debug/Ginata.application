@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
@@ -28,6 +29,7 @@ class ApiService {
   static String orgId = 'org-ginata-prime';
   static String? authToken;
   static String hostName = 'Host';
+  static final profileAvatar = ValueNotifier<String>('');
   static Future<void> Function()? onUnauthorized;
   static bool _handlingUnauthorized = false;
   static Map<String, String> get _headers => {'Content-Type': 'application/json', if (authToken?.isNotEmpty == true) 'Authorization': 'Bearer $authToken'};
@@ -37,7 +39,9 @@ class ApiService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('auth_token');
     orgId = prefs.getString('host_org_id') ?? 'org-ginata-prime';
-    authToken = await _secureStorage.read(key: 'auth_token');
+    final token = await _secureStorage.read(key: 'auth_token');
+    if (token != authToken || token == null) profileAvatar.value = '';
+    authToken = token;
     hostName = await _secureStorage.read(key: 'host_name') ?? 'Host';
   }
   static Future<ServerConnection> checkServerConnection() async {
@@ -194,6 +198,22 @@ class ApiService {
   static Future<List<dynamic>> fetchDocuments({String? reservationId, String? docType}) => _list('/documents', query: {'reservation_id': ?reservationId, 'document_type': ?docType});
   static Future<List<dynamic>> fetchAuditLogs() => _list('/audit-logs');
   static Future<Map<String, dynamic>> fetchProfile() => _map('GET', '/auth/me');
+  static Future<void> uploadProfileAvatar(List<int> bytes, String filename) async {
+    final session = authToken;
+    final profile = await upload('/auth/avatar', bytes, filename);
+    if (authToken == session) {
+      profileAvatar.value = mediaUrl(profile['avatar_url']);
+    }
+  }
+
+  static Future<void> removeProfileAvatar() async {
+    final session = authToken;
+    final profile = await _map('DELETE', '/auth/avatar');
+    if (authToken == session) {
+      profileAvatar.value = mediaUrl(profile['avatar_url']);
+    }
+  }
+
   static Future<Map<String, dynamic>> fetchSubscription() => _map('GET', '/subscription');
   static Future<List<dynamic>> fetchTasks({String? status, String? kind, String? propertyId}) => _list('/tasks', query: {'status': ?status, 'kind': ?kind, 'property_id': ?propertyId});
   static Future<Map<String, dynamic>> fetchToday() => _map('GET', '/tasks/today');

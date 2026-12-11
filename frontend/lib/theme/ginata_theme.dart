@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import 'theme_controller.dart';
+
 class GinataDesign {
   // Spacing scale: 4, 8, 16, 24, 32px (WCAG AAA compliant)
   static const double spacingXxs = 4;
@@ -64,9 +66,13 @@ class GinataColors {
 
   // WCAG AAA High-Contrast Palette for Light mode only
   // Ensures minimum 7:1 contrast ratio against light background surfaces
-  static const Color contrastText = Color(0xFF050505); // Near-black for light mode
+  static const Color contrastText = Color(
+    0xFF050505,
+  ); // Near-black for light mode
   static const Color contrastBorder = Color(0xFF1A1A1A); // Border on light
-  static const Color contrastHighlight = Color(0xFF0066FF); // Highlight on light
+  static const Color contrastHighlight = Color(
+    0xFF0066FF,
+  ); // Highlight on light
 
   // Light-appropriate gradients for key components
   // Revenue Overview Card gradient - soft sage to forest
@@ -90,18 +96,26 @@ class GinataColors {
     end: Alignment.bottomRight,
   );
 
-  // Light-mode only color accessors (dark mode removed from theme system)
-  static Color backgroundOf(BuildContext context) => background;
+  // Use the selected light palette when a widget has a theme context.
+  static Color backgroundOf(BuildContext context) =>
+      Theme.of(context).scaffoldBackgroundColor;
 
-  static Color surfaceOf(BuildContext context) => surface;
+  static Color surfaceOf(BuildContext context) =>
+      Theme.of(context).colorScheme.surface;
 
-  static Color surfaceSubduedOf(BuildContext context) => surfaceSubdued.withValues(alpha: 0.72);
+  static Color surfaceSubduedOf(BuildContext context) => Theme.of(
+    context,
+  ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.72);
 
-  static Color surfaceContainerOf(BuildContext context) => surfaceContainer.withValues(alpha: 0.6);
+  static Color surfaceContainerOf(BuildContext context) =>
+      Theme.of(context).colorScheme.surfaceContainer.withValues(alpha: 0.6);
 
-  static Color surfaceContainerHighOf(BuildContext context) => surfaceContainerHigh.withValues(alpha: 0.85);
+  static Color surfaceContainerHighOf(BuildContext context) => Theme.of(
+    context,
+  ).colorScheme.surfaceContainerHigh.withValues(alpha: 0.85);
 
-  static Color surfaceContainerLowOf(BuildContext context) => surfaceContainerLow.withValues(alpha: 0.82);
+  static Color surfaceContainerLowOf(BuildContext context) =>
+      Theme.of(context).colorScheme.surfaceContainerLow.withValues(alpha: 0.82);
 
   // WCAG AAA contrast presets for text on surfaces (light mode only)
   static Color contrastTextOf(BuildContext context) => contrastText;
@@ -111,26 +125,36 @@ class GinataColors {
   static Color contrastHighlightOf(BuildContext context) => contrastHighlight;
 
   // Light-mode only text accessors
-  static Color textPrimaryOf(BuildContext context) => textPrimary;
+  static Color textPrimaryOf(BuildContext context) =>
+      Theme.of(context).colorScheme.onSurface;
 
-  static Color textSecondaryOf(BuildContext context) => textSecondary;
+  static Color textSecondaryOf(BuildContext context) =>
+      Theme.of(context).colorScheme.onSurfaceVariant;
 
-  static Color textMutedOf(BuildContext context) => textMuted;
+  static Color textMutedOf(BuildContext context) =>
+      Theme.of(context).textTheme.bodySmall?.color ?? textMuted;
 
   // Light-mode only brand colors
-  static Color primaryOf(BuildContext context) => primary;
+  static Color primaryOf(BuildContext context) =>
+      Theme.of(context).colorScheme.primary;
 
-  static Color onPrimaryOf(BuildContext context) => Colors.white;
+  static Color onPrimaryOf(BuildContext context) =>
+      Theme.of(context).colorScheme.onPrimary;
 
-  static Color primaryContainerOf(BuildContext context) => primaryContainer;
+  static Color primaryContainerOf(BuildContext context) =>
+      Theme.of(context).colorScheme.primaryContainer;
 
-  static Color onPrimaryContainerOf(BuildContext context) => Colors.white;
+  static Color onPrimaryContainerOf(BuildContext context) =>
+      Theme.of(context).colorScheme.onPrimaryContainer;
 
-  static Color secondaryOf(BuildContext context) => secondary;
+  static Color secondaryOf(BuildContext context) =>
+      Theme.of(context).colorScheme.secondary;
 
-  static Color outlineOf(BuildContext context) => outline;
+  static Color outlineOf(BuildContext context) =>
+      Theme.of(context).colorScheme.outline;
 
-  static Color outlineVariantOf(BuildContext context) => outlineVariant;
+  static Color outlineVariantOf(BuildContext context) =>
+      Theme.of(context).colorScheme.outlineVariant;
 }
 
 class GinataFormatters {
@@ -165,90 +189,163 @@ class GinataFormatters {
   }
 }
 
-ThemeData buildGinataTheme() {
+ThemeData buildGinataTheme([
+  GinataAppearance appearance = GinataAppearance.classic,
+]) {
+  final (
+    canvas,
+    surface,
+    low,
+    container,
+    high,
+    primary,
+    secondary,
+    text,
+    outline,
+    divider,
+  ) = switch (appearance) {
+    GinataAppearance.classic => (
+      GinataColors.background,
+      GinataColors.surface,
+      GinataColors.surfaceContainerLow,
+      GinataColors.surfaceContainer,
+      GinataColors.surfaceContainerHigh,
+      GinataColors.primary,
+      GinataColors.secondary,
+      GinataColors.textPrimary,
+      GinataColors.outline,
+      GinataColors.outlineVariant,
+    ),
+    GinataAppearance.sage => (
+      const Color(0xFFE1EBE0),
+      const Color(0xFFF4F7F0),
+      const Color(0xFFEBF2E7),
+      const Color(0xFFE4EEE2),
+      const Color(0xFFD3E3D4),
+      const Color(0xFF194F3A),
+      const Color(0xFF456652),
+      const Color(0xFF1D3A30),
+      const Color(0xFF768C7B),
+      const Color(0xFFC4D6C7),
+    ),
+    GinataAppearance.boutique => (
+      const Color(0xFFF2EADD),
+      const Color(0xFFFCF8EE),
+      const Color(0xFFF7EFE1),
+      const Color(0xFFF1E7D6),
+      const Color(0xFFE5D9C2),
+      const Color(0xFF324B31),
+      const Color(0xFF555D44),
+      const Color(0xFF303C29),
+      const Color(0xFF8D826B),
+      const Color(0xFFD9CDB7),
+    ),
+  };
+  final textSecondary = appearance == GinataAppearance.classic
+      ? GinataColors.textSecondary
+      : secondary;
+  final subdued = appearance == GinataAppearance.classic
+      ? GinataColors.surfaceSubdued
+      : high;
+
   final base = ThemeData.light(useMaterial3: true);
   return base.copyWith(
+    textTheme: base.textTheme.copyWith(
+      bodySmall: base.textTheme.bodySmall?.copyWith(
+        color: appearance == GinataAppearance.classic
+            ? GinataColors.textMuted
+            : textSecondary,
+      ),
+    ),
     splashFactory: InkSparkle.splashFactory,
-    canvasColor: GinataColors.background,
-    scaffoldBackgroundColor: GinataColors.background,
-    primaryColor: GinataColors.primary,
-    cardColor: GinataColors.surface,
-    dividerColor: GinataColors.outlineVariant,
-    colorScheme: const ColorScheme.light(
-      primary: GinataColors.primary,
+    canvasColor: canvas,
+    scaffoldBackgroundColor: canvas,
+    primaryColor: primary,
+    cardColor: surface,
+    dividerColor: divider,
+    colorScheme: ColorScheme.light(
+      primary: primary,
       onPrimary: Colors.white,
-      primaryContainer: GinataColors.primaryContainer,
+      primaryContainer: secondary,
       onPrimaryContainer: Colors.white,
-      secondary: GinataColors.secondary,
+      secondary: secondary,
       onSecondary: Colors.white,
-      secondaryContainer: GinataColors.secondaryContainer,
-      onSecondaryContainer: GinataColors.onSecondaryContainer,
+      secondaryContainer: appearance == GinataAppearance.classic
+          ? GinataColors.secondaryContainer
+          : low,
+      onSecondaryContainer: text,
       error: GinataColors.alertTerracotta,
       onError: Colors.white,
-      surface: GinataColors.surface,
-      surfaceBright: GinataColors.surface,
-      surfaceDim: GinataColors.surfaceContainerHigh,
-      surfaceContainerLowest: GinataColors.surface,
-      surfaceContainerLow: GinataColors.surfaceContainerLow,
-      surfaceContainer: GinataColors.surfaceContainer,
-      surfaceContainerHigh: GinataColors.surfaceContainerHigh,
-      surfaceContainerHighest: GinataColors.surfaceContainerHigh,
-      onSurface: GinataColors.textPrimary,
-      onSurfaceVariant: GinataColors.textSecondary,
-      outline: GinataColors.outline,
-      outlineVariant: GinataColors.outlineVariant,
+      surface: surface,
+      surfaceBright: surface,
+      surfaceDim: high,
+      surfaceContainerLowest: surface,
+      surfaceContainerLow: low,
+      surfaceContainer: container,
+      surfaceContainerHigh: high,
+      surfaceContainerHighest: subdued,
+      onSurface: text,
+      onSurfaceVariant: textSecondary,
+      outline: outline,
+      outlineVariant: divider,
     ),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: GinataColors.background,
+    appBarTheme: AppBarTheme(
+      backgroundColor: canvas,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      iconTheme: IconThemeData(color: GinataColors.textPrimary),
+      iconTheme: IconThemeData(color: text),
       titleTextStyle: TextStyle(
-        color: GinataColors.textPrimary,
+        color: text,
         fontSize: 18,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.4,
       ),
     ),
     cardTheme: CardThemeData(
-      color: GinataColors.surface,
+      color: surface,
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: GinataColors.outlineVariant.withValues(alpha: 0.12), width: 1),
+        side: BorderSide(color: divider.withValues(alpha: 0.12), width: 1),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: GinataColors.surface,
-      contentPadding: EdgeInsets.symmetric(horizontal: GinataDesign.spacingSm, vertical: GinataDesign.spacingXs),
+      fillColor: surface,
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: GinataDesign.spacingSm,
+        vertical: GinataDesign.spacingXs,
+      ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: GinataColors.outline),
+        borderSide: BorderSide(color: outline),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: GinataColors.outline),
+        borderSide: BorderSide(color: outline),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: GinataColors.primary, width: 1.5),
+        borderSide: BorderSide(color: primary, width: 1.5),
       ),
-      hintStyle: TextStyle(color: GinataColors.textMuted, fontSize: 13),
+      hintStyle: TextStyle(color: textSecondary, fontSize: 13),
       labelStyle: TextStyle(
-        color: GinataColors.textSecondary,
+        color: textSecondary,
         fontSize: 13,
         fontWeight: FontWeight.w500,
       ),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: GinataColors.primary,
+        backgroundColor: primary,
         foregroundColor: Colors.white,
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        padding: EdgeInsets.symmetric(horizontal: GinataDesign.spacingLg, vertical: GinataDesign.spacingMd),
+        padding: EdgeInsets.symmetric(
+          horizontal: GinataDesign.spacingLg,
+          vertical: GinataDesign.spacingMd,
+        ),
         textStyle: const TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w600,
@@ -258,10 +355,13 @@ ThemeData buildGinataTheme() {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: GinataColors.primary,
-        side: BorderSide(color: GinataColors.outline.withValues(alpha: 0.7), width: 1),
+        foregroundColor: primary,
+        side: BorderSide(color: outline.withValues(alpha: 0.7), width: 1),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        padding: EdgeInsets.symmetric(horizontal: GinataDesign.spacingLg, vertical: GinataDesign.spacingMd),
+        padding: EdgeInsets.symmetric(
+          horizontal: GinataDesign.spacingLg,
+          vertical: GinataDesign.spacingMd,
+        ),
         textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
       ),
     ),

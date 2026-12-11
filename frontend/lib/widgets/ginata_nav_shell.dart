@@ -178,7 +178,7 @@ class NavSidebar extends StatelessWidget {
                 ),
                 const SizedBox(width: GinataDesign.spacingSm),
                 Text(
-                  'GINATA',
+                  'Ginata',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
