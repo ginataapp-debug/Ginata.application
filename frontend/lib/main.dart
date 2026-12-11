@@ -581,9 +581,35 @@ class _MainNavigationShellState extends State<MainNavigationShell>
   void _openSettings() {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => SettingsScreen(onSignOut: _signOutToEntry),
+        builder: (_) => SettingsScreen(
+          onSignOut: _signOutToEntry,
+          onOpenAdmin: _openVerifiedAdmin,
+        ),
       ),
     );
+  }
+
+  Future<void> _openVerifiedAdmin() async {
+    try {
+      final session = await ApiService.fetchAdminSession();
+      if (session['is_super_admin'] != true) {
+        throw const ApiException(403, 'Super Admin access is required.');
+      }
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => AdminDashboardScreen(onLogout: _signOutToEntry),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is ApiException && error.statusCode == 403
+          ? 'This account does not have Super Admin access.'
+          : 'Could not verify Super Admin access. Try again.';
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   void _openNewBookingModal() async {
@@ -664,7 +690,10 @@ class _MainNavigationShellState extends State<MainNavigationShell>
                       'Settings',
                       'Appearance, account, billing, team & support',
                       ctx,
-                      SettingsScreen(onSignOut: _signOutToEntry),
+                      SettingsScreen(
+                        onSignOut: _signOutToEntry,
+                        onOpenAdmin: _openVerifiedAdmin,
+                      ),
                     ),
                     ListTile(
                       leading: Container(
@@ -781,7 +810,8 @@ class _MainNavigationShellState extends State<MainNavigationShell>
                         'Super Admin Console',
                         'Platform metrics, organisations, payments & plans',
                         ctx,
-                        const AdminDashboardScreen(),
+                        null,
+                        onOpen: _openVerifiedAdmin,
                         highlight: true,
                       ),
                     const SizedBox(height: 8),
@@ -911,7 +941,8 @@ class _MainNavigationShellState extends State<MainNavigationShell>
     String title,
     String subtitle,
     BuildContext ctx,
-    Widget screen, {
+    Widget? screen, {
+    VoidCallback? onOpen,
     bool highlight = false,
   }) {
     return Container(
@@ -965,7 +996,13 @@ class _MainNavigationShellState extends State<MainNavigationShell>
         ),
         onTap: () {
           Navigator.pop(ctx);
-          Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+          if (onOpen != null) {
+            onOpen();
+          } else if (screen != null) {
+            Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => screen));
+          }
         },
       ),
     );

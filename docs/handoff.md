@@ -79,6 +79,13 @@ Settings now starts Google account linking for a signed-in host. The callback us
 
 The Pro reminder now uses two short lines with a close button. The shared glass treatment appears in the dashboard, stays, finances, Settings, and guest check-in surfaces. Hover and press motion respects the device's reduced-motion preference. The broader roadmap and live release checklist start with the [account access and recovery checklist](ginata-product-roadmap.md#account-access-and-recovery-checklist).
 
+### Build and tests
+
+- Flutter web and release APK builds passed. Flutter passed all 58 tests. Desktop and phone browser checks exercised Settings and Appearance. The browser test also verified fresh dashboard data on navigation, reminder dismissal, release detection, responsive marketing previews, and direct APK URL resolution with fixture data.
+- The full backend suite passed 147 tests at the earlier follow-up checkpoint. Subsequent targeted tests passed for property mutation permissions, same-email Google linking, and Super Admin permission, identity and provisioning checks.
+- The APK is version 1.0.3, build 5. The release APK signature and HTTPS-only manifest were checked. Install, upgrade and performance on a physical Android device remain open.
+- Both GitHub repositories should point to this review branch. The local checkout uses the same branch and preserves its independent original main. The production web revision remains `4042584`. The production databases, Auth settings, users, and RLS were read only, and the review builds have not been deployed.
+
 ### Continue from a fresh chat
 
 1. Start on the shared review branch in either GitHub repository or in the local Ginata checkout. Compare the branch revision to the implementation and release artifacts before changing files.

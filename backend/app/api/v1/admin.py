@@ -246,17 +246,20 @@ def bootstrap_super_admin(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Host account {super_admin_email} not found. Sign in first with Google.",
         )
-    if not host.is_verified:
+    if not host.is_active or not host.is_verified:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Verify the owner email address before provisioning Super Admin access.",
+            detail="An active, verified owner account is required to provision Super Admin access.",
+        )
+    expected_identity = settings.GINATA_SUPER_ADMIN_SUPABASE_ID
+    if expected_identity and host.supabase_user_id != expected_identity:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="The verified account does not match the configured Super Admin identity.",
         )
 
     host.is_super_admin = True
     host.admin_role = "super_admin"
-    db.commit()
-    db.refresh(host)
-
     log_audit_event(
         db=db,
         organization_id=host.organization_id,

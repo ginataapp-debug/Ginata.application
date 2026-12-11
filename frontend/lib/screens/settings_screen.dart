@@ -16,9 +16,10 @@ import 'subscription_screen.dart';
 /// Unified workspace settings: appearance, account, billing, team, branding,
 /// support and session controls in one place.
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, this.onSignOut});
+  const SettingsScreen({super.key, this.onSignOut, this.onOpenAdmin});
 
   final Future<void> Function()? onSignOut;
+  final VoidCallback? onOpenAdmin;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -305,6 +306,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           const SizedBox(height: 22),
           _sectionLabel('WORKSPACE'),
+          if (_profile?['is_super_admin'] == true && widget.onOpenAdmin != null)
+            _actionTile(
+              context,
+              icon: Icons.admin_panel_settings_outlined,
+              title: 'Super Admin console',
+              subtitle: 'Manage the Ginata platform',
+              onTap: widget.onOpenAdmin!,
+            ),
           _settingsTile(
             context,
             icon: Icons.workspace_premium_outlined,

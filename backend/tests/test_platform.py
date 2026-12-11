@@ -441,6 +441,36 @@ def test_delete_account_isolation_and_shared_org(platform_env):
     assert client.get("/api/v1/properties/" + prop["id"], headers=second_h).status_code == 200
 
 
+def test_admin_bootstrap_validates_the_bound_identity(platform_env, monkeypatch):
+    from backend.app.api.v1 import admin
+
+    client, factory, _ = platform_env
+    client.app.include_router(admin.router, prefix="/api/v1")
+    auth_headers = headers(signup(client).json()["token"])
+    endpoint = "/api/v1/admin/bootstrap"
+    bootstrap_headers = {"X-Bootstrap-Key": "fixture-bootstrap-key"}
+    identity = "11111111-1111-4111-8111-111111111111"
+    monkeypatch.setattr(settings, "ADMIN_API_KEY", bootstrap_headers["X-Bootstrap-Key"])
+    monkeypatch.setattr(settings, "GINATA_SUPER_ADMIN_EMAIL", EMAIL)
+    monkeypatch.setattr(settings, "GINATA_SUPER_ADMIN_SUPABASE_ID", identity)
+    assert client.get(endpoint, headers=bootstrap_headers).status_code == 403
+
+    with factory() as db:
+        host = db.scalar(select(HostUser))
+        host.is_verified = True
+        host.supabase_user_id = "11111111-1111-4111-8111-222222222222"
+        db.commit()
+    assert client.get(endpoint, headers=bootstrap_headers).status_code == 403
+
+    with factory() as db:
+        host = db.scalar(select(HostUser))
+        host.supabase_user_id = identity
+        db.commit()
+    assert client.get(endpoint, headers=bootstrap_headers).status_code == 200
+    assert client.get(endpoint, headers=bootstrap_headers).status_code == 403
+    assert client.get("/api/v1/admin/session", headers=auth_headers).json()["is_super_admin"] is True
+
+
 def test_admin_requires_platform_role_and_configured_identity(platform_env, monkeypatch):
     from backend.app.api.v1 import admin
 
