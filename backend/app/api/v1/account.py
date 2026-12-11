@@ -156,12 +156,30 @@ def sign_in_google(req: GoogleExchange, db: Session = Depends(get_db)):
 @router.post("/google/link")
 def link_google(req: GoogleExchange, host: HostUser = Depends(get_current_host), db: Session = Depends(get_db)):
     user = google_user(req)
-    other = db.scalar(select(HostUser).where(HostUser.supabase_user_id == user["id"], HostUser.id != host.id))
+    host_id = host.id
+    host = db.scalar(
+        select(HostUser).where(HostUser.id == host_id).with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if host is None or not host.is_active:
+        raise HTTPException(401, "Sign in again before linking Google.")
+    other = db.scalar(select(HostUser.id).where(
+        HostUser.supabase_user_id == user["id"], HostUser.id != host.id
+    ))
     if other or (host.supabase_user_id and host.supabase_user_id != user["id"]):
         conflict("google_account_conflict", "This Google identity is already linked to another account")
-    host.supabase_user_id, host.google_email = user["id"], user["email"].lower()
-    db.commit()
-    return {"success": True, "google_email": host.google_email}
+    google_email = user["email"].strip().lower()
+    host.supabase_user_id, host.google_email = user["id"], google_email
+    if google_email == host.email.strip().lower():
+        host.is_verified = True
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        if not _google_identity_collision(exc):
+            raise
+        conflict("google_account_conflict", "This Google identity is already linked to another account")
+    return {"success": True, "google_email": google_email}
 
 
 @router.delete("/google/link")

@@ -202,6 +202,7 @@ def test_google_link_unverified_verified_and_conflict(platform_env, monkeypatch)
     assert rejected.json()["detail"]["code"] == "link_required"
     linked = client.post("/api/v1/auth/google/link", json=GOOGLE_BODY, headers=headers(token))
     assert linked.status_code == 200
+    assert client.get("/api/v1/auth/me", headers=headers(token)).json()["is_verified"]
     google_mock(monkeypatch, user_id="22222222-2222-4222-8222-222222222222")
     rejected = client.post("/api/v1/auth/google", json=GOOGLE_BODY)
     assert rejected.json()["detail"]["code"] == "google_account_conflict"
@@ -438,6 +439,32 @@ def test_delete_account_isolation_and_shared_org(platform_env):
     assert response.status_code == 200, response.text
     assert not response.json()["deleted_organization"]
     assert client.get("/api/v1/properties/" + prop["id"], headers=second_h).status_code == 200
+
+
+def test_admin_requires_platform_role_and_configured_identity(platform_env, monkeypatch):
+    from backend.app.api.v1 import admin
+
+    client, factory, _ = platform_env
+    client.app.include_router(admin.router, prefix="/api/v1")
+    auth_headers = headers(signup(client).json()["token"])
+    endpoint = "/api/v1/admin/session"
+    assert client.get(endpoint, headers=auth_headers).status_code == 403
+
+    identity = "11111111-1111-4111-8111-111111111111"
+    with factory() as db:
+        host = db.scalar(select(HostUser))
+        host.is_super_admin = True
+        host.admin_role = "super_admin"
+        host.supabase_user_id = identity
+        db.commit()
+
+    monkeypatch.setattr(settings, "GINATA_SUPER_ADMIN_EMAIL", "other@example.com")
+    assert client.get(endpoint, headers=auth_headers).status_code == 403
+    monkeypatch.setattr(settings, "GINATA_SUPER_ADMIN_EMAIL", EMAIL)
+    monkeypatch.setattr(settings, "GINATA_SUPER_ADMIN_SUPABASE_ID", "11111111-1111-4111-8111-222222222222")
+    assert client.get(endpoint, headers=auth_headers).status_code == 403
+    monkeypatch.setattr(settings, "GINATA_SUPER_ADMIN_SUPABASE_ID", identity)
+    assert client.get(endpoint, headers=auth_headers).json()["is_super_admin"] is True
 
 
 def test_trial_expiry_property_limit_admin_and_finance_gate(platform_env, monkeypatch):

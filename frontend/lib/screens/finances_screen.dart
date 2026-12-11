@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../services/api_service.dart';
 import '../theme/ginata_theme.dart';
+import '../theme/ginata_ui.dart';
 import '../widgets/pdf_viewer.dart';
 
 const Map<String, String> _categoryLabels = {
@@ -230,7 +231,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
       ),
       body: _loading
           ? Center(
-              child: CircularProgressIndicator(color: GinataColors.primaryOf(context)),
+              child: CircularProgressIndicator(
+                color: GinataColors.primaryOf(context),
+              ),
             )
           : RefreshIndicator(
               onRefresh: _loadData,
@@ -291,9 +294,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
                           'Recorded expenses • Summary includes all categories',
                           style: TextStyle(
                             fontSize: 11,
-                            color: GinataColors.textSecondaryOf(context).withValues(
-                              alpha: 0.8,
-                            ),
+                            color: GinataColors.textSecondaryOf(
+                              context,
+                            ).withValues(alpha: 0.8),
                             fontStyle: FontStyle.italic,
                           ),
                         ),
@@ -328,20 +331,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
 
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: GinataColors.surfaceOf(context),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.3),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: ginataGlassSurface(context, radius: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -582,7 +572,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
             color: GinataColors.surfaceOf(context),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.5),
+              color: GinataColors.outlineVariantOf(
+                context,
+              ).withValues(alpha: 0.5),
             ),
           ),
           child: DropdownButtonHideUnderline(
@@ -591,7 +583,10 @@ class _FinancesScreenState extends State<FinancesScreen> {
               isExpanded: true,
               hint: Text(
                 'All Properties',
-                style: TextStyle(fontSize: 13, color: GinataColors.textPrimaryOf(context)),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: GinataColors.textPrimaryOf(context),
+                ),
               ),
               items: [
                 const DropdownMenuItem<String?>(
@@ -639,7 +634,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     fontWeight: isSelected
                         ? FontWeight.bold
                         : FontWeight.normal,
-                    color: isSelected ? Colors.white : GinataColors.textPrimaryOf(context),
+                    color: isSelected
+                        ? Colors.white
+                        : GinataColors.textPrimaryOf(context),
                   ),
                 ),
                 selected: isSelected,
@@ -698,7 +695,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   color: GinataColors.surfaceOf(context),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.3),
+                    color: GinataColors.outlineVariantOf(
+                      context,
+                    ).withValues(alpha: 0.3),
                   ),
                 ),
                 child: Column(
@@ -966,7 +965,10 @@ class _FinancesScreenState extends State<FinancesScreen> {
           const SizedBox(height: 6),
           Text(
             'Track maintenance, fundi fees, electricity, water, and staff payouts for each house.',
-            style: TextStyle(fontSize: 13, color: GinataColors.textSecondaryOf(context)),
+            style: TextStyle(
+              fontSize: 13,
+              color: GinataColors.textSecondaryOf(context),
+            ),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 16),

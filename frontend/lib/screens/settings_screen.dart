@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../theme/ginata_theme.dart';
+import '../theme/ginata_ui.dart';
 import '../theme/theme_controller.dart';
 import '../widgets/profile_avatar_button.dart';
 import 'organization_settings_screen.dart';
@@ -26,6 +29,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String _email = '';
   String _phone = '';
   bool _loading = true;
+  bool _connectingGoogle = false;
+  Map<String, dynamic>? _profile;
 
   static const _websiteUrl = 'https://ginata-application.pages.dev/';
   static const _supportEmail = 'ginata.app@gmail.com';
@@ -34,6 +39,63 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void initState() {
     super.initState();
     _loadProfile();
+    _loadAccount();
+    AuthService.googleLinkVersion.addListener(_loadAccount);
+  }
+
+  @override
+  void dispose() {
+    AuthService.googleLinkVersion.removeListener(_loadAccount);
+    super.dispose();
+  }
+
+  Future<void> _loadAccount() async {
+    try {
+      final profile = await ApiService.fetchProfile();
+      if (mounted) setState(() => _profile = profile);
+    } catch (_) {
+      // Keep the other settings available during an account-status error.
+    }
+  }
+
+  Future<void> _connectGoogle() async {
+    if (_connectingGoogle) return;
+    setState(() => _connectingGoogle = true);
+    try {
+      final result = await AuthService.beginGoogleSignIn(
+        redirectUri: kIsWeb
+            ? AuthService.googleWebRedirectUri(Uri.base)
+            : AuthService.androidGoogleRedirectUri,
+        linkAccount: true,
+      );
+      if (!mounted) return;
+      if (result['success'] != true) {
+        throw StateError(
+          result['message']?.toString() ??
+              'Could not start Google account linking.',
+        );
+      }
+      final launched = await launchUrl(
+        Uri.parse(result['url'].toString()),
+        mode: LaunchMode.externalApplication,
+        webOnlyWindowName: '_self',
+      );
+      if (!launched) {
+        await AuthService.cancelGoogleSignIn();
+        throw StateError('Could not open Google account linking.');
+      }
+    } catch (error) {
+      if (mounted) {
+        final message = error is StateError
+            ? error.message
+            : 'Could not open Google account linking.';
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
+      }
+    } finally {
+      if (mounted) setState(() => _connectingGoogle = false);
+    }
   }
 
   Future<void> _loadProfile() async {
@@ -107,7 +169,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             decoration: BoxDecoration(
               color: theme.scaffoldBackgroundColor,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: GinataColors.primary.withValues(alpha: 0.1)),
+              border: Border.all(
+                color: GinataColors.primary.withValues(alpha: 0.1),
+              ),
             ),
             child: Row(
               children: [
@@ -171,7 +235,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             decoration: BoxDecoration(
               color: theme.cardColor,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: theme.dividerColor.withValues(alpha: 0.4)),
+              border: Border.all(
+                color: theme.dividerColor.withValues(alpha: 0.4),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -203,7 +269,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             } catch (_) {
                               if (messenger.mounted) {
                                 messenger.showSnackBar(
-                                  const SnackBar(content: Text('The theme is active but could not be saved on this device.')),
+                                  const SnackBar(
+                                    content: Text(
+                                      'The theme is active but could not be saved on this device.',
+                                    ),
+                                  ),
                                 );
                               }
                             }
@@ -215,6 +285,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
           ),
+          const SizedBox(height: 22),
+          _sectionLabel('ACCOUNT ACCESS'),
+          if (_profile?['google_linked'] == true)
+            ListTile(
+              leading: const Icon(Icons.check_circle_outline),
+              title: const Text('Google account linked'),
+              subtitle: Text((_profile?['google_email'] ?? _email).toString()),
+            )
+          else
+            _actionTile(
+              context,
+              icon: Icons.link_outlined,
+              title: _connectingGoogle
+                  ? 'Connecting Google…'
+                  : 'Link Google account',
+              subtitle: 'Use Google to sign in to this Ginata account',
+              onTap: _connectGoogle,
+            ),
           const SizedBox(height: 22),
           _sectionLabel('WORKSPACE'),
           _settingsTile(
@@ -275,17 +363,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
             decoration: BoxDecoration(
               color: theme.cardColor,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: theme.dividerColor.withValues(alpha: 0.4)),
+              border: Border.all(
+                color: theme.dividerColor.withValues(alpha: 0.4),
+              ),
             ),
             child: Row(
               children: [
                 Image.asset(
                   'assets/images/brand_mark.png',
                   height: 30,
-                  errorBuilder: (_, _, _) => Icon(
-                    Icons.villa,
-                    color: GinataColors.primaryOf(context),
-                  ),
+                  errorBuilder: (_, _, _) =>
+                      Icon(Icons.villa, color: GinataColors.primaryOf(context)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -344,9 +432,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       icon: icon,
       title: title,
       subtitle: subtitle,
-      onTap: () => Navigator.of(
-        context,
-      ).push(MaterialPageRoute(builder: (_) => screen)),
+      onTap: () =>
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen)),
     );
   }
 
@@ -358,47 +445,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required VoidCallback onTap,
   }) {
     final theme = Theme.of(context);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: theme.dividerColor.withValues(alpha: 0.4)),
-      ),
-      child: ListTile(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: GInteractiveCard(
         onTap: onTap,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        leading: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.5),
-            borderRadius: BorderRadius.circular(10),
+        padding: EdgeInsets.zero,
+        child: ListTile(
+          leading: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.secondaryContainer.withValues(
+                alpha: 0.5,
+              ),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 19, color: GinataColors.primary),
           ),
-          child: Icon(
-            icon,
-            size: 19,
-            color: GinataColors.primary,
+          title: Text(
+            title,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: theme.colorScheme.onSurface,
+            ),
           ),
-        ),
-        title: Text(
-          title,
-          style: TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
-            color: theme.colorScheme.onSurface,
+          subtitle: Text(
+            subtitle,
+            style: TextStyle(
+              fontSize: 11,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            ),
           ),
-        ),
-        subtitle: Text(
-          subtitle,
-          style: TextStyle(
-            fontSize: 11,
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+          trailing: Icon(
+            Icons.chevron_right,
+            size: 20,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.35),
           ),
-        ),
-        trailing: Icon(
-          Icons.chevron_right,
-          size: 20,
-          color: theme.colorScheme.onSurface.withValues(alpha: 0.35),
         ),
       ),
     );

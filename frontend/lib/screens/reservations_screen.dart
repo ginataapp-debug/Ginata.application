@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../theme/ginata_theme.dart';
+import '../theme/ginata_ui.dart';
 import '../services/api_service.dart';
 import 'manual_booking_dialog.dart';
 import 'payment_modal.dart';
@@ -9,7 +10,11 @@ class ReservationsScreen extends StatefulWidget {
   final int refreshVersion;
   final VoidCallback onOpenNewBooking;
 
-  const ReservationsScreen({super.key, required this.onOpenNewBooking, this.refreshVersion = 0});
+  const ReservationsScreen({
+    super.key,
+    required this.onOpenNewBooking,
+    this.refreshVersion = 0,
+  });
 
   @override
   State<ReservationsScreen> createState() => _ReservationsScreenState();
@@ -435,341 +440,113 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
         ? GinataColors.warningOchre
         : GinataColors.textSecondaryOf(context);
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: InkWell(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: GInteractiveCard(
         onTap: () => _showReservationDetails(res as Map<String, dynamic>),
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Top Row: Guest (flexible) + Channel Tag (fixed)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  CircleAvatar(
-                    radius: 18,
-                    backgroundColor: GinataColors.primaryContainer,
-                    child: Text(
-                      guestName.isNotEmpty ? guestName[0] : 'G',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Top Row: Guest (flexible) + Channel Tag (fixed)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                CircleAvatar(
+                  radius: 18,
+                  backgroundColor: GinataColors.primaryContainer,
+                  child: Text(
+                    guestName.isNotEmpty ? guestName[0] : 'G',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          guestName.isEmpty ? 'Guest' : guestName,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: GinataColors.primaryOf(context),
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Text(
-                          unitName.isNotEmpty
-                              ? '$propName • $unitName'
-                              : propName,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: GinataColors.textSecondaryOf(context),
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: sourceColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      source,
-                      style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
-                        color: sourceColor,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-
-              // Status badges row (agent / conflict) — wraps instead of overflowing
-              if (hasAgent || hasConflict) ...[
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    if (hasAgent)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(
-                            0xFF7C3AED,
-                          ).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: const Color(
-                              0xFF7C3AED,
-                            ).withValues(alpha: 0.4),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.support_agent,
-                              size: 11,
-                              color: Color(0xFF7C3AED),
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                'Agent: ${res['agent_name'] ?? 'Broker'} • ${res['agent_commission_percent'] ?? 0}%',
-                                style: const TextStyle(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF7C3AED),
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    if (hasConflict)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: GinataColors.errorContainer,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.warning_amber_rounded,
-                              size: 11,
-                              color: GinataColors.alertTerracotta,
-                            ),
-                            SizedBox(width: 4),
-                            Text(
-                              'OVERRIDDEN CONFLICT',
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.bold,
-                                color: GinataColors.alertTerracotta,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
                 ),
-              ],
-              const SizedBox(height: 12),
-
-              // Dates & Nights (date text flexes, guests stay fixed)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 9,
-                ),
-                decoration: BoxDecoration(
-                  color: GinataColors.surfaceSubduedOf(context),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.calendar_today_outlined,
-                      size: 14,
-                      color: GinataColors.secondaryOf(context),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        '${res['check_in_date']} → ${res['check_out_date']}',
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        guestName.isEmpty ? 'Guest' : guestName,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: GinataColors.primaryOf(context),
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        unitName.isNotEmpty
+                            ? '$propName • $unitName'
+                            : propName,
                         style: TextStyle(
                           fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: GinataColors.textPrimaryOf(context),
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      '${res['number_of_nights']} nts',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: GinataColors.secondaryOf(context),
-                      ),
-                    ),
-                    Container(
-                      width: 1,
-                      height: 14,
-                      margin: const EdgeInsets.symmetric(horizontal: 8),
-                      color: GinataColors.outlineVariantOf(context),
-                    ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.people_outline,
-                          size: 13,
-                          color: GinataColors.textSecondaryOf(context),
-                        ),
-                        const SizedBox(width: 3),
-                        Text(
-                          '${res['number_of_guests']}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: GinataColors.textSecondaryOf(context),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-
-              // Guest contact (informative, ellipsized so it never sticks out)
-              if (guestPhone.isNotEmpty || guestEmail.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Icon(
-                      guestPhone.isNotEmpty
-                          ? Icons.phone_outlined
-                          : Icons.email_outlined,
-                      size: 13,
-                      color: GinataColors.textMutedOf(context),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        [
-                          guestPhone,
-                          guestEmail,
-                        ].where((e) => e.isNotEmpty).join('  •  '),
-                        style: TextStyle(
-                          fontSize: 11,
                           color: GinataColors.textSecondaryOf(context),
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ],
-              const SizedBox(height: 12),
-
-              // Bottom Row: Financials (flex) + Form pill (flex) + chevron
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          totalKes,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: GinataColors.primaryOf(context),
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        if (hasAgent && res['net_host_amount'] != null)
-                          Text(
-                            'Net host: ${GinataFormatters.formatKES(res['net_host_amount'])}',
-                            style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF7C3AED),
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        Text(
-                          payStatus == 'paid'
-                              ? 'Paid in full'
-                              : 'Due: $balanceKes',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: payStatus == 'paid'
-                                ? GinataColors.successSage
-                                : GinataColors.warningOchre,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: sourceColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    source,
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.bold,
+                      color: sourceColor,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Container(
+                ),
+              ],
+            ),
+
+            // Status badges row (agent / conflict) — wraps instead of overflowing
+            if (hasAgent || hasConflict) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  if (hasAgent)
+                    Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
-                        vertical: 5,
+                        vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: formStatus == 'completed'
-                            ? GinataColors.secondaryContainer.withValues(
-                                alpha: 0.7,
-                              )
-                            : formStatus == 'needs_review'
-                            ? GinataColors.warningContainer
-                            : GinataColors.surfaceContainerHighOf(context),
+                        color: const Color(0xFF7C3AED).withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: const Color(0xFF7C3AED).withValues(alpha: 0.4),
+                        ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            formStatus == 'completed'
-                                ? Icons.check_circle
-                                : formStatus == 'needs_review'
-                                ? Icons.rule
-                                : Icons.pending,
-                            size: 12,
-                            color: formColor,
+                          const Icon(
+                            Icons.support_agent,
+                            size: 11,
+                            color: Color(0xFF7C3AED),
                           ),
                           const SizedBox(width: 4),
                           Flexible(
                             child: Text(
-                              formLabel,
-                              style: TextStyle(
-                                fontSize: 10,
+                              'Agent: ${res['agent_name'] ?? 'Broker'} • ${res['agent_commission_percent'] ?? 0}%',
+                              style: const TextStyle(
+                                fontSize: 9,
                                 fontWeight: FontWeight.bold,
-                                color: formColor,
+                                color: Color(0xFF7C3AED),
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -777,17 +554,233 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                         ],
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 4),
+                  if (hasConflict)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: GinataColors.errorContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.warning_amber_rounded,
+                            size: 11,
+                            color: GinataColors.alertTerracotta,
+                          ),
+                          SizedBox(width: 4),
+                          Text(
+                            'OVERRIDDEN CONFLICT',
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                              color: GinataColors.alertTerracotta,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 12),
+
+            // Dates & Nights (date text flexes, guests stay fixed)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: GinataColors.surfaceSubduedOf(context),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
                   Icon(
-                    Icons.chevron_right,
-                    size: 20,
-                    color: GinataColors.outlineOf(context),
+                    Icons.calendar_today_outlined,
+                    size: 14,
+                    color: GinataColors.secondaryOf(context),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${res['check_in_date']} → ${res['check_out_date']}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: GinataColors.textPrimaryOf(context),
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${res['number_of_nights']} nts',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: GinataColors.secondaryOf(context),
+                    ),
+                  ),
+                  Container(
+                    width: 1,
+                    height: 14,
+                    margin: const EdgeInsets.symmetric(horizontal: 8),
+                    color: GinataColors.outlineVariantOf(context),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.people_outline,
+                        size: 13,
+                        color: GinataColors.textSecondaryOf(context),
+                      ),
+                      const SizedBox(width: 3),
+                      Text(
+                        '${res['number_of_guests']}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: GinataColors.textSecondaryOf(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+            // Guest contact (informative, ellipsized so it never sticks out)
+            if (guestPhone.isNotEmpty || guestEmail.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Icon(
+                    guestPhone.isNotEmpty
+                        ? Icons.phone_outlined
+                        : Icons.email_outlined,
+                    size: 13,
+                    color: GinataColors.textMutedOf(context),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      [
+                        guestPhone,
+                        guestEmail,
+                      ].where((e) => e.isNotEmpty).join('  •  '),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: GinataColors.textSecondaryOf(context),
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
               ),
             ],
-          ),
+            const SizedBox(height: 12),
+
+            // Bottom Row: Financials (flex) + Form pill (flex) + chevron
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        totalKes,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: GinataColors.primaryOf(context),
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (hasAgent && res['net_host_amount'] != null)
+                        Text(
+                          'Net host: ${GinataFormatters.formatKES(res['net_host_amount'])}',
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF7C3AED),
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      Text(
+                        payStatus == 'paid'
+                            ? 'Paid in full'
+                            : 'Due: $balanceKes',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: payStatus == 'paid'
+                              ? GinataColors.successSage
+                              : GinataColors.warningOchre,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: formStatus == 'completed'
+                          ? GinataColors.secondaryContainer.withValues(
+                              alpha: 0.7,
+                            )
+                          : formStatus == 'needs_review'
+                          ? GinataColors.warningContainer
+                          : GinataColors.surfaceContainerHighOf(context),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          formStatus == 'completed'
+                              ? Icons.check_circle
+                              : formStatus == 'needs_review'
+                              ? Icons.rule
+                              : Icons.pending,
+                          size: 12,
+                          color: formColor,
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            formLabel,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: formColor,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.chevron_right,
+                  size: 20,
+                  color: GinataColors.outlineOf(context),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

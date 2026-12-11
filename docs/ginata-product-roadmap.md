@@ -133,6 +133,14 @@ The priorities below are proposals for future entitlements. The current plan rul
 
 Start with a **Today** view for arrivals, payments to follow up, turnover readiness, and items requiring approval. Add saved guest guides and check-in instructions next. Then add recurring expenses, monthly owner statements, and calendar sync alerts. Prioritize account recovery, staff access tests, avoiding duplicate booking approvals, and consistent financial labels and document layout before expanding automated billing.
 
+## Account access and recovery checklist
+
+- [ ] Restore the approved Super Admin identity and confirm the server rejects host and staff accounts at the admin endpoint. Verify with controlled accounts after the production write is authorized.
+- [ ] Configure a verified SMTP sender. Confirm signup verification, resend, failed and expired codes, password reset delivery, and revocation of existing sessions after reset.
+- [ ] Verify Google sign-in on the canonical website and Android. Test linking from a signed-in password account, preserving the existing account, declining consent, collisions with a different account, and safe recovery before unlinking.
+- [ ] Verify Google Forms separately. Connect Google, link a test form, import a response, confirm it matches the intended stay, and test retry and disconnect.
+- [ ] Verify smaller dismissible Pro notices and shared glass card interactions at phone and desktop widths with reduced motion enabled.
+
 ## Release sequence
 
 | Phase | Deliverable | Ready when |

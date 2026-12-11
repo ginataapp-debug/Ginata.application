@@ -218,8 +218,9 @@ class _GuestFormsScreenState extends State<GuestFormsScreen>
                 FilledButton(
                   onPressed: () async {
                     final opened = await openGoogle();
-                    if (dialogContext.mounted)
+                    if (dialogContext.mounted) {
                       Navigator.pop(dialogContext, opened);
+                    }
                   },
                   child: const Text('Continue to Google'),
                 ),

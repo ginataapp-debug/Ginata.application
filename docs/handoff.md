@@ -72,3 +72,16 @@ Google Forms has separate Render configuration. Its required configuration keys 
 The database had RLS enabled on all 42 public tables. The browser roles had no direct table CRUD grants. Render connects using a database role with RLS bypass privileges, so API tenant and role checks protect these requests. Property permissions are enforced for mutations in this branch. Per-property staff assignment and permission checks in other workflows remain to be implemented.
 
 Before production release, provision the intended admin and verified SMTP sender with separate authorization. Verify OTP and password reset delivery on staging and confirm web and Android Google sign-in. Obtain an Android fresh-install and upgrade check on a real device. Promote the backend before the web or Android clients. Production startup includes database initialization, so deployment was kept outside the read-only audit. The [product roadmap](ginata-product-roadmap.md) still tracks the direct booking pilot, staff operations, expense approvals, reviews, and guest payment work.
+
+### Account linking and compact notice follow-up
+
+Settings now starts Google account linking for a signed-in host. The callback uses its original host session and the link API, preserves the current Ginata session, and rejects a changed session. The backend serializes changes to that host and confirms the primary email only when the verified Google address matches it. Super Admin tests exercise ordinary-host denial and both configured identity checks. Local tests also exercise code-based verification and password recovery with mocked email. A configured SMTP sender and an authorized admin identity remain prerequisites for live checks.
+
+The Pro reminder now uses two short lines with a close button. The shared glass treatment appears in the dashboard, stays, finances, Settings, and guest check-in surfaces. Hover and press motion respects the device's reduced-motion preference. The broader roadmap and live release checklist start with the [account access and recovery checklist](ginata-product-roadmap.md#account-access-and-recovery-checklist).
+
+### Continue from a fresh chat
+
+1. Start on the shared review branch in either GitHub repository or in the local Ginata checkout. Compare the branch revision to the implementation and release artifacts before changing files.
+2. Read the account access and recovery checklist in the roadmap. Keep production read-only until the owner authorizes the admin and SMTP changes. The read-only findings above identify the missing production prerequisites.
+3. Exercise the password reset and verification paths and the two Google flows in staging with test identities. Record exact pass counts, APK version and signature, and evidence for each live check after authorization.
+4. Sync the same reviewed commit to both GitHub repositories. Advance the backend release before promoting the web and Android clients. Keep the roadmap and this handoff current with test results and the first unfinished task.

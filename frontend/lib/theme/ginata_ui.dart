@@ -51,11 +51,26 @@ class GStatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (bg, fg) = switch (tone) {
-      GStatusTone.success => (GinataColors.successContainer, GinataColors.successSage),
-      GStatusTone.warning => (GinataColors.warningContainer, GinataColors.warningOchre),
-      GStatusTone.danger => (GinataColors.errorContainer, GinataColors.alertTerracotta),
-      GStatusTone.info => (GinataColors.secondaryContainer, GinataColors.primary),
-      GStatusTone.neutral => (GinataColors.surfaceSubdued, GinataColors.textSecondary),
+      GStatusTone.success => (
+        GinataColors.successContainer,
+        GinataColors.successSage,
+      ),
+      GStatusTone.warning => (
+        GinataColors.warningContainer,
+        GinataColors.warningOchre,
+      ),
+      GStatusTone.danger => (
+        GinataColors.errorContainer,
+        GinataColors.alertTerracotta,
+      ),
+      GStatusTone.info => (
+        GinataColors.secondaryContainer,
+        GinataColors.primary,
+      ),
+      GStatusTone.neutral => (
+        GinataColors.surfaceSubdued,
+        GinataColors.textSecondary,
+      ),
     };
     return Semantics(
       label: 'Status: $label',
@@ -117,18 +132,32 @@ class GinataButton extends StatelessWidget {
   });
 
   Color _getButtonColor(BuildContext context) {
-
     if (disabled) {
       return Colors.grey.shade300;
     }
 
     if (tone != null) {
       final (bg, fg) = switch (tone!) {
-        GStatusTone.success => (GinataColors.successContainer, GinataColors.successSage),
-        GStatusTone.warning => (GinataColors.warningContainer, GinataColors.warningOchre),
-        GStatusTone.danger => (GinataColors.errorContainer, GinataColors.alertTerracotta),
-        GStatusTone.info => (GinataColors.secondaryContainer, GinataColors.primary),
-        GStatusTone.neutral => (GinataColors.surfaceSubdued, GinataColors.textSecondary),
+        GStatusTone.success => (
+          GinataColors.successContainer,
+          GinataColors.successSage,
+        ),
+        GStatusTone.warning => (
+          GinataColors.warningContainer,
+          GinataColors.warningOchre,
+        ),
+        GStatusTone.danger => (
+          GinataColors.errorContainer,
+          GinataColors.alertTerracotta,
+        ),
+        GStatusTone.info => (
+          GinataColors.secondaryContainer,
+          GinataColors.primary,
+        ),
+        GStatusTone.neutral => (
+          GinataColors.surfaceSubdued,
+          GinataColors.textSecondary,
+        ),
       };
       return bg;
     }
@@ -158,11 +187,26 @@ class GinataButton extends StatelessWidget {
 
     if (tone != null) {
       final (_, fg) = switch (tone!) {
-        GStatusTone.success => (GinataColors.successContainer, GinataColors.successSage),
-        GStatusTone.warning => (GinataColors.warningContainer, GinataColors.warningOchre),
-        GStatusTone.danger => (GinataColors.errorContainer, GinataColors.alertTerracotta),
-        GStatusTone.info => (GinataColors.secondaryContainer, GinataColors.primary),
-        GStatusTone.neutral => (GinataColors.surfaceSubdued, GinataColors.textSecondary),
+        GStatusTone.success => (
+          GinataColors.successContainer,
+          GinataColors.successSage,
+        ),
+        GStatusTone.warning => (
+          GinataColors.warningContainer,
+          GinataColors.warningOchre,
+        ),
+        GStatusTone.danger => (
+          GinataColors.errorContainer,
+          GinataColors.alertTerracotta,
+        ),
+        GStatusTone.info => (
+          GinataColors.secondaryContainer,
+          GinataColors.primary,
+        ),
+        GStatusTone.neutral => (
+          GinataColors.surfaceSubdued,
+          GinataColors.textSecondary,
+        ),
       };
       return fg;
     }
@@ -194,7 +238,8 @@ class GinataButton extends StatelessWidget {
         ),
         minimumSize: Size(double.infinity, height),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        textStyle: style ??
+        textStyle:
+            style ??
             const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
@@ -254,7 +299,9 @@ class GinataInput extends StatelessWidget {
     return OutlineInputBorder(
       borderRadius: BorderRadius.circular(borderRadius),
       borderSide: BorderSide(
-        color: enabled ? GinataColors.primary : scheme.outline.withValues(alpha: 0.3),
+        color: enabled
+            ? GinataColors.primary
+            : scheme.outline.withValues(alpha: 0.3),
         width: 1.5,
       ),
     );
@@ -281,7 +328,8 @@ class GinataInput extends StatelessWidget {
           labelText: label,
           hintText: hintText,
           isDense: true,
-          contentPadding: contentPadding ??
+          contentPadding:
+              contentPadding ??
               EdgeInsets.symmetric(
                 horizontal: GinataDesign.spacingSm,
                 vertical: GinataDesign.spacingXs,
@@ -291,16 +339,20 @@ class GinataInput extends StatelessWidget {
           enabledBorder: border,
           errorBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(borderRadius),
-            borderSide: const BorderSide(color: GinataColors.alertTerracotta, width: 1),
+            borderSide: const BorderSide(
+              color: GinataColors.alertTerracotta,
+              width: 1,
+            ),
           ),
           focusedErrorBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(borderRadius),
-            borderSide: const BorderSide(color: GinataColors.alertTerracotta, width: 1.5),
+            borderSide: const BorderSide(
+              color: GinataColors.alertTerracotta,
+              width: 1.5,
+            ),
           ),
           filled: true,
-          fillColor: enabled
-              ? Colors.white
-              : Colors.grey.shade200,
+          fillColor: enabled ? Colors.white : Colors.grey.shade200,
           suffixIcon: suffixIcon,
         ),
       ),
@@ -325,18 +377,7 @@ class GSectionCard extends StatelessWidget {
     return Container(
       margin: margin,
       padding: padding,
-      decoration: BoxDecoration(
-        color: GinataColors.surface,
-        borderRadius: BorderRadius.circular(GSpace.radiusLg),
-        border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.12), width: 1),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x08000000),
-            blurRadius: 12,
-            offset: Offset(0, 3),
-          ),
-        ],
-      ),
+      decoration: ginataGlassSurface(context, radius: GSpace.radiusLg),
       child: child,
     );
   }
@@ -494,6 +535,91 @@ class GInfoRow extends StatelessWidget {
           SizedBox(width: 92, child: Text(label, style: GText.label)),
           Expanded(child: Text(value, style: GText.body, softWrap: true)),
         ],
+      ),
+    );
+  }
+}
+
+BoxDecoration ginataGlassSurface(
+  BuildContext context, {
+  bool raised = false,
+  double radius = 14,
+}) {
+  final surface = GinataColors.surfaceOf(context);
+  final highlight = Color.lerp(surface, Colors.white, 0.24)!;
+  final shade = Color.lerp(surface, GinataColors.backgroundOf(context), 0.30)!;
+  return BoxDecoration(
+    borderRadius: BorderRadius.circular(radius),
+    gradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [highlight, surface, shade],
+    ),
+    border: Border.all(color: Colors.white.withValues(alpha: 0.52)),
+    boxShadow: [
+      BoxShadow(
+        color: GinataColors.primary.withValues(alpha: raised ? 0.15 : 0.07),
+        blurRadius: raised ? 12 : 6,
+        offset: Offset(0, raised ? 5 : 2),
+      ),
+    ],
+  );
+}
+
+class GInteractiveCard extends StatefulWidget {
+  const GInteractiveCard({
+    super.key,
+    required this.onTap,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+  });
+
+  final VoidCallback onTap;
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  State<GInteractiveCard> createState() => _GInteractiveCardState();
+}
+
+class _GInteractiveCardState extends State<GInteractiveCard> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    final duration = reducedMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 150);
+    const radius = BorderRadius.all(Radius.circular(14));
+    return AnimatedScale(
+      scale: _pressed && !reducedMotion ? 0.985 : 1,
+      duration: duration,
+      child: AnimatedSlide(
+        offset: _hovered && !_pressed && !reducedMotion
+            ? const Offset(0, -0.035)
+            : Offset.zero,
+        duration: duration,
+        curve: Curves.easeOut,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: radius,
+          child: Ink(
+            decoration: ginataGlassSurface(
+              context,
+              raised: _hovered && !_pressed,
+            ),
+            child: InkWell(
+              borderRadius: radius,
+              onTap: widget.onTap,
+              onHover: (hovered) => setState(() => _hovered = hovered),
+              onHighlightChanged: (pressed) =>
+                  setState(() => _pressed = pressed),
+              child: Padding(padding: widget.padding, child: widget.child),
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../theme/ginata_theme.dart';
+import '../theme/ginata_ui.dart';
 import '../theme/theme_controller.dart';
 import '../widgets/profile_avatar_button.dart';
 import 'property_utils.dart';
@@ -141,7 +142,6 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     String? noticeId;
     String? headline;
     String? detail;
-    String cta = 'View Plans';
     Color accent = GinataColors.brassGold;
 
     if (status == 'trialing' && trialEnds != null && trialEnds.isAfter(now)) {
@@ -151,16 +151,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       noticeId = 'trial:${trialEnds.toIso8601String()}';
       headline = 'Pro trial · ${days == 1 ? '1 day' : '$days days'} left';
       detail =
-          'Every Pro feature is unlocked until ${GinataFormatters.formatDate(trialEnds)}. '
-          'No automatic charge — your data stays safe when the trial ends.';
-      cta = 'Upgrade';
+          'Ends ${GinataFormatters.formatDate(trialEnds)} · No automatic charge';
     } else if (status == 'trialing') {
       noticeId = 'trial-ended:${trialEnds?.toIso8601String()}';
       headline = 'Your Pro trial has ended';
-      detail =
-          'Your workspace has moved to Starter with all properties and records preserved. '
-          'Choose Pro or Premium to unlock more.';
-      cta = 'Choose a Plan';
+      detail = 'Your workspace is on Starter. View plans';
       accent = GinataColors.warningOchre;
     } else if ((plan == 'pro' || plan == 'premium') &&
         periodEnd != null &&
@@ -170,16 +165,12 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       headline = days <= 0
           ? 'Your ${plan == 'pro' ? 'Pro' : 'Premium'} plan is due'
           : 'Plan renews in ${days == 1 ? '1 day' : '$days days'}';
-      detail =
-          'Manage M-Pesa renewal, update auto-renew or download past receipts.';
-      cta = 'Manage';
+      detail = 'Manage your subscription';
       accent = days <= 0 ? GinataColors.warningOchre : GinataColors.brassGold;
     } else if (plan == 'starter' && sub['trial_used'] == true) {
       noticeId = 'starter:${trialEnds?.toIso8601String()}';
       headline = 'You are on the free Starter plan';
-      detail =
-          'Upgrade to Pro for Google Forms check-ins, advanced reports and up to 15 active properties.';
-      cta = 'See Plans';
+      detail = 'Compare Starter, Pro and Premium';
       accent = GinataColors.secondary;
     }
 
@@ -215,9 +206,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           child: InkWell(
             onTap: openSubscription,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+              padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   DecoratedBox(
                     decoration: BoxDecoration(
@@ -225,7 +215,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                       borderRadius: BorderRadius.circular(11),
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.all(9),
+                      padding: const EdgeInsets.all(7),
                       child: Icon(
                         Icons.notifications_none_rounded,
                         color: noticeAccent,
@@ -236,6 +226,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
@@ -254,28 +245,6 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                             height: 1.35,
                             color: GinataColors.onForestMuted,
                           ),
-                        ),
-                        const SizedBox(height: 7),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                cta,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: noticeAccent,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 3),
-                            Icon(
-                              Icons.chevron_right,
-                              size: 16,
-                              color: noticeAccent,
-                            ),
-                          ],
                         ),
                       ],
                     ),
@@ -1073,7 +1042,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-      decoration: _dashboardCardSurface(context),
+      decoration: ginataGlassSurface(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1108,7 +1077,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   }
 
   Widget _actionCard(IconData icon, String label, VoidCallback onTap) {
-    return _DashboardActionCard(
+    return GInteractiveCard(
       onTap: onTap,
       child: Row(
         children: [
@@ -1343,90 +1312,6 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-BoxDecoration _dashboardCardSurface(
-  BuildContext context, {
-  bool raised = false,
-}) {
-  final surface = GinataColors.surfaceOf(context);
-  final highlight = Color.lerp(surface, Colors.white, 0.24)!;
-  final shade = Color.lerp(surface, GinataColors.backgroundOf(context), 0.30)!;
-  return BoxDecoration(
-    borderRadius: BorderRadius.circular(14),
-    gradient: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [highlight, surface, shade],
-    ),
-    border: Border.all(color: Colors.white.withValues(alpha: 0.52)),
-    boxShadow: [
-      BoxShadow(
-        color: GinataColors.primary.withValues(alpha: raised ? 0.15 : 0.07),
-        blurRadius: raised ? 12 : 6,
-        offset: Offset(0, raised ? 5 : 2),
-      ),
-    ],
-  );
-}
-
-class _DashboardActionCard extends StatefulWidget {
-  const _DashboardActionCard({required this.onTap, required this.child});
-
-  final VoidCallback onTap;
-  final Widget child;
-
-  @override
-  State<_DashboardActionCard> createState() => _DashboardActionCardState();
-}
-
-class _DashboardActionCardState extends State<_DashboardActionCard> {
-  bool _hovered = false;
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final reducedMotion = MediaQuery.disableAnimationsOf(context);
-    final duration = reducedMotion
-        ? Duration.zero
-        : const Duration(milliseconds: 150);
-    const radius = BorderRadius.all(Radius.circular(14));
-    return AnimatedScale(
-      scale: _pressed && !reducedMotion ? 0.985 : 1,
-      duration: duration,
-      child: AnimatedSlide(
-        offset: _hovered && !_pressed && !reducedMotion
-            ? const Offset(0, -0.035)
-            : Offset.zero,
-        duration: duration,
-        curve: Curves.easeOut,
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: radius,
-          child: Ink(
-            decoration: _dashboardCardSurface(
-              context,
-              raised: _hovered && !_pressed,
-            ),
-            child: InkWell(
-              borderRadius: radius,
-              onTap: widget.onTap,
-              onHover: (hovered) => setState(() => _hovered = hovered),
-              onHighlightChanged: (pressed) =>
-                  setState(() => _pressed = pressed),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 16,
-                ),
-                child: widget.child,
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

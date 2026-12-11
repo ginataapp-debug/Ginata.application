@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -26,6 +27,8 @@ class AuthService {
   static const String _keyVerified = 'host_is_verified';
   static const String _keyGoogleCodeVerifier = 'google_code_verifier';
   static const String _keyGoogleRedirectUri = 'google_redirect_uri';
+  static const String _keyGoogleLinkSession = 'google_link_session';
+  static final googleLinkVersion = ValueNotifier<int>(0);
   static const String _keySuperAdmin = 'host_is_super_admin';
   static const String androidGoogleRedirectUri =
       'com.ginata.app://login-callback';
@@ -55,9 +58,25 @@ class AuthService {
 
   static Future<Map<String, dynamic>> beginGoogleSignIn({
     required String redirectUri,
+    bool linkAccount = false,
   }) async {
     final verifier = _newCodeVerifier();
     try {
+      final token = linkAccount ? await getToken() : '';
+      if (linkAccount && token.isEmpty) {
+        return {
+          'success': false,
+          'message': 'Sign in to Ginata before linking Google.',
+        };
+      }
+      if (linkAccount) {
+        await _secureStorage.write(
+          key: _keyGoogleLinkSession,
+          value: createGoogleCodeChallenge(token),
+        );
+      } else {
+        await _secureStorage.delete(key: _keyGoogleLinkSession);
+      }
       await _secureStorage.write(key: _keyGoogleCodeVerifier, value: verifier);
       await _secureStorage.write(
         key: _keyGoogleRedirectUri,
@@ -108,6 +127,7 @@ class AuthService {
   static Future<void> _clearGoogleSignInAttempt() async {
     await _secureStorage.delete(key: _keyGoogleCodeVerifier);
     await _secureStorage.delete(key: _keyGoogleRedirectUri);
+    await _secureStorage.delete(key: _keyGoogleLinkSession);
   }
 
   static Future<void> cancelGoogleSignIn() => _clearGoogleSignInAttempt();
@@ -137,14 +157,18 @@ class AuthService {
       };
     }
 
+    final linkSession = await _secureStorage.read(key: _keyGoogleLinkSession);
+    final linking = linkSession != null;
+    final flow = linking ? 'Google account linking' : 'Google sign-in';
     await _clearGoogleSignInAttempt();
     final providerError = uri.queryParameters['error'];
     if (providerError != null) {
       return {
         'success': false,
+        'link_account': linking,
         'message': providerError == 'access_denied'
-            ? 'Google sign-in was cancelled.'
-            : 'Google sign-in was not completed. Please try again.',
+            ? '$flow was cancelled.'
+            : '$flow was not completed. Please try again.',
       };
     }
 
@@ -152,27 +176,58 @@ class AuthService {
     if (code == null || code.isEmpty) {
       return {
         'success': false,
+        'link_account': linking,
         'message':
-            'Google sign-in returned an expired or incomplete response. Please try again.',
+            '$flow returned an expired or incomplete response. Please try again.',
       };
     }
 
     try {
+      final sessionToken = linking ? await getToken() : '';
+      if (linking &&
+          (sessionToken.isEmpty ||
+              createGoogleCodeChallenge(sessionToken) != linkSession)) {
+        return {
+          'success': false,
+          'link_account': true,
+          'message':
+              'Your Ginata session changed. Start linking again from Settings.',
+        };
+      }
       final response = await client
           .post(
-            Uri.parse('$_baseUrl/auth/google'),
-            headers: {'Content-Type': 'application/json'},
+            Uri.parse('$_baseUrl/auth/google${linking ? '/link' : ''}'),
+            headers: {
+              'Content-Type': 'application/json',
+              if (linking) 'Authorization': 'Bearer $sessionToken',
+            },
             body: jsonEncode({'code': code, 'code_verifier': verifier}),
           )
           .timeout(const Duration(seconds: 45));
       final body = _decodeBody(response);
-      if (response.statusCode == 200) return await _acceptSession(body);
-      return _responseError(
-        response,
-        'Google sign-in failed. Please try again.',
-      );
+      if (response.statusCode == 200) {
+        if (linking && body['success'] == true) {
+          googleLinkVersion.value++;
+          return {
+            ...body,
+            'link_account': true,
+            'message': 'Google account linked.',
+          };
+        }
+        if (!linking) return await _acceptSession(body);
+      }
+      return {
+        ..._responseError(response, '$flow failed. Please try again.'),
+        'link_account': linking,
+      };
     } catch (error) {
-      return _requestFailure('complete Google sign-in', error);
+      return {
+        ..._requestFailure(
+          'complete Google ${linking ? 'account linking' : 'sign-in'}',
+          error,
+        ),
+        'link_account': linking,
+      };
     }
   }
 
@@ -524,7 +579,7 @@ class AuthService {
           lastLoginAt: host['last_login_at']?.toString(),
           isVerified: host['is_verified'] == true,
           isSuperAdmin: host['is_super_admin'] == true,
-      avatarUrl: host['avatar_url']?.toString(),
+          avatarUrl: host['avatar_url']?.toString(),
         );
         return SessionValidation.valid;
       }
@@ -578,6 +633,7 @@ class AuthService {
   }
 
   static Future<void> logout() async {
+    await _clearGoogleSignInAttempt();
     final prefs = await SharedPreferences.getInstance();
     final token = await getToken();
     if (token.isNotEmpty &&

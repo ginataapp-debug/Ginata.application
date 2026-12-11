@@ -224,6 +224,24 @@ class _AppEntryPointState extends State<AppEntryPoint> {
     try {
       final result = await AuthService.handleGoogleCallback(uri);
       if (result == null || !mounted) return;
+      if (result['link_account'] == true) {
+        final message =
+            result['message']?.toString() ?? 'Could not link Google.';
+        await _checkAuth();
+        if (!mounted) return;
+        if (_sessionValidation == SessionValidation.valid) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text(message)));
+            }
+          });
+        } else {
+          setState(() => _googleAuthMessage = message);
+        }
+        return;
+      }
       if (result['success'] != true) {
         setState(() {
           _googleAuthMessage =

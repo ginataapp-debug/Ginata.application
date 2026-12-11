@@ -175,6 +175,51 @@ void main() {
     expect(await AuthService.validateSession(), SessionValidation.valid);
   });
 
+  for (final sessionChanged in [false, true]) {
+    test(
+      'Google linking stays bound to the original host session ($sessionChanged)',
+      () async {
+        final requests = <http.Request>[];
+        final previousClient = AuthService.client;
+        final client = MockClient((request) async {
+          requests.add(request);
+          if (request.url.path.endsWith('/authorize-url')) {
+            return _json({
+              'url': 'https://supabase.example.test/auth/v1/authorize',
+            });
+          }
+          expect(request.url.path, '/api/v1/auth/google/link');
+          expect(request.headers['authorization'], 'Bearer original-session');
+          return _json({'success': true, 'google_email': 'host@example.com'});
+        });
+        AuthService.client = client;
+        addTearDown(() {
+          AuthService.client = previousClient;
+          client.close();
+        });
+
+        secureValues['auth_token'] = 'original-session';
+        final started = await AuthService.beginGoogleSignIn(
+          redirectUri: AuthService.androidGoogleRedirectUri,
+          linkAccount: true,
+        );
+        expect(started['success'], isTrue);
+
+        if (sessionChanged) secureValues['auth_token'] = 'replacement-session';
+        final callback = await AuthService.handleGoogleCallback(
+          Uri.parse('${AuthService.androidGoogleRedirectUri}?code=google-code'),
+        );
+        expect(callback?['link_account'], isTrue);
+        expect(callback?['success'], !sessionChanged);
+        expect(requests, hasLength(sessionChanged ? 1 : 2));
+        expect(
+          await AuthService.getToken(),
+          sessionChanged ? 'replacement-session' : 'original-session',
+        );
+      },
+    );
+  }
+
   test(
     'Google cancellation is reported and does not exchange a code',
     () async {

@@ -290,6 +290,9 @@ ThemeData buildGinataTheme([
       outline: outline,
       outlineVariant: divider,
     ),
+    hoverColor: primary.withValues(alpha: 0.07),
+    focusColor: primary.withValues(alpha: 0.17),
+    highlightColor: primary.withValues(alpha: 0.10),
     appBarTheme: AppBarTheme(
       backgroundColor: canvas,
       elevation: 0,
