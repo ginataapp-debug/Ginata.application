@@ -47,8 +47,7 @@ android {
             signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")
             } else {
-                logger.warn("Ginata: android/key.properties is missing; this release APK uses the debug key and is not suitable for store publication.")
-                signingConfigs.getByName("debug")
+                null
             }
         }
     }

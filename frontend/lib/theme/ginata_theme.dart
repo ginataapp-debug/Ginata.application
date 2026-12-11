@@ -41,8 +41,8 @@ class GinataColors {
   static const Color onSecondaryContainer = Color(0xFF253B33);
 
   // Muted canvas and card surfaces
-  static const Color background = Color(0xFFE7E8DC);
-  static const Color surface = Color(0xFFEFF0E6);
+  static const Color background = Color(0xFFD4E2D7);
+  static const Color surface = Color(0xFFE8F0E8);
   static const Color surfaceSubdued = Color(0xFFDBE3D4);
   static const Color surfaceContainer = Color(0xFFDAE0D3);
   static const Color surfaceContainerLow = Color(0xFFE2E6D9);
@@ -76,8 +76,9 @@ class GinataColors {
 
   // Light-appropriate gradients for key components
   // Revenue Overview Card gradient - soft sage to forest
+  static const Color onForestMuted = Color(0xFFD6EBE0);
   static const Gradient revenueGradient = LinearGradient(
-    colors: [surfaceSubdued, surfaceContainer, surfaceContainerHigh],
+    colors: [Color(0xFF12382E), Color(0xFF1E5243)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );

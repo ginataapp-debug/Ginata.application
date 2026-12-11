@@ -25,6 +25,7 @@ cp "${REPO_ROOT}/ginata property website/index.html" \
   "${REPO_ROOT}/ginata property website/account-deletion.html" \
   "${REPO_ROOT}/ginata property website/legal.css" \
   "${REPO_ROOT}/ginata property website/palette.css" \
+  "${REPO_ROOT}/ginata property website/android-download.js" \
   "${REPO_ROOT}/ginata property website/script.js" \
   "${REPO_ROOT}/ginata property website/styles.css" "$OUTPUT_DIR/"
 cat > "$OUTPUT_DIR/_redirects" <<'EOF'

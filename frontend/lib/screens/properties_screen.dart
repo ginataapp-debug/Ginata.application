@@ -8,6 +8,7 @@ import 'manual_booking_dialog.dart';
 import 'property_dialogs.dart';
 import 'property_wizard_screen.dart';
 import 'property_workspace_screen.dart';
+import 'property_share.dart';
 import 'property_utils.dart';
 class PropertiesScreen extends StatefulWidget {
   final VoidCallback? onNewBooking;
@@ -386,27 +387,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
   }
 
   void _share(Map<String, dynamic> property) {
-    final rate = GinataFormatters.formatKES(property['default_nightly_rate']);
-    final cleaning = GinataFormatters.formatKES(property['cleaning_fee']);
-    final blurb = StringBuffer()
-      ..writeln('ðŸ¡ ${property['name'] ?? 'Property'}')
-      ..writeln(propertyLocation(property))
-      ..writeln()
-      ..writeln('Nightly rate: $rate')
-      ..writeln('Cleaning fee: $cleaning')
-      ..writeln()
-      ..writeln('Book direct with the host for the best rate.')
-      ..writeln('Live availability: ${ApiService.propertyFeedUrl(property)}');
-    Clipboard.setData(ClipboardData(text: blurb.toString()));
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Listing details and the live calendar link copied. Paste into '
-          'WhatsApp, Airbnb or email.',
-        ),
-        backgroundColor: GinataColors.primary,
-      ),
-    );
+    showPropertyShare(context, property);
   }
 
   Future<void> _copyReport(Map<String, dynamic> property) async {

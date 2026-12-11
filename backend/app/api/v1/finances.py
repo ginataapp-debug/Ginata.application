@@ -591,7 +591,8 @@ def export_financial_report(
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.lib.units import mm
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from backend.app.services.document_generator import draw_pdf_footer
 
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(
@@ -603,12 +604,16 @@ def export_financial_report(
         bottomMargin=18 * mm,
         title="Ginata Financial Report",
     )
+    frame_width = doc.width - 12  # ReportLab's default frame has 6 pt padding on each side.
+    period_widths = [0.23, 0.105, 0.09, 0.13, 0.15, 0.145, 0.15]
+    property_widths = [0.26, 0.105, 0.09, 0.13, 0.115, 0.15, 0.15]
     styles = getSampleStyleSheet()
-    heading = ParagraphStyle("GinataHeading", parent=styles["Heading1"], textColor=colors.HexColor("#003329"), fontSize=18)
+    property_label = ParagraphStyle("GinataProperty", parent=styles["Normal"], fontSize=8.5, leading=11)
+    heading = ParagraphStyle("GinataHeading", parent=styles["Heading1"], textColor=colors.HexColor("#003329"), fontSize=22, leading=25)
     sub = ParagraphStyle("GinataSub", parent=styles["Normal"], textColor=colors.HexColor("#466557"), fontSize=9)
     story = [
-        Paragraph("GINATA", heading),
-        Paragraph(f"Financial report &middot; {html.escape(start.isoformat())} to {html.escape(end.isoformat())}", sub),
+        Paragraph("Financial report", heading),
+        Paragraph(f"GINATA &nbsp; / &nbsp; {html.escape(start.isoformat())} to {html.escape(end.isoformat())}", sub),
         Spacer(1, 8),
     ]
 
@@ -623,7 +628,7 @@ def export_financial_report(
         ["Occupancy", f"{report['occupancy_rate']:.1f}%"],
         ["ADR", f"KES {report['adr']:,.2f}"],
     ]
-    table = Table(summary_data, colWidths=[70 * mm, 90 * mm])
+    table = Table(summary_data, colWidths=[frame_width * 0.45, frame_width * 0.55])
     table.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#003329")),
         ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
@@ -631,9 +636,11 @@ def export_financial_report(
         ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#d8ded9")),
         ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f6f8f5")]),
         ("FONTSIZE", (0, 0), (-1, -1), 9),
-        ("PADDING", (0, 0), (-1, -1), 6),
+        ("TOPPADDING", (0, 0), (-1, -1), 7),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+        ("ALIGN", (1, 1), (-1, -1), "RIGHT"),
     ]))
-    story.extend([table, Spacer(1, 12), Paragraph("Period breakdown", styles["Heading2"])])
+    story.extend([table, Spacer(1, 14)])
 
     breakdown = [["Period", "Bookings", "Nights", "Occupancy", "Revenue", "Expenses", "Net"]]
     for row in report["series"]:
@@ -646,7 +653,7 @@ def export_financial_report(
             f"{row['expenses']:,.0f}",
             f"{row['net_profit']:,.0f}",
         ])
-    table = Table(breakdown, repeatRows=1, colWidths=[42 * mm, 20 * mm, 18 * mm, 24 * mm, 28 * mm, 24 * mm, 24 * mm])
+    table = Table(breakdown, repeatRows=1, colWidths=[frame_width * width for width in period_widths])
     table.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#003329")),
         ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
@@ -656,14 +663,14 @@ def export_financial_report(
         ("PADDING", (0, 0), (-1, -1), 4),
         ("ALIGN", (1, 1), (-1, -1), "RIGHT"),
     ]))
-    story.append(table)
+    story.append(KeepTogether([Paragraph("Period breakdown", styles["Heading2"]), table]))
 
     if report["per_property"]:
-        story.extend([Spacer(1, 12), Paragraph("Per-property performance", styles["Heading2"])])
+        story.append(Spacer(1, 12))
         prop_rows = [["Property", "Bookings", "Nights", "Occupancy", "ADR", "Revenue", "Expenses"]]
         for row in report["per_property"]:
             prop_rows.append([
-                row["property_name"],
+                Paragraph(html.escape(row["property_name"]), property_label),
                 str(row["bookings"]),
                 str(row["nights_booked"]),
                 f"{row['occupancy_rate']:.1f}%",
@@ -671,7 +678,7 @@ def export_financial_report(
                 f"{row['verified_revenue']:,.0f}",
                 f"{row['expenses']:,.0f}",
             ])
-        table = Table(prop_rows, repeatRows=1, colWidths=[50 * mm, 20 * mm, 18 * mm, 24 * mm, 22 * mm, 28 * mm, 24 * mm])
+        table = Table(prop_rows, repeatRows=1, colWidths=[frame_width * width for width in property_widths])
         table.setStyle(TableStyle([
             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#003329")),
             ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
@@ -681,9 +688,9 @@ def export_financial_report(
             ("PADDING", (0, 0), (-1, -1), 4),
             ("ALIGN", (1, 1), (-1, -1), "RIGHT"),
         ]))
-        story.append(table)
+        story.append(KeepTogether([Paragraph("Per-property performance", styles["Heading2"]), table]))
 
-    doc.build(story)
+    doc.build(story, onFirstPage=draw_pdf_footer, onLaterPages=draw_pdf_footer)
     return Response(
         content=buffer.getvalue(),
         media_type="application/pdf",

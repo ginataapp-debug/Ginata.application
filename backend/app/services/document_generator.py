@@ -13,6 +13,7 @@ from docx.shared import Inches, Pt, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.enum.table import WD_TABLE_ALIGNMENT
 
+from reportlab.lib.enums import TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -140,6 +141,19 @@ def get_logo_path(custom_logo_url: Optional[str] = None) -> Optional[str]:
     return None
 
 
+def draw_pdf_footer(canvas, document) -> None:
+    canvas.saveState()
+    canvas.setStrokeColor(BORDER_COLOR)
+    canvas.line(document.leftMargin, 29, document.pagesize[0] - document.rightMargin, 29)
+    canvas.setFillColor(MUTED_GRAY)
+    canvas.setFont("Helvetica", 8)
+    canvas.drawString(document.leftMargin, 17, "GINATA")
+    canvas.drawRightString(
+        document.pagesize[0] - document.rightMargin, 17, f"Page {canvas.getPageNumber()}"
+    )
+    canvas.restoreState()
+
+
 def generate_invoice_pdf(
     invoice: Invoice,
     output_path: Optional[str] = None,
@@ -223,7 +237,7 @@ def generate_invoice_pdf(
     logo_flowable = Paragraph(f"<b>{escape(invoice.supplier_name)}</b>", title_style)
     if logo_path:
         try:
-            logo_flowable = RLImage(logo_path, width=120, height=45)
+            logo_flowable = RLImage(logo_path, width=120, height=54, kind="proportional")
         except Exception:
             pass
 
@@ -403,29 +417,33 @@ def generate_invoice_pdf(
     story.append(Spacer(1, 12))
 
     # 5. Financial Totals Table
+    totals_amount = ParagraphStyle("TotalsAmount", parent=body_style, alignment=TA_RIGHT)
+    total_bold = ParagraphStyle("TotalsBold", parent=totals_amount, fontName=theme.bold)
+    balance_label = ParagraphStyle("BalanceLabel", parent=body_bold, textColor=theme.primary, fontSize=12)
+    balance_amount = ParagraphStyle("BalanceAmount", parent=balance_label, alignment=TA_RIGHT)
     totals_data = [
-        [Paragraph("<b>Subtotal:</b>", body_style), Paragraph(format_kes(invoice.subtotal, invoice.currency), body_style)],
-        [Paragraph("<b>VAT / Taxes:</b>", body_style), Paragraph(format_kes(invoice.tax_total, invoice.currency), body_style)],
+        [Paragraph("<b>Subtotal:</b>", body_style), Paragraph(format_kes(invoice.subtotal, invoice.currency), totals_amount)],
+        [Paragraph("<b>VAT / Taxes:</b>", body_style), Paragraph(format_kes(invoice.tax_total, invoice.currency), totals_amount)],
     ]
     if invoice.discount_total > 0:
         totals_data.append([
             Paragraph("<b>Discount:</b>", body_style),
-            Paragraph(f"-{format_kes(invoice.discount_total, invoice.currency)}", body_style)
+            Paragraph(f"-{format_kes(invoice.discount_total, invoice.currency)}", totals_amount)
         ])
     totals_data.append([
         Paragraph("<b>Grand Total:</b>", body_bold),
-        Paragraph(format_kes(invoice.grand_total, invoice.currency), body_bold)
+        Paragraph(format_kes(invoice.grand_total, invoice.currency), total_bold)
     ])
     totals_data.append([
         Paragraph("<b>Payments Received:</b>", body_style),
-        Paragraph(format_kes(invoice.amount_paid, invoice.currency), body_style)
+        Paragraph(format_kes(invoice.amount_paid, invoice.currency), totals_amount)
     ])
     totals_data.append([
-        Paragraph("<b>Balance Outstanding:</b>", title_style),
-        Paragraph(format_kes(invoice.balance_due, invoice.currency), title_style)
+        Paragraph("Balance outstanding", balance_label),
+        Paragraph(format_kes(invoice.balance_due, invoice.currency), balance_amount)
     ])
 
-    totals_table = Table(totals_data, colWidths=[150, 120])
+    totals_table = Table(totals_data, colWidths=[140, 133], hAlign='RIGHT')
     totals_table.setStyle(TableStyle([
         ('ALIGN', (0, 0), (-1, -1), 'RIGHT'),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
@@ -433,10 +451,13 @@ def generate_invoice_pdf(
         ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
     ]))
 
-    # Wrap totals with layout align right
-    align_table = Table([["", totals_table]], colWidths=[250, 270])
-    align_table.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'TOP')]))
-    story.append(align_table)
+    totals_table.setStyle(TableStyle([
+        ('LINEABOVE', (0, -1), (-1, -1), 0.7, BORDER_COLOR),
+        ('BACKGROUND', (0, -1), (-1, -1), LIGHT_BG),
+        ('TOPPADDING', (0, -1), (-1, -1), 8),
+        ('BOTTOMPADDING', (0, -1), (-1, -1), 8),
+    ]))
+    story.append(KeepTogether([totals_table]))
     story.append(Spacer(1, 15))
 
     # 6. Payment Instructions & Footer
@@ -469,7 +490,7 @@ def generate_invoice_pdf(
         ]))
         story.append(KeepTogether(instr_table))
 
-    doc.build(story)
+    doc.build(story, onFirstPage=draw_pdf_footer, onLaterPages=draw_pdf_footer)
     pdf_bytes = buffer.getvalue()
     buffer.close()
 
@@ -547,7 +568,7 @@ def generate_receipt_pdf(
     logo_flowable = Paragraph(f"<b>{escape(brand_name)}</b>", title_style)
     if logo_path:
         try:
-            logo_flowable = RLImage(logo_path, width=120, height=45)
+            logo_flowable = RLImage(logo_path, width=120, height=54, kind="proportional")
         except Exception:
             pass
 
@@ -604,17 +625,18 @@ def generate_receipt_pdf(
         story.append(HRFlowable(width="100%", thickness=1.5, color=theme.primary, spaceBefore=0, spaceAfter=20))
 
     # Amount Received Callout Box
+    paid_label = ParagraphStyle("PaidLabel", parent=subtitle_style, textColor=WHITE)
+    paid_value = ParagraphStyle("PaidValue", parent=big_amount, textColor=WHITE)
     amt_box = Table([
         [
             [
-                Paragraph("AMOUNT RECEIVED", subtitle_style),
-                Paragraph(format_kes(receipt.amount_received, receipt.currency), big_amount)
+                Paragraph("AMOUNT RECEIVED", paid_label),
+                Paragraph(format_kes(receipt.amount_received, receipt.currency), paid_value)
             ]
         ]
     ], colWidths=[510])
     amt_box.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, -1), LIGHT_BG),
-        ('BOX', (0, 0), (-1, -1), 1, theme.secondary),
+        ('BACKGROUND', (0, 0), (-1, -1), FOREST_GREEN),
         ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
         ('TOPPADDING', (0, 0), (-1, -1), 12),
@@ -670,7 +692,7 @@ def generate_receipt_pdf(
         story.append(Spacer(1, 12))
         story.append(Paragraph(escape(template.footer_text), body_style))
 
-    doc.build(story)
+    doc.build(story, onFirstPage=draw_pdf_footer, onLaterPages=draw_pdf_footer)
     pdf_bytes = buffer.getvalue()
     buffer.close()
 
