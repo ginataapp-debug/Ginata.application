@@ -2,7 +2,7 @@
 
 ## What to publish
 
-The marketing-only branch adds a public host and staff guide, a dedicated watch page, a 19-second animated vertical MP4, updated privacy and account deletion pages, and SEO assets. The Pages build now copies all of these files. The guide separates everyday host workflows from the Team operations rollout. The campaign features the existing host workspace, stay calendar, and finances with fictional records. The revised motion ad uses animated sample booking, calendar and finance panels, one Ginata property image, Ginata typography, and an original instrumental score. It was rendered locally with FFmpeg at 1080 × 1920 and 30 frames per second. The live app and backend release do not depend on this marketing change.
+The marketing-only branch adds a public host and staff guide, a dedicated watch page, a 30-second animated vertical MP4, updated privacy and account deletion pages, and SEO assets. The Pages build now copies all of these files. The guide separates everyday host workflows from the Team operations rollout. The campaign features the existing host workspace, stay calendar, and finances with fictional records. The revised motion ad uses animated sample booking, calendar and finance panels, one Ginata property image, Ginata typography, an original instrumental score, a locally synthesized Kokoro voiceover, and an English caption track. The music ducks under the narration. The logo and web address sequence from the earlier motion cut closes the spot. The video was rendered locally with FFmpeg at 1080 × 1920 and 30 frames per second. [Kokoro voice model](https://huggingface.co/hexgrad/Kokoro-82M). The live app and backend release do not depend on this marketing change.
 
 ## SEO findings and changes
 
@@ -25,11 +25,12 @@ Release staff, Admin Console and Gmail changes through their separate handoffs. 
 
 | Time | Beat |
 |---|---|
-| 0:00–0:03 | Property, booking and finance cards assemble under the headline. |
-| 0:03–0:07 | A sample booking moves from pending to confirmed. |
-| 0:07–0:11 | Calendar dates animate into place and highlight an upcoming stay. |
-| 0:11–0:15 | An example collection balance counts up as the chart builds. |
-| 0:15–0:19 | The Ginata mark and web address close the ad. |
+| 0:00–0:04.5 | Property, booking and finance cards assemble under the headline. |
+| 0:04.5–0:07.5 | Two property images reveal Ginata’s host workspace story. |
+| 0:07.5–0:13.3 | A pointer confirms a sample booking and the confirmation appears. |
+| 0:13.3–0:19.2 | Calendar dates animate into place and highlight an upcoming stay. |
+| 0:19.2–0:25.15 | An example collection balance counts up as the chart builds. |
+| 0:25.15–0:30 | The original animated logo ending and Ginata web address. |
 
 **Suggested caption**
 
