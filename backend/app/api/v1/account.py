@@ -12,7 +12,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from backend.app.api.deps import get_current_host, bearer_scheme
+from backend.app.api.deps import get_current_host, get_current_super_admin, bearer_scheme
 from backend.app.api.v1.auth import _now, _issue_session, _response, _create_default_template, _require_smtp, _send_verification_email
 from backend.app.core.config import _normalize_redirect_url, settings
 from backend.app.core.database import Base, get_db
@@ -36,6 +36,10 @@ class GoogleAuthorize(BaseModel):
 class GoogleExchange(BaseModel):
     code: str = Field(min_length=1, max_length=2048)
     code_verifier: str = Field(pattern=r"^[A-Za-z0-9._~-]{43,128}$")
+
+
+class GoogleSignIn(GoogleExchange):
+    admin_console: bool = False
 
 
 def google_user(req):
@@ -117,10 +121,17 @@ def _google_identity_collision(exc: IntegrityError) -> bool:
 
 
 @router.post("/google", response_model=HostAuthResponse)
-def sign_in_google(req: GoogleExchange, db: Session = Depends(get_db)):
+def sign_in_google(req: GoogleSignIn, db: Session = Depends(get_db)):
     user = google_user(req)
     email = user["email"].strip().lower()
-    host = _google_host(db, user["id"], email)
+    if req.admin_console:
+        host = db.scalar(select(HostUser).where(HostUser.supabase_user_id == user["id"]))
+        org = db.get(Organization, host.organization_id) if host else None
+        if host is None or not host.is_active or not host.is_verified or org is None or not org.is_active:
+            raise HTTPException(403, "Choose your linked Super Admin Google account.")
+        get_current_super_admin(host)
+    else:
+        host = _google_host(db, user["id"], email)
     created = False
     trial_sub = None
     if host is None:

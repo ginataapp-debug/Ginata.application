@@ -29,7 +29,7 @@ cp "${REPO_ROOT}/ginata property website/index.html" \
   "${REPO_ROOT}/ginata property website/script.js" \
   "${REPO_ROOT}/ginata property website/styles.css" "$OUTPUT_DIR/"
 cat > "$OUTPUT_DIR/_redirects" <<'EOF'
-/admin /app/#/admin 302
+/admin /app/?console=admin 302
 /app/admin /app/index.html 200
 /app/admin/* /app/index.html 200
 EOF

@@ -37,6 +37,28 @@ def google_mock(monkeypatch, email=EMAIL, user_id="11111111-1111-4111-8111-11111
 GOOGLE_BODY = {"code": "test-code", "code_verifier": "a" * 64}
 
 
+def test_google_admin_sign_in_requires_an_existing_verified_admin(platform_env, monkeypatch):
+    client, factory, _ = platform_env
+    google_mock(monkeypatch)
+    url = "/api/v1/auth/google"
+    admin_request = {**GOOGLE_BODY, "admin_console": True}
+    assert client.post(url, json=admin_request).status_code == 403
+    with factory() as db:
+        assert db.scalar(select(HostUser)) is None
+
+    assert client.post(url, json=GOOGLE_BODY).status_code == 200
+    assert client.post(url, json=admin_request).status_code == 403
+    with factory() as db:
+        host = db.scalar(select(HostUser))
+        host.is_super_admin = True
+        host.admin_role = "super_admin"
+        db.commit()
+    accepted = client.post(url, json=admin_request)
+    assert accepted.status_code == 200
+    assert accepted.json()["host"]["is_super_admin"] is True
+    assert accepted.json()["account_created"] is False
+
+
 def test_google_config_authorize_and_new_account(platform_env, monkeypatch):
     client, factory, _ = platform_env
     google_mock(monkeypatch)

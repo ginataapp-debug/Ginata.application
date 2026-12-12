@@ -100,3 +100,8 @@ The Pro reminder now uses two short lines with a close button. The shared glass 
 - [ ] Configure a verified transactional sender for verification and password reset. Render Free blocks standard Gmail SMTP ports. Use a provider that supports port 2525 with mandatory STARTTLS, or obtain approval for paid Render before using Gmail SMTP.
 - [ ] Set the sender address, SMTP host, port and login in Render. Enter the SMTP password directly as a Render secret. Verify a controlled verification and reset email in the recipient's inbox, then check reset session revocation. Stage signup verification before requiring it for existing hosts.
 - [ ] Verify the animated tree startup on a physical Android device. The mobile PDF, Estates, metrics, More tools redesign and new-host setup tour are tracked in the roadmap.
+
+### Direct admin access and Brevo email
+
+- Admins start at [the Ginata admin page](https://ginata-application.pages.dev/admin) and choose **Continue with Google** on that page. Ginata keeps the admin destination through the canonical Google callback. The backend accepts an admin exchange only for an existing, active, verified Super Admin with the linked Google identity.
+- Ginata uses Brevo Free for the planned transactional mail setup. Its relay is `smtp-relay.brevo.com` on port `2525` with STARTTLS. Record the verified sender, enter the SMTP login and key as Render secrets, then test verification email and password reset before requiring email verification for existing accounts.

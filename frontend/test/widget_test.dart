@@ -365,7 +365,10 @@ void main() {
     final consoleButton = tester.element(find.text('Sign in to console'));
     expect(ModalRoute.of(consoleButton)?.settings.name, '/admin');
 
-    await tester.tap(find.text('Back to host sign in'));
+    expect(find.text('Continue with Google'), findsOneWidget);
+    final back = find.text('Back to host sign in');
+    await tester.ensureVisible(back);
+    await tester.tap(back);
     await tester.pumpAndSettle();
     expect(find.text('Sign In to Host Portal'), findsOneWidget);
   });

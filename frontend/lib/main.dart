@@ -3,6 +3,7 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'theme/ginata_theme.dart';
 import 'theme/theme_controller.dart';
 import 'services/auth_service.dart';
@@ -64,6 +65,7 @@ class GinataApp extends StatelessWidget {
         onGenerateInitialRoutes: (route) {
           final location = Uri.base;
           final adminRoute =
+              location.queryParameters['console'] == 'admin' ||
               _isAdminPath(route) ||
               _isAdminPath(location.path) ||
               _isAdminPath(location.fragment);
@@ -109,6 +111,10 @@ class AppEntryPoint extends StatefulWidget {
 
 class _AppEntryPointState extends State<AppEntryPoint> {
   bool? _adminVerified;
+  bool _adminAfterGoogle = false;
+  String? _adminError;
+
+  bool get _wantsAdmin => widget.adminRoute || _adminAfterGoogle;
   bool _launchAnimationDone = false;
 
   void _finishLaunchAnimation() {
@@ -208,7 +214,7 @@ class _AppEntryPointState extends State<AppEntryPoint> {
         ? await AuthService.validateSession()
         : SessionValidation.invalid;
     bool? adminVerified;
-    if (widget.adminRoute && validation == SessionValidation.valid) {
+    if (_wantsAdmin && validation == SessionValidation.valid) {
       adminVerified = await _verifyAdminSession();
     }
     if (mounted) {
@@ -220,13 +226,44 @@ class _AppEntryPointState extends State<AppEntryPoint> {
   }
 
   Future<bool> _verifyAdminSession() async {
-    if (!await AuthService.isSuperAdmin()) return false;
     try {
       final session = await ApiService.fetchAdminSession();
-      return session['is_super_admin'] == true;
+      if (session['is_super_admin'] == true) {
+        _adminError = null;
+        return true;
+      }
+      _adminError =
+          'This Google or Ginata account does not have Super Admin access.';
+    } on ApiException catch (error) {
+      _adminError = error.statusCode == 401
+          ? 'Your session expired. Sign in again.'
+          : error.statusCode == 403
+          ? 'This Google or Ginata account does not have Super Admin access.'
+          : 'Ginata could not verify admin access. Please try again.';
     } catch (_) {
-      return false;
+      _adminError = 'Ginata could not verify admin access. Please try again.';
     }
+    return false;
+  }
+
+  Future<String?> _startAdminGoogleSignIn() async {
+    final result = await AuthService.beginGoogleSignIn(
+      redirectUri: kIsWeb
+          ? AuthService.googleWebRedirectUri(Uri.base)
+          : AuthService.androidGoogleRedirectUri,
+      adminConsole: true,
+    );
+    if (result['success'] != true) {
+      return result['message']?.toString() ?? 'Could not start Google sign-in.';
+    }
+    final opened = await launchUrl(
+      Uri.parse(result['url']!.toString()),
+      mode: LaunchMode.externalApplication,
+      webOnlyWindowName: '_self',
+    );
+    if (opened) return null;
+    await AuthService.cancelGoogleSignIn();
+    return 'Could not open Google sign-in. Please try again.';
   }
 
   Future<void> _handleGoogleCallback(Uri uri) async {
@@ -237,6 +274,8 @@ class _AppEntryPointState extends State<AppEntryPoint> {
     if (_lastGoogleCallback == uri) return;
     _lastGoogleCallback = uri;
     try {
+      _adminAfterGoogle =
+          await AuthService.isAdminGoogleCallback(uri) || _adminAfterGoogle;
       final result = await AuthService.handleGoogleCallback(uri);
       if (result == null || !mounted) return;
       if (result['link_account'] == true) {
@@ -281,6 +320,7 @@ class _AppEntryPointState extends State<AppEntryPoint> {
           ..remove('error_code')
           ..remove('error_description')
           ..remove('state');
+        if (_wantsAdmin) query['console'] = 'admin';
         clearOAuthCallbackUrl(
           Uri(path: uri.path, queryParameters: query.isEmpty ? null : query),
         );
@@ -325,14 +365,24 @@ class _AppEntryPointState extends State<AppEntryPoint> {
     final wantsSignUp =
         query['mode'] == 'signup' || (query['invite'] ?? '').trim().isNotEmpty;
 
-    if (widget.adminRoute) {
+    if (_wantsAdmin) {
       if (_sessionValidation == SessionValidation.valid &&
           _adminVerified == true) {
         return AdminDashboardScreen(onLogout: _signOut);
       }
       return AdminLoginScreen(
         onLoginSuccess: _onLoginSuccess,
-        onBackToHost: () => Navigator.of(context).pushReplacementNamed('/'),
+        onGoogleSignIn: _startAdminGoogleSignIn,
+        loginMessage:
+            _googleAuthMessage ??
+            _adminError ??
+            (_sessionValidation == SessionValidation.unavailable
+                ? 'Ginata could not check your session. Please try again.'
+                : null),
+        onBackToHost: () {
+          if (kIsWeb) clearOAuthCallbackUrl(Uri(path: Uri.base.path));
+          Navigator.of(context).pushReplacementNamed('/');
+        },
       );
     }
 
