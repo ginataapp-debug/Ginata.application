@@ -28,6 +28,15 @@ class AuthService {
   static const String _keyGoogleRedirectUri = 'google_redirect_uri';
   static const String _keyGoogleAdminIntent = 'google_admin_intent';
   static const String _keySuperAdmin = 'host_is_super_admin';
+  static ({String id, String role, DateTime? createdAt})? tourProfile;
+
+  static void _rememberTourProfile(Map<String, dynamic> host) {
+    tourProfile = (
+      id: host['id']?.toString() ?? '',
+      role: host['role']?.toString() ?? 'owner',
+      createdAt: DateTime.tryParse(host['created_at']?.toString() ?? ''),
+    );
+  }
   static const String androidGoogleRedirectUri =
       'com.ginata.app://login-callback';
 
@@ -456,6 +465,7 @@ class AuthService {
       isSuperAdmin: host['is_super_admin'] == true,
       avatarUrl: host['avatar_url']?.toString(),
     );
+    _rememberTourProfile(host);
     return body;
   }
 
@@ -547,6 +557,7 @@ class AuthService {
           isSuperAdmin: host['is_super_admin'] == true,
           avatarUrl: host['avatar_url']?.toString(),
         );
+        _rememberTourProfile(host);
         return SessionValidation.valid;
       }
       if (response.statusCode == 401 || response.statusCode == 403) {
@@ -599,6 +610,7 @@ class AuthService {
   }
 
   static Future<void> logout() async {
+    tourProfile = null;
     final prefs = await SharedPreferences.getInstance();
     final token = await getToken();
     if (token.isNotEmpty &&

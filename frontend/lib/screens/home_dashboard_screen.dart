@@ -13,11 +13,13 @@ import 'subscription_screen.dart';
 class HomeDashboardScreen extends StatefulWidget {
   final Function(int) onNavigateTab;
   final VoidCallback? onShowNotifications;
+  final int refreshVersion;
 
   const HomeDashboardScreen({
     super.key,
     required this.onNavigateTab,
     this.onShowNotifications,
+    this.refreshVersion = 0,
   });
 
   @override
@@ -43,6 +45,12 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     _loadDashboardData();
   }
 
+  @override
+  void didUpdateWidget(covariant HomeDashboardScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshVersion != widget.refreshVersion) _loadDashboardData();
+  }
+
   Future<void> _loadHostInfo() async {
     final name = await AuthService.getHostName();
     if (mounted && name.isNotEmpty) {
@@ -63,7 +71,6 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         ApiService.fetchReservations(),
         ApiService.fetchFinancialSummary(),
         ApiService.fetchProperties(),
-        ApiService.checkServerConnection(),
         ApiService.fetchSubscriptionDetails(),
       ]);
       if (!mounted) return;
@@ -75,8 +82,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         _featuredProperty = properties
             .where((property) => propertyGallery(property).isNotEmpty)
             .firstOrNull;
-        _isOnline = (results[3] as ServerConnection).isOnline;
-        _subscription = Map<String, dynamic>.from(results[4] as Map);
+        _isOnline = true;
+        _subscription = Map<String, dynamic>.from(results[3] as Map);
       });
     } catch (_) {
       if (mounted) {
