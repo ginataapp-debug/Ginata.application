@@ -1,6 +1,29 @@
 # Ginata development handoff
 
-**Updated 11 December 2026.** Start on `ginataapp-debug/Ginata.application` → `main`. Read this checkpoint, then use the [roadmap](ginata-product-roadmap.md) for feature requirements and release checks.
+**Updated 13 December 2026.** Start on `ginataapp-debug/Ginata.application` → `main`. Read this checkpoint, then use the [roadmap](ginata-product-roadmap.md) for feature requirements and release checks.
+
+
+## 13 December 2026 production acceptance and handoff
+
+Start from the repository that owns the affected live surface. Cloudflare Pages is serving [web revision b923d34](https://github.com/ginataapp-debug/Ginata.application/commit/b923d342a276968d670b4684af99866f238e697a) from `ginataapp-debug/Ginata.application` `main`. Render's `ginata-backend` uses `xjijou/Ginata` `main` at [7911d0e](https://github.com/xjijou/Ginata/commit/7911d0ebb3158b3c2d7eeced3f4f019c1e0ce7a6). The shared review branch contains this handoff and earlier in-progress product work. Use the corresponding live baseline when preparing a release.
+
+### Verified in production
+
+- The owner used the public signup page, received the Gmail code, verified the email and opened the dashboard. An unverified host created before the 12 December cutoff of 19:59 EAT could still sign in and use its old session. The earlier password-reset test completed with the new password accepted.
+- [Ginata Admin](https://ginata-application.pages.dev/admin) redirects to the live Google entry. Against the published web build with a simulated API, the desktop shortcut checked the server session before opening, a denied session fetched no protected admin data, and a standard host saw no shortcut. The **Manage hosts** shortcut opened the searchable user list. The owner's Google sign-in and opening the real admin lists are still needed for full production acceptance.
+- The test workspace has two demo properties, three gallery photos, four stays spanning draft, confirmed, checked-in and checked-out, three invoices, three receipts and two expenses. A submitted Ginata guest form is waiting for review with an in-app notification. Finance showed KES 65,000 gross, KES 6,000 collected, KES 27,300 pending and KES 5,800 in expenses during the recheck. Find the test records by their `Test ·` property names or `GINATA-TEST-` references.
+- The seeded active stay appeared in a valid live iCal feed. The feed returned 404 without its token. The importer also parsed a public Google Calendar feed locally. Real Airbnb and Booking.com feed import still needs a host-controlled feed.
+- The latest admin changes passed 59 Flutter tests. The portable backend suite passed 149 tests at [b5d8b14](https://github.com/xjijou/Ginata/commit/b5d8b1476ca5752744d7f4dafeb1a459f70b7c89). That test-only fix is available on `codex/portable-backend-tests`.
+
+### Next release blocker
+
+Render has `SUPABASE_URL` and `SUPABASE_ANON_KEY` but no `SUPABASE_SERVICE_ROLE_KEY` or bucket override. Read-only Supabase inspection found no bucket named `ginata-media`, which is the backend default. Uploads and generated documents therefore use Render's local filesystem. During the recheck, both demo covers and the earlier invoice and receipt downloads returned 404. The demo galleries now use the site's existing sample images, and fresh invoice and receipt PDF exports downloaded correctly. Those exports still depend on the current instance's local files.
+
+1. Coordinate with the service owner to create a private `ginata-media` bucket or select a suitable private bucket, and configure the backend-only storage credential in Render. Verify access without printing secrets, and keep the existing migration bypass in place for any config-only deploy. [Supabase Storage access control](https://supabase.com/docs/guides/storage/security/access-control)
+2. Use the disposable test workspace to upload a fresh property image, generate both PDFs, and verify the same objects remain readable after a backend restart. Check the behaviour of older links whose local files are already missing. Re-export from the invoice or receipt when the underlying records are available, and request the original image for a missing upload.
+3. Complete the owner Google admin sign-in and real Google Forms consent, linking and response import with a controlled form. Prove iCal import with each host-controlled channel feed. Then resume signed Android distribution, including the build dependency, signing and physical-device acceptance, followed by the product roadmap.
+
+No Supabase settings, credentials, RLS policies or production schema were changed during this recheck.
 
 ## Web release and owner testing
 
@@ -97,11 +120,11 @@ The Pro reminder now uses two short lines with a close button. The shared glass 
 
 - [x] Provision the authorised Google-linked owner as the sole Super Admin. Verified the database role and audit record. Expired the account's prior Ginata sessions so the owner signs in again with Google.
 - [ ] Owner signs in to the host app with Google, then opens the Super Admin console in the same browser. Verify Users & Staff and Organisations load. Use a test organisation for any suspend and reactivate acceptance check.
-- [ ] Configure a verified transactional sender for verification and password reset. Render Free blocks standard Gmail SMTP ports. Use a provider that supports port 2525 with mandatory STARTTLS, or obtain approval for paid Render before using Gmail SMTP.
-- [ ] Set the sender address, SMTP host, port and login in Render. Enter the SMTP password directly as a Render secret. Verify a controlled verification and reset email in the recipient's inbox, then check reset session revocation. Stage signup verification before requiring it for existing hosts.
+- [x] Enable production Gmail API delivery for verification and password reset. Both flows were verified live.
+- [x] Require email verification for new signups with a fixed cutoff. Verify signup and confirm older hosts still have access.
 - [ ] Verify the animated tree startup on a physical Android device. The mobile PDF, Estates, metrics, More tools redesign and new-host setup tour are tracked in the roadmap.
 
-### Direct admin access and Brevo email
+### Direct admin access and transactional email
 
 - Admins start at [the Ginata admin page](https://ginata-application.pages.dev/admin) and choose **Continue with Google** on that page. Ginata keeps the admin destination through the canonical Google callback. The backend accepts an admin exchange only for an existing, active, verified Super Admin with the linked Google identity.
-- Ginata uses Brevo Free for the planned transactional mail setup. Its relay is `smtp-relay.brevo.com` on port `2525` with STARTTLS. Record the verified sender, enter the SMTP login and key as Render secrets, then test verification email and password reset before requiring email verification for existing accounts.
+- The active provider is Gmail API over HTTPS. See the [backend runbook](https://github.com/xjijou/Ginata/blob/main/docs/ginata-gmail-render.md) for credential rotation and delivery checks.

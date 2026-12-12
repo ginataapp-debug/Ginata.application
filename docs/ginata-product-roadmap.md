@@ -135,8 +135,10 @@ Start with a **Today** view for arrivals, payments to follow up, turnover readin
 
 ## Account access and recovery checklist
 
+See the [latest production acceptance and handoff](handoff.md#13-december-2026-production-acceptance-and-handoff) for verified releases, the durable storage blocker, and next steps.
+
 - [ ] Restore the approved Super Admin identity and confirm the server rejects host and staff accounts at the admin endpoint. Verify with controlled accounts after the production write is authorized.
-- [ ] Configure a verified SMTP sender. Confirm signup verification, resend, failed and expired codes, password reset delivery, and revocation of existing sessions after reset.
+- [x] Configure Gmail API delivery. Verify a live signup and password reset while preserving access for accounts created before the rollout cutoff. Resend, expired codes and session revocation are covered by automated tests.
 - [ ] Verify Google sign-in on the canonical website and Android. Test linking from a signed-in password account, preserving the existing account, declining consent, collisions with a different account, and safe recovery before unlinking.
 - [ ] Verify Google Forms separately. Connect Google, link a test form, import a response, confirm it matches the intended stay, and test retry and disconnect.
 - [ ] Verify smaller dismissible Pro notices and shared glass card interactions at phone and desktop widths with reduced motion enabled.
