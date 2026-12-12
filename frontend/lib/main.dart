@@ -12,6 +12,7 @@ import 'services/oauth_callback_url.dart'
 import 'services/api_service.dart';
 import 'services/notification_center.dart';
 import 'widgets/ginata_nav_shell.dart';
+import 'widgets/workspace_refresh.dart';
 import 'screens/admin_dashboard_screen.dart';
 import 'screens/admin_login_screen.dart';
 import 'screens/login_screen.dart';
@@ -373,6 +374,11 @@ class MainNavigationShell extends StatefulWidget {
 
 class _MainNavigationShellState extends State<MainNavigationShell> {
   int _currentIndex = 0;
+  final _visitedTabs = <int>{0};
+  int _refreshRevision = 0;
+  Timer? _refreshTimer;
+  late final AppLifecycleListener _lifecycle;
+  static const _refreshInterval = Duration(minutes: 1);
   bool _isSuperAdmin = false;
   StreamSubscription<HostNotification>? _notificationSub;
 
@@ -380,6 +386,11 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
   void initState() {
     super.initState();
     _loadSuperAdmin();
+    _lifecycle = AppLifecycleListener(onStateChange: _onLifecycleChanged);
+    final lifecycleState = WidgetsBinding.instance.lifecycleState;
+    if (lifecycleState == null || lifecycleState == AppLifecycleState.resumed) {
+      _startRefreshTimer();
+    }
     final center = NotificationCenter.instance;
     _notificationSub = center.incoming.listen(_onIncomingNotification);
     center.addListener(_onCenterChanged);
@@ -388,6 +399,8 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    _refreshTimer?.cancel();
     _notificationSub?.cancel();
     NotificationCenter.instance.removeListener(_onCenterChanged);
     NotificationCenter.instance.stop();
@@ -449,9 +462,9 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
         type!,
         n.entityId ?? '',
       );
-      setState(() => _currentIndex = 6);
+      _onTabSelected(7);
     } else if (n.isGuestUpdate || type == 'guest_form') {
-      setState(() => _currentIndex = 6);
+      _onTabSelected(7);
     }
   }
 
@@ -573,7 +586,29 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
   }
 
   void _onTabSelected(int index) {
-    setState(() => _currentIndex = index);
+    if (index == _currentIndex) return;
+    setState(() {
+      _currentIndex = index;
+      _visitedTabs.add(index);
+    });
+  }
+
+  void _refreshActiveTab() {
+    if (mounted) setState(() => _refreshRevision++);
+  }
+
+  void _startRefreshTimer() {
+    _refreshTimer?.cancel();
+    _refreshTimer = Timer.periodic(_refreshInterval, (_) => _refreshActiveTab());
+  }
+
+  void _onLifecycleChanged(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshActiveTab();
+      _startRefreshTimer();
+    } else {
+      _refreshTimer?.cancel();
+    }
   }
 
   void _openNewBookingModal() async {
@@ -583,7 +618,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       builder: (_) => const ManualBookingDialog(),
     );
     if (created == true && mounted) {
-      setState(() {});
+      _refreshActiveTab();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Reservation created and property calendar updated!'),
@@ -720,7 +755,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                       Icons.how_to_reg_outlined,
                       'Guest Check-ins',
                       'Google Forms sync & guest check-in review',
-                      6,
+                      7,
                       ctx,
                     ),
                     _moreMenuItem(
@@ -730,12 +765,12 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                       8,
                       ctx,
                     ),
-                    _moreMenuRouteItem(
+                    _moreMenuItem(
                       Icons.settings_outlined,
                       'Settings',
                       'Appearance, account, billing, team & support',
+                      10,
                       ctx,
-                      SettingsScreen(onSignOut: _signOutToEntry),
                     ),
                     _moreMenuRouteItem(
                       Icons.workspace_premium_outlined,
@@ -890,7 +925,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
         ),
         onTap: () {
           Navigator.pop(ctx);
-          setState(() => _currentIndex = tabIndex);
+          _onTabSelected(tabIndex);
         },
       ),
     );
@@ -977,6 +1012,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       const GuestFormsScreen(),
       const InvoiceStudioScreen(),
       TrackerScreen(onOpenStays: () => _onTabSelected(3)),
+      SettingsScreen(onSignOut: _signOutToEntry),
     ];
 
     const routesByIndex = [
@@ -990,6 +1026,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       '/guest-forms',
       '/invoices',
       '/tracker',
+      '/settings',
     ];
 
     return Scaffold(
@@ -998,43 +1035,27 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
         currentRoute: routesByIndex[_currentIndex],
         onMoreSelected: _showMoreMenu,
         screens: {
-          '/': HomeDashboardScreen(
-            onNavigateTab: _onTabSelected,
-            onShowNotifications: _showNotifications,
-          ),
-          '/properties': PropertiesScreen(onNewBooking: _openNewBookingModal),
-          '/calendar': UnifiedCalendarScreen(
-            onNewBooking: _openNewBookingModal,
-          ),
-          '/reservations': ReservationsScreen(
-            onOpenNewBooking: _openNewBookingModal,
-          ),
-          '/finances': FinancesScreen(),
-          '/messages': MessagesScreen(),
-          '/templates': TemplateSettingsScreen(),
-          '/guest-forms': GuestFormsScreen(),
-          '/invoices': InvoiceStudioScreen(),
-          '/tracker': TrackerScreen(onOpenStays: () => _onTabSelected(3)),
+          for (var index = 0; index < routesByIndex.length; index++)
+            routesByIndex[index]: screens[index],
         },
         onRouteChange: (route) {
-          final routeToIndex = {
-            '/': 0,
-            '/properties': 1,
-            '/calendar': 2,
-            '/reservations': 3,
-            '/finances': 4,
-            '/messages': 5,
-            '/templates': 6,
-            '/guest-forms': 7,
-            '/invoices': 8,
-            '/tracker': 9,
-          };
-          final newIndex = routeToIndex[route] ?? 0;
-          if (newIndex != _currentIndex) {
-            setState(() => _currentIndex = newIndex);
-          }
+          final index = routesByIndex.indexOf(route);
+          if (index >= 0) _onTabSelected(index);
         },
-        child: IndexedStack(index: _currentIndex, children: screens),
+        child: IndexedStack(
+          index: _currentIndex,
+          children: [
+            for (var index = 0; index < screens.length; index++)
+              if (_visitedTabs.contains(index))
+                WorkspaceRefresh(
+                  active: index == _currentIndex,
+                  revision: _refreshRevision,
+                  child: screens[index],
+                )
+              else
+                const SizedBox.shrink(),
+          ],
+        ),
       ),
     );
   }

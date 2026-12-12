@@ -5,6 +5,7 @@ import '../theme/theme_controller.dart';
 import '../widgets/profile_avatar_button.dart';
 import 'property_utils.dart';
 import '../services/api_service.dart';
+import '../widgets/workspace_refresh.dart';
 import '../services/auth_service.dart';
 import '../services/notification_center.dart';
 import 'manual_booking_dialog.dart';
@@ -24,7 +25,14 @@ class HomeDashboardScreen extends StatefulWidget {
   State<HomeDashboardScreen> createState() => _HomeDashboardScreenState();
 }
 
-class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
+class _HomeDashboardScreenState extends State<HomeDashboardScreen>
+    with WorkspaceRefreshState<HomeDashboardScreen> {
+  int _loadGeneration = 0;
+  bool _hasLoaded = false;
+
+  @override
+  Future<void> refreshWorkspace() => _loadDashboardData();
+
   List<dynamic> _reservations = [];
   Map<String, dynamic> _financialSummary = {};
   Map<String, dynamic>? _subscription;
@@ -54,8 +62,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   }
 
   Future<void> _loadDashboardData() async {
+    final load = ++_loadGeneration;
     setState(() {
-      _isLoading = true;
+      _isLoading = !_hasLoaded;
       _dashboardLoadFailed = false;
     });
     try {
@@ -63,10 +72,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         ApiService.fetchReservations(),
         ApiService.fetchFinancialSummary(),
         ApiService.fetchProperties(),
-        ApiService.checkServerConnection(),
         ApiService.fetchSubscriptionDetails(),
       ]);
-      if (!mounted) return;
+      if (!mounted || load != _loadGeneration) return;
       final properties = propertyMapList(results[2]);
       setState(() {
         _reservations = results[0] as List<dynamic>;
@@ -75,18 +83,19 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         _featuredProperty = properties
             .where((property) => propertyGallery(property).isNotEmpty)
             .firstOrNull;
-        _isOnline = (results[3] as ServerConnection).isOnline;
-        _subscription = Map<String, dynamic>.from(results[4] as Map);
+        _isOnline = true;
+        _subscription = Map<String, dynamic>.from(results[3] as Map);
+        _hasLoaded = true;
       });
     } catch (_) {
-      if (mounted) {
+      if (mounted && load == _loadGeneration) {
         setState(() {
           _dashboardLoadFailed = true;
-          _isOnline = null;
+          _isOnline = false;
         });
       }
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted && load == _loadGeneration) setState(() => _isLoading = false);
     }
   }
 

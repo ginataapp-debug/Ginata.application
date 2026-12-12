@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../theme/ginata_theme.dart';
 import '../services/api_service.dart';
+import '../widgets/workspace_refresh.dart';
 import 'manual_booking_dialog.dart';
 import 'payment_modal.dart';
 
@@ -14,7 +15,14 @@ class ReservationsScreen extends StatefulWidget {
   State<ReservationsScreen> createState() => _ReservationsScreenState();
 }
 
-class _ReservationsScreenState extends State<ReservationsScreen> {
+class _ReservationsScreenState extends State<ReservationsScreen>
+    with WorkspaceRefreshState<ReservationsScreen> {
+  int _loadGeneration = 0;
+  bool _hasLoaded = false;
+
+  @override
+  Future<void> refreshWorkspace() => _loadReservations(background: true);
+
   List<dynamic> _reservations = [];
   bool _isLoading = true;
   String _selectedFilter = 'all';
@@ -28,25 +36,27 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
     _loadReservations();
   }
 
-  Future<void> _loadReservations() async {
+  Future<void> _loadReservations({bool background = false}) async {
+    final load = ++_loadGeneration;
     if (mounted) {
       setState(() {
-        _isLoading = true;
+        _isLoading = !background || !_hasLoaded;
         _loadError = null;
       });
     }
     try {
       final status = _selectedFilter == 'all' ? null : _selectedFilter;
       final res = await ApiService.fetchReservations(statusFilter: status);
-      if (!mounted) return;
+      if (!mounted || load != _loadGeneration) return;
       setState(() {
         _reservations = res;
+        _hasLoaded = true;
         _isLoading = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || load != _loadGeneration) return;
       setState(() {
-        _loadError = error.toString();
+        _loadError = background && _hasLoaded ? null : error.toString();
         _isLoading = false;
       });
     }

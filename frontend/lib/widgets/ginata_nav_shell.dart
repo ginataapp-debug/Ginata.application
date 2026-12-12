@@ -226,6 +226,19 @@ class NavSidebar extends StatelessWidget {
               ],
             ),
           ),
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.all(GinataDesign.spacingSm),
+            child: _buildMenuItem(
+              context,
+              const NavItemData(
+                route: '/settings',
+                label: 'Settings',
+                icon: Icons.settings_outlined,
+                iconActive: Icons.settings,
+              ),
+            ),
+          ),
         ],
       ),
     );

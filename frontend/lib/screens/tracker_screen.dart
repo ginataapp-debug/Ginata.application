@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../services/api_service.dart';
+import '../widgets/workspace_refresh.dart';
 import '../theme/ginata_theme.dart';
 import 'reservations_screen.dart';
 
@@ -13,11 +14,19 @@ class TrackerScreen extends StatefulWidget {
   State<TrackerScreen> createState() => _TrackerScreenState();
 }
 
-class _TrackerScreenState extends State<TrackerScreen> {
+class _TrackerScreenState extends State<TrackerScreen>
+    with WorkspaceRefreshState<TrackerScreen> {
+  int _loadGeneration = 0;
+  bool _hasLoaded = false;
+
+  @override
+  Future<void> refreshWorkspace() => _load();
+
   List<Map<String, dynamic>> _reservations = [];
   Map<String, dynamic> _properties = {};
   Map<String, dynamic> _summary = {};
   bool _isLoading = true;
+  bool _loadFailed = false;
   int _filter = 0;
 
   @override
@@ -27,24 +36,37 @@ class _TrackerScreenState extends State<TrackerScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _isLoading = true);
-    final results = await Future.wait([
-      ApiService.fetchReservations(),
-      ApiService.fetchProperties(),
-      ApiService.fetchFinancialSummary(),
-    ]);
-    if (!mounted) return;
-    final reservations = results[0] as List<dynamic>;
-    final properties = results[1] as List<dynamic>;
-    final summary = results[2] as Map<String, dynamic>;
+    final load = ++_loadGeneration;
     setState(() {
-      _reservations = reservations.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      _properties = {
-        for (final p in properties) p['id'].toString(): Map<String, dynamic>.from(p as Map),
-      };
-      _summary = summary;
-      _isLoading = false;
+      _isLoading = !_hasLoaded;
+      _loadFailed = false;
     });
+    try {
+      final results = await Future.wait([
+        ApiService.fetchReservations(),
+        ApiService.fetchProperties(),
+        ApiService.fetchFinancialSummary(),
+      ]);
+      if (!mounted || load != _loadGeneration) return;
+      final reservations = results[0] as List<dynamic>;
+      final properties = results[1] as List<dynamic>;
+      final summary = results[2] as Map<String, dynamic>;
+      setState(() {
+        _reservations = reservations.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        _properties = {
+          for (final p in properties) p['id'].toString(): Map<String, dynamic>.from(p as Map),
+        };
+        _summary = summary;
+        _hasLoaded = true;
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (!mounted || load != _loadGeneration) return;
+      setState(() {
+        _loadFailed = true;
+        _isLoading = false;
+      });
+    }
   }
 
   Future<void> _openStay(Map<String, dynamic> reservation) async {
@@ -159,6 +181,11 @@ class _TrackerScreenState extends State<TrackerScreen> {
               ],
             ),
             const SizedBox(height: 14),
+            if (_loadFailed)
+              ListTile(
+                title: const Text('Could not refresh the stay tracker.'),
+                trailing: TextButton(onPressed: _load, child: const Text('Retry')),
+              ),
             if (_isLoading)
               Padding(
                 padding: EdgeInsets.all(40),

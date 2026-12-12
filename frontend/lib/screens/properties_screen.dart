@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/api_service.dart';
+import '../widgets/workspace_refresh.dart';
 import '../theme/ginata_theme.dart';
 import '../theme/ginata_ui.dart';
 import 'manual_booking_dialog.dart';
@@ -18,7 +19,14 @@ class PropertiesScreen extends StatefulWidget {
   State<PropertiesScreen> createState() => _PropertiesScreenState();
 }
 
-class _PropertiesScreenState extends State<PropertiesScreen> {
+class _PropertiesScreenState extends State<PropertiesScreen>
+    with WorkspaceRefreshState<PropertiesScreen> {
+  int _loadGeneration = 0;
+  bool _hasLoaded = false;
+
+  @override
+  Future<void> refreshWorkspace() => _load();
+
   final TextEditingController _searchCtrl = TextEditingController();
 
   List<Map<String, dynamic>> _properties = [];
@@ -44,9 +52,10 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
   }
 
   Future<void> _load() async {
+    final load = ++_loadGeneration;
     if (mounted) {
       setState(() {
-        _loading = _properties.isEmpty;
+        _loading = !_hasLoaded;
         _error = null;
       });
     }
@@ -55,14 +64,15 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
         ApiService.fetchProperties(),
         ApiService.fetchReservations(),
       ]);
-      if (!mounted) return;
+      if (!mounted || load != _loadGeneration) return;
       setState(() {
         _properties = propertyMapList(results[0]);
         _reservations = propertyActiveReservations(results[1]);
+        _hasLoaded = true;
         _loading = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || load != _loadGeneration) return;
       setState(() {
         _error = 'Could not load your portfolio. Check your connection and '
             'try again.';
