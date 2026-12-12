@@ -412,6 +412,25 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
     if (mounted) setState(() => _isSuperAdmin = isSuperAdmin);
   }
 
+  Future<void> _openAdminConsole() async {
+    try {
+      final session = await ApiService.fetchAdminSession();
+      if (session['is_super_admin'] != true) return;
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      if (error.statusCode == 401 || error.statusCode == 403) {
+        setState(() => _isSuperAdmin = false);
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+    }
+  }
+
   void _onCenterChanged() {
     if (mounted) setState(() {});
   }
@@ -1034,6 +1053,8 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
         key: ValueKey('nav_shell'),
         currentRoute: routesByIndex[_currentIndex],
         onMoreSelected: _showMoreMenu,
+        onAdminSelected: _isSuperAdmin ? _openAdminConsole : null,
+        onSettingsSelected: () => _onTabSelected(10),
         screens: {
           for (var index = 0; index < routesByIndex.length; index++)
             routesByIndex[index]: screens[index],

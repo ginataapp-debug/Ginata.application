@@ -18,6 +18,8 @@ class GinataNavShell extends StatelessWidget {
     this.currentRoute = '/',
     this.onRouteChange,
     this.onMoreSelected,
+    this.onSettingsSelected,
+    this.onAdminSelected,
   });
 
   /// The main view content (typically an IndexedStack).
@@ -32,6 +34,8 @@ class GinataNavShell extends StatelessWidget {
   /// Callback when a user selects a menu item.
   final void Function(String)? onRouteChange;
   final VoidCallback? onMoreSelected;
+  final VoidCallback? onSettingsSelected;
+  final VoidCallback? onAdminSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -45,6 +49,8 @@ class GinataNavShell extends StatelessWidget {
               currentRoute: currentRoute,
               onRouteChanged: onRouteChange ?? (_) {},
               screens: screens,
+              onSettingsSelected: onSettingsSelected,
+              onAdminSelected: onAdminSelected,
             ),
             const VerticalDivider(width: 1, thickness: 1),
             Expanded(child: child),
@@ -153,11 +159,15 @@ class NavSidebar extends StatelessWidget {
     required this.currentRoute,
     required this.onRouteChanged,
     required this.screens,
+    this.onSettingsSelected,
+    this.onAdminSelected,
   });
 
   final String currentRoute;
   final void Function(String) onRouteChanged;
   final Map<String, Widget> screens;
+  final VoidCallback? onSettingsSelected;
+  final VoidCallback? onAdminSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -227,24 +237,46 @@ class NavSidebar extends StatelessWidget {
             ),
           ),
           const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.all(GinataDesign.spacingSm),
-            child: _buildMenuItem(
-              context,
-              const NavItemData(
-                route: '/settings',
-                label: 'Settings',
-                icon: Icons.settings_outlined,
-                iconActive: Icons.settings,
+          if (onAdminSelected != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: GinataDesign.spacingSm,
+              ),
+              child: _buildMenuItem(
+                context,
+                const NavItemData(
+                  route: '/admin',
+                  label: 'Admin Console',
+                  icon: Icons.admin_panel_settings_outlined,
+                  iconActive: Icons.admin_panel_settings,
+                ),
+                onTap: onAdminSelected,
               ),
             ),
-          ),
+          if (onSettingsSelected != null)
+            Padding(
+              padding: const EdgeInsets.all(GinataDesign.spacingSm),
+              child: _buildMenuItem(
+                context,
+                const NavItemData(
+                  route: '/settings',
+                  label: 'Settings',
+                  icon: Icons.settings_outlined,
+                  iconActive: Icons.settings,
+                ),
+                onTap: onSettingsSelected,
+              ),
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildMenuItem(BuildContext context, NavItemData item) {
+  Widget _buildMenuItem(
+    BuildContext context,
+    NavItemData item, {
+    VoidCallback? onTap,
+  }) {
     final isSelected = currentRoute == item.route;
 
     final bg = isSelected
@@ -275,7 +307,7 @@ class NavSidebar extends StatelessWidget {
               fontSize: 14,
             ),
           ),
-          onTap: () => onRouteChanged(item.route),
+          onTap: onTap ?? () => onRouteChanged(item.route),
         ),
       ),
     );

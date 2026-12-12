@@ -83,6 +83,36 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('guest check-ins can recover from a failed submissions request', (tester) async {
+    var submissionsRequests = 0;
+    ApiService.client = MockClient((request) async {
+      final path = request.url.path;
+      if (path.endsWith('/guest-forms/submissions')) {
+        submissionsRequests++;
+        if (submissionsRequests == 1) {
+          return _json({'detail': 'Temporary downtime'}, 503);
+        }
+        return _json([]);
+      }
+      if (path.endsWith('/properties')) return _json([]);
+      return _json({});
+    });
+    await tester.pumpWidget(MaterialApp(
+      theme: buildGinataTheme(),
+      home: const GuestFormsScreen(),
+    ));
+    await tester.pumpAndSettle();
+
+    final retry = find.text('Retry');
+    await tester.ensureVisible(retry);
+    expect(find.text('Guest check-ins could not be refreshed.'), findsOneWidget);
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(submissionsRequests, 2);
+    expect(find.text('Guest check-ins could not be refreshed.'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   test('host notifications parse safely from the API', () {
     final n = HostNotification.fromJson({
       'id': 'n1',

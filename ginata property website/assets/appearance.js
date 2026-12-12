@@ -28,7 +28,7 @@
     });
   });
   window.addEventListener('storage', (event) => {
-    if (event.key !== key) return;
+    if (event.key !== null && event.key !== key) return;
     try {
       apply(JSON.parse(event.newValue));
     } catch {

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'appearance_storage.dart'
+    if (dart.library.js_interop) 'appearance_storage_web.dart';
 
 enum GinataAppearance {
   classic('classic', 'Current Ginata'),
@@ -13,7 +15,9 @@ enum GinataAppearance {
 }
 
 class ThemeController extends ChangeNotifier {
-  ThemeController._();
+  ThemeController._() {
+    watchAppearanceStorage(preferenceKey, _applyPreference);
+  }
 
   static final ThemeController instance = ThemeController._();
   // The marketing site uses the same preference on the Flutter web origin.
@@ -27,14 +31,20 @@ class ThemeController extends ChangeNotifier {
   Future<void> load() async {
     try {
       final preferences = await SharedPreferences.getInstance();
-      final saved = preferences.getString(preferenceKey);
-      _appearance = GinataAppearance.values.firstWhere(
-        (appearance) => appearance.preference == saved,
-        orElse: () => GinataAppearance.classic,
-      );
+      await preferences.reload();
+      _applyPreference(preferences.getString(preferenceKey));
     } on Exception {
-      _appearance = GinataAppearance.classic;
+      // The current theme remains usable if local storage is unavailable.
     }
+  }
+
+  void _applyPreference(Object? saved) {
+    final appearance = GinataAppearance.values.firstWhere(
+      (option) => option.preference == saved,
+      orElse: () => GinataAppearance.classic,
+    );
+    if (_appearance == appearance) return;
+    _appearance = appearance;
     notifyListeners();
   }
 
