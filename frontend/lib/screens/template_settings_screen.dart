@@ -317,17 +317,18 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
     }
   }
 
-  Future<void> _previewPdf() async {
+  Future<void> _previewPdf(String kind) async {
     setState(() => _isPreviewing = true);
     try {
       final bytes = await ApiService.previewDocumentTemplate(
         _templatePayload(),
+        kind: kind,
       );
       if (!mounted) return;
       await openPdfViewer(
         context,
-        title: 'Document Design Preview',
-        fileName: 'design_preview.pdf',
+        title: kind == 'receipt' ? 'Receipt design preview' : 'Invoice design preview',
+        fileName: '${kind}_design_preview.pdf',
         bytes: bytes,
       );
     } catch (e) {
@@ -671,12 +672,21 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
           const SizedBox(height: 12),
           _buildPaperPreview(business, primary, secondary),
           const SizedBox(height: 8),
-          TextButton.icon(
-            onPressed: _isPreviewing ? null : _previewPdf,
-            icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-            label: Text(
-              _isPreviewing ? 'Preparing PDF...' : 'Open actual PDF preview',
-            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _isPreviewing ? null : () => _previewPdf('invoice'),
+                icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                label: const Text('Preview invoice PDF'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _isPreviewing ? null : () => _previewPdf('receipt'),
+                icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                label: const Text('Preview receipt PDF'),
+              ),
+            ],
           ),
           Text(
             'Sample figures only. The PDF preview shows the exact printed typography.',

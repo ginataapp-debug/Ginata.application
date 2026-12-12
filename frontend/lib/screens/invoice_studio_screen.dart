@@ -111,27 +111,39 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
     }
   }
 
-  void _exportReceiptDoc() async {
+  Future<void> _exportReceiptDoc({String format = 'pdf'}) async {
     if (_selectedReceipt == null) return;
     setState(() => _isExporting = true);
 
     try {
       final doc = await ApiService.exportReceipt(
         _selectedReceipt!['id'].toString(),
+        format: format,
       );
       final token = doc['secure_token']?.toString();
-      final fileName = (doc['file_name'] ?? 'receipt.pdf').toString();
+      final fileName = (doc['file_name'] ?? 'receipt.$format').toString();
       final apiPath = token != null && token.isNotEmpty
           ? '/public/documents/$token/download'
           : '/documents/${doc['id']}/download';
       if (!mounted) return;
       setState(() => _isExporting = false);
-      await openPdfViewer(
-        context,
-        title: 'Receipt',
-        fileName: fileName,
-        apiPath: apiPath,
-      );
+      if (format == 'pdf') {
+        await openPdfViewer(
+          context,
+          title: 'Receipt',
+          fileName: fileName,
+          apiPath: apiPath,
+        );
+      } else {
+        final bytes = await ApiService.downloadBytes(apiPath);
+        if (!mounted) return;
+        await saveDocumentToDevice(
+          context,
+          bytes: bytes,
+          fileName: fileName,
+          mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        );
+      }
     } catch (e) {
       if (mounted) {
         setState(() => _isExporting = false);
@@ -1921,7 +1933,14 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                       'Download PDF Receipt',
                       style: TextStyle(fontSize: 11),
                     ),
-                    onPressed: _isExporting ? null : _exportReceiptDoc,
+                    onPressed: _isExporting ? null : () => _exportReceiptDoc(),
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.description_outlined, size: 14),
+                    label: const Text('Download Word receipt'),
+                    onPressed: _isExporting
+                        ? null
+                        : () => _exportReceiptDoc(format: 'docx'),
                   ),
                 ],
               ),
