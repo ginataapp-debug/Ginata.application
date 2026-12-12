@@ -29,7 +29,8 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
   bool _isIssuing = false;
 
   // Selected template layout style
-  String _layoutStyle = 'minimalist_luxury';
+  String _invoiceLayout = '';
+  String _receiptLayout = '';
   String _mobileView = 'list'; // 'list' or 'preview'
 
   @override
@@ -72,6 +73,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
       final doc = await ApiService.exportInvoice(
         _selectedInvoice!['id'],
         format,
+        layoutStyle: format == 'pdf' && _invoiceLayout.isNotEmpty ? _invoiceLayout : null,
       );
       final token = doc['secure_token']?.toString();
       final fileName = (doc['file_name'] ?? 'invoice.$format').toString();
@@ -119,6 +121,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
       final doc = await ApiService.exportReceipt(
         _selectedReceipt!['id'].toString(),
         format: format,
+        layoutStyle: format == 'pdf' && _receiptLayout.isNotEmpty ? _receiptLayout : null,
       );
       final token = doc['secure_token']?.toString();
       final fileName = (doc['file_name'] ?? 'receipt.$format').toString();
@@ -1652,6 +1655,29 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
     );
   }
 
+  Widget _pdfLayoutPicker({required bool receipt}) {
+    return DropdownButton<String>(
+      value: receipt ? _receiptLayout : _invoiceLayout,
+      isExpanded: true,
+      items: const [
+        DropdownMenuItem(value: '', child: Text('Workspace default')),
+        DropdownMenuItem(value: 'minimalist_luxury', child: Text('Minimalist Luxury')),
+        DropdownMenuItem(value: 'classic_monograph', child: Text('Classic Monograph')),
+        DropdownMenuItem(value: 'modern_corporate', child: Text('Modern Corporate')),
+      ],
+      onChanged: _isExporting ? null : (value) {
+        if (value == null) return;
+        setState(() {
+          if (receipt) {
+            _receiptLayout = value;
+          } else {
+            _invoiceLayout = value;
+          }
+        });
+      },
+    );
+  }
+
   Widget _buildInvoiceStudioPreview() {
     if (_selectedInvoice == null) {
       return const Center(child: Text('Select an invoice to preview'));
@@ -1670,39 +1696,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
             runSpacing: 10,
             spacing: 12,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Brand Layout: ',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: GinataColors.primaryOf(context),
-                    ),
-                  ),
-                  DropdownButton<String>(
-                    value: _layoutStyle,
-                    underline: const SizedBox(),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'minimalist_luxury',
-                        child: Text('Minimalist Luxury'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'classic_monograph',
-                        child: Text('Classic Monograph'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'modern_corporate',
-                        child: Text('Modern Corporate'),
-                      ),
-                    ],
-                    onChanged: (v) =>
-                        setState(() => _layoutStyle = v ?? 'minimalist_luxury'),
-                  ),
-                ],
-              ),
+              SizedBox(width: 205, child: _pdfLayoutPicker(receipt: false)),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -1897,6 +1891,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                   color: GinataColors.primaryOf(context),
                 ),
               ),
+              SizedBox(width: 205, child: _pdfLayoutPicker(receipt: true)),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,

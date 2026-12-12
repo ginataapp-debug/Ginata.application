@@ -105,7 +105,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Host Profile & Brand Studio'), findsOneWidget);
-    expect(find.text('Official Ginata Brand Mark'), findsOneWidget);
+    expect(find.text('Add your business logo'), findsOneWidget);
+    expect(find.text('Manage workspace logo'), findsOneWidget);
     expect(find.text('Garden Estates'), findsWidgets);
 
     Future<void> scrollToVisible(Finder target) async {

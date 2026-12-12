@@ -3,6 +3,7 @@ import '../theme/ginata_theme.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../widgets/pdf_viewer.dart';
+import 'organization_settings_screen.dart';
 
 class TemplateSettingsScreen extends StatefulWidget {
   const TemplateSettingsScreen({super.key});
@@ -63,6 +64,8 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
   String _primaryColor = '#003329';
   String _secondaryColor = '#466557';
   String? _templateId;
+  String _logoUrl = '';
+  String _currency = 'KES';
   bool _isLoading = true;
   bool _isSaving = false;
   bool _isApplying = false;
@@ -106,7 +109,10 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
     });
     try {
       final org = await ApiService.fetchOrganization();
+      if (!mounted) return;
       if (org != null) {
+        _logoUrl = ApiService.mediaUrl(org['logo_url']);
+        _currency = org['currency']?.toString() ?? 'KES';
         _businessNameCtrl.text = org['name'] ?? _businessNameCtrl.text;
         _emailCtrl.text = org['email'] ?? _emailCtrl.text;
         _phoneCtrl.text = org['phone'] ?? _phoneCtrl.text;
@@ -116,6 +122,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
       }
 
       final templates = await ApiService.fetchTemplates();
+      if (!mounted) return;
       if (templates.isNotEmpty) {
         final tpl = templates.firstWhere(
           (t) => t['is_default'] == true,
@@ -276,7 +283,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
         'address': _addressCtrl.text.trim(),
         'city': _cityCtrl.text.trim(),
         'country': _countryCtrl.text.trim(),
-        'currency': 'KES',
+        'currency': _currency,
       });
 
       final payload = _templatePayload();
@@ -567,7 +574,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _sectionLabel('OFFICIAL LOGO & BRAND IDENTITY'),
+          _sectionLabel('WORKSPACE LOGO'),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -581,16 +588,10 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                   border: Border.all(color: GinataColors.surfaceContainerHighOf(context)),
                 ),
                 alignment: Alignment.center,
-                child: Image.asset(
-                  'assets/images/brand_lockup.png',
-                  errorBuilder: (context, error, stack) => Text(
-                    'Ginata',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: GinataColors.primaryOf(context),
-                    ),
-                  ),
-                ),
+                child: _logoUrl.isEmpty
+                    ? const Icon(Icons.storefront_outlined)
+                    : Image.network(_logoUrl, fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined)),
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -598,7 +599,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Official Ginata Brand Mark',
+                      _logoUrl.isEmpty ? 'Add your business logo' : 'Your business logo',
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
@@ -607,7 +608,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                     ),
                     SizedBox(height: 2),
                     Text(
-                      'Applied automatically across guest portals, PDF invoices and receipts.',
+                      'Used on new invoices and receipts.',
                       style: TextStyle(
                         fontSize: 11,
                         color: GinataColors.textSecondaryOf(context),
@@ -617,6 +618,24 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                 ),
               ),
             ],
+          ),
+          TextButton.icon(
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Manage workspace logo'),
+            onPressed: () async {
+              await Navigator.of(context).push<void>(MaterialPageRoute(
+                builder: (_) => const OrganizationSettingsScreen(openBranding: true),
+              ));
+              if (!mounted) return;
+              try {
+                final org = await ApiService.fetchOrganization();
+                if (mounted) setState(() => _logoUrl = ApiService.mediaUrl(org?['logo_url']));
+              } catch (_) {
+                if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Could not check for a new logo.')),
+                );
+              }
+            },
           ),
         ],
       ),

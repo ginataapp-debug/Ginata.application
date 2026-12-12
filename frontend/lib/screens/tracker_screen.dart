@@ -5,9 +5,10 @@ import '../theme/ginata_theme.dart';
 import 'reservations_screen.dart';
 
 class TrackerScreen extends StatefulWidget {
+  final int refreshVersion;
   final VoidCallback onOpenStays;
 
-  const TrackerScreen({super.key, required this.onOpenStays});
+  const TrackerScreen({super.key, required this.onOpenStays, this.refreshVersion = 0});
 
   @override
   State<TrackerScreen> createState() => _TrackerScreenState();
@@ -24,6 +25,12 @@ class _TrackerScreenState extends State<TrackerScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant TrackerScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshVersion != widget.refreshVersion) _load();
   }
 
   Future<void> _load() async {
@@ -106,13 +113,6 @@ class _TrackerScreenState extends State<TrackerScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Stay Tracker'),
-        actions: [
-          IconButton(
-            tooltip: 'Refresh tracker',
-            onPressed: _isLoading ? null : _load,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
       ),
       body: RefreshIndicator(
         onRefresh: _load,

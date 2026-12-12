@@ -208,24 +208,7 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
     if (mounted) _load(showSpinner: true);
   }
 
-  void _shareListing() {
-    final rate = GinataFormatters.formatKES(_property['default_nightly_rate']);
-    final cleaning = GinataFormatters.formatKES(_property['cleaning_fee']);
-    final blurb = StringBuffer()
-      ..writeln('🏡 ${_property['name'] ?? 'Property'}')
-      ..writeln(propertyLocation(_property))
-      ..writeln()
-      ..writeln('Nightly rate: $rate')
-      ..writeln('Cleaning fee: $cleaning')
-      ..writeln()
-      ..writeln('Book direct with the host for the best rate.')
-      ..writeln('Live availability: ${ApiService.propertyFeedUrl(_property)}');
-    Clipboard.setData(ClipboardData(text: blurb.toString()));
-    _showMessage(
-      'Listing details and live calendar link copied.',
-      GinataColors.primary,
-    );
-  }
+  Future<void> _shareListing() => showPropertyShare(context, _property);
 
   Future<void> _copyFeed() async {
     await Clipboard.setData(
