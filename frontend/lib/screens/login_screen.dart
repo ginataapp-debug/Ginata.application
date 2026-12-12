@@ -1495,7 +1495,7 @@ class _PasswordResetDialogState extends State<PasswordResetDialog> {
         _codeSent = true;
         _notice =
             response['message']?.toString() ??
-            'If an account exists for that email, a reset code has been sent.';
+            'If the account is eligible, check your inbox for a reset code.';
       } else {
         _error =
             response['message']?.toString() ??

@@ -2,6 +2,7 @@ import os
 import secrets
 import sys
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field, model_validator
@@ -116,6 +117,11 @@ class Settings(BaseModel):
     EMAIL_OTP_TTL_MINUTES: int = Field(default=int(os.getenv("EMAIL_OTP_TTL_MINUTES", "10")), validate_default=True, ge=1, le=60)
     EMAIL_OTP_MAX_ATTEMPTS: int = Field(default=int(os.getenv("EMAIL_OTP_MAX_ATTEMPTS", "5")), validate_default=True, ge=1, le=10)
     EMAIL_OTP_RESEND_SECONDS: int = Field(default=int(os.getenv("EMAIL_OTP_RESEND_SECONDS", "60")), validate_default=True, ge=1)
+    EMAIL_PROVIDER: Literal["smtp", "brevo"] = Field(
+        default=os.getenv("EMAIL_PROVIDER", "smtp").strip().lower(), validate_default=True,
+    )
+    BREVO_API_KEY: str = os.getenv("BREVO_API_KEY", "").strip()
+    BREVO_FROM_EMAIL: str = os.getenv("BREVO_FROM_EMAIL", "").strip()
     SMTP_HOST: str = os.getenv("SMTP_HOST", "")
     SMTP_PORT: int = Field(default=int(os.getenv("SMTP_PORT", "587")), validate_default=True, ge=1, le=65535)
     SMTP_USERNAME: str = os.getenv("SMTP_USERNAME", "")

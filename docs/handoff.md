@@ -35,6 +35,11 @@
 - **Live email remains blocked.** On 12 December `POST /api/v1/auth/password/forgot` returned HTTP 503 with “Email delivery is not configured” for a reserved, non-deliverable test address. The handoff records that the Gmail variables were saved. The running backend did not recognize an active mail provider. No live email was sent and no Render settings were changed.
 - The Render owner should confirm the saved variables reached the active deployment and check which mail provider setting the deployed backend expects. After recovery stops returning 503, verify both verification and password-reset delivery with an authorized test account and mailbox.
 
+## Email delivery follow-up
+
+- The live reset route still returned HTTP 503. Google authorization reached Google Accounts through Supabase, with the authenticated callback still to be tested.
+- This branch adds Brevo over HTTPS for verification codes, reset codes, staff invites, and other transactional mail. See the [email setup and rollout checklist](ginata-email-delivery.md) for Render settings, sender verification, and staging checks.
+
 ## Team operations and appearance review
 
 - Start with the [saved implementation plan](ginata-staff-implementation-plan.md) for the owner and staff path, staging acceptance checks, and outstanding product work.
