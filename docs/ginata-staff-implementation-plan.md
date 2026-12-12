@@ -13,19 +13,20 @@
 
 - Team management uses the existing Premium entitlement. The owner controls invitations and assignments. Staff, manager, and accountant roles use the assigned-work workspace. Viewer accounts are read-only. More detailed manager delegation and finance roles require a permissions design before rollout.
 - The staff API scopes each workspace to the signed-in account, organisation, and property membership. Staff access to owner-wide reservations, guests, finances, or subscription routes is blocked. Public token links and personal account endpoints retain their existing access rules.
-- This change adds the `staff_property_assignments` table and nullable task fields through the existing startup migration path. Review the same change in the separate Render source repository before deploying the web frontend. Test the migration with a staging PostgreSQL database and check owner/staff routes there.
+- This change adds the `staff_property_assignments` table and `staff_task_alerts` tables and nullable task fields through the existing startup migration path. Review the same change in the separate Render source repository before deploying the web frontend. Test the migration with a staging PostgreSQL database and check owner/staff routes there.
 - The pilot uses East Africa Time. Turnovers become actionable at scheduled checkout for bookings without recorded check-in, or when checkout is recorded. A checked-in stay stays blocked until the host records checkout. Late checkout preserves an already-missed deadline.
 - Deactivating a staff account revokes sessions and removes its property assignments. Open work is released for reassignment. Moving a worker to Viewer removes unfinished task assignments and the default-cleaner designation while preserving read-only property access.
 - Checklist taps update one item at a time so changes from two sessions do not overwrite untouched items.
-- Existing bookings get a turnover task when re-confirmed, rescheduled, or checked out. Retrospective bulk backfill, per-property time zones, and off-app delivery remain follow-up work.
+- Owners can choose **Create upcoming turnover tasks** to fill missing tasks for up to 100 confirmed or checked-in stays with checkout in the next 90 days. It can be repeated until there are no missing tasks. Historical bulk import and per-property time zones remain follow-up work.
+- New automatic and manual assignments queue a generic email to the assigned worker. The Render worker checks eligibility before sending and retries failed sends after 2, 4, and 8 minutes. The owner sees queued, sent, or failed. Sent means the transport accepted the message. Delivery can pause while Render is asleep. A crash after the provider accepts a message and before the result is committed may send it again.
 - Invitations are email-bound and single-use. For staging, set the app base URL to the frontend origin, then confirm the invitation opens at `/app/?invite=…`.
 
 ## Reconciled branch verification
 
 - PR #2 preserves the current Admin Console shortcut and opens desktop Settings in the lazy workspace. PR #3 includes the same navigation and the owner and staff workspaces.
-- The backend suite passed 150 tests, including four staff tests using temporary SQLite organisations and separate local sign-in sessions. The tests cover role boundaries, assignment, deduplication, rescheduling, cancellations, readiness, maintenance, checkout timing, and staff access revocation and reactivation.
-- Flutter passed 61 tests, including responsive navigation and the staff checklist interaction. The Cloudflare Pages package compiled locally.
-- In Chromium, a desktop owner and a phone-sized staff session signed in independently against the local FastAPI backend. The owner opened Settings and Team operations. The staff account saw its assigned property, completed the turnover checklist, and the owner saw Ready after refreshing. A second staff account had no assigned tasks. Production mail and PostgreSQL were outside this local smoke test.
+- The backend suite passed 151 tests, including five staff tests using temporary SQLite organisations and separate local sign-in sessions. The tests cover role boundaries, assignment, deduplication, rescheduling, cancellations, readiness, maintenance, checkout timing, and staff access revocation and reactivation.
+- Flutter passed 62 tests, including responsive navigation and the staff checklist interaction. The Cloudflare Pages package compiled locally.
+- In Chromium, a desktop owner and a phone-sized staff session signed in independently against the local FastAPI backend. The owner opened Settings and Team operations and filled in missing turnover work. A second backfill found zero tasks to create. The staff account saw its assigned property, completed the turnover checklist, and the owner saw Ready after refreshing. A second staff account had no assigned tasks. The staff email tests used a mocked transport to verify retries, cancellation and reassignment. Production mail and PostgreSQL were outside these local checks.
 - Production has its own Gmail delivery and signup cutoff. Apply the PR #3 staff backend diff to that running source branch. This review leaves out the earlier duplicate email transport change.
 
 ## Verification for the maintainer
@@ -34,11 +35,12 @@
 2. Confirm a booking on that property and a second one with same-day arrival. Check the assigned staff member sees the task and cutoff and the other staff member sees neither booking's work.
 3. Change checkout and cancel a different booking. Check the task retains its ID after rescheduling and leaves the queue when cancelled.
 4. On a phone, confirm a checked-in stay blocks its turnover until the host records checkout and a missed arrival shows **Needs attention**. Start the turnover, complete the checklist, and confirm the owner sees **Ready**. Report a property issue and check that **Needs attention** appears until the owner resolves it.
-5. Reload each theme on the marketing site and app, then check the More navigation on mobile and Settings on desktop.
+5. On staging, backfill a booking that predates staff automation. Run the action twice and confirm the second run creates zero tasks. Check the default cleaner receives one alert, another worker receives none, and cancelled assignments skip delivery. Verify a Gmail password-reset and a signup verification code independently with a controlled mailbox.
+6. Reload each theme on the marketing site and app, then check the More navigation on mobile and Settings on desktop.
 
 ## Remaining product work
 
-1. Verify production invitation and password-reset email, then add durable staff email or push alerts with retry and delivery tracking.
+1. Verify production invitation, verification, reset, and staff assignment email. Browser push and owner-triggered retry after delivery exhausts its attempts remain follow-up work.
 2. Add delegated manager assignment and approvals, staffing history, and reminders for overdue work.
 3. Build guest-facing shareable property pages and direct booking. Test availability conflicts before accepting a reservation.
 4. Save one token-linked guest review per completed stay and show it in the host workspace.

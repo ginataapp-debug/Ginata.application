@@ -87,4 +87,41 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+  testWidgets('owner must confirm before creating upcoming turnover tasks', (
+    tester,
+  ) async {
+    var requests = 0;
+    final previousClient = ApiService.client;
+    final client = MockClient((request) async {
+      if (request.method == 'POST') {
+        expect(request.url.path, endsWith('/team/turnovers/backfill'));
+        requests++;
+        return http.Response('{"created":1}', 200);
+      }
+      return http.Response('{"members":[],"properties":[],"tasks":[]}', 200);
+    });
+    ApiService.client = client;
+    addTearDown(() {
+      ApiService.client = previousClient;
+      client.close();
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: TeamWorkspaceScreen()));
+    await tester.pumpAndSettle();
+    final action = find.text('Create upcoming turnover tasks');
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+    expect(requests, 0);
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(requests, 0);
+
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create tasks'));
+    await tester.pumpAndSettle();
+    expect(requests, 1);
+    expect(find.text('Created 1 turnover task.'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

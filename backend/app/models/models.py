@@ -125,6 +125,18 @@ class OperationalTask(Base):
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
 
+class StaffTaskAlert(Base):
+    __tablename__ = "staff_task_alerts"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    task_id = Column(String(36), ForeignKey("operational_tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    staff_id = Column(String(36), ForeignKey("host_users.id", ondelete="CASCADE"), nullable=False)
+    status = Column(String(20), nullable=False, default="pending")
+    attempts = Column(Integer, nullable=False, default=0)
+    next_attempt_at = Column(DateTime, nullable=False, index=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
 class StaffPropertyAssignment(Base):
     __tablename__ = "staff_property_assignments"
 

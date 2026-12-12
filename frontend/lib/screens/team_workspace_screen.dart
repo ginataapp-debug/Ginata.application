@@ -124,6 +124,45 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
     if (mounted) await _load();
   }
 
+  Future<void> _createUpcomingTasks() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Create upcoming turnovers?'),
+        content: const Text(
+          'Create missing tasks for up to 100 bookings checking out in the '
+          'next 90 days and queue email for assigned default cleaners.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Back'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Create tasks'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    await _save(() async {
+      final result =
+          await ApiService.request('POST', '/team/turnovers/backfill') as Map;
+      final count = result['created'] as int;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            count == 0
+                ? 'No missing turnovers found.'
+                : 'Created $count turnover ${count == 1 ? 'task' : 'tasks'}.',
+          ),
+        ),
+      );
+    });
+  }
+
   Future<void> _editProperty(Map<String, dynamic> property) async {
     final members = _list('members');
     final selected = (property['staff_ids'] as List).cast<String>().toSet();
@@ -375,6 +414,12 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
       for (final member in _list('members')) member['id']: member['name'],
     };
     final assignee = assignees[task['staff_id']] ?? 'Unassigned';
+    final alert = switch (task['assignment_alert']) {
+      'pending' => 'Email queued',
+      'sent' => 'Email sent',
+      'failed' => 'Email failed',
+      _ => null,
+    };
     final detail = [
       task['property_name'],
       if (due != null)
@@ -384,6 +429,7 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
             ? 'Finish before ${arrivalTime ?? 'check-in'}'
             : 'Next arrival $arrival ${arrivalTime ?? ''}'.trim()),
       if (_owner) assignee,
+      if (_owner && alert != null) alert,
       if (!available && !completed)
         task['blocked_reason']?.toString() ?? 'Opens at checkout',
     ].join('  •  ');
@@ -536,6 +582,15 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
                 if (_data != null) ...[
                   const SizedBox(height: 16),
                   if (_owner) ...[
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: busy ? null : _createUpcomingTasks,
+                        icon: const Icon(Icons.calendar_month_outlined),
+                        label: const Text('Create upcoming turnover tasks'),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
                     Text(
                       'Property readiness',
                       style: Theme.of(context).textTheme.titleLarge,

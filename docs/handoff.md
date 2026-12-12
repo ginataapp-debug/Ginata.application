@@ -47,9 +47,9 @@
 - Start with the [team operations plan and test checklist](ginata-staff-implementation-plan.md). The new staff workspace, assignments, turnover checklist, and property readiness are reviewed in [PR #3](https://github.com/ginataapp-debug/Ginata.application/pull/3), which includes the reconciled [PR #2](https://github.com/ginataapp-debug/Ginata.application/pull/2).
 - Review and merge PR #2 first. Retarget PR #3 to main when the base is merged, then confirm the review diff still contains only the intended changes.
 - Port the `backend/` changes from PR #3 to the branch that Render deploys in `xjijou/Ginata`. Use its current backend as the starting point so production Gmail delivery, the signup verification cutoff, and iCal changes are preserved. The staff review excludes the older standalone email transport patch.
-- On staging PostgreSQL, validate the startup migration for `staff_property_assignments` and the nullable `operational_tasks.staff_id` and `checklist` fields. Verify that the backend publishes `/api/v1/team/operations` and `/api/v1/team/my-work`. Run the acceptance sequence with a Premium owner and two staff accounts including staff invitation delivery, property isolation, turnover completion, and revocation.
+- On staging PostgreSQL, validate the startup migration for `staff_property_assignments`, `staff_task_alerts`, and the nullable `operational_tasks.staff_id` and `checklist` fields. Verify that the backend publishes `/api/v1/team/operations` and `/api/v1/team/my-work`. Run the acceptance sequence with a Premium owner and two staff accounts including staff invitation delivery, property isolation, turnover completion, and revocation.
 - Release the backend before the matching web build. PR #2 can ship separately. After PR #3 ships, match the Cloudflare revision marker to the reviewed commit and repeat a small owner and staff smoke test with authorized accounts. Record both deployed SHAs and the staging and production results here.
-- Outstanding capabilities include off-app staff alerts, delegated manager assignment, guest reviews, and public direct booking.
+- Outstanding capabilities include browser push, delegated manager assignment, guest reviews, and public direct booking.
 
 ## Latest release check and staff hardening
 
@@ -57,6 +57,13 @@
 - The live reset endpoint returned HTTP 200 for a non-deliverable test address. That proves the request passed the configuration check, while actual signup and reset delivery need a controlled inbox test. The live Gmail setup stays with the Render source repository.
 - The staff release now respects checkout time and same-day arrival cutoffs in East Africa Time. Checked-in stays require recorded checkout before the cleaner can start. Staff deactivation or downgrade releases unfinished work, and checklist changes update one item at a time. See the [staff acceptance checklist](ginata-staff-implementation-plan.md).
 - Review PR #2 then #3, port the staff API onto the current Render backend, run staging PostgreSQL and real invitation acceptance, and deploy Render before Cloudflare. For the separate admin release, follow the [PR #5 rollout checklist](https://github.com/ginataapp-debug/Ginata.application/blob/codex/ginata-admin-console/docs/ginata-admin-console-handoff.md).
+
+## Staff email and upcoming booking tasks
+
+- Apply the PR #3 staff changes to the active backend in `xjijou/Ginata`. Keep its Gmail implementation, sender credentials, signup verification cutoff, and iCal behavior. The staff worker calls the existing transactional `send_email` function and does not select or configure a mail provider. The new outbox table is created by the existing startup schema path.
+- On staging PostgreSQL, test the new `POST /api/v1/team/turnovers/backfill` action and confirm repeated requests create no duplicates. Test one automatic and one manual assignment. Confirm only the assigned worker receives an email and the owner can see delivery status. Check failed-send retries and cancellation suppression.
+- Verify Gmail signup verification, password reset, and staff invite delivery in the same authorized test inbox run. Deploy the Render backend first, confirm the worker is active and the new routes are visible, and release the matching Cloudflare site afterward. See the [staff checklist](ginata-staff-implementation-plan.md) for test cases and known delivery limits.
+- The separate [Admin Console PR #5](https://github.com/ginataapp-debug/Ginata.application/pull/5) fixes suspension and reactivation without changing individual staff access. When porting it, apply only the session-issuance guard in `auth.py` alongside the admin route change. Keep the existing verification and Gmail code in the active backend.
 
 ## Open work in priority order
 

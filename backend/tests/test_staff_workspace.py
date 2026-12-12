@@ -221,3 +221,71 @@ def test_checked_in_turnover_waits_for_checkout_and_missed_arrival_is_overdue(te
     assert board["properties"][0]["readiness"] == "needs_attention"
     assert client.post(f"/api/v1/reservations/{booking}/check-out", headers=owner).status_code == 200
     assert first_task()["available"]
+
+
+def test_backfill_and_staff_alerts_are_scoped_and_retryable(team_env, platform_env, monkeypatch):
+    from sqlalchemy import select
+    from backend.app.models.models import OperationalTask, StaffTaskAlert
+    from backend.app.services import staff_alert_service
+
+    client, owner = team_env
+    _, factory, _ = platform_env
+    cleaner_id, cleaner = invite(client, owner, "cleaner@example.com")
+    prop = add_property(client, owner, "Villa")
+    assert client.put(f"/api/v1/team/properties/{prop}", headers=owner, json={
+        "staff_ids": [cleaner_id], "default_cleaner_id": cleaner_id,
+    }).status_code == 200
+    today = staff.operations_now().date()
+    booking = book(client, owner, prop, today + timedelta(days=2), today + timedelta(days=4))
+    # Simulate a reservation that predates the task system.
+    with factory.begin() as db:
+        db.delete(db.scalar(select(OperationalTask).where(OperationalTask.reservation_id == booking)))
+    path = "/api/v1/team/turnovers/backfill"
+    assert client.post(path, headers=cleaner).status_code == 403
+    assert client.post(path, headers=owner).json()["created"] == 1
+    assert client.post(path, headers=owner).json()["created"] == 0
+    assert len(client.get("/api/v1/team/my-work", headers=cleaner).json()["tasks"]) == 1
+
+    attempted = []
+    deliver = False
+
+    def send(to, subject, title, body, **kwargs):
+        attempted.append((to, body))
+        return deliver
+
+    monkeypatch.setattr(staff_alert_service, "send_email", send)
+    staff_alert_service.deliver_staff_alerts(factory)
+    with factory.begin() as db:
+        alert = db.scalar(select(StaffTaskAlert))
+        assert alert.status == "pending" and alert.attempts == 1
+        alert.next_attempt_at = staff_alert_service.utc_now() - timedelta(seconds=1)
+    deliver = True
+    staff_alert_service.deliver_staff_alerts(factory)
+    staff_alert_service.deliver_staff_alerts(factory)
+    assert len(attempted) == 2
+    assert all(address == "cleaner@example.com" and "Private Guest" not in body for address, body in attempted)
+    owner_board = client.get("/api/v1/team/operations", headers=owner).json()
+    assert owner_board["tasks"][0]["assignment_alert"] == "sent"
+
+    second = book(client, owner, prop, today + timedelta(days=5), today + timedelta(days=7))
+    assert client.post(f"/api/v1/reservations/{second}/cancel", headers=owner).status_code == 200
+    staff_alert_service.deliver_staff_alerts(factory)
+    assert len(attempted) == 2
+    with factory() as db:
+        assert db.scalar(select(StaffTaskAlert.status).where(
+            StaffTaskAlert.task_id.in_(select(OperationalTask.id).where(OperationalTask.reservation_id == second)),
+        )) == "skipped"
+
+    colleague_id, _ = invite(client, owner, "colleague@example.com")
+    assert client.put(f"/api/v1/team/properties/{prop}", headers=owner, json={
+        "staff_ids": [cleaner_id, colleague_id], "default_cleaner_id": cleaner_id,
+    }).status_code == 200
+    manual = client.post("/api/v1/tasks", headers=owner, json={
+        "property_id": prop, "kind": "maintenance", "title": "Inspect the sink",
+    })
+    assert manual.status_code == 201
+    assignment = f"/api/v1/team/tasks/{manual.json()['id']}/assignment"
+    for person in (cleaner_id, colleague_id, colleague_id):
+        assert client.patch(assignment, headers=owner, json={"staff_id": person}).status_code == 200
+    staff_alert_service.deliver_staff_alerts(factory)
+    assert len(attempted) == 3 and attempted[-1][0] == "colleague@example.com"

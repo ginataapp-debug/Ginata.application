@@ -1,4 +1,4 @@
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -10,7 +10,8 @@ from backend.app.api.deps import get_current_host, get_current_owner
 from backend.app.api.v1.organization import _require_staff_plan
 from backend.app.core.database import get_db
 from backend.app.models.models import HostUser, OperationalTask, Property, Reservation, StaffPropertyAssignment
-from backend.app.services.staff_service import TURNOVER_CHECKLIST, operations_now, scheduled_time, turnover_available
+from backend.app.services.staff_alert_service import assignment_alert_statuses, queue_assignment_alert
+from backend.app.services.staff_service import TURNOVER_CHECKLIST, operations_now, scheduled_time, sync_turnover, turnover_available
 
 router = APIRouter(prefix="/team", tags=["Team workspace"])
 
@@ -151,11 +152,34 @@ def team_operations(owner: HostUser = Depends(get_current_owner), db: Session = 
             "default_cleaner_id": next((a.staff_id for a in team if a.default_cleaner), None),
             "readiness": readiness,
         })
+    alerts = assignment_alert_statuses(db, tasks)
+    for task in tasks:
+        task["assignment_alert"] = alerts.get(task["id"])
     return {
         "members": [{"id": member.id, "name": member.full_name, "role": member.role} for member in members],
         "properties": result,
         "tasks": sorted(tasks, key=lambda item: item["due_date"] or date.max),
     }
+
+
+@router.post("/turnovers/backfill")
+def backfill_turnovers(owner: HostUser = Depends(get_current_owner), db: Session = Depends(get_db)):
+    _require_staff_plan(db, owner.organization_id)
+    today = operations_now().date()
+    has_turnover = select(OperationalTask.id).where(
+        OperationalTask.reservation_id == Reservation.id,
+        OperationalTask.organization_id == owner.organization_id,
+        OperationalTask.source == "checkout",
+    ).exists()
+    stays = db.scalars(select(Reservation).where(
+        Reservation.organization_id == owner.organization_id,
+        Reservation.reservation_status.in_(("confirmed", "checked_in")),
+        Reservation.check_out_date.between(today, today + timedelta(days=90)),
+        ~has_turnover,
+    ).order_by(Reservation.check_out_date, Reservation.id).limit(100).with_for_update()).all()
+    created = sum(sync_turnover(db, stay) for stay in stays)
+    db.commit()
+    return {"created": created}
 
 
 @router.put("/properties/{property_id}")
@@ -196,10 +220,13 @@ def set_property_team(property_id: str, request: PropertyTeam, owner: HostUser =
         OperationalTask.status.in_(("open", "in_progress")),
     ).with_for_update())
     for task in tasks:
+        previous_staff = task.staff_id
         if task.staff_id and task.staff_id not in selected:
             task.staff_id = task.assignee = None
         if cleaner and not task.staff_id and task.status == "open" and task.source == "checkout":
             task.staff_id, task.assignee = cleaner.id, cleaner.full_name[:200]
+        if previous_staff != task.staff_id:
+            queue_assignment_alert(db, task)
     db.commit()
     return {"saved": True}
 
@@ -225,8 +252,11 @@ def assign_task(task_id: str, request: TaskAssignment, owner: HostUser = Depends
         ))
         if not member:
             raise HTTPException(422, "Choose active staff assigned to this property.")
+    previous_staff = task.staff_id
     task.staff_id = member.id if member else None
     task.assignee = member.full_name[:200] if member else None
+    if previous_staff != task.staff_id:
+        queue_assignment_alert(db, task)
     db.commit()
     return {"saved": True}
 

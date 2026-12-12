@@ -6,6 +6,9 @@ from sqlalchemy import delete, select, update
 from backend.app.models.models import HostUser, OperationalTask, Property, StaffPropertyAssignment
 
 
+from backend.app.services.staff_alert_service import queue_assignment_alert
+
+
 TURNOVER_CHECKLIST = {
     "linens": "Change linens and towels",
     "rooms": "Clean rooms, bathroom and kitchen",
@@ -27,7 +30,7 @@ def sync_turnover(db, reservation):
     if reservation.reservation_status not in ACTIVE_RESERVATIONS:
         if task and task.status != "done":
             task.status = "cancelled"
-        return
+        return False
 
     due_date = reservation.check_out_date
     if reservation.checked_out_at:
@@ -44,7 +47,7 @@ def sync_turnover(db, reservation):
             HostUser.is_active.is_(True),
             HostUser.role.not_in(("owner", "viewer")),
         ).with_for_update(of=HostUser))
-        db.add(OperationalTask(
+        task = OperationalTask(
             organization_id=reservation.organization_id,
             property_id=reservation.property_id,
             reservation_id=reservation.id,
@@ -54,11 +57,18 @@ def sync_turnover(db, reservation):
             due_date=due_date,
             staff_id=cleaner.id if cleaner else None,
             assignee=cleaner.full_name[:200] if cleaner else None,
-        ))
+        )
+        db.add(task)
+        if cleaner:
+            queue_assignment_alert(db, task)
+        return True
     elif task.status != "done":
         task.due_date = due_date
         if task.status == "cancelled":
             task.status = "open"
+            if task.staff_id:
+                queue_assignment_alert(db, task)
+    return False
 
 
 def release_staff_work(db, member, *, remove_properties: bool) -> None:
