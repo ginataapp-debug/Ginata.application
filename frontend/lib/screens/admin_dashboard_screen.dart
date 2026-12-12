@@ -103,8 +103,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       _error = null;
       _partialErrors = [];
     });
-    final results = await Future.wait<_AdminLoadResult>([
-      _guard(ApiService.fetchAdminDashboard()),
+    final overview = _guard(ApiService.fetchAdminDashboard());
+    final pending = Future.wait<_AdminLoadResult>([
+      overview,
       _guard(ApiService.fetchAdminReports()),
       _guard(ApiService.fetchAdminRevenue()),
       _guard(
@@ -118,16 +119,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       _guard(ApiService.fetchAdminSubscriptions()),
       _guard(ApiService.fetchAdminAuditLogs(limit: 200)),
     ]);
+    final dashboard = (await overview).value;
+    if (mounted && dashboard is Map) {
+      setState(() {
+        _metrics = Map<String, dynamic>.from(dashboard);
+        _loading = false;
+      });
+    }
+    final results = await pending;
     if (!mounted) return;
     final failures = <String>[
       for (var i = 0; i < results.length; i++)
         if (results[i].error != null) '${_loadLabels[i]}: ${results[i].error}',
     ];
     setState(() {
-      final dashboard = results[0].value;
-      if (dashboard is Map) {
-        _metrics = Map<String, dynamic>.from(dashboard);
-      }
       final reports = results[1].value;
       if (reports is Map) {
         _reports = Map<String, dynamic>.from(reports);
@@ -253,6 +258,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ? _errorState()
               : Column(
                   children: [
+                    if (_refreshing) const LinearProgressIndicator(),
                     if (_partialErrors.isNotEmpty) _partialErrorBanner(),
                     Expanded(
                       child: TabBarView(

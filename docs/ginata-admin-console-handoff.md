@@ -24,6 +24,7 @@ Port the change to `_issue_session` in `backend/app/api/v1/auth.py` as a small m
 
 ## Local verification
 
+- After merging the released web baseline (`de4c007`), the Overview shows its metrics as soon as its request finishes. Audit history and the other sections continue loading with a progress indicator. The regression test holds the audit response open and checks that Overview is already usable. All 63 Flutter tests and the two focused admin backend tests passed on this revision.
 - 60 Flutter tests passed, including phone and desktop navigation and the billing confirmation workflow. The Cloudflare Pages package built locally.
 - 132 backend tests passed after the reactivation fix. The regression reproduced an individually disabled worker gaining access before the fix and now verifies the worker remains disabled, prior sessions expire, and a legacy suspension requires review. The existing security configuration module with hard-coded Windows fixture paths was excluded from this Linux run. The new billing test covered role enforcement, stale revisions, preserving a paid end date, trial protection, cancellation and audit history.
 
@@ -31,6 +32,7 @@ Port the change to `_issue_session` in `backend/app/api/v1/auth.py` as a small m
 
 ## Remaining backend work
 
+- Live Render exposes the admin session endpoint. The organisation billing route was absent from the live OpenAPI document when checked. The release owner still needs to apply and test the API changes in `xjijou/Ginata` before deploying the web build.
 - End-to-end staging verification on the Render branch and a real Google-authenticated Super Admin session.
 - Payment-provider refund or credit workflows, approval for sensitive overrides, and reconciliation. The entitlement controls in this change leave payment records intact.
 - Server-side pagination and plan/status filters for large subscription lists. The console currently filters the returned list in the browser.
