@@ -36,6 +36,10 @@
 - The prior backend test run had 140 passes and six failures caused by a hard-coded Windows path. In a temporary Linux-adapted copy, all 16 tests in the affected module passed. The path fix is still pending in the repo.
 - Cloudflare Pages serves the site and web app from this repo. The API is on Render and uses Supabase. Treat the Render deployment repository and database as separate ownership boundaries. Confirm the backend branch with its maintainer before proposing any release. The uploaded backend snapshot at `ed26438` matched this repo's backend and schema at the previous checkpoint. The live backend branch has not been compared.
 
+## Marketing website and onboarding review
+
+See the [marketing launch handoff](ginata-marketing-launch-handoff.md) for the host and staff guide, campaign video, SEO fixes, and privacy/deletion review. The website changes are staged separately from backend work. Before publishing, confirm storage and backup retention with the owner. After release, check the public crawl files and submit the sitemap in Search Console.
+
 ## Open work in priority order
 
 | Priority | Work | First check or completion criterion |
