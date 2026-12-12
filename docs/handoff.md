@@ -2,6 +2,15 @@
 
 **Updated 12 December 2026.** Start on `ginataapp-debug/Ginata.application` → `main`. Read this checkpoint, then use the [roadmap](ginata-product-roadmap.md) for feature requirements and release checks.
 
+## Production readiness checkpoint, 12 December 2026
+
+- Render backend revision [7911d0e](https://github.com/xjijou/Ginata/commit/7911d0ebb3158b3c2d7eeced3f4f019c1e0ce7a6) applies a signup verification cutoff of **19:59 EAT**. Hosts created earlier remain eligible for their existing login and sessions. Keep the cutoff fixed. The older global flag applies to all accounts and is not needed for this policy. Gmail provides delivery over HTTPS.
+- The backend now serializes iCal exports with proper line folding and escaping. Verify the import using a feed controlled by the host before certifying the Airbnb and Booking.com integrations.
+- Web and Android share the Flutter theme controller. Desktop Settings sits at the bottom of the web sidebar. Marketing and app tabs apply appearance changes as they happen. In Guest Forms, Google consent can open from a browser button click and failed guest check-in loads can be retried.
+- Google Forms imports check-in responses and matches them to existing stays. The production acceptance test requires a test Google account and a form edit link. Test a real response, retry and disconnect. Direct booking requests from public listings remain tracked separately in the roadmap.
+- Android production signing requires the owner's release key. Release builds disable app backup and cleartext traffic. Test installation and upgrades on a physical phone before publishing the APK and enabling the download link.
+- Remaining product acceptance includes the reviewed mobile PDF and Estates work, financial metric layouts, business branding and the new-host setup tour, staff/property permissions, subscription and M-Pesa reconciliation, and the direct-booking roadmap.
+
 ## Web release and owner testing
 
 | Surface | Where to open it | What to verify |

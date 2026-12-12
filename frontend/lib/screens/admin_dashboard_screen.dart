@@ -279,7 +279,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   Expanded(
                     child: TabBarView(
                       children: [
-                        _overviewTab(),
+                        Builder(builder: _overviewTab),
                         _organizationsTab(),
                         _usersTab(),
                         _propertiesTab(),
@@ -392,7 +392,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   // --- Overview -------------------------------------------------------------
 
-  Widget _overviewTab() {
+  Widget _overviewTab(BuildContext tabContext) {
     final metrics = _metrics ?? {};
     return RefreshIndicator(
       onRefresh: _load,
@@ -453,6 +453,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.tonalIcon(
+                onPressed: () => DefaultTabController.of(tabContext).animateTo(2),
+                icon: const Icon(Icons.people_outline),
+                label: const Text('Manage hosts'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => DefaultTabController.of(tabContext).animateTo(1),
+                icon: const Icon(Icons.business_outlined),
+                label: const Text('Manage organisations'),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
           LayoutBuilder(
