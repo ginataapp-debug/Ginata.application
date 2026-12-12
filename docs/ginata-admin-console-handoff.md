@@ -20,6 +20,8 @@
 - 60 Flutter tests passed, including phone and desktop navigation and the billing confirmation workflow. The Cloudflare Pages package built locally.
 - 131 backend tests passed. The existing security configuration module with hard-coded Windows fixture paths was excluded from this Linux run. The new billing test covered role enforcement, stale revisions, preserving a paid end date, trial protection, cancellation and audit history.
 
+- The packaged web app signed in a local Super Admin in Chromium, found a test organisation using subscription search, and ended its paid plan against local FastAPI. The UI showed the audit entry and the backend confirmed the organisation was on Starter.
+
 ## Remaining backend work
 
 - End-to-end staging verification on the Render branch and a real Google-authenticated Super Admin session.
