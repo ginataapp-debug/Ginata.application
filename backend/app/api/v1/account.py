@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.app.api.deps import get_current_host, bearer_scheme
-from backend.app.api.v1.auth import _now, _issue_session, _response, _create_default_template, _require_smtp, _send_verification_email
+from backend.app.api.v1.auth import _now, _issue_session, _response, _create_default_template, _require_email_delivery, _send_verification_email
 from backend.app.core.config import _normalize_redirect_url, settings
 from backend.app.core.database import Base, get_db
 from backend.app.core.rate_limit import limit_auth_requests
@@ -87,7 +87,12 @@ def _google_host(db: Session, user_id: str, email: str):
         if host and host.supabase_user_id and host.supabase_user_id != user_id:
             conflict("google_account_conflict", "This Ginata account is linked to another Google identity.")
         if host and not host.is_verified:
-            conflict("link_required", "Sign in with your password first, then link Google from Account settings.")
+            conflict(
+                "link_required",
+                "Verify your existing Ginata account with its email code, then sign in with your password to link Google."
+                if settings.REQUIRE_EMAIL_VERIFICATION
+                else "Sign in with your password first, then link Google from Account settings.",
+            )
     if host:
         if not host.is_active:
             raise HTTPException(403, "This account has been deactivated")
@@ -190,7 +195,7 @@ class ChangePassword(BaseModel):
 
 @router.post("/password/forgot")
 def forgot_password(req: ForgotPassword, db: Session = Depends(get_db)):
-    _require_smtp()
+    _require_email_delivery()
     host = db.scalar(select(HostUser).where(HostUser.email == str(req.email).lower(), HostUser.is_active.is_(True)).with_for_update())
     if host:
         code = f"{secrets.randbelow(1_000_000):06d}"
@@ -202,7 +207,7 @@ def forgot_password(req: ForgotPassword, db: Session = Depends(get_db)):
         except HTTPException:
             db.rollback()
             logger.warning("Password recovery email could not be delivered")
-    return {"success": True, "message": "If an account exists for that email, a reset code has been sent."}
+    return {"success": True, "message": "If the account is eligible, check your inbox for a reset code."}
 
 
 @router.post("/password/reset")

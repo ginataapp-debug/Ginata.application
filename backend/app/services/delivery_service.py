@@ -14,7 +14,7 @@ from backend.app.services.document_generator import (
     generate_invoice_pdf, generate_receipt_pdf, generate_invoice_docx, generate_invoice_csv
 )
 from backend.app.services.audit_service import log_audit_event
-from backend.app.services.email_service import send_email, smtp_configured
+from backend.app.services.email_service import email_configuration_problem, send_email
 from backend.app.services.storage_service import read_document, store_document
 
 
@@ -221,7 +221,7 @@ def send_document(
         if "@" not in recipient or "." not in recipient:
             attempt.status = "failed"
             attempt.error_message = "Invalid email recipient address format"
-        elif smtp_configured():
+        elif email_configuration_problem() is None:
             download_url = f"{settings.PUBLIC_API_BASE_URL}/api/v1/public/documents/{doc.secure_token}/download"
             doc_label = doc.document_type.replace("_", " ").title()
             note_html = f"<p>{custom_message}</p>" if custom_message else ""
@@ -239,12 +239,12 @@ def send_document(
                 attempt.error_message = None
             else:
                 attempt.status = "failed"
-                attempt.error_message = "SMTP delivery failed. Check email configuration."
+                attempt.error_message = "Email delivery failed. Check the configured email provider."
         else:
             attempt.status = "failed"
             attempt.error_message = (
                 "Email delivery is not configured. Ask the Ginata administrator "
-                "to enable SMTP, then retry."
+                "to configure an email provider, then retry."
             )
     else:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Unsupported channel: {channel}")
