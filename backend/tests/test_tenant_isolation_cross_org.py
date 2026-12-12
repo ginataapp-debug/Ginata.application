@@ -14,6 +14,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from backend.app.api.v1 import properties, reservations, finances, operations, auth, templates, messages, subscription, account
+from backend.app.services import email_service
 from backend.app.core.config import settings
 from backend.app.core.database import Base, get_db
 from backend.app.core.security import hash_auth_token
@@ -74,8 +75,8 @@ def tenant_env(tmp_path, monkeypatch):
     smtp.send_message.return_value = {}
     smtp_factory = MagicMock()
     smtp_factory.return_value.__enter__.return_value = smtp
-    monkeypatch.setattr(auth.smtplib, "SMTP", smtp_factory)
-    monkeypatch.setattr(auth.smtplib, "SMTP_SSL", smtp_factory)
+    monkeypatch.setattr(email_service.smtplib, "SMTP", smtp_factory)
+    monkeypatch.setattr(email_service.smtplib, "SMTP_SSL", smtp_factory)
 
     with TestClient(isolated_app) as client:
         yield client, factory, smtp

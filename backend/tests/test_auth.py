@@ -12,6 +12,7 @@ from sqlalchemy import create_engine, event, select
 from sqlalchemy.orm import sessionmaker
 
 from backend.app.api.v1 import auth
+from backend.app.services import email_service
 from backend.app.core.config import settings
 from backend.app.core.database import Base, get_db
 from backend.app.core.security import hash_auth_token, verify_password
@@ -61,8 +62,8 @@ def auth_env(tmp_path, monkeypatch):
     smtp_factory = MagicMock()
     smtp_factory.return_value.__enter__.return_value = smtp
     # All SMTP entry points are mocked: these tests cannot send real emails.
-    monkeypatch.setattr(auth.smtplib, "SMTP", smtp_factory)
-    monkeypatch.setattr(auth.smtplib, "SMTP_SSL", smtp_factory)
+    monkeypatch.setattr(email_service.smtplib, "SMTP", smtp_factory)
+    monkeypatch.setattr(email_service.smtplib, "SMTP_SSL", smtp_factory)
     with TestClient(isolated_app) as client:
         yield client, factory, smtp
     isolated_app.dependency_overrides.clear()

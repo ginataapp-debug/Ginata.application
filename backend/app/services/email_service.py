@@ -2,28 +2,150 @@
 
 from __future__ import annotations
 
+from base64 import urlsafe_b64encode
 import html
 import logging
 import smtplib
 import ssl
 from datetime import datetime
 from email.message import EmailMessage
+from email.policy import SMTP as SMTP_POLICY
 from email.utils import formataddr
 from typing import Optional
+
+import httpx
 
 from backend.app.core.config import settings
 
 logger = logging.getLogger("uvicorn.error")
 
 
-def smtp_configured() -> bool:
-    return bool(settings.SMTP_HOST and settings.SMTP_FROM_EMAIL)
+def email_configuration_problem() -> str | None:
+    if settings.EMAIL_PROVIDER == "gmail":
+        required = ("GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN", "GMAIL_FROM_EMAIL")
+        missing = [name for name in required if not getattr(settings, name)]
+        if missing:
+            return f"Email delivery is not configured. Set {', '.join(missing)}."
+        return None
+    if settings.EMAIL_PROVIDER == "brevo":
+        if not settings.BREVO_API_KEY or not settings.BREVO_FROM_EMAIL:
+            return "Email delivery is not configured. Set BREVO_API_KEY and BREVO_FROM_EMAIL."
+        return None
+    if not settings.SMTP_HOST.strip() or not settings.SMTP_FROM_EMAIL.strip():
+        return "Email delivery is not configured. Set SMTP_HOST and SMTP_FROM_EMAIL."
+    if not settings.SMTP_USE_SSL and not settings.SMTP_STARTTLS:
+        return "Email delivery requires SMTP SSL or STARTTLS."
+    return None
 
 
-def _formatted_sender() -> str:
-    email = (settings.SMTP_FROM_EMAIL or "").strip()
-    name = (settings.SMTP_FROM_NAME or "").strip()
-    return formataddr((name, email)) if name else email
+def _send_gmail(message: EmailMessage) -> bool:
+    try:
+        token_response = httpx.post(
+            "https://oauth2.googleapis.com/token",
+            data={
+                "client_id": settings.GMAIL_CLIENT_ID,
+                "client_secret": settings.GMAIL_CLIENT_SECRET,
+                "refresh_token": settings.GMAIL_REFRESH_TOKEN,
+                "grant_type": "refresh_token",
+            },
+            timeout=10,
+        )
+    except httpx.RequestError as exc:
+        logger.warning("Gmail OAuth request failed (%s).", type(exc).__name__)
+        return False
+
+    try:
+        token_data = token_response.json()
+    except ValueError:
+        token_data = None
+    if not token_response.is_success:
+        error = token_data.get("error") if isinstance(token_data, dict) else None
+        if error == "invalid_grant":
+            logger.warning("Gmail refresh token was rejected (invalid_grant). Authorize the sender again.")
+        elif error == "invalid_client":
+            logger.warning("Gmail OAuth client was rejected (invalid_client). Check the client ID and secret.")
+        else:
+            logger.warning("Gmail OAuth refresh failed (HTTP %s).", token_response.status_code)
+        return False
+    access_token = token_data.get("access_token") if isinstance(token_data, dict) else None
+    if not isinstance(access_token, str) or not access_token:
+        logger.warning("Gmail OAuth response did not include an access token.")
+        return False
+
+    raw = urlsafe_b64encode(message.as_bytes(policy=SMTP_POLICY)).decode("ascii")
+    try:
+        response = httpx.post(
+            "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+            headers={"Authorization": f"Bearer {access_token}"},
+            json={"raw": raw},
+            timeout=10,
+        )
+    except httpx.RequestError as exc:
+        logger.warning("Gmail send request failed (%s).", type(exc).__name__)
+        return False
+    if not response.is_success:
+        logger.warning("Gmail send request was refused (HTTP %s). Check API access, sender, and scope.", response.status_code)
+        return False
+    return True
+
+
+def _deliver_email(recipient: str, subject: str, plain: str, markup: str | None = None) -> bool:
+    problem = email_configuration_problem()
+    if problem:
+        logger.warning("%s", problem)
+        return False
+
+    sender_name = (settings.SMTP_FROM_NAME or "").strip()
+    if settings.EMAIL_PROVIDER == "brevo":
+        sender = {"email": settings.BREVO_FROM_EMAIL}
+        if sender_name:
+            sender["name"] = sender_name
+        payload = {"sender": sender, "to": [{"email": recipient}], "subject": subject, "textContent": plain}
+        if markup:
+            payload["htmlContent"] = markup
+        try:
+            response = httpx.post(
+                "https://api.brevo.com/v3/smtp/email",
+                headers={"api-key": settings.BREVO_API_KEY},
+                json=payload,
+                timeout=10,
+            )
+        except httpx.RequestError as exc:
+            logger.warning("Brevo email request failed (%s).", type(exc).__name__)
+            return False
+        if response.status_code != 201:
+            logger.warning("Brevo email request was refused (HTTP %s).", response.status_code)
+            return False
+        return True
+
+    message = EmailMessage()
+    use_gmail = settings.EMAIL_PROVIDER == "gmail"
+    sender = settings.GMAIL_FROM_EMAIL if use_gmail else settings.SMTP_FROM_EMAIL.strip()
+    message["Subject"], message["To"] = subject, recipient
+    message["From"] = formataddr((sender_name, sender)) if sender_name else sender
+    message.set_content(plain)
+    if markup:
+        message.add_alternative(markup, subtype="html")
+    if use_gmail:
+        return _send_gmail(message)
+    try:
+        context = ssl.create_default_context()
+        if settings.SMTP_USE_SSL:
+            connection = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15, context=context)
+        else:
+            connection = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15)
+        with connection as smtp:
+            if not settings.SMTP_USE_SSL:
+                smtp.starttls(context=context)
+            if settings.SMTP_USERNAME:
+                smtp.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
+            if smtp.send_message(message):
+                logger.warning("SMTP refused the recipient.")
+                return False
+    except (OSError, smtplib.SMTPException) as exc:
+        logger.warning("SMTP email request failed (%s).", type(exc).__name__)
+        return False
+    return True
 
 
 def _branded_html(title: str, body_html: str, action_url: Optional[str] = None, action_label: str = "Open Ginata") -> str:
@@ -69,7 +191,7 @@ def send_email(
     if not recipient or "@" not in recipient:
         return False
     lowered_recipient = recipient.lower()
-    lowered_host = (settings.SMTP_HOST or "").lower()
+    lowered_host = settings.SMTP_HOST.lower() if settings.EMAIL_PROVIDER == "smtp" else ""
     # Never attempt network delivery to test/example addresses (used by the test suite).
     if (
         lowered_recipient.endswith(".test")
@@ -79,36 +201,11 @@ def send_email(
     ):
         logger.info("Email delivery skipped for test recipient %s.", recipient)
         return False
-    if not smtp_configured():
-        logger.warning("Email delivery skipped for %s: SMTP is not configured.", recipient)
-        return False
-
-    message = EmailMessage()
-    message["Subject"] = subject
-    message["From"] = _formatted_sender()
-    message["To"] = recipient
-    message.set_content(plain_text or f"{title}\n\n{body}\n\nGinata Property Management")
-    message.add_alternative(_branded_html(title, body, action_url, action_label=action_label), subtype="html")
-
-    try:
-        context = ssl.create_default_context()
-        if settings.SMTP_USE_SSL:
-            connection = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=20, context=context)
-        else:
-            connection = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=20)
-        with connection as smtp:
-            if settings.SMTP_STARTTLS and not settings.SMTP_USE_SSL:
-                smtp.starttls(context=context)
-            if settings.SMTP_USERNAME:
-                smtp.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
-            refused = smtp.send_message(message)
-            if refused:
-                logger.warning("SMTP refused recipients for %s: %s", recipient, refused)
-                return False
-        return True
-    except (OSError, smtplib.SMTPException) as exc:
-        logger.exception("Failed to deliver email to %s: %s", recipient, exc)
-        return False
+    return _deliver_email(
+        recipient, subject,
+        plain_text or f"{title}\n\n{body}\n\nGinata Property Management",
+        _branded_html(title, body, action_url, action_label=action_label),
+    )
 
 
 def _app_url() -> str:
@@ -240,20 +337,13 @@ def send_subscription_changed_email(email: str, *, plan: str, status: str) -> bo
     )
 
 
-def send_verification_email(email: str, code: str, purpose: str = "verification") -> None:
+def send_verification_email(email: str, code: str, purpose: str = "verification") -> bool:
     subject = "Reset your Ginata password" if purpose == "reset" else "Confirm your Ginata email address"
-    title = "Password reset code" if purpose == "reset" else "Confirm your email address"
     minutes = 30 if purpose == "reset" else settings.EMAIL_OTP_TTL_MINUTES
-    body = (
-        f"<p>Your Ginata confirmation code is:</p>"
-        f'<p style="font-size:30px;letter-spacing:8px;font-weight:bold;color:#003329;background:#f3f6f1;padding:12px 16px;border-radius:10px;display:inline-block;">{html.escape(code)}</p>'
-        f"<p>This code expires in {minutes} minutes and can be used once. "
-        "If you did not request this code, you can safely ignore this email.</p>"
-    )
-    plain = (
+    return _deliver_email(
+        email,
+        subject,
         f"Your Ginata confirmation code is {code}.\n"
         f"It expires in {minutes} minutes and can be used once.\n"
-        "If you did not request this code, ignore this email."
+        "If you did not request this code, ignore this email.",
     )
-    if not send_email(email, subject, title, body, plain_text=plain):
-        raise RuntimeError("Email delivery is unavailable")
