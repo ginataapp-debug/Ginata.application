@@ -997,6 +997,11 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
         key: ValueKey('nav_shell'),
         currentRoute: routesByIndex[_currentIndex],
         onMoreSelected: _showMoreMenu,
+        onSettingsSelected: () => Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => SettingsScreen(onSignOut: _signOutToEntry),
+          ),
+        ),
         screens: {
           '/': HomeDashboardScreen(
             onNavigateTab: _onTabSelected,

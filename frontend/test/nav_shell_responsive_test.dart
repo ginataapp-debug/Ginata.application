@@ -11,11 +11,13 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
+    var settingsOpened = false;
     await tester.pumpWidget(
-      const MaterialApp(
+      MaterialApp(
         home: GinataNavShell(
-          screens: {'/': SizedBox()},
-          child: Text('Content'),
+          screens: const {'/': SizedBox()},
+          onSettingsSelected: () => settingsOpened = true,
+          child: const Text('Content'),
         ),
       ),
     );
@@ -23,6 +25,9 @@ void main() {
 
     expect(find.byType(NavSidebar), findsOneWidget);
     expect(find.byType(NavMobileBar), findsNothing);
+    final settings = find.text('Settings');
+    await tester.tap(settings);
+    expect(settingsOpened, isTrue);
   });
 
   testWidgets('GinataNavShell renders MobileBar on mobile (< 600px)', (
