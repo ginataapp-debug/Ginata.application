@@ -1,4 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../services/auth_service.dart';
+
+Future<void> showNewUserTour(BuildContext context) async {
+  final profile = AuthService.tourProfile;
+  final createdAt = profile?.createdAt;
+  if (profile == null || profile.id.isEmpty || createdAt == null ||
+      DateTime.now().toUtc().difference(createdAt.toUtc()) > const Duration(days: 1)) return;
+  final prefs = await SharedPreferences.getInstance();
+  final key = 'workspace_tour_seen_${profile.id}';
+  if (!context.mounted || prefs.getBool(key) == true) return;
+  await showWorkspaceTour(context, staff: profile.role != 'owner');
+  await prefs.setBool(key, true);
+}
 
 Future<void> showWorkspaceTour(BuildContext context, {required bool staff}) =>
     showDialog<void>(
@@ -32,11 +47,11 @@ class _WorkspaceTourState extends State<_WorkspaceTour> {
 
   static const _staffSteps = [
     (Icons.person_outline, 'Set up your account',
-      'Sign in with the email your manager invited. In Settings, you can add your own profile photo.'),
-    (Icons.home_work_outlined, 'Find the workspace',
-      'Use the desktop sidebar or phone navigation to open the areas your manager has asked you to use.'),
-    (Icons.support_agent_outlined, 'Get help from your manager',
-      'Ask your manager which properties and work you are responsible for. Open Settings to replay this guide.'),
+      'Sign in with the email your manager invited. Use the profile button to add your own photo.'),
+    (Icons.home_work_outlined, 'Find your assigned work',
+      'My tasks shows the property, instructions and due date. Use the task menu to start or complete work.'),
+    (Icons.support_agent_outlined, 'Talk to your manager',
+      'Open the task and send a message in its conversation. Use the help button to replay this guide.'),
   ];
 
   @override
