@@ -37,6 +37,11 @@ def _now() -> datetime:
 
 
 def _issue_session(db: Session, host: HostUser) -> str:
+    active = db.scalar(select(Organization.is_active).where(
+        Organization.id == host.organization_id
+    ).with_for_update())
+    if not active:
+        raise HTTPException(403, "This organisation account is currently suspended.")
     token = generate_auth_token()
     db.add(HostSession(
         host_id=host.id, token_hash=hash_auth_token(token),

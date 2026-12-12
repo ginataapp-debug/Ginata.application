@@ -38,7 +38,7 @@
 
 ## Admin Console review
 
-See the [Admin Console rollout](ginata-admin-console-handoff.md) for the updated layout, subscription grant and cancellation behavior, staging checks, and backend-first deployment order. The billing endpoints require Super Admin access and use the existing schema. The Render maintainer should port the admin diff onto the current backend to preserve Gmail delivery and the signup cutoff.
+See the [Admin Console rollout](ginata-admin-console-handoff.md) for the updated layout, subscription grant and cancellation behavior, staging checks, and backend-first deployment order. The billing endpoints require Super Admin access and use the existing schema. Organisation suspension now preserves each member’s access state, and legacy suspensions require a review before recovery. The Render maintainer should port the admin diff onto the current backend to preserve Gmail delivery and the signup cutoff.
 
 ## Open work in priority order
 

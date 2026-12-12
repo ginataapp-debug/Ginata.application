@@ -889,35 +889,39 @@ def admin_organization_action(
     db: Session = Depends(get_db),
 ):
     """Perform sensitive actions on an organization: suspend, reactivate, etc."""
-    org = db.get(Organization, org_id)
+    org = db.scalar(select(Organization).where(Organization.id == org_id).with_for_update())
     if not org:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found")
 
     action = req.action.lower()
 
     if action == "suspend":
+        if org_id == admin.organization_id:
+            raise HTTPException(409, "You cannot suspend your own organisation.")
+        if not org.is_active:
+            return {"success": True, "message": "Organization is already suspended."}
         org.is_active = False
         org.suspended_at = _now()
         org.suspended_reason = req.reason
-        db.execute(
-            update(HostUser)
-            .where(HostUser.organization_id == org_id)
-            .values(is_active=False)
-        )
         db.execute(
             update(HostSession)
             .where(HostSession.host_id.in_(select(HostUser.id).where(HostUser.organization_id == org_id)))
             .values(expires_at=_now())
         )
     elif action == "reactivate":
+        if org.is_active:
+            return {"success": True, "message": "Organization is already active."}
+        suspension = db.scalars(select(AuditLog).where(
+            AuditLog.organization_id == org_id,
+            AuditLog.entity_type == "organization",
+            AuditLog.entity_id == org_id,
+            AuditLog.action == "organization_suspend",
+        ).order_by(AuditLog.created_at.desc(), AuditLog.id.desc()).limit(1)).first()
+        if not suspension or not (suspension.details or {}).get("preserved_member_access"):
+            raise HTTPException(409, "Legacy suspension requires a manual review of member access before reactivation.")
         org.is_active = True
         org.suspended_at = None
         org.suspended_reason = None
-        db.execute(
-            update(HostUser)
-            .where(HostUser.organization_id == org_id)
-            .values(is_active=True)
-        )
     elif action == "extend_trial":
         sub = db.get(Subscription, org_id)
         if not sub or sub.status != "trialing":
@@ -951,7 +955,10 @@ def admin_organization_action(
         entity_id=org_id,
         action=f"organization_{action}",
         actor_name=admin.full_name,
-        details={"reason": req.reason, "changed_by": admin.email},
+        details={
+            "reason": req.reason, "changed_by": admin.email,
+            **({"preserved_member_access": True} if action == "suspend" else {}),
+        },
     )
     db.commit()
 
