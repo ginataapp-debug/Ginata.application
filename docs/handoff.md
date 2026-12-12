@@ -1,6 +1,6 @@
 # Ginata development handoff
 
-**Updated 11 December 2026.** Start on `ginataapp-debug/Ginata.application` → `main`. Read this checkpoint, then use the [roadmap](ginata-product-roadmap.md) for feature requirements and release checks.
+**Updated 12 December 2026.** Start on `ginataapp-debug/Ginata.application` → `main`. Read this checkpoint, then use the [roadmap](ginata-product-roadmap.md) for feature requirements and release checks.
 
 ## Web release and owner testing
 
@@ -17,14 +17,14 @@
 - **Web continuity.** Marketing and Flutter web share the appearance preference when served on the same browser origin. Android uses device-local storage. Backgrounds are static. The Pages build now bundles the Flutter renderer it uses.
 - **Profile.** The dashboard and Settings avatar open the photo editor. Upload and removal use the existing authenticated account API. Initials remain available as a fallback. This release includes no API or database migration.
 - **Host UI.** The dashboard notification bell opens the notification panel, and dashboard refresh failures expose a retry action. Pricing copy uses current default entitlements for calendar sync, branding, and staff access.
-- **Design evidence.** [Staff phone and host readiness mockup](design/staff-workspace.png) uses fictional data. It illustrates task acceptance, checklists, issue reporting, and a host readiness view. The staff permissions and booking automation behind those screens are future work.
+- **Design evidence.** [Staff phone and host readiness mockup](design/staff-workspace.png) uses fictional data. It illustrates task acceptance, checklists, issue reporting, and a host readiness view. The team operations branch implements the first version of this flow.
 
 ## Verification and release boundaries
 
 - Scoped Flutter analysis passed. All 56 Flutter tests passed, including appearance persistence, the avatar editor, and multipart upload and removal with a mocked API.
 - The Pages package built locally. Chrome loaded the packaged website and Flutter web app on the same origin and rendered both new palettes. The marketing selector, persistence after refresh, cross-tab update, and staff prototype were browser-tested.
 - Signed-in photo upload and removal still need a live test with an authorized account. Android device smoke testing and a signed APK are pending. The web release does not publish an Android build.
-- The prior backend test run had 140 passes and six failures caused by a hard-coded Windows path. In a temporary Linux-adapted copy, all 16 tests in the affected module passed. The path fix is still pending in the repo.
+- The prior backend test run had 140 passes and six failures caused by a hard-coded Windows path. In a temporary Linux-adapted copy, all 16 tests in the affected module passed. The team operations branch makes those tests portable.
 - Cloudflare Pages serves the site and web app from this repo. The API is on Render and uses Supabase. Treat the Render deployment repository and database as separate ownership boundaries. Confirm the backend branch with its maintainer before proposing any release. The uploaded backend snapshot at `ed26438` matched this repo's backend and schema at the previous checkpoint. The live backend branch has not been compared.
 
 ## 12 December refresh and Settings follow-up
@@ -35,18 +35,26 @@
 - **Live email remains blocked.** On 12 December `POST /api/v1/auth/password/forgot` returned HTTP 503 with “Email delivery is not configured” for a reserved, non-deliverable test address. The handoff records that the Gmail variables were saved. The running backend did not recognize an active mail provider. No live email was sent and no Render settings were changed.
 - The Render owner should confirm the saved variables reached the active deployment and check which mail provider setting the deployed backend expects. After recovery stops returning 503, verify both verification and password-reset delivery with an authorized test account and mailbox.
 
+## Team operations and appearance review
+
+- Start with the [saved implementation plan](ginata-staff-implementation-plan.md) for the owner and staff path, staging acceptance checks, and outstanding product work.
+- The backend suite passed 148 tests and Flutter passed 59, including the staff checklist interaction. Chromium verified all three marketing themes and reload persistence at 360px and 1280px.
+- The review branch `codex/ginata-staff-workspace` builds on draft PR #2 (`codex/ginata-refresh-settings`). Review the refresh and Settings dependency first. Then review this branch with the maintainer of `xjijou/Ginata`, the separate Render source repository.
+- The web and API changes are coupled. Validate the new table and nullable task fields on staging PostgreSQL and confirm the API routes before releasing the web package. Production Cloudflare, Render, and Supabase were untouched in this checkpoint.
+- Use a real staging Premium account to check invitation delivery, staff access revocation, and mobile browser layout. Staff notices in this change appear in the active workspace. Track external delivery and manager delegation as follow-up work.
+
 ## Open work in priority order
 
 | Priority | Work | First check or completion criterion |
 |---|---|---|
 | Release acceptance | Live themes and avatar, then Android | Verify the exact Pages revision, test signed-in appearance switching and avatar upload/removal, and test a real Android device. Check whether removing a photo should also delete its stored file and reclaim quota. |
-| Access and auth | Staff role enforcement, property assignment, and account recovery | Before adding staff automation, write role/property access checks for a narrow workflow. With backend maintainer access, trace Super Admin provisioning, email verification and reset delivery, Google redirects, and Supabase grants with read-only diagnostics first. |
+| Access and auth | Staff workspace rollout and account recovery | Review the owner-only API boundary and scoped staff routes with the Render maintainer. Verify invitation and reset delivery with staging accounts. |
 | Booking | Photo-first public listing and request-to-book | Keep iCal links separate from guest links. A request appears in Stays. Approval rechecks availability atomically, and overlapping confirmations for one unit cannot both succeed. |
-| Staff operations | Browser sign-in, assignments, tasks, and readiness | Assigned staff see only authorized properties and tasks. One confirmed booking creates a deduplicated task set and alerts the right team. Reschedules and cancellations update pending tasks. |
+| Staff operations | Staging acceptance, manager delegation and external alerts | Test the workflows in the saved plan. Add delivery tracking and permissioned manager assignment. |
 | Guest follow-up | Saved reviews and private guest pages | After checkout, a guest can submit one review through a private link. The host can see it on the correct property. |
 | Finance and documents | Expenses, receipts, reimbursement, reports, and delivery | Add expense receipt and approval flow on top of the ledger. Preserve PDF logo proportions and use consistent financial totals in apps and exports. Verify production email delivery and show accurate status. |
 | Distribution and product | Signed APK, pricing, and marketing accuracy | Publish a signed Android release, test upgrade installation, connect the download button, and verify the plans shown on the website against actual entitlements. Keep the marketing preview aligned with the app. |
-| Operational reliability | Portable tests, calendar sync, storage, and billing | Fix the Linux test path, add CI, show stale calendar feeds, test durable storage and restoration, and verify M-Pesa callbacks and reconciliation before offering guest payments. |
+| Operational reliability | Portable tests, calendar sync, storage, and billing | Run the portable checks in CI, show stale calendar feeds, test durable storage and restoration, and verify M-Pesa callbacks and reconciliation before offering guest payments. |
 
 Keep proposed plan upgrades in the [roadmap](ginata-product-roadmap.md) until the capabilities and entitlements are tested. Suggested split is direct booking and day-to-day hosting for Pro and staff automation, approvals, and owner reporting for Premium.
 

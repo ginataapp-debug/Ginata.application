@@ -7,7 +7,7 @@ import '../theme/theme_controller.dart';
 import '../widgets/profile_avatar_button.dart';
 import 'organization_settings_screen.dart';
 import 'reports_screen.dart';
-import 'staff_management_screen.dart';
+import 'team_workspace_screen.dart';
 import 'subscription_screen.dart';
 
 /// Unified workspace settings: appearance, account, billing, team, branding,
@@ -107,7 +107,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             decoration: BoxDecoration(
               color: theme.scaffoldBackgroundColor,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: GinataColors.primary.withValues(alpha: 0.1)),
+              border: Border.all(
+                color: GinataColors.primary.withValues(alpha: 0.1),
+              ),
             ),
             child: Row(
               children: [
@@ -171,7 +173,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             decoration: BoxDecoration(
               color: theme.cardColor,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: theme.dividerColor.withValues(alpha: 0.4)),
+              border: Border.all(
+                color: theme.dividerColor.withValues(alpha: 0.4),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -187,23 +191,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 8),
                 ListenableBuilder(
                   listenable: appearance,
-                  builder: (context, _) => Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
+                  builder: (context, _) => Column(
                     children: [
                       for (final option in GinataAppearance.values)
-                        ChoiceChip(
-                          label: Text(option.label),
+                        _AppearanceOption(
+                          option: option,
                           selected: appearance.appearance == option,
-                          onSelected: (selected) async {
-                            if (!selected) return;
+                          onTap: () async {
                             final messenger = ScaffoldMessenger.of(context);
                             try {
                               await appearance.setAppearance(option);
                             } catch (_) {
                               if (messenger.mounted) {
                                 messenger.showSnackBar(
-                                  const SnackBar(content: Text('The theme is active but could not be saved on this device.')),
+                                  const SnackBar(
+                                    content: Text(
+                                      'The theme is active but could not be saved on this device.',
+                                    ),
+                                  ),
                                 );
                               }
                             }
@@ -227,9 +232,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _settingsTile(
             context,
             icon: Icons.groups_2_outlined,
-            title: 'Team & permissions',
-            subtitle: 'Invite staff and control workspace access',
-            screen: const StaffManagementScreen(),
+            title: 'Team operations',
+            subtitle: 'Assign properties, manage staff and track work',
+            screen: const TeamWorkspaceScreen(),
           ),
           _settingsTile(
             context,
@@ -275,17 +280,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
             decoration: BoxDecoration(
               color: theme.cardColor,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: theme.dividerColor.withValues(alpha: 0.4)),
+              border: Border.all(
+                color: theme.dividerColor.withValues(alpha: 0.4),
+              ),
             ),
             child: Row(
               children: [
                 Image.asset(
                   'assets/images/brand_mark.png',
                   height: 30,
-                  errorBuilder: (_, _, _) => Icon(
-                    Icons.villa,
-                    color: GinataColors.primaryOf(context),
-                  ),
+                  errorBuilder: (_, _, _) =>
+                      Icon(Icons.villa, color: GinataColors.primaryOf(context)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -359,9 +364,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       icon: icon,
       title: title,
       subtitle: subtitle,
-      onTap: () => Navigator.of(
-        context,
-      ).push(MaterialPageRoute(builder: (_) => screen)),
+      onTap: () =>
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen)),
     );
   }
 
@@ -391,11 +395,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.5),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Icon(
-            icon,
-            size: 19,
-            color: GinataColors.primary,
-          ),
+          child: Icon(icon, size: 19, color: GinataColors.primary),
         ),
         title: Text(
           title,
@@ -416,6 +416,84 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Icons.chevron_right,
           size: 20,
           color: theme.colorScheme.onSurface.withValues(alpha: 0.35),
+        ),
+      ),
+    );
+  }
+}
+
+class _AppearanceOption extends StatelessWidget {
+  const _AppearanceOption({
+    required this.option,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final GinataAppearance option;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final preview = buildGinataTheme(option);
+    final colors = preview.colorScheme;
+    final description = switch (option) {
+      GinataAppearance.classic => 'Cream and forest green',
+      GinataAppearance.sage => 'Soft sage surfaces',
+      GinataAppearance.boutique => 'Warm sand and olive',
+    };
+    return Semantics(
+      selected: selected,
+      child: Card(
+        margin: const EdgeInsets.only(top: 8),
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: selected
+                ? theme.colorScheme.primary
+                : theme.colorScheme.outlineVariant,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          leading: Container(
+            width: 58,
+            height: 42,
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: preview.scaffoldBackgroundColor,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: colors.outlineVariant),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 13,
+                  decoration: BoxDecoration(
+                    color: colors.primary,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          title: Text(option.label),
+          subtitle: Text(description),
+          trailing: Icon(
+            selected ? Icons.check_circle : Icons.radio_button_unchecked,
+          ),
+          onTap: onTap,
         ),
       ),
     );

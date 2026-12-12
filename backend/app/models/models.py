@@ -118,9 +118,19 @@ class OperationalTask(Base):
     status = Column(String(20), nullable=False, default="open")
     due_date = Column(Date, nullable=True)
     assignee = Column(String(200), nullable=True)
+    staff_id = Column(String(36), nullable=True)
+    checklist = Column(JSON, nullable=True)
     completed_at = Column(DateTime, nullable=True)
     source = Column(String(20), nullable=False, default="manual")
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class StaffPropertyAssignment(Base):
+    __tablename__ = "staff_property_assignments"
+
+    property_id = Column(String(36), ForeignKey("properties.id", ondelete="CASCADE"), primary_key=True)
+    staff_id = Column(String(36), ForeignKey("host_users.id", ondelete="CASCADE"), primary_key=True)
+    default_cleaner = Column(Boolean, nullable=False, default=False)
 
 
 class ExternalCalendarBlock(Base):

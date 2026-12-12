@@ -10,6 +10,9 @@ import os
 import sys
 import pytest
 import subprocess
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 class TestSecretKeySecurity:
@@ -122,7 +125,7 @@ except Exception as e:
 
         result = subprocess.run(
             [sys.executable, "-c", test_script],
-            cwd="E:/ginata Property Management/backend",
+            cwd=REPO_ROOT,
             capture_output=True,
             text=True,
             env=env
@@ -178,7 +181,7 @@ sys.exit(0)
 
         result = subprocess.run(
             [sys.executable, "-c", test_script],
-            cwd="E:/ginata Property Management/backend",
+            cwd=REPO_ROOT,
             capture_output=True,
             text=True,
             env=env
@@ -250,7 +253,7 @@ sys.exit(0)
 
         result = subprocess.run(
             [sys.executable, "-c", test_script],
-            cwd="E:/ginata Property Management/backend",
+            cwd=REPO_ROOT,
             capture_output=True,
             text=True,
             env=env
@@ -303,7 +306,7 @@ sys.exit(0)
 
         result = subprocess.run(
             [sys.executable, "-c", test_script],
-            cwd="E:/ginata Property Management/backend",
+            cwd=REPO_ROOT,
             capture_output=True,
             text=True,
             env=env
@@ -360,7 +363,7 @@ sys.exit(0)
 
         result = subprocess.run(
             [sys.executable, "-c", test_script],
-            cwd="E:/ginata Property Management/backend",
+            cwd=REPO_ROOT,
             capture_output=True,
             text=True,
             env=env
@@ -426,7 +429,7 @@ print("Settings created for {env}", file=sys.stderr)
 
             result = subprocess.run(
                 [sys.executable, "-c", test_script],
-                cwd="E:/ginata Property Management/backend",
+                cwd=REPO_ROOT,
                 capture_output=True,
                 text=True,
                 env=env

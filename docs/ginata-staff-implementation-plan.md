@@ -1,0 +1,34 @@
+# Ginata team operations and appearance
+
+## Implemented on the review branch
+
+- [x] Owners open **More → Team operations** on mobile or **Settings → Team operations** on desktop. From there they can invite a teammate, assign properties, choose a default cleaner, assign individual tasks, and resolve maintenance.
+- [x] Invite links open the browser app directly. Staff join with the invited email and then sign in with their own account. When mail delivery is unavailable, the invitation screen provides a link the owner can copy.
+- [x] **My work today** shows assigned properties, due and upcoming work, and completed work. Staff start tasks, save each turnover checklist item, mark the turnover ready, and report issues. Reported issues create maintenance tasks for the owner to review and assign.
+- [x] Confirming a booking creates one turnover task linked to that reservation and due on checkout day. If a default cleaner is assigned, the task appears in their workspace. A same-day next arrival supplies the time to finish by. Rescheduling updates pending work, cancellation removes it from the staff queue, and recording checkout reuses the same task.
+- [x] Hosts see readiness and overdue work in Team operations. Staff receive a notice when a new assignment appears while their workspace is open. The workspace refreshes on resume and every minute while visible.
+- [x] The marketing website and in-app Settings show visual options for Current Ginata, Sage Glass, and Boutique Stays. More puts Settings and Team operations first.
+
+## Access and rollout
+
+- Team management uses the existing Premium entitlement. The owner controls invitations and assignments. Staff, manager, and accountant roles use the assigned-work workspace. Viewer accounts are read-only. More detailed manager delegation and finance roles require a permissions design before rollout.
+- The staff API scopes each workspace to the signed-in account, organisation, and property membership. Staff access to owner-wide reservations, guests, finances, or subscription routes is blocked. Public token links and personal account endpoints retain their existing access rules.
+- This change adds the `staff_property_assignments` table and nullable task fields through the existing startup migration path. Review the same change in the separate Render source repository before deploying the web frontend. Test the migration with a staging PostgreSQL database and check owner/staff routes there.
+- Existing bookings get a turnover task when re-confirmed, rescheduled, or checked out. Retrospective bulk backfill, per-property time zones, time-of-day overdue escalation, and off-app delivery need separate work.
+- Invitations are email-bound and single-use. For staging, set the app base URL to the frontend origin, then confirm the invitation opens at `/app/?invite=…`.
+
+## Verification for the maintainer
+
+1. Create a Premium owner and two test staff members. Assign only one to a property and designate them as default cleaner.
+2. Confirm a booking on that property and a second one with same-day arrival. Check the assigned staff member sees the task and cutoff and the other staff member sees neither booking's work.
+3. Change checkout and cancel a different booking. Check the task retains its ID after rescheduling and leaves the queue when cancelled.
+4. On a phone, start a turnover, complete the checklist, and confirm the owner sees **Ready**. Report a property issue and check that **Needs attention** appears until the owner resolves it.
+5. Reload each theme on the marketing site and app, then check the More navigation on mobile and Settings on desktop.
+
+## Remaining product work
+
+1. Verify production invitation and password-reset email, then add durable staff email or push alerts with retry and delivery tracking.
+2. Add delegated manager assignment and approvals, staffing history, and reminders for overdue work.
+3. Build guest-facing shareable property pages and direct booking. Test availability conflicts before accepting a reservation.
+4. Save one token-linked guest review per completed stay and show it in the host workspace.
+5. Build expense receipts, staff reimbursements, and approval flows on top of the existing finance ledger.

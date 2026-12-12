@@ -1,0 +1,144 @@
+from datetime import date, timedelta
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from sqlalchemy import select
+
+from backend.app.api.v1 import organization, staff
+from backend.app.models.models import Subscription
+from backend.tests.test_auth import PASSWORD, auth_env, headers, signup
+from backend.tests.test_platform import platform_env
+
+
+@pytest.fixture
+def team_env(platform_env):
+    client, factory, _ = platform_env
+    for module in (organization, staff):
+        client.app.include_router(module.router, prefix="/api/v1")
+    owner = signup(client).json()
+    with factory.begin() as db:
+        subscription = db.scalar(select(Subscription).where(
+            Subscription.organization_id == owner["organization_id"]
+        ))
+        subscription.plan, subscription.status = "premium", "active"
+    return client, headers(owner["token"])
+
+
+def invite(client, owner, email, role="staff"):
+    invitation = client.post("/api/v1/organization/staff/invite", headers=owner, json={
+        "full_name": email.split("@")[0], "email": email, "role": role,
+    })
+    assert invitation.status_code == 201, invitation.text
+    link = urlsplit(invitation.json()["invite_url"])
+    assert link.path == "/app/"
+    accepted = client.post("/api/v1/auth/signup", json={
+        "full_name": "Team member", "email": email, "password": PASSWORD,
+        "invite_token": parse_qs(link.query)["invite"][0],
+    })
+    assert accepted.status_code == 201, accepted.text
+    return accepted.json()["host"]["id"], headers(accepted.json()["token"])
+
+
+def add_property(client, owner, name):
+    response = client.post("/api/v1/properties", headers=owner, json={"name": name, "slug": name.lower()})
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
+def book(client, owner, property_id, arrival, departure, status="confirmed"):
+    response = client.post("/api/v1/reservations", headers=owner, json={
+        "property_id": property_id, "guest_first_name": "Private", "guest_last_name": "Guest",
+        "check_in_date": arrival.isoformat(), "check_out_date": departure.isoformat(),
+        "number_of_guests": 1, "reservation_status": status,
+    })
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
+def test_team_turnover_access_and_readiness(team_env):
+    client, owner = team_env
+    cleaner_id, cleaner = invite(client, owner, "cleaner@example.com")
+    _, colleague = invite(client, owner, "colleague@example.com")
+    assigned = add_property(client, owner, "Villa")
+    hidden = add_property(client, owner, "Loft")
+    another_owner = headers(signup(client, "other@example.com").json()["token"])
+    other_property = add_property(client, another_owner, "Cabin")
+    for member in (cleaner, colleague):
+        for endpoint in ("/properties", "/reservations", "/tasks", "/subscription", "/team/operations"):
+            assert client.get(f"/api/v1{endpoint}", headers=member).status_code == 403
+
+    assert client.put(f"/api/v1/team/properties/{other_property}", headers=owner, json={
+        "staff_ids": [cleaner_id],
+    }).status_code == 404
+    assert client.put(f"/api/v1/team/properties/{assigned}", headers=owner, json={
+        "staff_ids": [cleaner_id], "default_cleaner_id": cleaner_id,
+    }).status_code == 200
+
+    today = date.today()
+    booking = book(client, owner, assigned, today - timedelta(days=2), today)
+    book(client, owner, hidden, today - timedelta(days=2), today)
+    book(client, owner, assigned, today, today + timedelta(days=2))
+    board = client.get("/api/v1/team/my-work", headers=cleaner).json()
+    assert board["properties"] == [{"id": assigned, "name": "Villa"}]
+    assert len(board["tasks"]) == 2
+    task = next(t for t in board["tasks"] if t["due_date"] == today.isoformat())
+    assert task["next_arrival_time"] == "15:00"
+    assert task["next_arrival_date"] == today.isoformat()
+    assert "Private Guest" not in str(board)
+    assert client.get("/api/v1/team/my-work", headers=colleague).json()["tasks"] == []
+
+    path = f"/api/v1/team/my-work/{task['id']}"
+    assert client.patch(path, headers=colleague, json={"status": "done"}).status_code == 404
+    assert client.patch(path, headers=cleaner, json={"status": "done"}).status_code == 409
+    assert client.patch(path, headers=cleaner, json={"status": "in_progress"}).status_code == 200
+    done = client.patch(path, headers=cleaner, json={"status": "done", "checklist": list(task["checklist"])})
+    assert done.status_code == 200, done.text
+    assert client.post(f"/api/v1/reservations/{booking}/check-out", headers=owner).status_code == 200
+    assert len(client.get("/api/v1/team/my-work", headers=cleaner).json()["tasks"]) == 2
+
+    def readiness():
+        data = client.get("/api/v1/team/operations", headers=owner).json()
+        return next(p["readiness"] for p in data["properties"] if p["id"] == assigned)
+
+    assert readiness() == "ready"
+    assert client.post(f"/api/v1/team/my-properties/{hidden}/issues", headers=cleaner, json={"title": "Leak"}).status_code == 404
+    issue = client.post(f"/api/v1/team/my-properties/{assigned}/issues", headers=cleaner, json={"title": "Leak"})
+    assert issue.status_code == 201, issue.text
+    assert readiness() == "needs_attention"
+    assert client.patch(f"/api/v1/tasks/{issue.json()['id']}", headers=owner, json={"status": "done"}).status_code == 200
+    assert readiness() == "ready"
+
+    assert client.put(f"/api/v1/team/properties/{assigned}", headers=owner, json={"staff_ids": []}).status_code == 200
+    board = client.get("/api/v1/team/my-work", headers=cleaner).json()
+    assert board["properties"] == board["tasks"] == []
+
+
+def test_confirmation_retry_reschedule_and_cancellation(team_env):
+    client, owner = team_env
+    cleaner_id, cleaner = invite(client, owner, "cleaner@example.com")
+    prop = add_property(client, owner, "Villa")
+    assert client.put(f"/api/v1/team/properties/{prop}", headers=owner, json={
+        "staff_ids": [cleaner_id], "default_cleaner_id": cleaner_id,
+    }).status_code == 200
+    today = date.today()
+    booking = book(client, owner, prop, today + timedelta(days=7), today + timedelta(days=9), "draft")
+
+    def tasks():
+        return client.get("/api/v1/team/my-work", headers=cleaner).json()["tasks"]
+
+    assert tasks() == []
+    for _ in range(2):
+        result = client.post(f"/api/v1/reservations/{booking}/confirm", headers=owner)
+        assert result.status_code == 200, result.text
+    task, = tasks()
+    assert not task["available"]
+    assert client.patch(f"/api/v1/team/my-work/{task['id']}", headers=cleaner, json={"status": "in_progress"}).status_code == 409
+
+    later = (today + timedelta(days=11)).isoformat()
+    edit = client.patch(f"/api/v1/reservations/{booking}", headers=owner, json={"check_out_date": later})
+    assert edit.status_code == 200, edit.text
+    updated, = tasks()
+    assert updated["id"] == task["id"] and updated["due_date"] == later
+    cancelled = client.post(f"/api/v1/reservations/{booking}/cancel", headers=owner)
+    assert cancelled.status_code == 200, cancelled.text
+    assert tasks() == []

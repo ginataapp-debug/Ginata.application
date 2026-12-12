@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select
 
 from backend.app.core.database import get_db
-from backend.app.api.deps import get_current_org_id, get_current_host
+from backend.app.api.deps import get_current_org_id, get_current_owner
 from backend.app.models.models import Payment, Receipt, GeneratedDocument, HostUser
 from backend.app.schemas.schemas import (
     PaymentResponse, PaymentCreate, ReceiptResponse, ReceiptUpdate, GeneratedDocumentResponse, DocumentExportRequest
@@ -31,7 +31,7 @@ def record_payment(
     payment_in: PaymentCreate,
     db: Session = Depends(get_db),
     org_id: str = Depends(get_current_org_id),
-    host: HostUser = Depends(get_current_host)
+    host: HostUser = Depends(get_current_owner)
 ):
     return record_payment_and_issue_receipt(
         db=db,
@@ -74,7 +74,7 @@ def update_receipt_endpoint(
     update_in: ReceiptUpdate,
     db: Session = Depends(get_db),
     org_id: str = Depends(get_current_org_id),
-    host: HostUser = Depends(get_current_host)
+    host: HostUser = Depends(get_current_owner)
 ):
     return update_receipt(
         db=db,

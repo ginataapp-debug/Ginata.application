@@ -18,7 +18,7 @@ from backend.app.models.models import (
 )
 from backend.app.api.v1 import (
     auth, properties, reservations, guest_forms, invoices, payments,
-    documents, templates, audit, organization, finances, messages, uploads, google_oauth, notifications, account, subscription, operations, daraja, admin
+    documents, templates, audit, organization, finances, messages, uploads, google_oauth, notifications, account, subscription, operations, daraja, admin, staff
 )
 from backend.app.services.google_forms_sync_service import run_due_syncs
 
@@ -54,6 +54,7 @@ app.include_router(auth.router, prefix=api_v1_prefix)
 app.include_router(account.router, prefix=api_v1_prefix)
 app.include_router(subscription.router, prefix=api_v1_prefix)
 app.include_router(operations.router, prefix=api_v1_prefix)
+app.include_router(staff.router, prefix=api_v1_prefix)
 app.include_router(organization.router, prefix=api_v1_prefix)
 app.include_router(properties.router, prefix=api_v1_prefix)
 app.include_router(reservations.router, prefix=api_v1_prefix)

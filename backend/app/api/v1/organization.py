@@ -379,9 +379,9 @@ def invite_staff_member(
     db.add(invite)
     db.flush()
 
-    invite_url = f"{settings.APP_URL.rstrip('/')}/?invite={token}"
+    invite_url = f"{settings.APP_URL.rstrip('/')}/app/?invite={token}"
     org = _get_org(db, host.organization_id)
-    send_email(
+    email_sent = send_email(
         email,
         f"You have been invited to {org.name} on Ginata",
         "Join your team on Ginata",
@@ -403,7 +403,7 @@ def invite_staff_member(
     )
     db.commit()
     db.refresh(invite)
-    return _invite_response(invite, invite_url)
+    return _invite_response(invite, invite_url).model_copy(update={"email_sent": email_sent})
 
 
 @router.patch("/staff/{host_id}", response_model=StaffMemberResponse)

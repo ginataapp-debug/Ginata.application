@@ -5,8 +5,9 @@
   const apply = (appearance) => {
     const current = appearances.includes(appearance) ? appearance : 'classic';
     document.documentElement.dataset.appearance = current;
-    const select = document.getElementById('site-appearance');
-    if (select) select.value = current;
+    document.querySelectorAll('[data-theme-choice]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.themeChoice === current));
+    });
   };
   let saved = 'classic';
   try {
@@ -18,13 +19,16 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     apply(document.documentElement.dataset.appearance);
-    document.getElementById('site-appearance')?.addEventListener('change', ({ target }) => {
-      apply(target.value);
-      try {
-        localStorage.setItem(key, JSON.stringify(target.value));
-      } catch {
-        // The theme still works during this visit.
-      }
+    document.querySelectorAll('[data-theme-choice]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const appearance = button.dataset.themeChoice;
+        apply(appearance);
+        try {
+          localStorage.setItem(key, JSON.stringify(appearance));
+        } catch {
+          // The theme still works during this visit.
+        }
+      });
     });
   });
   window.addEventListener('storage', (event) => {

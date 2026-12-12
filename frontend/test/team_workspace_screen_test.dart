@@ -1,0 +1,83 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ginata_app/screens/team_workspace_screen.dart';
+import 'package:ginata_app/services/api_service.dart';
+import 'package:ginata_app/theme/ginata_theme.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+void main() {
+  testWidgets(
+    'staff can start work, save a checklist, and mark a property ready',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final task = <String, dynamic>{
+        'id': 'task',
+        'property_id': 'property',
+        'property_name': 'Acacia House',
+        'title': 'Turn over Acacia House',
+        'kind': 'cleaning',
+        'status': 'open',
+        'due_date': '2026-12-12',
+        'available': true,
+        'checklist': {'linens': 'Change linens and towels'},
+        'checked': <String>[],
+      };
+      final previousClient = ApiService.client;
+      final client = MockClient((request) async {
+        if (request.method == 'PATCH') {
+          expect(request.url.path, endsWith('/team/my-work/task'));
+          final update = jsonDecode(request.body) as Map<String, dynamic>;
+          if (update.containsKey('status')) task['status'] = update['status'];
+          if (update.containsKey('checklist'))
+            task['checked'] = update['checklist'];
+        }
+        return http.Response(
+          jsonEncode({
+            'date': '2026-12-12',
+            'can_work': true,
+            'properties': [
+              {'id': 'property', 'name': 'Acacia House'},
+            ],
+            'tasks': [task],
+          }),
+          200,
+        );
+      });
+      ApiService.client = client;
+      addTearDown(() {
+        ApiService.client = previousClient;
+        client.close();
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildGinataTheme(),
+          home: TeamWorkspaceScreen(onSignOut: () async {}),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('My work today'), findsOneWidget);
+      expect(find.text('Team operations'), findsNothing);
+      await tester.tap(find.text('Start task'));
+      await tester.pumpAndSettle();
+      final markReady = find.widgetWithText(FilledButton, 'Mark ready');
+      expect(tester.widget<FilledButton>(markReady).onPressed, isNull);
+      await tester.tap(find.text('Change linens and towels'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(markReady).onPressed, isNotNull);
+      await tester.tap(markReady);
+      await tester.pumpAndSettle();
+      expect(task['status'], 'done');
+      expect(find.text('Completed work'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+}

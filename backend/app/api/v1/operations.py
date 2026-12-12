@@ -9,6 +9,7 @@ from backend.app.api.deps import get_current_org_id
 from backend.app.core.database import get_db
 from backend.app.models.models import Guest, Property, Reservation, OperationalTask
 from backend.app.schemas.schemas import ReservationResponse
+from backend.app.services.staff_service import sync_turnover
 from backend.app.services.audit_service import log_audit_event
 
 router = APIRouter(tags=["Guests and Operations"])
@@ -56,7 +57,7 @@ def today_operations(db: Session = Depends(get_db), org_id: str = Depends(get_cu
     reservations = db.scalars(select(Reservation).where(Reservation.organization_id == org_id, Reservation.reservation_status.in_(["confirmed", "checked_in"]))).all()
     def encode(items):
         return [ReservationResponse.model_validate(item) for item in items]
-    tasks = db.scalars(select(OperationalTask).where(OperationalTask.organization_id == org_id, OperationalTask.status != "done", or_(OperationalTask.due_date <= today, OperationalTask.due_date.is_(None))).order_by(OperationalTask.due_date, OperationalTask.created_at)).all()
+    tasks = db.scalars(select(OperationalTask).where(OperationalTask.organization_id == org_id, OperationalTask.status.not_in(("done", "cancelled")), or_(OperationalTask.due_date <= today, OperationalTask.due_date.is_(None))).order_by(OperationalTask.due_date, OperationalTask.created_at)).all()
     return {"date": today, "arrivals": encode([r for r in reservations if r.check_in_date == today]), "departures": encode([r for r in reservations if r.check_out_date == today]), "in_house": encode([r for r in reservations if r.reservation_status == "checked_in" or r.check_in_date <= today < r.check_out_date]), "tasks": [task_response(db, t) for t in tasks]}
 
 
@@ -165,9 +166,7 @@ def check_out(reservation_id: str, db: Session = Depends(get_db), org_id: str = 
     if res.reservation_status not in ("confirmed", "checked_in"):
         raise HTTPException(409, "Only a confirmed or checked-in reservation can be checked out")
     res.reservation_status, res.checked_out_at = "checked_out", datetime.now(timezone.utc).replace(tzinfo=None)
-    existing = db.scalar(select(OperationalTask).where(OperationalTask.organization_id == org_id, OperationalTask.reservation_id == res.id, OperationalTask.source == "checkout"))
-    if not existing:
-        db.add(OperationalTask(organization_id=org_id, property_id=res.property_id, reservation_id=res.id, title=f"Clean {res.property.name}"[:255], kind="cleaning", source="checkout", due_date=date.today()))
+    sync_turnover(db, res)
     log_audit_event(db, org_id, "reservation", res.id, "checked_out", "Host", {})
     db.commit()
     return res

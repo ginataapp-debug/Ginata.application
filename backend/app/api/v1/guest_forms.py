@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from backend.app.core.config import settings
 from backend.app.core.database import SessionLocal, get_db
-from backend.app.api.deps import get_current_host, get_current_org_id
+from backend.app.api.deps import get_current_owner, get_current_org_id
 from backend.app.models.models import (
     GuestFormSubmission, GoogleFormResponse, GoogleFormSyncState, GoogleOAuthCredential, HostUser
 )
@@ -109,7 +109,7 @@ def _google_status_payload(db: Session, host: HostUser) -> dict:
 @router.get("/guest-forms/google/status")
 def get_google_forms_status(
     db: Session = Depends(get_db),
-    host: HostUser = Depends(get_current_host),
+    host: HostUser = Depends(get_current_owner),
 ):
     return _google_status_payload(db, host)
 
@@ -118,7 +118,7 @@ def get_google_forms_status(
 def configure_google_forms(
     config_in: GoogleFormsConfigRequest,
     db: Session = Depends(get_db),
-    host: HostUser = Depends(get_current_host),
+    host: HostUser = Depends(get_current_owner),
 ):
     from backend.app.services.subscription_service import require_feature
     require_feature(db, host.organization_id, "google_forms")
@@ -130,7 +130,7 @@ def configure_google_forms(
 @router.delete("/guest-forms/google/config")
 def unlink_google_forms(
     db: Session = Depends(get_db),
-    host: HostUser = Depends(get_current_host),
+    host: HostUser = Depends(get_current_owner),
 ):
     disconnect_google_form(db, host)
     return _google_status_payload(db, host)
@@ -139,7 +139,7 @@ def unlink_google_forms(
 @router.post("/guest-forms/google/sync")
 def sync_google_forms(
     db: Session = Depends(get_db),
-    host: HostUser = Depends(get_current_host),
+    host: HostUser = Depends(get_current_owner),
 ):
     from backend.app.services.subscription_service import require_feature
     require_feature(db, host.organization_id, "google_forms")
@@ -191,7 +191,7 @@ def assign_google_response(
     response_id: str,
     assign_in: GoogleFormAssignRequest,
     db: Session = Depends(get_db),
-    host: HostUser = Depends(get_current_host),
+    host: HostUser = Depends(get_current_owner),
 ):
     return assign_response(db, host, response_id, assign_in.reservation_id)
 

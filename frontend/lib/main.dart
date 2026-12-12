@@ -19,7 +19,7 @@ import 'screens/login_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/organization_settings_screen.dart';
 import 'screens/reports_screen.dart';
-import 'screens/staff_management_screen.dart';
+import 'screens/team_workspace_screen.dart';
 import 'screens/subscription_screen.dart';
 import 'screens/server_unavailable_screen.dart';
 import 'screens/home_dashboard_screen.dart';
@@ -103,6 +103,7 @@ class AppEntryPoint extends StatefulWidget {
 
 class _AppEntryPointState extends State<AppEntryPoint> {
   bool? _adminVerified;
+  bool _isStaff = false;
   bool _adminAfterGoogle = false;
   String? _adminError;
 
@@ -199,6 +200,8 @@ class _AppEntryPointState extends State<AppEntryPoint> {
     final validation = loggedIn
         ? await AuthService.validateSession()
         : SessionValidation.invalid;
+    final isStaff =
+        validation == SessionValidation.valid && await AuthService.isStaff();
     bool? adminVerified;
     if (_wantsAdmin && validation == SessionValidation.valid) {
       adminVerified = await _verifyAdminSession();
@@ -207,6 +210,7 @@ class _AppEntryPointState extends State<AppEntryPoint> {
       setState(() {
         _sessionValidation = validation;
         _adminVerified = adminVerified;
+        _isStaff = isStaff;
       });
     }
   }
@@ -306,6 +310,9 @@ class _AppEntryPointState extends State<AppEntryPoint> {
   }
 
   Future<void> _onLoginSuccess() async {
+    if (kIsWeb && Uri.base.queryParameters.containsKey('invite')) {
+      clearOAuthCallbackUrl(Uri(path: Uri.base.path));
+    }
     if (mounted) {
       setState(() {
         _sessionValidation = null;
@@ -351,7 +358,10 @@ class _AppEntryPointState extends State<AppEntryPoint> {
     }
 
     return switch (_sessionValidation!) {
-      SessionValidation.valid => const MainNavigationShell(),
+      SessionValidation.valid =>
+        _isStaff
+            ? TeamWorkspaceScreen(onSignOut: _signOut)
+            : const MainNavigationShell(),
       SessionValidation.invalid => LoginScreen(
         onLoginSuccess: _onLoginSuccess,
         googleAuthMessage: _googleAuthMessage,
@@ -599,7 +609,10 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
 
   void _startRefreshTimer() {
     _refreshTimer?.cancel();
-    _refreshTimer = Timer.periodic(_refreshInterval, (_) => _refreshActiveTab());
+    _refreshTimer = Timer.periodic(
+      _refreshInterval,
+      (_) => _refreshActiveTab(),
+    );
   }
 
   void _onLifecycleChanged(AppLifecycleState state) {
@@ -632,6 +645,8 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      showDragHandle: true,
+      constraints: const BoxConstraints(maxWidth: 640),
       backgroundColor: GinataColors.surfaceOf(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -645,38 +660,12 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 14),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'More',
+                  style: Theme.of(ctx).textTheme.headlineSmall,
                 ),
-              ),
-              Row(
-                children: [
-                  Image.asset(
-                    'assets/images/brand_mark.png',
-                    height: 22,
-                    errorBuilder: (context, error, stackTrace) => Icon(
-                      Icons.villa,
-                      color: GinataColors.primaryOf(context),
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'More Tools & Sections',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: GinataColors.primaryOf(context),
-                    ),
-                  ),
-                ],
               ),
               const SizedBox(height: 12),
               Flexible(
@@ -684,6 +673,20 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                   shrinkWrap: true,
                   physics: const BouncingScrollPhysics(),
                   children: [
+                    _moreMenuItem(
+                      Icons.settings_outlined,
+                      'Settings',
+                      'Appearance and account preferences',
+                      10,
+                      ctx,
+                    ),
+                    _moreMenuRouteItem(
+                      Icons.groups_2_outlined,
+                      'Team operations',
+                      'Assign staff, check readiness and track maintenance',
+                      ctx,
+                      const TeamWorkspaceScreen(),
+                    ),
                     ListTile(
                       leading: Container(
                         padding: const EdgeInsets.all(8),
@@ -765,13 +768,6 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                       8,
                       ctx,
                     ),
-                    _moreMenuItem(
-                      Icons.settings_outlined,
-                      'Settings',
-                      'Appearance, account, billing, team & support',
-                      10,
-                      ctx,
-                    ),
                     _moreMenuRouteItem(
                       Icons.workspace_premium_outlined,
                       'Subscription & Billing',
@@ -785,13 +781,6 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                       'Daily, monthly & annual reports with CSV/PDF export',
                       ctx,
                       const ReportsScreen(),
-                    ),
-                    _moreMenuRouteItem(
-                      Icons.groups_2_outlined,
-                      'Team & Permissions',
-                      'Invite staff and control what they can access',
-                      ctx,
-                      const StaffManagementScreen(),
                     ),
                     _moreMenuRouteItem(
                       Icons.store_outlined,
@@ -870,20 +859,21 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
     BuildContext ctx,
   ) {
     final isSelected = _currentIndex == tabIndex;
-    return Container(
+    return Card(
       margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: isSelected
-            ? GinataColors.primaryContainerOf(context).withValues(alpha: 0.28)
-            : GinataColors.surfaceSubduedOf(context),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
+      elevation: 0,
+      color: isSelected
+          ? GinataColors.primaryContainerOf(context).withValues(alpha: 0.28)
+          : GinataColors.surfaceSubduedOf(context),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
           color: isSelected
               ? GinataColors.primaryOf(context)
               : Colors.transparent,
-          width: 1.2,
         ),
       ),
+      clipBehavior: Clip.antiAlias,
       child: ListTile(
         leading: Container(
           padding: const EdgeInsets.all(8),
@@ -939,20 +929,21 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
     Widget screen, {
     bool highlight = false,
   }) {
-    return Container(
+    return Card(
       margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: highlight
-            ? GinataColors.brassGold.withValues(alpha: 0.12)
-            : GinataColors.surfaceSubduedOf(context),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
+      elevation: 0,
+      color: highlight
+          ? GinataColors.brassGold.withValues(alpha: 0.12)
+          : GinataColors.surfaceSubduedOf(context),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
           color: highlight
               ? GinataColors.brassGold.withValues(alpha: 0.55)
               : Colors.transparent,
-          width: 1.2,
         ),
       ),
+      clipBehavior: Clip.antiAlias,
       child: ListTile(
         leading: Container(
           padding: const EdgeInsets.all(8),
