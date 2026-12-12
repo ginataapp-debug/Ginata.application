@@ -10,9 +10,10 @@ import 'property_wizard_screen.dart';
 import 'property_workspace_screen.dart';
 import 'property_utils.dart';
 class PropertiesScreen extends StatefulWidget {
+  final int refreshVersion;
   final VoidCallback? onNewBooking;
 
-  const PropertiesScreen({super.key, this.onNewBooking});
+  const PropertiesScreen({super.key, this.onNewBooking, this.refreshVersion = 0});
 
   @override
   State<PropertiesScreen> createState() => _PropertiesScreenState();
@@ -41,6 +42,12 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant PropertiesScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshVersion != widget.refreshVersion) _load();
   }
 
   Future<void> _load() async {
@@ -385,29 +392,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
     }
   }
 
-  void _share(Map<String, dynamic> property) {
-    final rate = GinataFormatters.formatKES(property['default_nightly_rate']);
-    final cleaning = GinataFormatters.formatKES(property['cleaning_fee']);
-    final blurb = StringBuffer()
-      ..writeln('ðŸ¡ ${property['name'] ?? 'Property'}')
-      ..writeln(propertyLocation(property))
-      ..writeln()
-      ..writeln('Nightly rate: $rate')
-      ..writeln('Cleaning fee: $cleaning')
-      ..writeln()
-      ..writeln('Book direct with the host for the best rate.')
-      ..writeln('Live availability: ${ApiService.propertyFeedUrl(property)}');
-    Clipboard.setData(ClipboardData(text: blurb.toString()));
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Listing details and the live calendar link copied. Paste into '
-          'WhatsApp, Airbnb or email.',
-        ),
-        backgroundColor: GinataColors.primary,
-      ),
-    );
-  }
+  Future<void> _share(Map<String, dynamic> property) => showPropertyShare(context, property);
 
   Future<void> _copyReport(Map<String, dynamic> property) async {
     final id = propertyText(property['id']);
@@ -481,11 +466,6 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
           style: TextStyle(fontWeight: FontWeight.w800, fontSize: 19),
         ),
         actions: [
-          IconButton(
-            tooltip: 'Reload portfolio',
-            onPressed: _loading ? null : _load,
-            icon: Icon(Icons.refresh, color: GinataColors.primaryOf(context)),
-          ),
           Padding(
             padding: EdgeInsets.only(right: sidePadding, left: 4),
             child: FilledButton.icon(

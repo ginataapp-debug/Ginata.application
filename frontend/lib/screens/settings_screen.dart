@@ -9,6 +9,7 @@ import 'organization_settings_screen.dart';
 import 'reports_screen.dart';
 import 'staff_management_screen.dart';
 import 'subscription_screen.dart';
+import 'workspace_tour.dart';
 
 /// Unified workspace settings: appearance, account, billing, team, branding,
 /// support and session controls in one place.
@@ -247,6 +248,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SizedBox(height: 22),
           _sectionLabel('WEBSITE & SUPPORT'),
+          ListTile(
+            leading: const Icon(Icons.play_circle_outline),
+            title: const Text('Quick start guide'),
+            onTap: () => showWorkspaceTour(context, staff: (AuthService.tourProfile?.role ?? 'owner') != 'owner'),
+          ),
           _actionTile(
             context,
             icon: Icons.public,

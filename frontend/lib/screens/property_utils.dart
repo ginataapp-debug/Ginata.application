@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../services/api_service.dart';
 import '../theme/ginata_theme.dart';
@@ -32,6 +34,44 @@ extension PropertyStringFallback on String {
 }
 
 String propertyText(dynamic value) => value?.toString() ?? '';
+
+Future<void> showPropertyShare(BuildContext context, Map<String, dynamic> property) async {
+  try {
+    final url = await ApiService.propertyShareLink(propertyText(property['id']));
+    if (!context.mounted) return;
+    final copy = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Share with guests'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('The listing shows your main photo, location and rates.'),
+            const SizedBox(height: 8),
+            SelectableText(url),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+            child: const Text('Open listing'),
+          ),
+          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Copy link')),
+        ],
+      ),
+    );
+    if (copy != true || !context.mounted) return;
+    await Clipboard.setData(ClipboardData(text: url));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Guest listing link copied.')));
+    }
+  } catch (error) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not share listing: $error')));
+    }
+  }
+}
 
 DateTime propertyDay(DateTime value) =>
     DateTime(value.year, value.month, value.day);

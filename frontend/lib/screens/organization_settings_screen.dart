@@ -5,10 +5,12 @@ import '../main.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../theme/ginata_theme.dart';
+import 'template_settings_screen.dart';
 
 /// Organisation details, plan-aware branding, and account controls.
 class OrganizationSettingsScreen extends StatefulWidget {
-  const OrganizationSettingsScreen({super.key});
+  const OrganizationSettingsScreen({super.key, this.openBranding = false});
+  final bool openBranding;
 
   @override
   State<OrganizationSettingsScreen> createState() =>
@@ -42,7 +44,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 3, initialIndex: widget.openBranding ? 1 : 0, vsync: this);
     _load();
   }
 
@@ -566,6 +568,13 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
             icon: const Icon(Icons.save_outlined, size: 17),
             label: Text(_saving ? 'Saving...' : 'Save branding'),
           ),
+        ),
+        TextButton.icon(
+          icon: const Icon(Icons.receipt_long_outlined),
+          label: const Text('Customize invoice and receipt styles'),
+          onPressed: () => Navigator.of(context).push<void>(MaterialPageRoute(
+            builder: (_) => const TemplateSettingsScreen(),
+          )),
         ),
         const SizedBox(height: 12),
         Text(

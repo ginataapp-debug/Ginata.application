@@ -181,19 +181,32 @@ class ApiService {
   static Future<Map<String, dynamic>> createInvoice(String id, Map<String, dynamic> data) => _map('POST', '/reservations/$id/invoices', body: data);
   static Future<Map<String, dynamic>> updateInvoice(String id, Map<String, dynamic> data) => _map('PATCH', '/invoices/$id', body: {...data, 'force_edit': true});
   static Future<Map<String, dynamic>> issueInvoice(String id) => _map('POST', '/invoices/$id/issue');
-  static Future<Map<String, dynamic>> exportInvoice(String id, String format) => _map('POST', '/invoices/$id/export', body: {'format': format});
+  static Future<Map<String, dynamic>> exportInvoice(String id, String format, {String? layoutStyle}) =>
+      _map('POST', '/invoices/$id/export', body: {'format': format, 'layout_style': ?layoutStyle});
   static Future<Map<String, dynamic>> sendInvoice(String id, String channel, String recipient, {String? message}) => _map('POST', '/invoices/$id/send', body: {'channel': channel, 'recipient': recipient, 'custom_message': message});
   static Future<List<dynamic>> fetchPayments({String? reservationId}) => _list('/payments', query: {'reservation_id': ?reservationId});
   static Future<Map<String, dynamic>> recordPayment(Map<String, dynamic> data) => _map('POST', '/payments', body: data);
   static Future<List<dynamic>> fetchReceipts({String? reservationId}) => _list('/payments/receipts', query: {'reservation_id': ?reservationId});
   static Future<Map<String, dynamic>> updateReceipt(String id, Map<String, dynamic> data) => _map('PATCH', '/payments/receipts/$id', body: data);
-  static Future<Map<String, dynamic>> exportReceipt(String id) => _map('POST', '/payments/receipts/$id/export');
+  static Future<Map<String, dynamic>> exportReceipt(String id, {String format = 'pdf', String? layoutStyle}) =>
+      _map('POST', '/payments/receipts/$id/export', body: {'format': format, 'layout_style': ?layoutStyle});
   static Future<Uint8List> downloadBytes(String apiPath) async => (await _response('GET', apiPath.startsWith('http') ? Uri.parse(apiPath) : Uri.parse('$baseUrl$apiPath'))).bodyBytes;
+  static Future<String> propertyShareLink(String propertyId) async {
+    final response = await _map('GET', '/properties/$propertyId/share-link');
+    return response['url'] as String;
+  }
   static Future<Uint8List> downloadExpensesCsv({String? propertyId, String? category}) async => (await _response('GET', Uri.parse('$baseUrl/finances/expenses/export').replace(queryParameters: {'property_id': ?propertyId, if (category != null && category != 'All') 'category': category}))).bodyBytes;
   static Future<List<dynamic>> fetchTemplates() => _list('/templates');
   static Future<Map<String, dynamic>> updateTemplate(String id, Map<String, dynamic> data) => _map('PATCH', '/templates/$id', body: data);
   static Future<Map<String, dynamic>> createTemplate(Map<String, dynamic> data) => _map('POST', '/templates', body: data);
-  static Future<Uint8List> previewDocumentTemplate(Map<String, dynamic> design) async => (await _response('POST', Uri.parse('$baseUrl/templates/preview'), body: design)).bodyBytes;
+  static Future<Uint8List> previewDocumentTemplate(
+    Map<String, dynamic> design, {
+    String kind = 'invoice',
+  }) async => (await _response(
+    'POST',
+    Uri.parse('$baseUrl/templates/preview').replace(queryParameters: {'kind': kind}),
+    body: design,
+  )).bodyBytes;
   static Future<Map<String, dynamic>> applyTemplateToDocuments(String id) => _map('POST', '/templates/$id/apply');
   static Future<List<dynamic>> fetchDocuments({String? reservationId, String? docType}) => _list('/documents', query: {'reservation_id': ?reservationId, 'document_type': ?docType});
   static Future<List<dynamic>> fetchAuditLogs() => _list('/audit-logs');

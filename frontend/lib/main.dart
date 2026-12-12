@@ -3,6 +3,7 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'theme/ginata_theme.dart';
 import 'theme/theme_controller.dart';
@@ -32,6 +33,7 @@ import 'screens/properties_screen.dart';
 import 'screens/finances_screen.dart';
 import 'screens/messages_screen.dart';
 import 'screens/tracker_screen.dart';
+import 'screens/workspace_tour.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -371,14 +373,18 @@ class MainNavigationShell extends StatefulWidget {
   State<MainNavigationShell> createState() => _MainNavigationShellState();
 }
 
-class _MainNavigationShellState extends State<MainNavigationShell> {
+class _MainNavigationShellState extends State<MainNavigationShell> with WidgetsBindingObserver {
   int _currentIndex = 0;
+  final _visitedTabs = <int>{0};
+  final _refreshVersions = List<int>.filled(10, 0);
   bool _isSuperAdmin = false;
   StreamSubscription<HostNotification>? _notificationSub;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showNewUserTour());
     _loadSuperAdmin();
     final center = NotificationCenter.instance;
     _notificationSub = center.incoming.listen(_onIncomingNotification);
@@ -388,10 +394,30 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _notificationSub?.cancel();
     NotificationCenter.instance.removeListener(_onCenterChanged);
     NotificationCenter.instance.stop();
     super.dispose();
+  }
+
+  Future<void> _showNewUserTour() async {
+    final profile = AuthService.tourProfile;
+    final createdAt = profile?.createdAt;
+    if (profile == null || profile.id.isEmpty || createdAt == null ||
+        DateTime.now().toUtc().difference(createdAt.toUtc()) > const Duration(days: 1)) return;
+    final prefs = await SharedPreferences.getInstance();
+    final key = 'workspace_tour_seen_${profile.id}';
+    if (!mounted || prefs.getBool(key) == true) return;
+    await showWorkspaceTour(context, staff: profile.role != 'owner');
+    await prefs.setBool(key, true);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      setState(() => _refreshVersions[_currentIndex]++);
+    }
   }
 
   Future<void> _loadSuperAdmin() async {
@@ -468,9 +494,9 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
         type!,
         n.entityId ?? '',
       );
-      setState(() => _currentIndex = 6);
+      _onTabSelected(7);
     } else if (n.isGuestUpdate || type == 'guest_form') {
-      setState(() => _currentIndex = 6);
+      _onTabSelected(7);
     }
   }
 
@@ -592,7 +618,12 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
   }
 
   void _onTabSelected(int index) {
-    setState(() => _currentIndex = index);
+    if (_currentIndex == index) return;
+    setState(() {
+      _currentIndex = index;
+      _visitedTabs.add(index);
+      _refreshVersions[index]++;
+    });
   }
 
   void _openNewBookingModal() async {
@@ -602,7 +633,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       builder: (_) => const ManualBookingDialog(),
     );
     if (created == true && mounted) {
-      setState(() {});
+      setState(() => _refreshVersions[_currentIndex]++);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Reservation created and property calendar updated!'),
@@ -653,7 +684,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    'More Tools & Sections',
+                    'Workspace tools',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
@@ -713,7 +744,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                         _showNotifications();
                       },
                     ),
-                    const SizedBox(height: 8),
+                    _moreSection('Hosting and guests'),
                     _moreMenuItem(
                       Icons.track_changes_outlined,
                       'Stay Tracker',
@@ -739,7 +770,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                       Icons.how_to_reg_outlined,
                       'Guest Check-ins',
                       'Google Forms sync & guest check-in review',
-                      6,
+                      7,
                       ctx,
                     ),
                     _moreMenuItem(
@@ -748,6 +779,16 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                       'Generate guest receipts, invoices & vouchers',
                       8,
                       ctx,
+                    ),
+                    _moreMenuItem(Icons.palette_outlined, 'Document Styles', 'Choose layouts and preview invoices and receipts', 6, ctx),
+                    _moreSection('Settings and support'),
+                    ListTile(
+                      leading: const Icon(Icons.play_circle_outline),
+                      title: const Text('Quick start guide'),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        showWorkspaceTour(context, staff: (AuthService.tourProfile?.role ?? 'owner') != 'owner');
+                      },
                     ),
                     _moreMenuRouteItem(
                       Icons.settings_outlined,
@@ -790,7 +831,8 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                         'Super Admin Console',
                         'Platform metrics, organisations, payments & plans',
                         ctx,
-                        const AdminDashboardScreen(),
+                        null,
+                        onOpen: _openAdminConsole,
                         highlight: true,
                       ),
                     const SizedBox(height: 8),
@@ -836,6 +878,11 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       ),
     );
   }
+
+  Widget _moreSection(String title) => Padding(
+    padding: const EdgeInsets.fromLTRB(14, 14, 0, 8),
+    child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+  );
 
   Future<void> _signOutToEntry() async {
     await AuthService.logout();
@@ -909,7 +956,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
         ),
         onTap: () {
           Navigator.pop(ctx);
-          setState(() => _currentIndex = tabIndex);
+          _onTabSelected(tabIndex);
         },
       ),
     );
@@ -920,7 +967,8 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
     String title,
     String subtitle,
     BuildContext ctx,
-    Widget screen, {
+    Widget? screen, {
+    VoidCallback? onOpen,
     bool highlight = false,
   }) {
     return Container(
@@ -974,7 +1022,11 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
         ),
         onTap: () {
           Navigator.pop(ctx);
-          Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+          if (onOpen != null) {
+            onOpen();
+          } else if (screen != null) {
+            Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+          }
         },
       ),
     );
@@ -986,16 +1038,17 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       HomeDashboardScreen(
         onNavigateTab: _onTabSelected,
         onShowNotifications: _showNotifications,
+        refreshVersion: _refreshVersions[0],
       ),
-      PropertiesScreen(onNewBooking: _openNewBookingModal),
-      UnifiedCalendarScreen(onNewBooking: _openNewBookingModal),
-      ReservationsScreen(onOpenNewBooking: _openNewBookingModal),
-      const FinancesScreen(),
+      PropertiesScreen(onNewBooking: _openNewBookingModal, refreshVersion: _refreshVersions[1]),
+      UnifiedCalendarScreen(onNewBooking: _openNewBookingModal, refreshVersion: _refreshVersions[2]),
+      ReservationsScreen(onOpenNewBooking: _openNewBookingModal, refreshVersion: _refreshVersions[3]),
+      FinancesScreen(refreshVersion: _refreshVersions[4]),
       const MessagesScreen(),
       const TemplateSettingsScreen(),
       const GuestFormsScreen(),
       const InvoiceStudioScreen(),
-      TrackerScreen(onOpenStays: () => _onTabSelected(3)),
+      TrackerScreen(onOpenStays: () => _onTabSelected(3), refreshVersion: _refreshVersions[9]),
     ];
 
     const routesByIndex = [
@@ -1055,11 +1108,12 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
             '/tracker': 9,
           };
           final newIndex = routeToIndex[route] ?? 0;
-          if (newIndex != _currentIndex) {
-            setState(() => _currentIndex = newIndex);
-          }
+          _onTabSelected(newIndex);
         },
-        child: IndexedStack(index: _currentIndex, children: screens),
+        child: IndexedStack(index: _currentIndex, children: [
+          for (var index = 0; index < screens.length; index++)
+            _visitedTabs.contains(index) ? screens[index] : const SizedBox.shrink(),
+        ]),
       ),
     );
   }

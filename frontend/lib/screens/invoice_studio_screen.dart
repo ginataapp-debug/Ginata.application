@@ -29,7 +29,8 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
   bool _isIssuing = false;
 
   // Selected template layout style
-  String _layoutStyle = 'minimalist_luxury';
+  String _invoiceLayout = '';
+  String _receiptLayout = '';
   String _mobileView = 'list'; // 'list' or 'preview'
 
   @override
@@ -72,6 +73,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
       final doc = await ApiService.exportInvoice(
         _selectedInvoice!['id'],
         format,
+        layoutStyle: format == 'pdf' && _invoiceLayout.isNotEmpty ? _invoiceLayout : null,
       );
       final token = doc['secure_token']?.toString();
       final fileName = (doc['file_name'] ?? 'invoice.$format').toString();
@@ -111,27 +113,40 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
     }
   }
 
-  void _exportReceiptDoc() async {
+  Future<void> _exportReceiptDoc({String format = 'pdf'}) async {
     if (_selectedReceipt == null) return;
     setState(() => _isExporting = true);
 
     try {
       final doc = await ApiService.exportReceipt(
         _selectedReceipt!['id'].toString(),
+        format: format,
+        layoutStyle: format == 'pdf' && _receiptLayout.isNotEmpty ? _receiptLayout : null,
       );
       final token = doc['secure_token']?.toString();
-      final fileName = (doc['file_name'] ?? 'receipt.pdf').toString();
+      final fileName = (doc['file_name'] ?? 'receipt.$format').toString();
       final apiPath = token != null && token.isNotEmpty
           ? '/public/documents/$token/download'
           : '/documents/${doc['id']}/download';
       if (!mounted) return;
       setState(() => _isExporting = false);
-      await openPdfViewer(
-        context,
-        title: 'Receipt',
-        fileName: fileName,
-        apiPath: apiPath,
-      );
+      if (format == 'pdf') {
+        await openPdfViewer(
+          context,
+          title: 'Receipt',
+          fileName: fileName,
+          apiPath: apiPath,
+        );
+      } else {
+        final bytes = await ApiService.downloadBytes(apiPath);
+        if (!mounted) return;
+        await saveDocumentToDevice(
+          context,
+          bytes: bytes,
+          fileName: fileName,
+          mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        );
+      }
     } catch (e) {
       if (mounted) {
         setState(() => _isExporting = false);
@@ -1640,6 +1655,29 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
     );
   }
 
+  Widget _pdfLayoutPicker({required bool receipt}) {
+    return DropdownButton<String>(
+      value: receipt ? _receiptLayout : _invoiceLayout,
+      isExpanded: true,
+      items: const [
+        DropdownMenuItem(value: '', child: Text('Workspace default')),
+        DropdownMenuItem(value: 'minimalist_luxury', child: Text('Minimalist Luxury')),
+        DropdownMenuItem(value: 'classic_monograph', child: Text('Classic Monograph')),
+        DropdownMenuItem(value: 'modern_corporate', child: Text('Modern Corporate')),
+      ],
+      onChanged: _isExporting ? null : (value) {
+        if (value == null) return;
+        setState(() {
+          if (receipt) {
+            _receiptLayout = value;
+          } else {
+            _invoiceLayout = value;
+          }
+        });
+      },
+    );
+  }
+
   Widget _buildInvoiceStudioPreview() {
     if (_selectedInvoice == null) {
       return const Center(child: Text('Select an invoice to preview'));
@@ -1658,39 +1696,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
             runSpacing: 10,
             spacing: 12,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Brand Layout: ',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: GinataColors.primaryOf(context),
-                    ),
-                  ),
-                  DropdownButton<String>(
-                    value: _layoutStyle,
-                    underline: const SizedBox(),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'minimalist_luxury',
-                        child: Text('Minimalist Luxury'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'classic_monograph',
-                        child: Text('Classic Monograph'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'modern_corporate',
-                        child: Text('Modern Corporate'),
-                      ),
-                    ],
-                    onChanged: (v) =>
-                        setState(() => _layoutStyle = v ?? 'minimalist_luxury'),
-                  ),
-                ],
-              ),
+              SizedBox(width: 205, child: _pdfLayoutPicker(receipt: false)),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -1885,6 +1891,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                   color: GinataColors.primaryOf(context),
                 ),
               ),
+              SizedBox(width: 205, child: _pdfLayoutPicker(receipt: true)),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -1921,7 +1928,14 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                       'Download PDF Receipt',
                       style: TextStyle(fontSize: 11),
                     ),
-                    onPressed: _isExporting ? null : _exportReceiptDoc,
+                    onPressed: _isExporting ? null : () => _exportReceiptDoc(),
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.description_outlined, size: 14),
+                    label: const Text('Download Word receipt'),
+                    onPressed: _isExporting
+                        ? null
+                        : () => _exportReceiptDoc(format: 'docx'),
                   ),
                 ],
               ),

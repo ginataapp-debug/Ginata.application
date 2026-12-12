@@ -984,7 +984,7 @@ class _LoginScreenState extends State<LoginScreen>
                     Text(
                       'A more\nthoughtful stay\nstarts here.',
                       style: TextStyle(
-                        color: GinataColors.textPrimary,
+                        color: Color(0xFF003329),
                         fontSize: 44,
                         height: 1.1,
                         fontWeight: FontWeight.w600,
@@ -995,7 +995,7 @@ class _LoginScreenState extends State<LoginScreen>
                     Text(
                       'Bring your properties, guests, and the little details of great hosting into one beautifully clear place.',
                       style: TextStyle(
-                        color: GinataColors.textSecondary,
+                        color: Color(0xFF174538),
                         fontSize: 15,
                         height: 1.65,
                       ),
