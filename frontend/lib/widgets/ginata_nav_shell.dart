@@ -236,6 +236,7 @@ class NavSidebar extends StatelessWidget {
               ],
             ),
           ),
+          const Divider(height: 1),
           if (onAdminSelected != null)
             Padding(
               padding: const EdgeInsets.symmetric(

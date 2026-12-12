@@ -36,6 +36,14 @@
 - The prior backend test run had 140 passes and six failures caused by a hard-coded Windows path. In a temporary Linux-adapted copy, all 16 tests in the affected module passed. The path fix is still pending in the repo.
 - Cloudflare Pages serves the site and web app from this repo. The API is on Render and uses Supabase. Treat the Render deployment repository and database as separate ownership boundaries. Confirm the backend branch with its maintainer before proposing any release. The uploaded backend snapshot at `ed26438` matched this repo's backend and schema at the previous checkpoint. The live backend branch has not been compared.
 
+## 12 December refresh and Settings follow-up
+
+- The follow-up branches from live web commit `8bd4dbb`, which added direct Google sign-in for Super Admin. The broader review branch `codex/ginata-handoff-fixes` remains separate. It contains earlier PDF, sharing, splash, and workspace work that still needs review before merging.
+- The desktop sidebar now opens the same Settings screen used under More on mobile. Workspace tabs load only when opened. Home, Estates, Calendar, Stays, Finances, and Stay Tracker refresh the visible data when the app resumes and once a minute while it is in the foreground. Existing tab state is preserved.
+- The web splash releases as soon as Flutter paints and the web build checks for a newer revision. Hosts can choose when to load a new version. API data refresh and loading a new web version are separate actions.
+- **Live email remains blocked.** On 12 December `POST /api/v1/auth/password/forgot` returned HTTP 503 with “Email delivery is not configured” for a reserved, non-deliverable test address. The handoff records that the Gmail variables were saved. The running backend did not recognize an active mail provider. No live email was sent and no Render settings were changed.
+- The Render owner should confirm the saved variables reached the active deployment and check which mail provider setting the deployed backend expects. After recovery stops returning 503, verify both verification and password-reset delivery with an authorized test account and mailbox.
+
 ## Open work in priority order
 
 | Priority | Work | First check or completion criterion |

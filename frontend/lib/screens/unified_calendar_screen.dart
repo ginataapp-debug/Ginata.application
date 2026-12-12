@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../theme/ginata_theme.dart';
 import '../services/api_service.dart';
+import '../widgets/workspace_refresh.dart';
 import 'manual_booking_dialog.dart';
 import 'payment_modal.dart';
 
@@ -14,10 +15,18 @@ class UnifiedCalendarScreen extends StatefulWidget {
   State<UnifiedCalendarScreen> createState() => _UnifiedCalendarScreenState();
 }
 
-class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
+class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen>
+    with WorkspaceRefreshState<UnifiedCalendarScreen> {
+  int _loadGeneration = 0;
+  bool _hasLoaded = false;
+
+  @override
+  Future<void> refreshWorkspace() => _loadCalendar();
+
   List<dynamic> _properties = [];
   List<dynamic> _reservations = [];
   bool _isLoading = true;
+  bool _loadFailed = false;
 
   String _activeView = 'Month'; // Month, Week, Day or Timeline
   String _selectedChannel = 'all';
@@ -38,15 +47,30 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
   }
 
   Future<void> _loadCalendar() async {
-    setState(() => _isLoading = true);
-    final props = await ApiService.fetchProperties();
-    final res = await ApiService.fetchReservations();
-    if (!mounted) return;
+    final load = ++_loadGeneration;
     setState(() {
-      _properties = props;
-      _reservations = res;
-      _isLoading = false;
+      _isLoading = !_hasLoaded;
+      _loadFailed = false;
     });
+    try {
+      final results = await Future.wait([
+        ApiService.fetchProperties(),
+        ApiService.fetchReservations(),
+      ]);
+      if (!mounted || load != _loadGeneration) return;
+      setState(() {
+        _properties = results[0];
+        _reservations = results[1];
+        _hasLoaded = true;
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (!mounted || load != _loadGeneration) return;
+      setState(() {
+        _loadFailed = true;
+        _isLoading = false;
+      });
+    }
   }
 
   List<dynamic> get _filteredReservations {
@@ -619,6 +643,11 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
             )
           : Column(
               children: [
+                if (_loadFailed)
+                  ListTile(
+                    title: const Text('Could not refresh the calendar.'),
+                    trailing: TextButton(onPressed: _loadCalendar, child: const Text('Retry')),
+                  ),
                 // Clean Single Navigation & Header Card
                 _buildHeaderControlBar(),
 

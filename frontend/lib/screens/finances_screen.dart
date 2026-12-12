@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../services/api_service.dart';
+import '../widgets/workspace_refresh.dart';
 import '../theme/ginata_theme.dart';
 import '../widgets/pdf_viewer.dart';
 
@@ -45,8 +46,16 @@ class FinancesScreen extends StatefulWidget {
   State<FinancesScreen> createState() => _FinancesScreenState();
 }
 
-class _FinancesScreenState extends State<FinancesScreen> {
+class _FinancesScreenState extends State<FinancesScreen>
+    with WorkspaceRefreshState<FinancesScreen> {
+  int _loadGeneration = 0;
+  bool _hasLoaded = false;
+
+  @override
+  Future<void> refreshWorkspace() => _loadData(background: true);
+
   bool _loading = true;
+  bool _loadFailed = false;
   List<dynamic> _properties = [];
   List<dynamic> _expenses = [];
   Map<String, dynamic> _summary = {};
@@ -64,28 +73,35 @@ class _FinancesScreenState extends State<FinancesScreen> {
     _loadData();
   }
 
-  Future<void> _loadData() async {
-    setState(() => _loading = true);
+  Future<void> _loadData({bool background = false}) async {
+    final load = ++_loadGeneration;
+    setState(() {
+      _loading = !background || !_hasLoaded;
+      _loadFailed = false;
+    });
     try {
-      final props = await ApiService.fetchProperties();
-      final summary = await ApiService.fetchFinancialSummary(
-        propertyId: _selectedPropertyId,
-      );
-      final expenses = await ApiService.fetchExpenses(
-        propertyId: _selectedPropertyId,
-        category: _selectedCategory == 'all' ? null : _selectedCategory,
-      );
+      final property = _selectedPropertyId;
+      final category = _selectedCategory == 'all' ? null : _selectedCategory;
+      final (properties, summary, expenses) = await (
+        ApiService.fetchProperties(),
+        ApiService.fetchFinancialSummary(propertyId: property),
+        ApiService.fetchExpenses(propertyId: property, category: category),
+      ).wait;
 
-      if (mounted) {
-        setState(() {
-          _properties = props;
-          _summary = summary;
-          _expenses = expenses;
-          _loading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) setState(() => _loading = false);
+      if (!mounted || load != _loadGeneration) return;
+      setState(() {
+        _properties = properties;
+        _summary = summary;
+        _expenses = expenses;
+        _hasLoaded = true;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted || load != _loadGeneration) return;
+      setState(() {
+        _loadFailed = true;
+        _loading = false;
+      });
     }
   }
 
@@ -233,6 +249,11 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                  if (_loadFailed)
+                    ListTile(
+                      title: const Text('Could not refresh your finances.'),
+                      trailing: TextButton(onPressed: _loadData, child: const Text('Retry')),
+                    ),
                     // Top Overview Banner
                     if (_summary['is_cached'] == true) ...[
                       const Text(

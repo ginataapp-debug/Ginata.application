@@ -1,8 +1,105 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ginata_app/main.dart';
+import 'package:ginata_app/screens/reservations_screen.dart';
+import 'package:ginata_app/services/api_service.dart';
 import 'package:ginata_app/widgets/ginata_nav_shell.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets(
+    'workspace loads tabs on demand and refreshes only the active tab',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      const storage = MethodChannel(
+        'plugins.it_nomads.com/flutter_secure_storage',
+      );
+      messenger.setMockMethodCallHandler(storage, (call) async => null);
+      addTearDown(() => messenger.setMockMethodCallHandler(storage, null));
+
+      final oldClient = ApiService.client;
+      final oldToken = ApiService.authToken;
+      ApiService.authToken = null;
+      final paths = <String>[];
+      ApiService.client = MockClient((request) async {
+        paths.add(request.url.path);
+        return http.Response(switch (request.url.path) {
+          '/api/v1/reservations' || '/api/v1/properties' => '[]',
+          _ => '{}',
+        }, 200);
+      });
+      addTearDown(() {
+        ApiService.client = oldClient;
+        ApiService.authToken = oldToken;
+      });
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(const MaterialApp(home: MainNavigationShell()));
+      await tester.pumpAndSettle();
+      expect(
+        find.byType(ReservationsScreen, skipOffstage: false),
+        findsNothing,
+      );
+      expect(
+        paths,
+        unorderedEquals([
+          '/api/v1/reservations',
+          '/api/v1/properties',
+          '/api/v1/finances/summary',
+          '/api/v1/subscription',
+        ]),
+      );
+
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('Appearance'), findsOneWidget);
+
+      await tester.tap(find.text('Stays'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ReservationsScreen), findsOneWidget);
+      expect(
+        paths.where((path) => path == '/api/v1/reservations'),
+        hasLength(2),
+      );
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(const Duration(minutes: 2));
+      expect(
+        paths.where((path) => path == '/api/v1/reservations'),
+        hasLength(2),
+      );
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(
+        paths.where((path) => path == '/api/v1/reservations'),
+        hasLength(3),
+      );
+
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pumpAndSettle();
+      expect(
+        paths.where((path) => path == '/api/v1/reservations'),
+        hasLength(4),
+      );
+      expect(
+        paths.where((path) => path == '/api/v1/finances/summary'),
+        hasLength(1),
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('GinataNavShell renders Sidebar on desktop (>= 600px)', (
     WidgetTester tester,
   ) async {
