@@ -252,3 +252,12 @@ footer.legal-footer {
   th, td { padding: 8px; }
   footer.legal-footer { flex-direction: column; }
 }
+
+.launch-video {
+  display: block;
+  width: min(100%, 380px);
+  height: auto;
+  aspect-ratio: 9 / 16;
+  background: #10362b;
+  border-radius: 18px;
+}
