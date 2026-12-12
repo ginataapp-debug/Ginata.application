@@ -118,6 +118,18 @@ void main() {
         ]),
       );
 
+      await tester.tap(find.text('Manage hosts'));
+      await tester.pumpAndSettle();
+      final tabsController = DefaultTabController.of(
+        tester.element(find.byType(TabBar)),
+      );
+      expect(tabsController.index, 2);
+      tabsController.index = 0;
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Manage organisations'));
+      await tester.pumpAndSettle();
+      expect(tabsController.index, 1);
+
       const tabs = [
         'Overview',
         'Organisations',

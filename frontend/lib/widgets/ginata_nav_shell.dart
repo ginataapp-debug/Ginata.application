@@ -19,6 +19,7 @@ class GinataNavShell extends StatelessWidget {
     this.onRouteChange,
     this.onMoreSelected,
     this.onSettingsSelected,
+    this.onAdminSelected,
   });
 
   /// The main view content (typically an IndexedStack).
@@ -34,6 +35,7 @@ class GinataNavShell extends StatelessWidget {
   final void Function(String)? onRouteChange;
   final VoidCallback? onMoreSelected;
   final VoidCallback? onSettingsSelected;
+  final VoidCallback? onAdminSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -48,6 +50,7 @@ class GinataNavShell extends StatelessWidget {
               onRouteChanged: onRouteChange ?? (_) {},
               screens: screens,
               onSettingsSelected: onSettingsSelected,
+              onAdminSelected: onAdminSelected,
             ),
             const VerticalDivider(width: 1, thickness: 1),
             Expanded(child: child),
@@ -157,12 +160,14 @@ class NavSidebar extends StatelessWidget {
     required this.onRouteChanged,
     required this.screens,
     this.onSettingsSelected,
+    this.onAdminSelected,
   });
 
   final String currentRoute;
   final void Function(String) onRouteChanged;
   final Map<String, Widget> screens;
   final VoidCallback? onSettingsSelected;
+  final VoidCallback? onAdminSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -231,6 +236,22 @@ class NavSidebar extends StatelessWidget {
               ],
             ),
           ),
+          if (onAdminSelected != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: GinataDesign.spacingSm,
+              ),
+              child: _buildMenuItem(
+                context,
+                const NavItemData(
+                  route: '/admin',
+                  label: 'Admin Console',
+                  icon: Icons.admin_panel_settings_outlined,
+                  iconActive: Icons.admin_panel_settings,
+                ),
+                onTap: onAdminSelected,
+              ),
+            ),
           if (onSettingsSelected != null)
             Padding(
               padding: const EdgeInsets.all(GinataDesign.spacingSm),

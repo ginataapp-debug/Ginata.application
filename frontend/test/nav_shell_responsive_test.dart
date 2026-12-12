@@ -28,6 +28,28 @@ void main() {
     final settings = find.text('Settings');
     await tester.tap(settings);
     expect(settingsOpened, isTrue);
+    expect(find.text('Admin Console'), findsNothing);
+  });
+
+  testWidgets('desktop shows the admin shortcut only when supplied', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var selected = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GinataNavShell(
+          screens: const {'/': SizedBox()},
+          onAdminSelected: () => selected = true,
+          child: const Text('Content'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Admin Console'));
+    expect(selected, isTrue);
   });
 
   testWidgets('GinataNavShell renders MobileBar on mobile (< 600px)', (
