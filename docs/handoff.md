@@ -38,24 +38,18 @@
 
 ## 12 December refresh and Settings follow-up
 
-- The follow-up branches from live web commit `8bd4dbb`, which added direct Google sign-in for Super Admin. The broader review branch `codex/ginata-handoff-fixes` remains separate. It contains earlier PDF, sharing, splash, and workspace work that still needs review before merging.
-- The desktop sidebar now opens the same Settings screen used under More on mobile. Workspace tabs load only when opened. Home, Estates, Calendar, Stays, Finances, and Stay Tracker refresh the visible data when the app resumes and once a minute while it is in the foreground. Existing tab state is preserved.
-- The web splash releases as soon as Flutter paints and the web build checks for a newer revision. Hosts can choose when to load a new version. API data refresh and loading a new web version are separate actions.
-- **Live email remains blocked.** On 12 December `POST /api/v1/auth/password/forgot` returned HTTP 503 with “Email delivery is not configured” for a reserved, non-deliverable test address. The handoff records that the Gmail variables were saved. The running backend did not recognize an active mail provider. No live email was sent and no Render settings were changed.
-- The Render owner should confirm the saved variables reached the active deployment and check which mail provider setting the deployed backend expects. After recovery stops returning 503, verify both verification and password-reset delivery with an authorized test account and mailbox.
+- PR #2 has been reconciled with live web commit `b923d34`. Desktop Settings opens as a workspace tab, and the Admin Console shortcut from main remains available to verified Super Admins. Tabs load on demand and supported open tabs refresh on resume and once a minute while visible.
+- The web splash releases as soon as Flutter paints. The web build detects a newer revision and lets the host choose when to load it.
+- For email, follow the production checkpoint above. The reset API now accepts requests, and the existing Gmail provider and signup cutoff belong to the Render source repo. [Gmail delivery review](https://github.com/ginataapp-debug/Ginata.application/pull/4).
 
-## Email delivery follow-up
+## PR #2 and #3 rollout handoff
 
-- The live reset route still returned HTTP 503. Google authorization reached Google Accounts through Supabase, with the authenticated callback still to be tested.
-- This branch adds Brevo over HTTPS for verification codes, reset codes, staff invites, and other transactional mail. See the [email setup and rollout checklist](ginata-email-delivery.md) for Render settings, sender verification, and staging checks.
-
-## Team operations and appearance review
-
-- Start with the [saved implementation plan](ginata-staff-implementation-plan.md) for the owner and staff path, staging acceptance checks, and outstanding product work.
-- The backend suite passed 148 tests and Flutter passed 59, including the staff checklist interaction. Chromium verified all three marketing themes and reload persistence at 360px and 1280px.
-- The review branch `codex/ginata-staff-workspace` builds on draft PR #2 (`codex/ginata-refresh-settings`). Review the refresh and Settings dependency first. Then review this branch with the maintainer of `xjijou/Ginata`, the separate Render source repository.
-- The web and API changes are coupled. Validate the new table and nullable task fields on staging PostgreSQL and confirm the API routes before releasing the web package. Production Cloudflare, Render, and Supabase were untouched in this checkpoint.
-- Use a real staging Premium account to check invitation delivery, staff access revocation, and mobile browser layout. Staff notices in this change appear in the active workspace. Track external delivery and manager delegation as follow-up work.
+- Start with the [team operations plan and test checklist](ginata-staff-implementation-plan.md). The new staff workspace, assignments, turnover checklist, and property readiness are reviewed in [PR #3](https://github.com/ginataapp-debug/Ginata.application/pull/3), which includes the reconciled [PR #2](https://github.com/ginataapp-debug/Ginata.application/pull/2).
+- Review and merge PR #2 first. Retarget PR #3 to main when the base is merged, then confirm the review diff still contains only the intended changes.
+- Port the `backend/` changes from PR #3 to the branch that Render deploys in `xjijou/Ginata`. Use its current backend as the starting point so production Gmail delivery, the signup verification cutoff, and iCal changes are preserved. The staff review excludes the older standalone email transport patch.
+- On staging PostgreSQL, validate the startup migration for `staff_property_assignments` and the nullable `operational_tasks.staff_id` and `checklist` fields. Verify that the backend publishes `/api/v1/team/operations` and `/api/v1/team/my-work`. Run the acceptance sequence with a Premium owner and two staff accounts including staff invitation delivery, property isolation, turnover completion, and revocation.
+- Release the backend before the matching web build. PR #2 can ship separately. After PR #3 ships, match the Cloudflare revision marker to the reviewed commit and repeat a small owner and staff smoke test with authorized accounts. Record both deployed SHAs and the staging and production results here.
+- Outstanding capabilities include off-app staff alerts, delegated manager assignment, guest reviews, and public direct booking.
 
 ## Open work in priority order
 

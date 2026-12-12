@@ -17,6 +17,14 @@
 - Existing bookings get a turnover task when re-confirmed, rescheduled, or checked out. Retrospective bulk backfill, per-property time zones, time-of-day overdue escalation, and off-app delivery need separate work.
 - Invitations are email-bound and single-use. For staging, set the app base URL to the frontend origin, then confirm the invitation opens at `/app/?invite=…`.
 
+## Reconciled branch verification
+
+- PR #2 preserves the current Admin Console shortcut and opens desktop Settings in the lazy workspace. PR #3 includes the same navigation and the owner and staff workspaces.
+- The backend suite passed 148 tests. Afterward, all three dedicated staff tests passed with temporary SQLite organisations and real local sign-in sessions. They cover role boundaries, property assignment, checkout task creation and deduplication, reschedule, cancellation, readiness, maintenance, and immediate staff session revocation.
+- Flutter passed 61 tests, including responsive navigation and the staff checklist interaction. The Cloudflare Pages package compiled locally.
+- In Chromium, a desktop owner and a phone-sized staff session signed in independently against the local FastAPI backend. The owner opened Settings and Team operations. The staff account saw its assigned property, completed the turnover checklist, and the owner saw Ready after refreshing. A second staff account had no assigned tasks. Production mail and PostgreSQL were outside this local smoke test.
+- Production has its own Gmail delivery and signup cutoff. Apply the PR #3 staff backend diff to that running source branch. This review leaves out the earlier duplicate email transport change.
+
 ## Verification for the maintainer
 
 1. Create a Premium owner and two test staff members. Assign only one to a property and designate them as default cleaner.

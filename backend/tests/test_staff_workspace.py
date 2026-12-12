@@ -142,3 +142,27 @@ def test_confirmation_retry_reschedule_and_cancellation(team_env):
     cancelled = client.post(f"/api/v1/reservations/{booking}/cancel", headers=owner)
     assert cancelled.status_code == 200, cancelled.text
     assert tasks() == []
+
+
+def test_owner_and_staff_sign_in_separately_and_revocation_ends_staff_access(team_env):
+    client, owner = team_env
+    owner_profile = client.get("/api/v1/auth/me", headers=owner).json()
+    member_id, _ = invite(client, owner, "cleaner@example.com")
+    prop = add_property(client, owner, "Villa")
+    assigned = client.put(f"/api/v1/team/properties/{prop}", headers=owner, json={"staff_ids": [member_id]})
+    assert assigned.status_code == 200
+
+    owner_login = client.post("/api/v1/auth/login", json={"email": owner_profile["email"], "password": PASSWORD})
+    staff_login = client.post("/api/v1/auth/login", json={"email": "cleaner@example.com", "password": PASSWORD})
+    assert owner_login.status_code == staff_login.status_code == 200
+    assert owner_login.json()["host"]["role"] == "owner"
+    assert staff_login.json()["host"]["role"] == "staff"
+    staff_session = headers(staff_login.json()["token"])
+    owner_session = headers(owner_login.json()["token"])
+    assert client.get("/api/v1/team/my-work", headers=staff_session).json()["properties"] == [{"id": prop, "name": "Villa"}]
+    assert client.get("/api/v1/team/operations", headers=owner_session).status_code == 200
+
+    revoked = client.delete(f"/api/v1/organization/staff/{member_id}", headers=owner_session)
+    assert revoked.status_code == 200
+    assert client.get("/api/v1/team/my-work", headers=staff_session).status_code == 401
+    assert client.get("/api/v1/team/operations", headers=owner_session).status_code == 200

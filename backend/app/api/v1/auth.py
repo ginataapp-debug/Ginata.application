@@ -1,5 +1,9 @@
 from datetime import datetime, timedelta, timezone
+from email.message import EmailMessage
+from email.utils import formataddr
 import secrets
+import smtplib
+import ssl
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials
@@ -21,7 +25,7 @@ from backend.app.schemas.schemas import (
     HostVerificationSendRequest, HostVerificationRequest,
 )
 from backend.app.services.audit_service import log_audit_event
-from backend.app.services.email_service import email_configuration_problem, send_verification_email, send_welcome_email
+from backend.app.services.email_service import send_welcome_email
 from backend.app.services.subscription_service import start_trial
 from backend.app.core.rate_limit import limit_auth_requests
 
@@ -43,19 +47,45 @@ def _issue_session(db: Session, host: HostUser) -> str:
     return token
 
 
-def _require_email_delivery() -> None:
-    problem = email_configuration_problem()
-    if problem:
-        raise HTTPException(503, problem)
+def _require_smtp() -> None:
+    if not settings.SMTP_HOST or not settings.SMTP_FROM_EMAIL:
+        raise HTTPException(503, "Email delivery is not configured. Set SMTP_HOST and SMTP_FROM_EMAIL.")
+    if not settings.SMTP_USE_SSL and not settings.SMTP_STARTTLS:
+        raise HTTPException(503, "Email verification service requires SMTP SSL or STARTTLS.")
 
 
 def _send_verification_email(email: str, code: str, purpose: str = "verification") -> None:
-    if not send_verification_email(email, code, purpose):
-        raise HTTPException(503, "Unable to deliver the confirmation email. Please try again later.")
+    _require_smtp()
+    message = EmailMessage()
+    message["Subject"] = "Reset your Ginata password" if purpose == "reset" else "Confirm your Ginata email address"
+    sender_name = (settings.SMTP_FROM_NAME or "").strip()
+    message["From"] = formataddr((sender_name, settings.SMTP_FROM_EMAIL)) if sender_name else settings.SMTP_FROM_EMAIL
+    message["To"] = email
+    minutes = 30 if purpose == "reset" else settings.EMAIL_OTP_TTL_MINUTES
+    message.set_content(
+        f"Your Ginata confirmation code is {code}.\n"
+        f"It expires in {minutes} minutes and can be used once.\n"
+        "If you did not request this code, ignore this email."
+    )
+    context = ssl.create_default_context()
+    try:
+        if settings.SMTP_USE_SSL:
+            connection = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15, context=context)
+        else:
+            connection = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15)
+        with connection as smtp:
+            if not settings.SMTP_USE_SSL:
+                smtp.starttls(context=context)
+            if settings.SMTP_USERNAME:
+                smtp.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
+            if smtp.send_message(message):
+                raise smtplib.SMTPException("Recipient refused")
+    except (OSError, smtplib.SMTPException) as exc:
+        raise HTTPException(503, "Unable to deliver the confirmation email. Please try again later.") from exc
 
 
 def _create_verification(db: Session, host: HostUser) -> None:
-    _require_email_delivery()
+    _require_smtp()
     now = _now()
     latest = db.execute(
         select(HostEmailVerification).where(HostEmailVerification.host_id == host.id)
@@ -152,7 +182,7 @@ def host_signup(
             raise HTTPException(400, "The organisation that invited you is not available.")
     else:
         if settings.REQUIRE_EMAIL_VERIFICATION:
-            _require_email_delivery()
+            _require_smtp()
         org = Organization(
             name=(req.organization_name or f"{clean_name}'s Estates").strip(),
             currency="KES",
