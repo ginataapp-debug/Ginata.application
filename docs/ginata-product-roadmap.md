@@ -159,3 +159,11 @@ During the pilot, measure listing visits that become requests, requests that bec
 - Availability and confirmation logic in [the reservation service](../backend/app/services/reservation_service.py) and [the reservations API](../backend/app/api/v1/reservations.py).
 - Roles and access in [staff management](../backend/app/api/v1/organization.py) and [API permission dependencies](../backend/app/api/deps.py).
 - Expenses and reporting in [the Finance API](../backend/app/api/v1/finances.py) and [the Finance screen](../frontend/lib/screens/finances_screen.dart).
+
+## Host usability and onboarding follow-up
+
+- [ ] Make the mobile PDF viewer preserve invoice page proportions. Fit the page to the viewport, allow zooming and scrolling, and verify invoices and receipts on Android and mobile web.
+- [ ] Redesign Estates on phone widths. Rework cards, photo sizing, action placement and text wrapping. Verify create, edit and share on narrow screens with large text.
+- [ ] Redesign the Net Profit, Occupancy, and Pending Balance metrics. Align icons and text and keep amounts readable at narrow widths and large font sizes.
+- [ ] Redesign More tools and sections. Prioritise Organisation & Branding and simplify the route to workspace details, logos, colours and invoice previews.
+- [ ] Add a short, skippable setup tour for new hosts. Collect the host name and business name, offer a logo upload and preview, save progress, and allow setup to resume later.

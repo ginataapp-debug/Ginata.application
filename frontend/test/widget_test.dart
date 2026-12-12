@@ -35,9 +35,7 @@ void main() {
     );
   });
 
-  testWidgets('host login fits phone viewports in light theme', (
-    tester,
-  ) async {
+  testWidgets('host login fits phone viewports in light theme', (tester) async {
     tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -58,37 +56,37 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-    'restored original splash displays Ginata logo and completes cleanly',
-    (tester) async {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets('tree splash assembles all four layers and completes cleanly', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
-      var completed = false;
-      await tester.pumpWidget(
-        MaterialApp(home: SplashScreen(onComplete: () => completed = true)),
-      );
+    var completed = false;
+    await tester.pumpWidget(
+      MaterialApp(home: SplashScreen(onComplete: () => completed = true)),
+    );
 
-      expect(find.text('Ginata'), findsOneWidget);
-      expect(find.text('Property Management'), findsOneWidget);
-      expect(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is Image &&
-              widget.image is AssetImage &&
-              (widget.image as AssetImage).assetName ==
-                  'assets/images/logo.png',
-        ),
-        findsOneWidget,
-      );
+    expect(find.text('Ginata'), findsOneWidget);
+    expect(find.text('Property Management'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image is ResizeImage &&
+            ((widget.image as ResizeImage).imageProvider as AssetImage)
+                .assetName
+                .startsWith('assets/images/tree_'),
+      ),
+      findsNWidgets(4),
+    );
 
-      await tester.pump(const Duration(milliseconds: 1200));
-      await tester.pumpAndSettle();
-      expect(completed, isTrue);
-    },
-  );
+    await tester.pump(const Duration(milliseconds: 1200));
+    await tester.pumpAndSettle();
+    expect(completed, isTrue);
+  });
 
   testWidgets('host sign-in screen is usable on a phone viewport', (
     tester,
@@ -316,7 +314,7 @@ void main() {
   );
 
   testWidgets(
-    'app opens straight to host login (web splash handles pre-load)',
+    'native startup plays the tree splash before opening host login',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       const channel = MethodChannel(
@@ -338,14 +336,13 @@ void main() {
       });
 
       await tester.pumpWidget(const GinataApp());
-      expect(find.text('Ginata'), findsNothing);
+      expect(find.byType(SplashScreen), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 1200));
       await tester.pumpAndSettle();
       expect(find.text('Sign In to Host Portal'), findsOneWidget);
       expect(find.text('Skip'), findsNothing);
     },
   );
-
 
   testWidgets('admin deep link can return to host sign-in', (tester) async {
     tester.platformDispatcher.defaultRouteNameTestValue = '/admin';

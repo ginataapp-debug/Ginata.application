@@ -92,3 +92,11 @@ The Pro reminder now uses two short lines with a close button. The shared glass 
 2. Read the account access and recovery checklist in the roadmap. Keep production read-only until the owner authorizes the admin and SMTP changes. The read-only findings above identify the missing production prerequisites.
 3. Exercise the password reset and verification paths and the two Google flows in staging with test identities. Record exact pass counts, APK version and signature, and evidence for each live check after authorization.
 4. Sync the same reviewed commit to both GitHub repositories. Advance the backend release before promoting the web and Android clients. Keep the roadmap and this handoff current with test results and the first unfinished task.
+
+## Production follow-up
+
+- [x] Provision the authorised Google-linked owner as the sole Super Admin. Verified the database role and audit record. Expired the account's prior Ginata sessions so the owner signs in again with Google.
+- [ ] Owner signs in to the host app with Google, then opens the Super Admin console in the same browser. Verify Users & Staff and Organisations load. Use a test organisation for any suspend and reactivate acceptance check.
+- [ ] Configure a verified transactional sender for verification and password reset. Render Free blocks standard Gmail SMTP ports. Use a provider that supports port 2525 with mandatory STARTTLS, or obtain approval for paid Render before using Gmail SMTP.
+- [ ] Set the sender address, SMTP host, port and login in Render. Enter the SMTP password directly as a Render secret. Verify a controlled verification and reset email in the recipient's inbox, then check reset session revocation. Stage signup verification before requiring it for existing hosts.
+- [ ] Verify the animated tree startup on a physical Android device. The mobile PDF, Estates, metrics, More tools redesign and new-host setup tour are tracked in the roadmap.

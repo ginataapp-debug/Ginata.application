@@ -28,33 +28,31 @@
   <link rel="preload" href="assets/assets/images/tree_left.png" as="image" type="image/png">
   <link rel="preload" href="assets/assets/images/tree_right.png" as="image" type="image/png">
   <link rel="preload" href="assets/assets/images/tree_top.png" as="image" type="image/png">
-  <link rel="preload" href="assets/assets/images/wordmark.png" as="image" type="image/png">
 
   <title>Ginata</title>
   <link rel="manifest" href="manifest.json">
   <style>
-    html, body { margin: 0; height: 100%; background: #e7e8dc; }
+    html, body { margin: 0; height: 100%; background: #d9e5d9; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     .splash-container {
       position: fixed; inset: 0; z-index: 9999;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      background: linear-gradient(180deg, #e7e8dc, #dbe3d4);
+      background: radial-gradient(ellipse at center, #eaf0e7, #d9e5d9 72%);
       transition: opacity .18s ease-out;
     }
     .splash-container.is-leaving { opacity: 0; pointer-events: none; }
-    .brand-fallback { width: 150px; height: 167px; object-fit: contain; transition: opacity .25s ease-out; }
-    .brand-fallback.is-hidden { opacity: 0; position: absolute; }
-    .brand-tree { position: relative; width: 150px; height: 167px; }
-    .brand-tree img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; }
-    .splash-container.assets-ready .tree-trunk { animation: trunk-in .7s cubic-bezier(.2,.8,.2,1) forwards; }
-    .splash-container.assets-ready .tree-left { animation: left-in .8s .12s cubic-bezier(.2,.8,.2,1) forwards; }
-    .splash-container.assets-ready .tree-right { animation: right-in .8s .22s cubic-bezier(.2,.8,.2,1) forwards; }
-    .splash-container.assets-ready .tree-top { animation: top-in .8s .32s cubic-bezier(.2,.8,.2,1) forwards; }
-    .brand-word { width: 190px; margin-top: 20px; opacity: 0; }
-    .splash-container.assets-ready .brand-word { animation: word-in .6s .75s ease-out forwards; }
-    .splash-text { margin-top: 10px; color: #253b33; font-size: 10px; letter-spacing: 3px; font-weight: 600; opacity: 1; }
-    .splash-container.assets-ready .splash-text { animation: word-in .6s .9s ease-out both; }
-    .brand-fallback-label { position: absolute; top: 50%; transform: translateY(-50%); color: #173e35; font-size: 22px; font-weight: 700; letter-spacing: 5px; }
+    .brand-fallback { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: opacity .16s ease-out; }
+    .assets-ready .brand-fallback { opacity: 0; }
+    .brand-tree { position: relative; width: clamp(76px, 24vh, 150px); aspect-ratio: 150 / 167; }
+    .brand-tree img:not(.brand-fallback) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; }
+    .splash-container.assets-ready .tree-trunk { animation: trunk-in .41s cubic-bezier(.2,.8,.2,1) forwards; }
+    .splash-container.assets-ready .tree-left { animation: left-in .43s .08s cubic-bezier(.2,.8,.2,1) forwards; }
+    .splash-container.assets-ready .tree-right { animation: right-in .43s .16s cubic-bezier(.2,.8,.2,1) forwards; }
+    .splash-container.assets-ready .tree-top { animation: top-in .43s .22s cubic-bezier(.2,.8,.2,1) forwards; }
+    .brand-word { margin-top: 10px; color: #173e35; font-size: 30px; font-weight: 700; letter-spacing: 2px; }
+    .splash-container.assets-ready .brand-word { animation: word-in .27s .37s ease-out both; }
+    .splash-text { margin-top: 4px; color: #253b33; font-size: 11px; letter-spacing: 1.5px; font-weight: 600; opacity: 1; }
+    .splash-container.assets-ready .splash-text { animation: word-in .24s .43s ease-out both; }
     @keyframes trunk-in { from { opacity: 0; transform: translateY(34px) scale(.9); } to { opacity: 1; transform: none; } }
     @keyframes left-in { from { opacity: 0; transform: translate(-34px,12px) rotate(-6deg) scale(.9); } to { opacity: 1; transform: none; } }
     @keyframes right-in { from { opacity: 0; transform: translate(34px,12px) rotate(6deg) scale(.9); } to { opacity: 1; transform: none; } }
@@ -72,7 +70,8 @@
       background: #dfefe4; color: #173e35; font: inherit; white-space: nowrap;
     }
     @media (prefers-reduced-motion: reduce) {
-      .brand-tree img, .brand-word, .splash-text { animation: none !important; opacity: 1; }
+      .splash-container { transition: none; }
+      .assets-ready .brand-tree img:not(.brand-fallback), .assets-ready .brand-word, .splash-text { animation: none !important; opacity: 1; }
     }
   </style>
 </head>
@@ -91,30 +90,29 @@
     });
   </script>
   <div class="splash-container" id="splash" aria-label="Loading Ginata">
-    <img src="assets/assets/images/logo.png" class="brand-fallback" id="brand-fallback" alt="Ginata" width="150" height="167">
-    <span class="brand-fallback-label" id="brand-fallback-label" hidden>GINATA</span>
     <div class="brand-tree" aria-hidden="true">
+      <img src="assets/assets/images/logo.png" class="brand-fallback" id="brand-fallback" alt="" width="150" height="167">
       <img src="assets/assets/images/tree_trunk.png" class="tree-trunk" alt="">
       <img src="assets/assets/images/tree_left.png" class="tree-left" alt="">
       <img src="assets/assets/images/tree_right.png" class="tree-right" alt="">
       <img src="assets/assets/images/tree_top.png" class="tree-top" alt="">
     </div>
-    <img src="assets/assets/images/wordmark.png" class="brand-word" alt="Ginata">
+    <div class="brand-word">Ginata</div>
     <div class="splash-text">PROPERTY MANAGEMENT</div>
   </div>
   <script>
     const splash = document.getElementById('splash');
     const fallback = document.getElementById('brand-fallback');
-    const fallbackLabel = document.getElementById('brand-fallback-label');
     fallback.addEventListener('error', () => {
       fallback.hidden = true;
-      fallbackLabel.hidden = false;
     }, { once: true });
 
-    const animationImages = Array.from(splash.querySelectorAll('.brand-tree img, .brand-word'));
+    let assemblyStartedAt = null;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const animationImages = Array.from(splash.querySelectorAll('.brand-tree img:not(.brand-fallback)'));
     Promise.all(animationImages.map((image) => image.decode())).then(() => {
+      assemblyStartedAt = performance.now();
       splash.classList.add('assets-ready');
-      fallback.classList.add('is-hidden');
     }).catch(() => {
       animationImages.forEach((image) => {
         if (!image.complete || image.naturalWidth === 0) image.hidden = true;
@@ -122,10 +120,13 @@
     });
 
     window.addEventListener('flutter-first-frame', () => {
-      requestAnimationFrame(() => {
+      const remaining = reduceMotion.matches || assemblyStartedAt === null
+        ? 0
+        : Math.max(0, 670 - (performance.now() - assemblyStartedAt));
+      window.setTimeout(() => {
         splash.classList.add('is-leaving');
-        window.setTimeout(() => splash.remove(), 180);
-      });
+        window.setTimeout(() => splash.remove(), reduceMotion.matches ? 0 : 180);
+      }, remaining);
     }, { once: true });
   </script>
   <div id="ginata-update" role="region" aria-label="Ginata update" hidden>

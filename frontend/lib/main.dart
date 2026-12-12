@@ -15,6 +15,7 @@ import 'screens/admin_dashboard_screen.dart';
 import 'screens/admin_login_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/splash_screen.dart';
 import 'screens/organization_settings_screen.dart';
 import 'screens/reports_screen.dart';
 import 'screens/staff_management_screen.dart';
@@ -69,7 +70,10 @@ class GinataApp extends StatelessWidget {
           return [
             MaterialPageRoute<void>(
               settings: RouteSettings(name: adminRoute ? '/admin' : '/'),
-              builder: (_) => AppEntryPoint(adminRoute: adminRoute),
+              builder: (_) => AppEntryPoint(
+                adminRoute: adminRoute,
+                showLaunchSplash: !kIsWeb,
+              ),
             ),
           ];
         },
@@ -90,9 +94,14 @@ class _LaunchLoader extends StatelessWidget {
 
 /// Determines the launch flow: auth check (loader) then login → main app.
 class AppEntryPoint extends StatefulWidget {
-  const AppEntryPoint({super.key, this.adminRoute = false});
+  const AppEntryPoint({
+    super.key,
+    this.adminRoute = false,
+    this.showLaunchSplash = false,
+  });
 
   final bool adminRoute;
+  final bool showLaunchSplash;
 
   @override
   State<AppEntryPoint> createState() => _AppEntryPointState();
@@ -100,6 +109,12 @@ class AppEntryPoint extends StatefulWidget {
 
 class _AppEntryPointState extends State<AppEntryPoint> {
   bool? _adminVerified;
+  bool _launchAnimationDone = false;
+
+  void _finishLaunchAnimation() {
+    if (mounted) setState(() => _launchAnimationDone = true);
+  }
+
   SessionValidation? _sessionValidation;
   String? _googleAuthMessage;
   StreamSubscription<Uri>? _deepLinkSubscription;
@@ -298,6 +313,10 @@ class _AppEntryPointState extends State<AppEntryPoint> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.showLaunchSplash &&
+        (!_launchAnimationDone || _sessionValidation == null)) {
+      return SplashScreen(onComplete: _finishLaunchAnimation);
+    }
     if (_sessionValidation == null) {
       return const _LaunchLoader();
     }
