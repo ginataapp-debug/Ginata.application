@@ -10,6 +10,7 @@ import 'reports_screen.dart';
 import 'staff_management_screen.dart';
 import 'subscription_screen.dart';
 import 'workspace_tour.dart';
+import 'team_tasks_screen.dart';
 
 /// Unified workspace settings: appearance, account, billing, team, branding,
 /// support and session controls in one place.
@@ -218,6 +219,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SizedBox(height: 22),
           _sectionLabel('WORKSPACE'),
+          ListTile(
+            leading: const Icon(Icons.assignment_outlined),
+            title: const Text('Team tasks'),
+            subtitle: const Text('Schedules, assignments and conversations'),
+            onTap: () => Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const TeamTasksScreen())),
+          ),
           _settingsTile(
             context,
             icon: Icons.workspace_premium_outlined,

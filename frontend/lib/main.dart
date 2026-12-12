@@ -3,7 +3,6 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'theme/ginata_theme.dart';
 import 'theme/theme_controller.dart';
@@ -34,6 +33,7 @@ import 'screens/finances_screen.dart';
 import 'screens/messages_screen.dart';
 import 'screens/tracker_screen.dart';
 import 'screens/workspace_tour.dart';
+import 'screens/team_tasks_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -352,7 +352,9 @@ class _AppEntryPointState extends State<AppEntryPoint> {
     }
 
     return switch (_sessionValidation!) {
-      SessionValidation.valid => const MainNavigationShell(),
+      SessionValidation.valid => (AuthService.tourProfile?.role ?? 'owner') == 'owner'
+          ? const MainNavigationShell()
+          : TeamTasksScreen(staff: true, onSignOut: _signOut),
       SessionValidation.invalid => LoginScreen(
         onLoginSuccess: _onLoginSuccess,
         googleAuthMessage: _googleAuthMessage,
@@ -384,7 +386,9 @@ class _MainNavigationShellState extends State<MainNavigationShell> with WidgetsB
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _showNewUserTour());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) showNewUserTour(context);
+    });
     _loadSuperAdmin();
     final center = NotificationCenter.instance;
     _notificationSub = center.incoming.listen(_onIncomingNotification);
@@ -399,18 +403,6 @@ class _MainNavigationShellState extends State<MainNavigationShell> with WidgetsB
     NotificationCenter.instance.removeListener(_onCenterChanged);
     NotificationCenter.instance.stop();
     super.dispose();
-  }
-
-  Future<void> _showNewUserTour() async {
-    final profile = AuthService.tourProfile;
-    final createdAt = profile?.createdAt;
-    if (profile == null || profile.id.isEmpty || createdAt == null ||
-        DateTime.now().toUtc().difference(createdAt.toUtc()) > const Duration(days: 1)) return;
-    final prefs = await SharedPreferences.getInstance();
-    final key = 'workspace_tour_seen_${profile.id}';
-    if (!mounted || prefs.getBool(key) == true) return;
-    await showWorkspaceTour(context, staff: profile.role != 'owner');
-    await prefs.setBool(key, true);
   }
 
   @override
@@ -745,6 +737,8 @@ class _MainNavigationShellState extends State<MainNavigationShell> with WidgetsB
                       },
                     ),
                     _moreSection('Hosting and guests'),
+                    _moreMenuRouteItem(Icons.assignment_outlined, 'Team tasks',
+                      'Schedule work, assign it and coordinate with staff', ctx, const TeamTasksScreen()),
                     _moreMenuItem(
                       Icons.track_changes_outlined,
                       'Stay Tracker',
