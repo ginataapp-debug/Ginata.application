@@ -31,6 +31,12 @@
 
 ## Verification for the maintainer
 
+The latest rollout handoff identifies `codex/staff-release-reconciled` on the release owner's machine as the candidate, including private task conversations and `backend/migrations/20261213_staff_task_messages.sql`. Use that branch for staging. The local test below was run on PR #3, so run it again on the candidate before relying on its result.
+
+In a disposable backend test environment with OpenSSL on PATH, install `aiosmtpd==1.4.6` and run `python -m backend.tests.manual.staff_starttls_acceptance` from the repository root. Copy the script from this branch if needed. It creates a temporary database and trusted localhost SMTP listener. The check passed for invitation delivery and acceptance, delivery only to the assigned cleaner, assignment isolation, and checkout through Ready. This uses temporary SQLite and a local mail sink. Staging still needs PostgreSQL migration, task conversation access checks, and Gmail API delivery to an authorized test inbox. Keep SMTP fixture settings local.
+
+After staging passes, apply the additive staff migration to the intended database, deploy Render with the existing Gmail and iCal settings, and verify its revision and staff routes before publishing the matching Cloudflare build. Run the staff pilot in a disposable Premium workspace.
+
 1. Create a Premium owner and two test staff members. Assign only one to a property and designate them as default cleaner.
 2. Confirm a booking on that property and a second one with same-day arrival. Check the assigned staff member sees the task and cutoff and the other staff member sees neither booking's work.
 3. Change checkout and cancel a different booking. Check the task retains its ID after rescheduling and leaves the queue when cancelled.
@@ -42,6 +48,6 @@
 
 1. Verify production invitation, verification, reset, and staff assignment email. Browser push and owner-triggered retry after delivery exhausts its attempts remain follow-up work.
 2. Add delegated manager assignment and approvals, staffing history, and reminders for overdue work.
-3. Build guest-facing shareable property pages and direct booking. Test availability conflicts before accepting a reservation.
+3. Add direct booking to the guest-facing property pages already live on the released web baseline. Test availability conflicts before accepting a reservation.
 4. Save one token-linked guest review per completed stay and show it in the host workspace.
 5. Build expense receipts, staff reimbursements, and approval flows on top of the existing finance ledger.
