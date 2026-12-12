@@ -26,6 +26,7 @@ class AuthService {
   static const String _keyVerified = 'host_is_verified';
   static const String _keyGoogleCodeVerifier = 'google_code_verifier';
   static const String _keyGoogleRedirectUri = 'google_redirect_uri';
+  static const String _keyGoogleAdminIntent = 'google_admin_intent';
   static const String _keySuperAdmin = 'host_is_super_admin';
   static const String androidGoogleRedirectUri =
       'com.ginata.app://login-callback';
@@ -55,9 +56,15 @@ class AuthService {
 
   static Future<Map<String, dynamic>> beginGoogleSignIn({
     required String redirectUri,
+    bool adminConsole = false,
   }) async {
     final verifier = _newCodeVerifier();
     try {
+      if (adminConsole) {
+        await _secureStorage.write(key: _keyGoogleAdminIntent, value: 'true');
+      } else {
+        await _secureStorage.delete(key: _keyGoogleAdminIntent);
+      }
       await _secureStorage.write(key: _keyGoogleCodeVerifier, value: verifier);
       await _secureStorage.write(
         key: _keyGoogleRedirectUri,
@@ -108,6 +115,15 @@ class AuthService {
   static Future<void> _clearGoogleSignInAttempt() async {
     await _secureStorage.delete(key: _keyGoogleCodeVerifier);
     await _secureStorage.delete(key: _keyGoogleRedirectUri);
+    await _secureStorage.delete(key: _keyGoogleAdminIntent);
+  }
+
+  static Future<bool> isAdminGoogleCallback(Uri uri) async {
+    final target = await _secureStorage.read(key: _keyGoogleRedirectUri);
+    final expected = target == null ? null : Uri.tryParse(target);
+    return expected != null &&
+        _matchesRedirect(uri, expected) &&
+        await _secureStorage.read(key: _keyGoogleAdminIntent) == 'true';
   }
 
   static Future<void> cancelGoogleSignIn() => _clearGoogleSignInAttempt();
@@ -137,6 +153,7 @@ class AuthService {
       };
     }
 
+    final adminConsole = await isAdminGoogleCallback(uri);
     await _clearGoogleSignInAttempt();
     final providerError = uri.queryParameters['error'];
     if (providerError != null) {
@@ -162,7 +179,11 @@ class AuthService {
           .post(
             Uri.parse('$_baseUrl/auth/google'),
             headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'code': code, 'code_verifier': verifier}),
+            body: jsonEncode({
+              'code': code,
+              'code_verifier': verifier,
+              if (adminConsole) 'admin_console': true,
+            }),
           )
           .timeout(const Duration(seconds: 45));
       final body = _decodeBody(response);
@@ -524,7 +545,7 @@ class AuthService {
           lastLoginAt: host['last_login_at']?.toString(),
           isVerified: host['is_verified'] == true,
           isSuperAdmin: host['is_super_admin'] == true,
-      avatarUrl: host['avatar_url']?.toString(),
+          avatarUrl: host['avatar_url']?.toString(),
         );
         return SessionValidation.valid;
       }

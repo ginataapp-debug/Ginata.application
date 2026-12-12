@@ -15,10 +15,14 @@ class AdminLoginScreen extends StatefulWidget {
     super.key,
     required this.onLoginSuccess,
     this.onBackToHost,
+    this.onGoogleSignIn,
+    this.loginMessage,
   });
 
   final VoidCallback onLoginSuccess;
   final VoidCallback? onBackToHost;
+  final Future<String?> Function()? onGoogleSignIn;
+  final String? loginMessage;
 
   @override
   State<AdminLoginScreen> createState() => _AdminLoginScreenState();
@@ -31,6 +35,25 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   bool _obscurePassword = true;
   bool _loading = false;
   String? _error;
+  bool _googleLoading = false;
+
+  Future<void> _signInWithGoogle() async {
+    setState(() {
+      _googleLoading = true;
+      _error = null;
+    });
+    try {
+      final message = await widget.onGoogleSignIn?.call();
+      if (mounted) setState(() => _error = message);
+    } catch (_) {
+      if (mounted)
+        setState(
+          () => _error = 'Could not open Google sign-in. Please try again.',
+        );
+    } finally {
+      if (mounted) setState(() => _googleLoading = false);
+    }
+  }
 
   @override
   void initState() {
@@ -319,6 +342,18 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (widget.onGoogleSignIn != null) ...[
+                FilledButton.icon(
+                  onPressed: _loading || _googleLoading
+                      ? null
+                      : _signInWithGoogle,
+                  icon: const Icon(Icons.login_rounded),
+                  label: Text(
+                    _googleLoading ? 'Opening Google…' : 'Continue with Google',
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
               Text(
                 'Administrator sign in',
                 style: TextStyle(
@@ -392,7 +427,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                   child: const Text('Forgot password?'),
                 ),
               ),
-              if (_error != null) ...[
+              if ((_error ?? widget.loginMessage) != null) ...[
                 const SizedBox(height: 14),
                 Container(
                   padding: const EdgeInsets.all(10),
@@ -416,7 +451,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          _error!,
+                          (_error ?? widget.loginMessage)!,
                           style: const TextStyle(
                             fontSize: 11.5,
                             height: 1.4,
@@ -439,7 +474,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  onPressed: _loading ? null : _submit,
+                  onPressed: _loading || _googleLoading ? null : _submit,
                   child: _loading
                       ? const SizedBox(
                           width: 20,

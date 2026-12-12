@@ -176,6 +176,39 @@ void main() {
   });
 
   test(
+    'admin Google callbacks keep the canonical callback and request admin-only access',
+    () async {
+      final previousClient = AuthService.client;
+      AuthService.client = MockClient((request) async {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        if (request.url.path.endsWith('/authorize-url')) {
+          expect(body['redirect_to'], AuthService.productionGoogleRedirectUri);
+          return _json({
+            'url': 'https://supabase.example.test/auth/v1/authorize',
+          });
+        }
+        expect(body['admin_console'], true);
+        return _json({
+          'detail': 'Choose your linked Super Admin Google account.',
+        }, status: 403);
+      });
+      addTearDown(() => AuthService.client = previousClient);
+      const redirect = AuthService.productionGoogleRedirectUri;
+      await AuthService.beginGoogleSignIn(
+        redirectUri: redirect,
+        adminConsole: true,
+      );
+      final callback = Uri.parse('$redirect?code=admin-code');
+      expect(await AuthService.isAdminGoogleCallback(callback), isTrue);
+      expect(
+        await AuthService.handleGoogleCallback(callback),
+        containsPair('success', false),
+      );
+      expect(await AuthService.isAdminGoogleCallback(callback), isFalse);
+    },
+  );
+
+  test(
     'Google cancellation is reported and does not exchange a code',
     () async {
       final requests = <http.Request>[];
