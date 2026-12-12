@@ -51,6 +51,13 @@
 - Release the backend before the matching web build. PR #2 can ship separately. After PR #3 ships, match the Cloudflare revision marker to the reviewed commit and repeat a small owner and staff smoke test with authorized accounts. Record both deployed SHAs and the staging and production results here.
 - Outstanding capabilities include off-app staff alerts, delegated manager assignment, guest reviews, and public direct booking.
 
+## Latest release check and staff hardening
+
+- Cloudflare's public revision marker returned `b923d342`. [Admin PR #5](https://github.com/ginataapp-debug/Ginata.application/pull/5) was a draft, and the Render OpenAPI schema had neither the new admin billing endpoint nor the new staff workspace endpoint. The Admin Console redesign and its billing actions remain review changes.
+- The live reset endpoint returned HTTP 200 for a non-deliverable test address. That proves the request passed the configuration check, while actual signup and reset delivery need a controlled inbox test. The live Gmail setup stays with the Render source repository.
+- The staff release now respects checkout time and same-day arrival cutoffs in East Africa Time. Checked-in stays require recorded checkout before the cleaner can start. Staff deactivation or downgrade releases unfinished work, and checklist changes update one item at a time. See the [staff acceptance checklist](ginata-staff-implementation-plan.md).
+- Review PR #2 then #3, port the staff API onto the current Render backend, run staging PostgreSQL and real invitation acceptance, and deploy Render before Cloudflare. For the separate admin release, follow the [PR #5 rollout checklist](https://github.com/ginataapp-debug/Ginata.application/blob/codex/ginata-admin-console/docs/ginata-admin-console-handoff.md).
+
 ## Open work in priority order
 
 | Priority | Work | First check or completion criterion |

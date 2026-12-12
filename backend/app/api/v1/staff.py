@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -10,7 +10,7 @@ from backend.app.api.deps import get_current_host, get_current_owner
 from backend.app.api.v1.organization import _require_staff_plan
 from backend.app.core.database import get_db
 from backend.app.models.models import HostUser, OperationalTask, Property, Reservation, StaffPropertyAssignment
-from backend.app.services.staff_service import TURNOVER_CHECKLIST, turnover_available
+from backend.app.services.staff_service import TURNOVER_CHECKLIST, operations_now, scheduled_time, turnover_available
 
 router = APIRouter(prefix="/team", tags=["Team workspace"])
 
@@ -27,6 +27,8 @@ class TaskAssignment(BaseModel):
 class WorkUpdate(BaseModel):
     status: Literal["in_progress", "done"] | None = None
     checklist: list[str] | None = Field(default=None, max_length=len(TURNOVER_CHECKLIST))
+    check_item: str | None = None
+    checked: bool | None = None
 
 
 class IssueReport(BaseModel):
@@ -62,7 +64,22 @@ def work_rows():
     ).outerjoin(arrival, arrival.id == next_arrival_id)
 
 
-def task_data(task, property_name, reservation, arrival_date, arrival_time, *, today):
+def task_data(task, property_name, reservation, arrival_date, arrival_time, *, now):
+    today = now.date()
+    available = turnover_available(task, reservation, now)
+    same_day_arrival = task.due_date is not None and task.due_date == arrival_date == today
+    missed_arrival = same_day_arrival and now.time() >= scheduled_time(arrival_time, time(15))
+    overdue = task.status not in ("done", "cancelled") and (
+        missed_arrival or (task.due_date is not None and task.due_date < today)
+    )
+    blocked_reason = None
+    if not available:
+        if reservation.reservation_status == "checked_in":
+            blocked_reason = "Waiting for the host to record checkout"
+        else:
+            scheduled = scheduled_time(reservation.check_out_time, time(11))
+            blocked_reason = f"Opens at checkout · {scheduled:%H:%M} EAT"
+
     return {
         "id": task.id,
         "property_id": task.property_id,
@@ -75,8 +92,9 @@ def task_data(task, property_name, reservation, arrival_date, arrival_time, *, t
         "status": task.status,
         "due_date": task.due_date,
         "staff_id": task.staff_id,
-        "overdue": task.status not in ("done", "cancelled") and task.due_date is not None and task.due_date < today,
-        "available": turnover_available(task, reservation, today),
+        "overdue": overdue,
+        "available": available,
+        "blocked_reason": blocked_reason,
         "checklist": TURNOVER_CHECKLIST if task.source == "checkout" else {},
         "checked": task.checklist or [],
     }
@@ -97,7 +115,7 @@ def team_operations(owner: HostUser = Depends(get_current_owner), db: Session = 
     )):
         assignments.setdefault(assignment.property_id, []).append(assignment)
 
-    today = date.today()
+    now = operations_now()
     rows = db.execute(work_rows().where(
         OperationalTask.organization_id == owner.organization_id,
         Property.organization_id == owner.organization_id,
@@ -107,14 +125,14 @@ def team_operations(owner: HostUser = Depends(get_current_owner), db: Session = 
     tasks, ready, pending_turnover, needs_attention = [], set(), set(), set()
     for row in rows:
         task = row[0]
-        item = task_data(*row, today=today)
+        item = task_data(*row, now=now)
         if item["staff_id"] not in staff_ids:
             item["staff_id"] = None
         if task.status != "done":
             tasks.append(item)
             if task.kind == "maintenance" or item["overdue"]:
                 needs_attention.add(task.property_id)
-        if task.source == "checkout" and item["available"]:
+        if task.source == "checkout" and task.due_date and task.due_date <= now.date():
             (ready if task.status == "done" else pending_turnover).add(task.property_id)
     result = []
     for prop in properties:
@@ -238,13 +256,13 @@ def require_worker(host):
 
 @router.get("/my-work")
 def my_work(host: HostUser = Depends(get_current_host), db: Session = Depends(get_db)):
-    today = date.today()
+    now = operations_now()
     rows = db.execute(assigned_tasks(host).order_by(OperationalTask.due_date, OperationalTask.created_at))
     return {
-        "date": today,
+        "date": now.date(),
         "can_work": (host.role or "owner").lower() not in ("owner", "viewer"),
         "properties": [{"id": p.id, "name": p.name} for p in db.scalars(staff_properties(host).order_by(Property.name))],
-        "tasks": [task_data(*row, today=today) for row in rows],
+        "tasks": [task_data(*row, now=now) for row in rows],
     }
 
 
@@ -255,14 +273,26 @@ def update_work(task_id: str, update: WorkUpdate, host: HostUser = Depends(get_c
     if not row:
         raise HTTPException(404, "Assigned task not found")
     task, _, reservation, _, _ = row
-    today = date.today()
+    now = operations_now()
     if task.status == "done":
         if update.status == "done":
-            return task_data(*row, today=today)
+            return task_data(*row, now=now)
         raise HTTPException(409, "This task is already done.")
-    if not turnover_available(task, reservation, today):
-        raise HTTPException(409, "This turnover opens on the checkout date.")
-    if update.checklist is not None:
+    if not turnover_available(task, reservation, now):
+        raise HTTPException(409, "This turnover opens at scheduled checkout or when the host records checkout. Checked-in stays require recorded checkout.")
+    if update.check_item is not None or update.checked is not None:
+        if (
+            task.source != "checkout" or update.check_item not in TURNOVER_CHECKLIST
+            or update.checked is None or update.checklist is not None
+        ):
+            raise HTTPException(422, "Update one valid checklist item and its checked state.")
+        checked = set(task.checklist or [])
+        if update.checked:
+            checked.add(update.check_item)
+        else:
+            checked.discard(update.check_item)
+        task.checklist = [item for item in TURNOVER_CHECKLIST if item in checked]
+    elif update.checklist is not None:
         if task.source != "checkout" or not set(update.checklist) <= TURNOVER_CHECKLIST.keys():
             raise HTTPException(422, "Choose items from this task's checklist.")
         task.checklist = list(dict.fromkeys(update.checklist))
@@ -273,7 +303,7 @@ def update_work(task_id: str, update: WorkUpdate, host: HostUser = Depends(get_c
     if update.status:
         task.status = update.status
     db.commit()
-    return task_data(*row, today=today)
+    return task_data(*row, now=now)
 
 
 @router.post("/my-properties/{property_id}/issues", status_code=201)
@@ -284,7 +314,7 @@ def report_issue(property_id: str, issue: IssueReport, host: HostUser = Depends(
         raise HTTPException(404, "Assigned property not found")
     task = OperationalTask(
         organization_id=host.organization_id, property_id=prop.id,
-        title=issue.title.strip(), notes=issue.notes, due_date=date.today(),
+        title=issue.title.strip(), notes=issue.notes, due_date=operations_now().date(),
         kind="maintenance", source="staff_report",
     )
     db.add(task)

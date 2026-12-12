@@ -35,8 +35,15 @@ void main() {
           expect(request.url.path, endsWith('/team/my-work/task'));
           final update = jsonDecode(request.body) as Map<String, dynamic>;
           if (update.containsKey('status')) task['status'] = update['status'];
-          if (update.containsKey('checklist'))
-            task['checked'] = update['checklist'];
+          if (update['check_item'] != null) {
+            final checked = (task['checked'] as List).toSet();
+            if (update['checked'] == true) {
+              checked.add(update['check_item']);
+            } else {
+              checked.remove(update['check_item']);
+            }
+            task['checked'] = checked.toList();
+          }
         }
         return http.Response(
           jsonEncode({

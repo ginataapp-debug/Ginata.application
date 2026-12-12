@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import datetime, time, timedelta
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -6,12 +6,15 @@ from sqlalchemy import select
 
 from backend.app.api.v1 import organization, staff
 from backend.app.models.models import Subscription
+from backend.app.services.staff_service import OPERATIONS_TIME_ZONE
 from backend.tests.test_auth import PASSWORD, auth_env, headers, signup
 from backend.tests.test_platform import platform_env
 
 
 @pytest.fixture
-def team_env(platform_env):
+def team_env(platform_env, monkeypatch):
+    today = datetime.now(OPERATIONS_TIME_ZONE).date()
+    monkeypatch.setattr(staff, "operations_now", lambda: datetime.combine(today, time(12), OPERATIONS_TIME_ZONE))
     client, factory, _ = platform_env
     for module in (organization, staff):
         client.app.include_router(module.router, prefix="/api/v1")
@@ -74,7 +77,7 @@ def test_team_turnover_access_and_readiness(team_env):
         "staff_ids": [cleaner_id], "default_cleaner_id": cleaner_id,
     }).status_code == 200
 
-    today = date.today()
+    today = staff.operations_now().date()
     booking = book(client, owner, assigned, today - timedelta(days=2), today)
     book(client, owner, hidden, today - timedelta(days=2), today)
     book(client, owner, assigned, today, today + timedelta(days=2))
@@ -91,7 +94,14 @@ def test_team_turnover_access_and_readiness(team_env):
     assert client.patch(path, headers=colleague, json={"status": "done"}).status_code == 404
     assert client.patch(path, headers=cleaner, json={"status": "done"}).status_code == 409
     assert client.patch(path, headers=cleaner, json={"status": "in_progress"}).status_code == 200
-    done = client.patch(path, headers=cleaner, json={"status": "done", "checklist": list(task["checklist"])})
+    for item in task["checklist"]:
+        assert client.patch(path, headers=cleaner, json={"check_item": item, "checked": True}).status_code == 200
+    assert client.patch(path, headers=cleaner, json={"check_item": "linens", "checked": False}).json()["checked"] == [
+        item for item in task["checklist"] if item != "linens"
+    ]
+    assert client.patch(path, headers=cleaner, json={"status": "done"}).status_code == 409
+    assert client.patch(path, headers=cleaner, json={"check_item": "linens", "checked": True}).status_code == 200
+    done = client.patch(path, headers=cleaner, json={"status": "done"})
     assert done.status_code == 200, done.text
     assert client.post(f"/api/v1/reservations/{booking}/check-out", headers=owner).status_code == 200
     assert len(client.get("/api/v1/team/my-work", headers=cleaner).json()["tasks"]) == 2
@@ -120,7 +130,7 @@ def test_confirmation_retry_reschedule_and_cancellation(team_env):
     assert client.put(f"/api/v1/team/properties/{prop}", headers=owner, json={
         "staff_ids": [cleaner_id], "default_cleaner_id": cleaner_id,
     }).status_code == 200
-    today = date.today()
+    today = staff.operations_now().date()
     booking = book(client, owner, prop, today + timedelta(days=7), today + timedelta(days=9), "draft")
 
     def tasks():
@@ -149,8 +159,10 @@ def test_owner_and_staff_sign_in_separately_and_revocation_ends_staff_access(tea
     owner_profile = client.get("/api/v1/auth/me", headers=owner).json()
     member_id, _ = invite(client, owner, "cleaner@example.com")
     prop = add_property(client, owner, "Villa")
-    assigned = client.put(f"/api/v1/team/properties/{prop}", headers=owner, json={"staff_ids": [member_id]})
+    assigned = client.put(f"/api/v1/team/properties/{prop}", headers=owner, json={"staff_ids": [member_id], "default_cleaner_id": member_id})
     assert assigned.status_code == 200
+    today = staff.operations_now().date()
+    book(client, owner, prop, today, today + timedelta(days=2))
 
     owner_login = client.post("/api/v1/auth/login", json={"email": owner_profile["email"], "password": PASSWORD})
     staff_login = client.post("/api/v1/auth/login", json={"email": "cleaner@example.com", "password": PASSWORD})
@@ -165,4 +177,47 @@ def test_owner_and_staff_sign_in_separately_and_revocation_ends_staff_access(tea
     revoked = client.delete(f"/api/v1/organization/staff/{member_id}", headers=owner_session)
     assert revoked.status_code == 200
     assert client.get("/api/v1/team/my-work", headers=staff_session).status_code == 401
-    assert client.get("/api/v1/team/operations", headers=owner_session).status_code == 200
+    overview = client.get("/api/v1/team/operations", headers=owner_session).json()
+    assert overview["tasks"][0]["staff_id"] is None
+    assert overview["properties"][0]["default_cleaner_id"] is None
+
+    reactivate = client.patch(f"/api/v1/organization/staff/{member_id}", headers=owner_session, json={"is_active": True})
+    assert reactivate.status_code == 200
+    rejoined = client.post("/api/v1/auth/login", json={"email": "cleaner@example.com", "password": PASSWORD})
+    assert rejoined.status_code == 200
+    board = client.get("/api/v1/team/my-work", headers=headers(rejoined.json()["token"])).json()
+    assert board["properties"] == board["tasks"] == []
+
+
+def test_checked_in_turnover_waits_for_checkout_and_missed_arrival_is_overdue(team_env, monkeypatch):
+    client, owner = team_env
+    cleaner_id, cleaner = invite(client, owner, "cleaner@example.com")
+    prop = add_property(client, owner, "Villa")
+    assert client.put(f"/api/v1/team/properties/{prop}", headers=owner, json={
+        "staff_ids": [cleaner_id], "default_cleaner_id": cleaner_id,
+    }).status_code == 200
+    today = staff.operations_now().date()
+    booking = book(client, owner, prop, today - timedelta(days=2), today)
+    book(client, owner, prop, today, today + timedelta(days=2))
+
+    def set_time(hour):
+        monkeypatch.setattr(staff, "operations_now", lambda: datetime.combine(today, time(hour), OPERATIONS_TIME_ZONE))
+
+    def first_task():
+        data = client.get("/api/v1/team/my-work", headers=cleaner).json()
+        return next(task for task in data["tasks"] if task["due_date"] == today.isoformat())
+
+    set_time(10)
+    assert not first_task()["available"]
+    assert "11:00 EAT" in first_task()["blocked_reason"]
+    set_time(12)
+    assert first_task()["available"]
+    assert client.post(f"/api/v1/reservations/{booking}/check-in", headers=owner).status_code == 200
+    set_time(15)
+    task = first_task()
+    assert task["overdue"] and not task["available"]
+    assert client.patch(f"/api/v1/team/my-work/{task['id']}", headers=cleaner, json={"status": "in_progress"}).status_code == 409
+    board = client.get("/api/v1/team/operations", headers=owner).json()
+    assert board["properties"][0]["readiness"] == "needs_attention"
+    assert client.post(f"/api/v1/reservations/{booking}/check-out", headers=owner).status_code == 200
+    assert first_task()["available"]

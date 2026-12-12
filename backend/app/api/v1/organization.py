@@ -21,6 +21,7 @@ from backend.app.schemas.schemas import (
 )
 from backend.app.services.audit_service import log_audit_event
 from backend.app.services.email_service import send_email
+from backend.app.services.staff_service import release_staff_work
 from backend.app.services.storage_service import MAX_IMAGE_BYTES, delete_image, store_image
 from backend.app.services.subscription_service import (
     can_organizations_manage_staff,
@@ -421,7 +422,7 @@ def update_staff_member(
         select(HostUser).where(
             HostUser.id == host_id,
             HostUser.organization_id == host.organization_id,
-        )
+        ).with_for_update()
     ).scalar_one_or_none()
     if member is None:
         raise HTTPException(status_code=404, detail="Staff member not found")
@@ -436,6 +437,8 @@ def update_staff_member(
         member.is_active = req.is_active
         if not req.is_active:
             db.query(HostSession).filter(HostSession.host_id == member.id).delete()
+    if req.is_active is False or req.role == "viewer":
+        release_staff_work(db, member, remove_properties=req.is_active is False)
 
     log_audit_event(
         db=db,
@@ -476,7 +479,7 @@ def deactivate_staff_member(
         select(HostUser).where(
             HostUser.id == host_id,
             HostUser.organization_id == host.organization_id,
-        )
+        ).with_for_update()
     ).scalar_one_or_none()
     if member is None:
         raise HTTPException(status_code=404, detail="Staff member not found")
@@ -484,6 +487,7 @@ def deactivate_staff_member(
         raise HTTPException(status_code=400, detail="The organisation owner cannot be deactivated.")
     member.is_active = False
     db.query(HostSession).filter(HostSession.host_id == member.id).delete()
+    release_staff_work(db, member, remove_properties=True)
     log_audit_event(
         db=db,
         organization_id=host.organization_id,

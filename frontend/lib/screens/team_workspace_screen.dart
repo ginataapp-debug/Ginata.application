@@ -384,7 +384,8 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
             ? 'Finish before ${arrivalTime ?? 'check-in'}'
             : 'Next arrival $arrival ${arrivalTime ?? ''}'.trim()),
       if (_owner) assignee,
-      if (!_owner && !available && !completed) 'Opens on checkout day',
+      if (!available && !completed)
+        task['blocked_reason']?.toString() ?? 'Opens at checkout',
     ].join('  •  ');
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -440,14 +441,10 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
                     value: checked.contains(item.key),
                     onChanged: busy
                         ? null
-                        : (value) {
-                            if (value == true) {
-                              checked.add(item.key);
-                            } else {
-                              checked.remove(item.key);
-                            }
-                            _updateWork(task, {'checklist': checked.toList()});
-                          },
+                        : (value) => _updateWork(task, {
+                            'check_item': item.key,
+                            'checked': value == true,
+                          }),
                   ),
               const SizedBox(height: 10),
               FilledButton(
@@ -483,9 +480,8 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
     final due = pending
         .where(
           (t) =>
-              t['available'] == true &&
-              (t['due_date'] == null ||
-                  (t['due_date'] as String).compareTo(today) <= 0),
+              t['due_date'] == null ||
+              (t['due_date'] as String).compareTo(today) <= 0,
         )
         .toList();
     final busy = _loading || _saving;
