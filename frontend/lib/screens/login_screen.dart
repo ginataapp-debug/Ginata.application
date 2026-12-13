@@ -1353,8 +1353,9 @@ class _LoginScreenState extends State<LoginScreen>
                 onPressed: _isLoading
                     ? null
                     : () {
-                        if (kIsWeb)
+                        if (kIsWeb) {
                           clearOAuthCallbackUrl(Uri(path: Uri.base.path));
+                        }
                         setState(() {
                           _inviteToken = null;
                           _authMode = 0;

@@ -58,14 +58,16 @@ Future<void> shareCheckIn(BuildContext context, String reservationId) async {
       if (opened) return;
     }
     await Clipboard.setData(ClipboardData(text: link));
-    if (messenger.mounted)
+    if (messenger.mounted) {
       messenger.showSnackBar(
         const SnackBar(content: Text('Check-in link copied.')),
       );
+    }
   } catch (error) {
-    if (messenger.mounted)
+    if (messenger.mounted) {
       messenger.showSnackBar(
         SnackBar(content: Text('Could not share check-in. $error')),
       );
+    }
   }
 }

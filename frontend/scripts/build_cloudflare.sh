@@ -58,6 +58,7 @@ flutter build web \
   --release \
   --no-web-resources-cdn \
   --base-href=/app/ \
+  --dart-define=GINATA_WEB_ORIGIN="${GINATA_WEB_ORIGIN:-https://ginata-application.pages.dev}" \
   --dart-define=API_URL="${GINATA_API_ORIGIN:-https://ginata-backend.onrender.com}/api/v1" \
   --dart-define=DIRECT_BOOKING="${DIRECT_BOOKING:-false}" \
   --dart-define=STOREFRONT_SHARING="${STOREFRONT_SHARING:-false}"

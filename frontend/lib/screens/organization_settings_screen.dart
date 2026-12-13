@@ -40,11 +40,121 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
   String _currency = 'KES';
   String _brandColor = '#003329';
   bool _uploadingLogo = false;
+  Future<Map<String, dynamic>>? _account;
+  Color _ink(Color bg) =>
+      bg.computeLuminance() > .179 ? Colors.black : Colors.white;
+
+  Widget _pair(Widget left, Widget right) => LayoutBuilder(
+    builder: (_, box) =>
+        box.maxWidth < 470 || MediaQuery.textScalerOf(context).scale(14) > 18
+        ? Column(children: [left, const SizedBox(height: 12), right])
+        : Row(
+            children: [
+              Expanded(child: left),
+              const SizedBox(width: 12),
+              Expanded(child: right),
+            ],
+          ),
+  );
+
+  Widget _identity() {
+    final palette = Theme.of(context).colorScheme;
+    final accent = _parseColor(_brandColor);
+    final logo = ApiService.mediaUrl(_branding?['logo_url']);
+    return ListenableBuilder(
+      listenable: Listenable.merge([_name, _initials, _city, _country]),
+      builder: (_, child) {
+        final location = [
+          _city.text.trim(),
+          _country.text.trim(),
+        ].where((v) => v.isNotEmpty).join(', ');
+        return Container(
+          padding: const EdgeInsets.all(20),
+          margin: const EdgeInsets.only(bottom: 16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            gradient: LinearGradient(
+              colors: [
+                palette.primary,
+                Color.alphaBlend(
+                  Colors.black.withValues(alpha: .23),
+                  palette.primary,
+                ),
+              ],
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 60,
+                height: 60,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: accent,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: palette.onPrimary.withValues(alpha: .4),
+                  ),
+                ),
+                child: logo.isEmpty
+                    ? _initialsView()
+                    : Image.network(
+                        logo,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => _initialsView(),
+                      ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'BUSINESS IDENTITY',
+                      style: TextStyle(
+                        color: palette.onPrimary,
+                        fontSize: 10,
+                        letterSpacing: 1.5,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      _name.text.trim().isEmpty
+                          ? 'Your business'
+                          : _name.text.trim(),
+                      style: TextStyle(
+                        color: palette.onPrimary,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      [
+                        if (location.isNotEmpty) location,
+                        _currency,
+                      ].join('  /  '),
+                      style: TextStyle(color: palette.onPrimary, fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, initialIndex: widget.openBranding ? 1 : 0, vsync: this);
+    _tabController = TabController(
+      length: 3,
+      initialIndex: widget.openBranding ? 1 : 0,
+      vsync: this,
+    );
     _load();
   }
 
@@ -74,6 +184,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
     setState(() {
       _loading = true;
       _error = null;
+      _account = null;
     });
     try {
       final results = await Future.wait([
@@ -127,7 +238,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
   Future<void> _saveProfile() async {
     if (_saving) return;
     if (_name.text.trim().isEmpty) {
-      _notice('Organisation name is required.', error: true);
+      _notice('Enter your business name.', error: true);
       return;
     }
     setState(() => _saving = true);
@@ -146,7 +257,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
         'payment_details': _paymentDetails.text.trim(),
       });
       if (!mounted) return;
-      _notice('Organisation details saved.');
+      _notice('Business profile saved.');
     } catch (error) {
       _notice(error.toString().replaceAll('Exception: ', ''), error: true);
     } finally {
@@ -160,6 +271,11 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
 
   Future<void> _saveBranding() async {
     if (_saving) return;
+    if (_canCustomBranding &&
+        !RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(_customColor.text)) {
+      _notice('Use a colour like #173E35.', error: true);
+      return;
+    }
     setState(() => _saving = true);
     try {
       await ApiService.updateOrganization({
@@ -168,7 +284,6 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
       });
       if (!mounted) return;
       _notice('Branding saved. New documents will use these details.');
-      await _load();
     } catch (error) {
       final message = error.toString().replaceAll('Exception: ', '');
       _notice(message, error: true);
@@ -181,7 +296,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
     if (!_canUploadLogo || _uploadingLogo) return;
     try {
       final picked = await FilePicker.pickFile(type: FileType.image);
-      if (picked == null) return;
+      if (!mounted || picked == null) return;
       setState(() => _uploadingLogo = true);
       final bytes = await picked.readAsBytes();
       final result = await ApiService.uploadOrganizationLogo(
@@ -194,7 +309,6 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
         _branding = {...?_branding, 'logo_url': logo};
       });
       _notice('Logo uploaded.');
-      await _load();
     } catch (error) {
       _notice(error.toString().replaceAll('Exception: ', ''), error: true);
     } finally {
@@ -220,22 +334,37 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Organisation & Branding'),
+        title: const Text(
+          'Business profile',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         bottom: TabBar(
+          labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+          labelStyle: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
           controller: _tabController,
           labelColor: GinataColors.primaryOf(context),
           unselectedLabelColor: GinataColors.textSecondaryOf(context),
           indicatorColor: GinataColors.primaryOf(context),
           tabs: const [
-            Tab(text: 'Profile'),
-            Tab(text: 'Branding'),
-            Tab(text: 'Account'),
+            Tab(
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text('Details')),
+            ),
+            Tab(
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text('Identity')),
+            ),
+            Tab(
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text('Account')),
+            ),
           ],
         ),
         actions: [
           IconButton(
             tooltip: 'Refresh',
-            onPressed: _loading ? null : _load,
+            onPressed: _loading || _saving || _uploadingLogo ? null : _load,
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -277,9 +406,15 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
                 ),
               ),
             )
-          : TabBarView(
-              controller: _tabController,
-              children: [_profileTab(), _brandingTab(), _accountTab()],
+          : Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 800),
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [_profileTab(), _brandingTab(), _accountTab()],
+                ),
+              ),
             ),
     );
   }
@@ -288,37 +423,27 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
       children: [
+        _identity(),
         _sectionCard(
           title: 'Business details',
           subtitle:
               'These details appear on invoices, receipts and guest documents.',
           children: [
-            _field(_name, 'Organisation / business name *'),
+            _field(_name, 'Business name *'),
             const SizedBox(height: 12),
             _field(_ownerName, 'Owner / host name'),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(child: _field(_email, 'Email')),
-                const SizedBox(width: 12),
-                Expanded(child: _field(_phone, 'Phone')),
-              ],
-            ),
+            _pair(_field(_email, 'Email'), _field(_phone, 'Phone')),
             const SizedBox(height: 12),
             _field(_taxId, 'KRA PIN / tax ID'),
             const SizedBox(height: 12),
             _field(_address, 'Physical address'),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(child: _field(_city, 'City')),
-                const SizedBox(width: 12),
-                Expanded(child: _field(_country, 'Country')),
-              ],
-            ),
+            _pair(_field(_city, 'City'), _field(_country, 'Country')),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: _currency,
+              isExpanded: true,
               decoration: const InputDecoration(labelText: 'Currency'),
               items: const [
                 DropdownMenuItem(
@@ -372,7 +497,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
                     ),
                   )
                 : const Icon(Icons.save_outlined, size: 17),
-            label: Text(_saving ? 'Saving...' : 'Save organisation details'),
+            label: Text(_saving ? 'Saving...' : 'Save business profile'),
           ),
         ),
       ],
@@ -390,60 +515,13 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
       children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: GinataColors.surfaceOf(context),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: GinataColors.outlineVariantOf(context)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 62,
-                height: 62,
-                decoration: BoxDecoration(
-                  color: _parseColor(_brandColor),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: logo.isNotEmpty
-                    ? Image.network(
-                        logo,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => _initialsView(),
-                      )
-                    : _initialsView(),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${branding['brand_color'] ?? '#003329'} · $planName plan',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.bold,
-                        color: GinataColors.primaryOf(context),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      _canUploadLogo
-                          ? 'Upload a square logo for invoices and your profile.'
-                          : 'Logo upload is available on Pro and Premium.',
-                      style: TextStyle(
-                        fontSize: 11,
-                        height: 1.4,
-                        color: GinataColors.textSecondaryOf(context),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+        _identity(),
+        Text('Business logo', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 6),
+        Text(
+          _canUploadLogo
+              ? 'Choose a square image for your invoices and receipts.'
+              : 'Your $planName plan uses initials. Logo uploads are available on Pro and Premium.',
         ),
         const SizedBox(height: 12),
         Row(
@@ -535,7 +613,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
                     child: Text(
                       'Upgrade to Pro or Premium for a custom brand colour.',
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 13,
                         color: GinataColors.textSecondaryOf(context),
                       ),
                     ),
@@ -572,16 +650,16 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
         TextButton.icon(
           icon: const Icon(Icons.receipt_long_outlined),
           label: const Text('Customize invoice and receipt styles'),
-          onPressed: () => Navigator.of(context).push<void>(MaterialPageRoute(
-            builder: (_) => const TemplateSettingsScreen(),
-          )),
+          onPressed: () => Navigator.of(context).push<void>(
+            MaterialPageRoute(builder: (_) => const TemplateSettingsScreen()),
+          ),
         ),
         const SizedBox(height: 12),
         Text(
           'If your plan changes, your uploaded logo and saved colours are preserved. '
           'Only future edits are restricted by your new plan.',
           style: TextStyle(
-            fontSize: 10.5,
+            fontSize: 12,
             height: 1.45,
             color: GinataColors.textMutedOf(context),
           ),
@@ -592,15 +670,17 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
 
   Widget _initialsView() {
     final value = _initials.text.trim().isEmpty
-        ? (_name.text.isNotEmpty ? _name.text[0] : 'G')
+        ? (_name.text.isNotEmpty
+              ? _name.text.characters.first.toUpperCase()
+              : 'G')
         : _initials.text.trim().toUpperCase();
     return Center(
       child: Text(
         value,
-        style: const TextStyle(
-          fontSize: 22,
+        style: TextStyle(
+          fontSize: 18,
           fontWeight: FontWeight.bold,
-          color: Colors.white,
+          color: _ink(_parseColor(_brandColor)),
         ),
       ),
     );
@@ -608,28 +688,33 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
 
   Widget _colorSwatch(String color) {
     final selected = color.toUpperCase() == _brandColor.toUpperCase();
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: () {
-        setState(() {
-          _brandColor = color;
-          _customColor.text = color;
-        });
-      },
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: _parseColor(color),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: selected ? GinataColors.brassGold : Colors.transparent,
-            width: 3,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Brand colour $color',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () {
+          setState(() {
+            _brandColor = color;
+            _customColor.text = color;
+          });
+        },
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: _parseColor(color),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected ? GinataColors.brassGold : Colors.transparent,
+              width: 3,
+            ),
           ),
+          child: selected
+              ? Icon(Icons.check, color: _ink(_parseColor(color)), size: 20)
+              : null,
         ),
-        child: selected
-            ? const Icon(Icons.check, color: Colors.white, size: 18)
-            : null,
       ),
     );
   }
@@ -644,18 +729,29 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
 
   Widget _accountTab() {
     return FutureBuilder<Map<String, dynamic>>(
-      future: ApiService.fetchProfile(),
+      future: _account ??= ApiService.fetchProfile(),
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: OutlinedButton(
+              onPressed: () => setState(() => _account = null),
+              child: const Text('Retry account details'),
+            ),
+          );
+        }
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
         final profile = snapshot.data ?? const <String, dynamic>{};
         final name = '${profile['full_name'] ?? ApiService.hostName}';
         final email = '${profile['email'] ?? ''}';
-        final role = '${profile['role'] ?? 'owner'}';
+        final role = '${profile['role'] ?? 'Member'}';
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
           children: [
             _sectionCard(
               title: 'Signed-in host',
-              subtitle: 'Your account is secured with an opaque session token.',
+              subtitle: 'Check which account you’re using on this device.',
               children: [
                 Row(
                   children: [
@@ -725,13 +821,10 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
             const SizedBox(height: 16),
             _sectionCard(
               title: 'Privacy & data',
-              subtitle:
-                  'Your organisation data is isolated and never shared between hosts.',
+              subtitle: 'You choose which homes to publish.',
               children: [
                 Text(
-                  'Property photos, logos, documents and financial records are stored '
-                  'securely. Only members of your organisation can access them. '
-                  'You can delete your account and its data at any time.',
+                  'Anyone with a public listing link can see the published details and photos. Share private check-in links only with the guest.',
                   style: TextStyle(
                     fontSize: 11.5,
                     height: 1.5,
@@ -839,7 +932,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
           Text(
             subtitle,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 13,
               height: 1.4,
               color: GinataColors.textSecondaryOf(context),
             ),

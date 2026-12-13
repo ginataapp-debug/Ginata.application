@@ -945,15 +945,15 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
           children: [
             _InfoPill(
               icon: Icons.bed_outlined,
-              label: '${_property['bedrooms'] ?? '—'} bedrooms',
+              label: propertyCount(_property['bedrooms'], 'bedroom'),
             ),
             _InfoPill(
               icon: Icons.bathtub_outlined,
-              label: '${_property['bathrooms'] ?? '—'} bathrooms',
+              label: propertyCount(_property['bathrooms'], 'bathroom'),
             ),
             _InfoPill(
               icon: Icons.people_outline,
-              label: '${_property['max_guests'] ?? '—'} guests',
+              label: propertyCount(_property['max_guests'], 'guest'),
             ),
             if (units > 0)
               _InfoPill(

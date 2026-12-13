@@ -29,7 +29,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String _phone = '';
   bool _loading = true;
 
-  static const _websiteUrl = 'https://ginata-application.pages.dev/';
+  static const _websiteUrl = '${String.fromEnvironment('GINATA_WEB_ORIGIN', defaultValue: 'https://ginata-application.pages.dev')}/';
   static const _supportEmail = 'ginata.app@gmail.com';
 
   @override
@@ -248,8 +248,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _settingsTile(
             context,
             icon: Icons.store_outlined,
-            title: 'Organisation & branding',
-            subtitle: 'Business details, logo, colours and account controls',
+            title: 'Business profile',
+            subtitle: 'Contact details, brand identity and account access',
             screen: const OrganizationSettingsScreen(),
           ),
           _settingsTile(

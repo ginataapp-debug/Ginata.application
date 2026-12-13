@@ -63,8 +63,8 @@ void main() {
             labels(),
             contains(
               count == 1
-                  ? '1 bedroom|1 bath|1 guest'
-                  : '2 bedrooms|2 baths|2 guests',
+                  ? '1 bedroom|1 bathroom|1 guest'
+                  : '2 bedrooms|2 bathrooms|2 guests',
             ),
           );
         }

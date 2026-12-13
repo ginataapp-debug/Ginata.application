@@ -20,7 +20,6 @@ import 'screens/admin_dashboard_screen.dart';
 import 'screens/admin_login_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/settings_screen.dart';
-import 'screens/organization_settings_screen.dart';
 import 'screens/reports_screen.dart';
 import 'screens/team_workspace_screen.dart';
 import 'screens/subscription_screen.dart';
@@ -418,7 +417,9 @@ class _MainNavigationShellState extends State<MainNavigationShell> with WidgetsB
     final profile = AuthService.tourProfile;
     final createdAt = profile?.createdAt;
     if (profile == null || profile.id.isEmpty || createdAt == null ||
-        DateTime.now().toUtc().difference(createdAt.toUtc()) > const Duration(days: 1)) return;
+        DateTime.now().toUtc().difference(createdAt.toUtc()) > const Duration(days: 1)) {
+      return;
+    }
     final prefs = await SharedPreferences.getInstance();
     final key = 'workspace_tour_seen_${profile.id}';
     if (!mounted || prefs.getBool(key) == true) return;
@@ -686,7 +687,6 @@ class _MainNavigationShellState extends State<MainNavigationShell> with WidgetsB
       case Tool.invoices: _onTabSelected(8);
       case Tool.reports: open(const ReportsScreen());
       case Tool.brand: _onTabSelected(6);
-      case Tool.organisation: open(const OrganizationSettingsScreen());
       case Tool.subscription: open(const SubscriptionScreen());
       case Tool.settings: open(SettingsScreen(onSignOut: _signOutToEntry));
       case Tool.guide: showWorkspaceTour(context, staff: (AuthService.tourProfile?.role ?? 'owner') != 'owner');

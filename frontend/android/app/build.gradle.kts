@@ -13,6 +13,8 @@ if (keystorePropertiesFile.exists()) {
     FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
 }
 
+val stagingBuild = providers.gradleProperty("ginataStaging").orNull == "true"
+
 android {
     namespace = "com.ginata.app.ginata_app"
     compileSdk = flutter.compileSdkVersion
@@ -25,6 +27,9 @@ android {
 
     defaultConfig {
         applicationId = "com.ginata.app.ginata_app"
+        if (stagingBuild) applicationIdSuffix = ".staging"
+        manifestPlaceholders["ginataLabel"] = if (stagingBuild) "Ginata Staging" else "Ginata"
+        manifestPlaceholders["ginataLogin"] = if (stagingBuild) "com.ginata.app.staging" else "com.ginata.app"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

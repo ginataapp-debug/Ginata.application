@@ -15,7 +15,6 @@ enum Tool {
   invoices('Invoice Studio', Icons.receipt_long_outlined, 'Money'),
   reports('Financial Reports', Icons.insights_outlined, 'Money'),
   brand('Host Profile & Brand Studio', Icons.palette_outlined, 'Workspace'),
-  organisation('Organisation & Branding', Icons.store_outlined, 'Workspace'),
   subscription(
     'Subscription & Billing',
     Icons.workspace_premium_outlined,
@@ -60,7 +59,7 @@ class _WorkspaceMenuState extends State<WorkspaceMenu> {
       if (tool == Tool.admin && !widget.admin) continue;
       if (tool == Tool.alerts && query.isEmpty) continue;
       final keywords = switch (tool) {
-        Tool.brand => 'document styles logo profile',
+        Tool.brand => 'document styles logo profile organisation organization business branding',
         Tool.share => 'property properties listings whatsapp',
         Tool.tasks => 'cleaners staff maintenance',
         Tool.permissions => 'invite staff',

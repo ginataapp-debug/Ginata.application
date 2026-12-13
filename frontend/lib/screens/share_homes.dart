@@ -120,8 +120,9 @@ class _ShareHomesState extends State<ShareHomes> {
         },
       );
       final url = Uri.parse(draft['url'] as String);
-      if (url.scheme != 'https' || !url.hasAuthority)
+      if (url.scheme != 'https' || !url.hasAuthority) {
         throw const FormatException();
+      }
       if (mounted) {
         setState(() => message = 'Explore these homes for your stay.\n$url');
       }

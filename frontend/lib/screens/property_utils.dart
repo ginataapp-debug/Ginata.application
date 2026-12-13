@@ -32,6 +32,13 @@ extension PropertyStringFallback on String {
   String ifEmpty(String fallback) => trim().isEmpty ? fallback : this;
 }
 
+String propertyCount(dynamic value, String singular) {
+  final count = num.tryParse('$value'.trim());
+  if (count == null || !count.isFinite || count < 0) return 'Unknown $singular count';
+  final number = count == count.truncate() ? count.truncate() : count;
+  return '$number $singular${count == 1 ? "" : "s"}';
+}
+
 String propertyText(dynamic value) => value?.toString() ?? '';
 
 Future<void> showPropertyShare(BuildContext context, Map<String, dynamic> property) async {

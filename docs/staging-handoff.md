@@ -1,0 +1,38 @@
+# Ginata staging handoff · 13 December 2026
+
+**Do not change production.** Work only on `codex/staging-ui` in both repositories. Do not merge to main or send real mail. [Full backlog](main-developer-release.md) · [Earlier checkpoint](release-checkpoint-1213.md).
+
+## Start here
+
+- Web and Flutter branch in ginataapp-debug/Ginata.application builds on 0128217. The private xjijou/Ginata review head 7d6d1ba and that public baseline had identical backend tree 10dba2585a9abd32684dacf9a50d84b4e5c3c8f3. [Private staging entry](https://github.com/xjijou/Ginata/blob/codex/staging-ui/staging_entry.py) at bfde678 is deployed separately. Leave private production main 599407e and public main 2e3b9b5 alone.
+- [Render staging](https://dashboard.render.com/web/srv-dcfegsgm7kps73e4hong) is a new Free Python web service in Frankfurt, automatic deploys off. [Root](https://ginata-staging-api.onrender.com/) served bfde678. [Database readiness](https://ginata-staging-api.onrender.com/staging/ready) returned **503**. The root alone does not prove database access. No hosted end-to-end pass yet.
+- Reused [ginata-staging](https://supabase.com/dashboard/project/wadausahqqivmozsgive) in eu-west-1. Its parent organization has production in the name. Verify the project ID before each action. Baseline and booking migrations already recorded. 52 application tables, RLS on all, no direct reads for anon/authenticated, all seven booking tables present. Added a staging-only non-owner server login ginata_staging_app and role-specific policies for existing application tables. Verified its SELECT grants. No production credentials copied. Staging secrets are held in Render. Never paste keys, passwords or connection strings into chat or GitHub.
+
+## First fix the 503
+
+1. Inspect staging Render runtime logs for a connection category without exposing secrets. The first attempt used the direct TLS endpoint. Check IPv6 reachability, credentials and privileges separately. Direct endpoints may require IPv6. Avoid inferring the cause from status alone.
+2. If needed, get the exact session pooler hostname from **ginata-staging → Connect → Session pooler**. Use port 5432, username ginata_staging_app.wadausahqqivmozsgive, database postgres and sslmode=require. Rotate only the dedicated staging role password securely if needed. Replace only DATABASE_URL on ginata-staging-api and redeploy the private staging branch. Keep SKIP_DATABASE_INITIALIZATION=true. Never use the production pool or run the demo seeder.
+3. Require GET /staging/ready to return 200 and ready true. It reads booking_requests without returning records. Test authenticated writes using disposable synthetic fixtures and check tenant isolation. Intake, storefronts, booking mail and Google polling started off. No live Gmail or Brevo credentials were set. Ensure a running mail worker can only reach controlled recipients before enabling.
+4. Rehearse owner, staff, viewer and second owner with private guest forms, property sharing, overlapping requests, calendar release, turnover, payments, admin and logout. Still pending are live provider tests, automated private form delivery, reminder cancellation, reviews, unit holds and cross-property transfer safeguards. Follow the full backlog.
+
+## Cloudflare and Brevo
+
+- Reconnect Cloudflare in ChatGPT Settings → Apps if available. Separately, Cloudflare Dashboard → Workers & Pages → create a separate Pages project via GitHub. Authorize Cloudflare Pages for ginataapp-debug/Ginata.application through GitHub Installed Apps if missing. Use a dedicated project such as ginata-staging and branch codex/staging-ui, repo root, build command `bash frontend/scripts/build_staging.sh`, output `frontend/build/cloudflare-pages`. Never repoint the live project. Use the actual new staging Pages origin as STAGING_WEB_ORIGIN at build and on staging Render. Require HTTPS, no trailing slash and a project name containing staging. Protect staging access. The sample domain has not been provisioned.
+- Set GINATA_API_ORIGIN=https://ginata-staging-api.onrender.com in build and Worker runtime. Start DIRECT_BOOKING and STOREFRONT_SHARING false in both. Align Render DIRECT_BOOKING_ENABLED and STOREFRONT_SHARING only after readiness and isolated test data. Verify browser requests never reach production. Rebuild when flags change.
+- Brevo reported a free plan with 300 credits, an active Gmail sender and no domains. Authenticate a domain you control using Brevo's DNS instructions including DKIM/DMARC. Verify a sender, create a dedicated transactional API key and save BREVO_API_KEY and BREVO_FROM_EMAIL only in staging Render. Keep BOOKING_EMAIL_PROVIDER=brevo and BOOKING_MAIL_ENABLED=false until the queue and test addresses are verified. EMAIL_PROVIDER=gmail remains separate for account codes. No SMTP keys. Do not replay uncertain mail.
+
+## UI and verification
+
+Removed the duplicate Organisation & Branding menu. Use More → Host Profile & Brand Studio → Edit business identity or Settings → Business profile. The new Details, Identity and Account tabs preserve editing controls. Added a live preview, adaptive fields, theme adjustments, contrast-aware initials, adaptive navigation, explicit UTF-8 JSON decoding and normalized bedroom and bathroom counts. The original phone screenshot and installed build were unavailable, so confirm the reported corrupted text on the affected phone.
+
+Local results on this workstream include 187 backend tests on SQLite and PostgreSQL, 107 Flutter tests with flags on, 106 with one skipped by default, eight Worker tests and clean Dart analysis. Mock guest flow passed at 320, 390, 768 and 1280. The local staging web build loaded /app/ and four marketing pages without browser errors. Retest after any later Android changes. No production deployment or real device acceptance.
+
+### Preview samples
+
+Local Flutter screens with fictional data. Captured during the redesign before final colour tuning.
+
+| Business | Identity | Calendar |
+|---|---|---|
+| ![Business](design/fresh-business-390.png) | ![Identity](design/fresh-identity-390.png) | ![Calendar](design/fresh-calendar-320.png) |
+
+[Desktop calendar](design/fresh-calendar-1280.png) · [Desktop identity](design/fresh-identity-1280.png) · [Mobile More](design/fresh-menu-390.png)
