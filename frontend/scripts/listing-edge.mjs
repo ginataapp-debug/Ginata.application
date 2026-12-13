@@ -44,6 +44,8 @@ function browserResponse(response, status) {
   const result = new Response(response.body, response);
   result.headers.set("Cache-Control", "private, no-store");
   result.headers.set("X-Ginata-Cache", status);
+  result.headers.set("X-Robots-Tag", "noindex, nofollow");
+  result.headers.set("Referrer-Policy", "no-referrer");
   result.headers.delete("X-Ginata-Edge-Cache");
   return result;
 }
@@ -133,7 +135,9 @@ export default {
   async fetch(request, env, context) {
     const path = new URL(request.url).pathname;
     const apiOrigin = env.GINATA_API_ORIGIN || origin;
-    if (path.startsWith("/host/")) return storefront(request, apiOrigin, path);
+    if (path.startsWith("/host/")) {
+      return env.STOREFRONT_SHARING === "true" ? storefront(request, apiOrigin, path) : error(404);
+    }
     const listing = path.match(/^\/stay\/([0-9a-f-]{36})\/([0-9a-f]{64})$/);
     const photo = path.match(/^\/stay-media\/((?:[A-Za-z0-9-]{1,64}_)?[a-f0-9]{32}\.(?:jpg|png|webp|gif))$/);
     if (!path.startsWith("/stay/") && !path.startsWith("/stay-media/")) {

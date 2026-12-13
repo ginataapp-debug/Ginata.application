@@ -131,6 +131,7 @@ class Settings(BaseModel):
     GMAIL_CLIENT_SECRET: str = os.getenv("GMAIL_CLIENT_SECRET", "").strip()
     GMAIL_REFRESH_TOKEN: str = os.getenv("GMAIL_REFRESH_TOKEN", "").strip()
     GMAIL_FROM_EMAIL: str = os.getenv("GMAIL_FROM_EMAIL", "").strip()
+    STOREFRONT_SHARING: bool = os.getenv("STOREFRONT_SHARING", "false").lower() == "true"
     DIRECT_BOOKING_ENABLED: bool = os.getenv("DIRECT_BOOKING_ENABLED", "false").lower() == "true"
     BOOKING_MAIL_ENABLED: bool = os.getenv("BOOKING_MAIL_ENABLED", "false").lower() == "true"
     BOOKING_EMAIL_PROVIDER: Literal["gmail", "brevo"] = Field(

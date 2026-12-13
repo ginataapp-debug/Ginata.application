@@ -159,6 +159,29 @@ class BookingRequestsScreen extends StatefulWidget {
 }
 
 class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
+  static const pageSize = 20;
+  String status = 'pending';
+
+  String mailSummary(Map event) {
+    const subjects = {
+      'host_pending': 'Host alert',
+      'guest_pending': 'Guest acknowledgement',
+      'guest_accepted': 'Guest confirmation',
+      'guest_declined': 'Guest decline notice',
+    };
+    const states = {
+      'provider_accepted': 'Accepted by email provider',
+      'queued': 'Queued',
+      'sending': 'Sending',
+      'retry': 'Retry scheduled',
+      'failed': 'Failed',
+      'uncertain': 'Delivery unknown',
+      'skipped': 'Skipped',
+    };
+    return "${subjects[event['kind']] ?? 'Notification'} · ${states[event['status']] ?? 'Unknown'}";
+  }
+
+  bool hasMore = false;
   List<dynamic>? rows;
   bool busy = false;
   String? message;
@@ -168,22 +191,39 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
     load();
   }
 
-  Future<void> load([String? notice]) async {
+  Future<void> load([String? notice, bool append = false]) async {
     setState(() {
       busy = true;
       message = notice;
     });
     try {
-      final data = await ApiService.request(
-        'GET',
-        '/booking-requests',
-        query: {'status': 'pending'},
-      );
-      if (mounted) setState(() => rows = data as List<dynamic>);
+      final data =
+          await ApiService.request(
+                'GET',
+                '/booking-requests',
+                query: {
+                  'status': status,
+                  'limit': '${pageSize + 1}',
+                  if (append) 'before': rows!.last['id'],
+                },
+              )
+              as List<dynamic>;
+      if (mounted) {
+        setState(() {
+          final previous = append ? rows! : <dynamic>[];
+          final seen = previous.map((item) => item['id']).toSet();
+          final page = data
+              .take(pageSize)
+              .where((item) => seen.add(item['id']))
+              .toList();
+          rows = [...previous, ...page];
+          hasMore = data.length > pageSize && page.isNotEmpty;
+        });
+      }
     } catch (_) {
       if (mounted) {
         setState(() {
-          rows = null;
+          if (!append) rows = null;
           message = '${notice ?? ''} Could not refresh requests. Please retry.'
               .trim();
         });
@@ -259,14 +299,33 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final tab in ['pending', 'accepted', 'declined'])
+                  ChoiceChip(
+                    label: Text(tab[0].toUpperCase() + tab.substring(1)),
+                    selected: status == tab,
+                    onSelected: busy || status == tab
+                        ? null
+                        : (_) {
+                            status = tab;
+                            rows = null;
+                            load();
+                          },
+                  ),
+              ],
+            ),
             if (busy) const LinearProgressIndicator(),
             if (message != null)
               Semantics(liveRegion: true, child: Text(message!)),
             if (rows == null && !busy)
               OutlinedButton(onPressed: load, child: const Text('Retry')),
             if (rows?.isEmpty == true && !busy)
-              const Text(
-                'No pending requests. New requests from your shared listings will appear here.',
+              Text(
+                status == 'pending'
+                    ? 'No pending requests. New requests from your shared listings will appear here.'
+                    : 'No $status requests.',
               ),
             for (final row in rows ?? [])
               Card(
@@ -288,22 +347,41 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
                         "${row['name']}\n${row['phone']}\n${row['email']}",
                       ),
                       const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 12,
-                        children: [
-                          FilledButton(
-                            onPressed: busy ? null : () => decide(row, true),
-                            child: const Text('Accept'),
-                          ),
-                          OutlinedButton(
-                            onPressed: busy ? null : () => decide(row, false),
-                            child: const Text('Decline'),
-                          ),
-                        ],
-                      ),
+                      if ((row['mail_events'] as List?)?.isNotEmpty == true)
+                        ExpansionTile(
+                          title: const Text('Email status'),
+                          children: [
+                            for (final event in row['mail_events'])
+                              ListTile(
+                                title: Text(mailSummary(event)),
+                                subtitle: Text(
+                                  "Attempts · ${event['attempts']}",
+                                ),
+                              ),
+                          ],
+                        ),
+                      if (status == 'pending')
+                        Wrap(
+                          spacing: 12,
+                          children: [
+                            FilledButton(
+                              onPressed: busy ? null : () => decide(row, true),
+                              child: const Text('Accept'),
+                            ),
+                            OutlinedButton(
+                              onPressed: busy ? null : () => decide(row, false),
+                              child: const Text('Decline'),
+                            ),
+                          ],
+                        ),
                     ],
                   ),
                 ),
+              ),
+            if (rows != null && hasMore)
+              OutlinedButton(
+                onPressed: busy ? null : () => load(null, true),
+                child: const Text('Load older requests'),
               ),
           ],
         ),

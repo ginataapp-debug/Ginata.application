@@ -33,6 +33,8 @@ test("cache only listing markup and photos, always fetch date queries", async ()
   assert.equal((await read(listing, "/api/listing")).headers.get("X-Ginata-Cache"), "MISS");
   const hit = await read(listing, "/api/listing");
   assert.equal(hit.headers.get("X-Ginata-Cache"), "HIT");
+  assert.match(hit.headers.get("X-Robots-Tag"), /noindex/);
+  assert.equal(hit.headers.get("Referrer-Policy"), "no-referrer");
   assert.equal(hit.headers.get("Cache-Control"), "private, no-store");
   assert.equal(responses.get(listing).headers.get("Cache-Control"), "public, max-age=60");
   for (let i = 0; i < 2; i++) {
@@ -68,6 +70,9 @@ test("storefronts bypass caches and revocation is reflected on the next request"
   const read = () => worker.fetch(new Request("https://preview.example.com" + path + "?ignored=1", {
     headers: {Cookie: "private=session", Authorization: "Bearer private"},
   }), env);
+  assert.equal((await read()).status, 404);
+  assert.equal(attempts, 0);
+  env.STOREFRONT_SHARING = "true";
   const first = await read();
   assert.equal(first.status, 200);
   assert.equal(first.headers.get("Cache-Control"), "private, no-store");

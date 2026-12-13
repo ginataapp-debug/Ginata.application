@@ -82,6 +82,6 @@ def run(browser, width):
 if __name__=="__main__":
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=os.getenv("CHROMIUM") or None)
-        for width in (320,390,1280):
+        for width in (320,390,768,1280):
             run(browser,width)
         browser.close()

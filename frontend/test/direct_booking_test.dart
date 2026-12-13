@@ -16,6 +16,77 @@ void main() {
     ApiService.client.close();
     ApiService.client = previous;
   });
+  testWidgets('past decisions show email acceptance without action buttons', (
+    tester,
+  ) async {
+    ApiService.client = MockClient((request) async {
+      if (request.url.queryParameters['status'] != 'accepted')
+        return http.Response('[]', 200);
+      return http.Response(
+        jsonEncode([
+          {
+            'id': 'closed',
+            'mail_events': [
+              {
+                'kind': 'guest_accepted',
+                'status': 'provider_accepted',
+                'attempts': 1,
+              },
+            ],
+          },
+        ]),
+        200,
+      );
+    });
+    await tester.pumpWidget(const MaterialApp(home: BookingRequestsScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Accepted'));
+    await tester.pumpAndSettle();
+    expect(find.text('Accept'), findsNothing);
+    expect(find.text('Decline'), findsNothing);
+    await tester.tap(find.text('Email status'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Accepted by email provider'), findsOneWidget);
+    expect(find.textContaining('Delivered'), findsNothing);
+  });
+  testWidgets('older requests load from the last visible request', (
+    tester,
+  ) async {
+    final cursors = <String?>[];
+    ApiService.client = MockClient((request) async {
+      final query = request.url.queryParameters;
+      cursors.add(query['before']);
+      final start = query['before'] == null ? 0 : 20;
+      return http.Response(
+        jsonEncode(
+          List.generate(
+            start == 0 ? 21 : 1,
+            (i) => {
+              'id': 'req-${start + i}',
+              'reference': 'REF-${start + i}',
+              'property_name': 'Home',
+            },
+          ),
+        ),
+        200,
+      );
+    });
+    await tester.pumpWidget(const MaterialApp(home: BookingRequestsScreen()));
+    await tester.pumpAndSettle();
+    final more = find.text('Load older requests');
+    await tester.scrollUntilVisible(
+      more,
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(more);
+    await tester.pumpAndSettle();
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(cursors, [null, 'req-19']);
+    expect(more, findsNothing);
+    expect(find.textContaining('REF-20'), findsOneWidget);
+  });
   testWidgets('share works on a small phone and settings require the flag', (
     tester,
   ) async {

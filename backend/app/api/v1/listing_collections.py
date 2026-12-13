@@ -24,6 +24,11 @@ web_router = APIRouter(route_class=PrivateBookingRoute)
 PropertyId = Annotated[str, StringConstraints(min_length=1, max_length=36)]
 
 
+def require_storefront():
+    if not settings.STOREFRONT_SHARING:
+        raise HTTPException(404, "Storefront unavailable")
+
+
 class CollectionInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     property_ids: list[PropertyId] = Field(min_length=2, max_length=50)
@@ -45,6 +50,7 @@ def set_publication(property_id: str, change: BookingSettingsInput, db=Depends(g
     if prop is None:
         raise HTTPException(404, "Property not found")
     if change.enabled:
+        require_storefront()
         validate_publication(db, prop)
     record = db.get(ListingSettings, property_id)
     if record is None:
@@ -65,6 +71,7 @@ def set_publication(property_id: str, change: BookingSettingsInput, db=Depends(g
 
 @router.post("/listing-collections", status_code=201)
 def create_collection(data: CollectionInput, db=Depends(get_db), host=Depends(get_current_owner)):
+    require_storefront()
     if len(set(data.property_ids)) != len(data.property_ids):
         raise HTTPException(422, "Choose each property once")
     for property_id in sorted(data.property_ids):
@@ -125,6 +132,7 @@ def revoke_collection(collection_id: str, db=Depends(get_db), host=Depends(get_c
 
 
 def _storefront(db, token):
+    require_storefront()
     if not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
         raise HTTPException(404, "Storefront not found")
     query = (

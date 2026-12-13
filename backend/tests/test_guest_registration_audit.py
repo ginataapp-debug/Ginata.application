@@ -28,6 +28,7 @@ def test_expired_link_refreshes_and_cancelled_link_hides_guest_details(registrat
     original = f"/api/v1/public/forms/{form['token']}"
     page = client.get(f"{original}/fill")
     assert page.status_code == 200 and "Acacia &amp; Grove" in page.text
+    assert "noindex" in page.headers["x-robots-tag"]
     assert page.headers["cache-control"] == "no-store"
     with factory.begin() as db:
         db.get(GuestFormSubmission, form["id"]).token_expires_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=1)
@@ -54,6 +55,10 @@ def test_host_review_protects_finished_form_while_pre_review_corrections_work(re
     for eta in ("16:00", "17:00"):
         submitted = client.post(f"{guest}/submit", json={"guest_name": "Sample Guest", "eta": eta, "special_requests": "Extra towels"})
         assert submitted.status_code == 200
+        assert set(submitted.json()) == {"id", "form_status", "eta", "flight_number"}
+        assert form["token"] not in submitted.text
+        assert submitted.headers["cache-control"] == "no-store"
+        assert "noindex" in submitted.headers["x-robots-tag"]
     review = client.post(f"/api/v1/guest-form-submissions/{form['id']}/review", headers=host,
                          json={"action": "complete", "review_notes": "Confirmed"})
     assert review.status_code == 200, review.text

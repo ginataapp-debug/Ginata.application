@@ -276,7 +276,8 @@ def test_independent_approvals_and_manual_hold_race(api):
     assert sorted(item.status_code for item in result) == [201, 409]
 
 
-def test_storefront_order_token_digest_roles_and_revocation(api):
+def test_storefront_order_token_digest_roles_and_revocation(api, monkeypatch):
+    monkeypatch.setattr(settings, "STOREFRONT_SHARING", True)
     c, factory = api
     host, other = owner(c), owner(c, "other")
     path_a, path_b = home(c, host), home(c, host, name="Lake House")
@@ -299,8 +300,13 @@ def test_storefront_order_token_digest_roles_and_revocation(api):
     assert [item["name"] for item in results.json()["listings"]] == ["Lake House", "Garden House"]
     assert "Private address" not in results.text
     assert c.get("/host/" + token).status_code == 200
+    monkeypatch.setattr(settings, "STOREFRONT_SHARING", False)
+    assert c.get(public).status_code == 404 and c.get("/host/" + token).status_code == 404
+    assert c.post(endpoint, headers=host, json={"property_ids": ids, "publish_selected": True}).status_code == 404
+    assert c.put(path_a + "/storefront-publication", headers=host, json={"enabled": True}).status_code == 404
     assert c.delete(f"{endpoint}/{collection_id}", headers=other).status_code == 404
     assert c.delete(f"{endpoint}/{collection_id}", headers=host).status_code == 200
+    monkeypatch.setattr(settings, "STOREFRONT_SHARING", True)
     assert c.get(public).status_code == 404 and c.get("/host/" + token).status_code == 404
 
 
@@ -316,6 +322,9 @@ def test_brevo_statuses_and_booking_mail_outbox(api, monkeypatch):
 
     def send(url, **kwargs):
         assert url == "https://api.brevo.com/v3/smtp/email"
+        assert "Reference:" in kwargs["json"]["htmlContent"]
+        assert "Ginata" in kwargs["json"]["htmlContent"]
+        assert "Reference:" in kwargs["json"]["textContent"]
         seen.append(kwargs["json"]["tags"][0])
         assert kwargs["headers"]["api-key"] == "test-only"
         return httpx.Response(429 if len(seen) == 1 else 201)
@@ -329,6 +338,9 @@ def test_brevo_statuses_and_booking_mail_outbox(api, monkeypatch):
     booking_mail.deliver_booking_mail(factory)
     booking_mail.deliver_booking_mail(factory)
     assert len(seen) == 2 and seen[0] == seen[1]
+    inbox = c.get("/api/v1/booking-requests", headers=host).json()
+    assert {"kind": "guest_pending", "attempts": 2, "status": "provider_accepted"} in inbox[0]["mail_events"]
+    assert "<img" not in booking_mail.booking_html("Example", "<img>")
     with factory() as db:
         assert db.scalar(select(BookingMailEvent.status).where(BookingMailEvent.id == seen[0])) == "sent"
     monkeypatch.setattr(booking_mail.httpx, "post", lambda *args, **kwargs: (_ for _ in ()).throw(httpx.ReadTimeout("ambiguous")))
@@ -399,3 +411,26 @@ def test_release_trim_and_remove(api):
     assert removed.json() == {"remaining_blocks": []}
     assert c.post(url, json=payload, headers={**host, "Idempotency-Key": "delete"}).json() == removed.json()
     assert c.post(url, json=payload, headers={**host, "Idempotency-Key": "stale"}).status_code == 409
+
+def test_inbox_cursor_survives_decisions_and_is_tenant_scoped(api):
+    c, factory = api
+    host = owner(c)
+    public = listing(c, host, home(c, host))
+    for key in ("first", "second", "third"):
+        request_quote(c, public, key=key)
+    url = "/api/v1/booking-requests"
+    with factory.begin() as db:
+        for item in db.scalars(select(BookingRequest)):
+            item.created_at = direct_booking.utc_now().replace(microsecond=0)
+    expected = c.get(url, headers=host).json()
+    first = c.get(url, headers=host, params={"limit": 2}).json()
+    assert first == expected[:2]
+    cursor = first[-1]["id"]
+    assert c.post(f"{url}/{cursor}/decline", headers=host, json={}).status_code == 200
+    assert c.get(url, headers=host, params={"before": cursor}).json() == expected[2:]
+    assert c.get(url, headers=host, params={"limit": 101}).status_code == 422
+    outsider = owner(c, "other")
+    assert c.get(url, headers=outsider, params={"before": cursor}).status_code == 404
+    with factory.begin() as db:
+        db.get(BookingRequest, cursor).expires_at = direct_booking.utc_now() - timedelta(hours=1)
+    assert c.get(url, headers=host, params={"status":"declined"}).json()[0]["id"] == cursor
