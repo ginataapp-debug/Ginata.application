@@ -76,13 +76,20 @@ class ApiService {
     }
     throw ApiException(response.statusCode, message, code: code, details: details);
   }
+  static Future<http.Response> _send(http.BaseRequest request) {
+    return client
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(const Duration(seconds: 60));
+  }
+
   static Future<http.Response> _response(String method, Uri uri, {Object? body}) async {
     if (uri.origin != Uri.parse(baseUrl).origin) throw const ApiException(0, 'Untrusted download address');
     final http.Response response;
     try {
       final req = http.Request(method, uri)..headers.addAll(_headers)..followRedirects = false;
       if (body != null) req.body = jsonEncode(body);
-      response = await http.Response.fromStream(await client.send(req)).timeout(const Duration(seconds: 60));
+      response = await _send(req);
     } on TimeoutException {
       throw const ApiException(0, 'The server took too long to respond. Refresh before retrying to avoid duplicate changes.');
     } on http.ClientException {
@@ -129,7 +136,7 @@ class ApiService {
     if (authToken?.isNotEmpty == true) req.headers['Authorization'] = 'Bearer $authToken';
     req.files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
     final http.Response response;
-    try { response = await http.Response.fromStream(await client.send(req)).timeout(const Duration(seconds: 60)); }
+    try { response = await _send(req); }
     on TimeoutException { throw const ApiException(0, 'Image upload timed out. Refresh before retrying.'); }
     on http.ClientException { throw const ApiException(0, 'Image upload failed. Check your connection.'); }
     await _checkResponse(response);
