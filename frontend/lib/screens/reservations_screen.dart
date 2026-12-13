@@ -1,3 +1,4 @@
+import 'direct_booking.dart';
 import '../widgets/guest_checkin_share.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -170,6 +171,20 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
       ),
       body: Column(
         children: [
+          if (directBooking)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                icon: const Icon(Icons.inbox_outlined),
+                label: const Text('Booking requests'),
+                onPressed: () async {
+                  await Navigator.push<void>(context, MaterialPageRoute(
+                    builder: (_) => const BookingRequestsScreen(),
+                  ));
+                  if (mounted) _loadReservations();
+                },
+              ),
+            ),
           // Filter Chips
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,

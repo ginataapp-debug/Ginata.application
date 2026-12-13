@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>@@TITLE@@ · Ginata</title>
+<meta property="og:title" content="@@TITLE@@">
+<meta property="og:description" content="@@PLACE@@ · View photos, check dates and request a stay.">
+@@COVER@@
+<link rel="stylesheet" href="/assets/stay.css">
+<script defer src="/assets/stay.js"></script>
+</head>
+<body data-listing="@@DATA@@">
+<header><b><img src="/assets/ginata-tree.webp" alt="">Ginata</b><button id="share">Share ↗</button></header>
+<main>
+<section id="gallery" aria-label="Property photos" hidden>
+<img id="cover" alt="">
+<div id="controls"><button id="prev" aria-label="Previous photo">←</button><span id="position" aria-live="polite"></span><button id="next" aria-label="Next photo">→</button></div>
+</section>
+<div class="layout">
+<section>
+<p class="eyebrow" id="location">@@PLACE@@</p>
+<h1>@@TITLE@@</h1>
+<p id="specs"></p><p id="host"></p>
+<p id="description"></p>
+<div id="amenities"></div>
+<details id="rules"><summary>House rules</summary><p></p></details>
+<details id="policy"><summary>Cancellation policy</summary><p></p></details>
+</section>
+<aside>
+<div id="price"><strong id="rate"></strong> / night</div>
+<form id="dates" method="post">
+<div class="pair"><label>Check-in<input type="date" id="arrival" required></label>
+<label>Check-out<input type="date" id="departure" required></label></div>
+<label>Guests<input type="number" id="guests" min="1" value="1" required></label>
+<button class="cta" id="check">Check dates &amp; price</button>
+</form>
+<section id="summary" hidden><h2>Stay total</h2><dl></dl></section>
+<form id="contact" method="post" hidden>
+<label>Full name<input id="guest" required maxlength="120" autocomplete="name" pattern=".*\S.*"></label>
+<label>Email<input type="email" id="email" required maxlength="254" autocomplete="email"></label>
+<label>Phone<input type="tel" id="phone" required maxlength="25" minlength="7" autocomplete="tel"></label>
+<small>Your details go to the host to arrange this stay. <a href="/privacy.html">Privacy</a></small>
+<button class="cta" id="submitRequest">Request booking</button>
+</form>
+<p role="status" id="feedback" tabindex="-1"></p>
+<small id="terms">The host must accept your request. No payment is taken here.</small>
+</aside>
+</div>
+</main>
+<footer>Powered by Ginata · <a href="/privacy.html">Privacy</a></footer>
+</body></html>

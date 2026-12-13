@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'direct_booking.dart';
 
 import '../services/api_service.dart';
 import '../theme/ginata_theme.dart';
@@ -39,33 +38,18 @@ Future<void> showPropertyShare(BuildContext context, Map<String, dynamic> proper
   try {
     final url = await ApiService.propertyShareLink(propertyText(property['id']));
     if (!context.mounted) return;
-    final copy = await showDialog<bool>(
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+      throw const FormatException('Invalid listing link');
+    }
+    await showDialog<void>(
       context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Share with guests'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('The listing shows your main photo, location and rates.'),
-            const SizedBox(height: 8),
-            SelectableText(url),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
-            child: const Text('Open listing'),
-          ),
-          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Copy link')),
-        ],
+      builder: (_) => ShareListingDialog(
+        id: propertyText(property['id']),
+        name: propertyText(property['name']).ifEmpty('Guest listing'),
+        url: url,
       ),
     );
-    if (copy != true || !context.mounted) return;
-    await Clipboard.setData(ClipboardData(text: url));
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Guest listing link copied.')));
-    }
   } catch (error) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not share listing: $error')));

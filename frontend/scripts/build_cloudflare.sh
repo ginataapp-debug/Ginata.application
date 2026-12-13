@@ -53,7 +53,8 @@ flutter build web \
   --release \
   --no-web-resources-cdn \
   --base-href=/app/ \
-  --dart-define=API_URL=https://ginata-backend.onrender.com/api/v1
+  --dart-define=API_URL="${GINATA_API_ORIGIN:-https://ginata-backend.onrender.com}/api/v1" \
+  --dart-define=DIRECT_BOOKING="${DIRECT_BOOKING:-false}"
 mkdir -p "${OUTPUT_DIR}/app"
 cp -R "${REPO_ROOT}/frontend/build/web/." "${OUTPUT_DIR}/app/"
 
