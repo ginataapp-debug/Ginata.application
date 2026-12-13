@@ -123,6 +123,8 @@ void main() {
     await scrollToVisible(preset);
     await tester.tap(preset);
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
     await scrollToVisible(find.text('ACCOUNT SECURITY'));
     expect(find.text('Change password'), findsOneWidget);
     await tester.tap(find.text('Change password'));

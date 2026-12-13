@@ -11,7 +11,7 @@ from reportlab.pdfgen import canvas
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.api.deps import get_current_host, get_current_org_id
+from backend.app.api.deps import get_current_owner, get_current_org_id
 from backend.app.core.database import get_db
 from backend.app.models.models import HostUser, Organization, Property, Subscription, SubscriptionPayment
 from backend.app.services.daraja_service import resolve_plan_amount, submit_manual_payment
@@ -69,7 +69,7 @@ def public_subscription_plans(db: Session = Depends(get_db)):
 
 @router.post("/subscription/trial")
 def begin_pro_trial(
-    host: HostUser = Depends(get_current_host),
+    host: HostUser = Depends(get_current_owner),
     db: Session = Depends(get_db),
 ):
     """Start the one-time seven-day Pro trial for the signed-in organisation."""
@@ -92,7 +92,7 @@ def begin_pro_trial(
 @router.post("/subscription/change")
 def change_subscription(
     req: PlanChangeRequest,
-    host: HostUser = Depends(get_current_host),
+    host: HostUser = Depends(get_current_owner),
     db: Session = Depends(get_db),
 ):
     """Return authoritative checkout details for a plan change.
@@ -116,7 +116,7 @@ def change_subscription(
 
 @router.post("/subscription/downgrade")
 def downgrade_to_starter(
-    host: HostUser = Depends(get_current_host),
+    host: HostUser = Depends(get_current_owner),
     db: Session = Depends(get_db),
 ):
     """Move an organisation to Starter at the end of its current period.
@@ -142,7 +142,7 @@ def downgrade_to_starter(
 @router.post("/subscription/properties/select-active")
 def select_active_properties(
     req: PropertySelectionRequest,
-    host: HostUser = Depends(get_current_host),
+    host: HostUser = Depends(get_current_owner),
     db: Session = Depends(get_db),
 ):
     """Archive properties the host chooses not to keep active after a downgrade."""
@@ -175,7 +175,7 @@ def select_active_properties(
 
 @router.post("/subscription/cancel")
 def cancel_auto_renew(
-    host: HostUser = Depends(get_current_host),
+    host: HostUser = Depends(get_current_owner),
     db: Session = Depends(get_db),
 ):
     sub, _ = get_subscription(db, host.organization_id)
@@ -190,7 +190,7 @@ def cancel_auto_renew(
 @router.post("/subscription/manual-payment")
 def submit_manual_receipt(
     req: ManualPaymentRequest,
-    host: HostUser = Depends(get_current_host),
+    host: HostUser = Depends(get_current_owner),
     db: Session = Depends(get_db),
 ):
     """Submit an M-Pesa receipt for Super Admin verification."""

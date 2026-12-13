@@ -619,7 +619,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                 const SizedBox(height: 6),
                 Text(
                   'Open a home to see its calendar, gallery, finances, '
-                  'inventory and guest stays â€” or add another property.',
+                  'inventory and guest stays — or add another property.',
                   style: TextStyle(
                     fontSize: 13,
                     height: 1.45,
@@ -644,12 +644,12 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                     _PortfolioPill(
                       icon: Icons.event_available_outlined,
                       value: '$_upcomingStays',
-                      label: 'stays Â· 30d',
+                      label: 'stays · 30d',
                     ),
                     _PortfolioPill(
                       icon: Icons.percent_rounded,
                       value: '${occupancy.toStringAsFixed(0)}%',
-                      label: 'occupancy Â· 30d',
+                      label: 'occupancy · 30d',
                     ),
                     if (maintenance > 0)
                       _PortfolioPill(
@@ -744,7 +744,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                 controller: _searchCtrl,
                 onChanged: (value) => setState(() => _searchQuery = value),
                 decoration: InputDecoration(
-                  hintText: 'Search homes, cities, amenitiesâ€¦',
+                  hintText: 'Search homes, cities, amenities…',
                   prefixIcon: Icon(
                     Icons.search,
                     size: 20,
@@ -841,7 +841,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                 itemBuilder: (context) => const [
                   PopupMenuItem(value: 'newest', child: Text('Newest first')),
                   PopupMenuItem(value: 'oldest', child: Text('Oldest first')),
-                  PopupMenuItem(value: 'name', child: Text('Name Aâ€“Z')),
+                  PopupMenuItem(value: 'name', child: Text('Name A–Z')),
                   PopupMenuItem(
                     value: 'price_low',
                     child: Text('Rate: low to high'),
@@ -855,9 +855,9 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                   icon: Icons.sort,
                   label: switch (_sortBy) {
                     'oldest' => 'Oldest',
-                    'name' => 'Aâ€“Z',
-                    'price_low' => 'Rate â†‘',
-                    'price_high' => 'Rate â†“',
+                    'name' => 'A–Z',
+                    'price_low' => 'Rate ↑',
+                    'price_high' => 'Rate ↓',
                     _ => 'Newest',
                   },
                   active: _sortBy != 'newest',
@@ -1382,9 +1382,9 @@ class _PropertyListTile extends StatelessWidget {
                       spacing: 10,
                       runSpacing: 3,
                       children: [
-                        _inlineSpec(Icons.bed_outlined, '${property['bedrooms'] ?? 'â€”'}'),
-                        _inlineSpec(Icons.bathtub_outlined, '${property['bathrooms'] ?? 'â€”'}'),
-                        _inlineSpec(Icons.people_outline, '${property['max_guests'] ?? 'â€”'}'),
+                        _inlineSpec(Icons.bed_outlined, '${property['bedrooms'] ?? '—'}'),
+                        _inlineSpec(Icons.bathtub_outlined, '${property['bathrooms'] ?? '—'}'),
+                        _inlineSpec(Icons.people_outline, '${property['max_guests'] ?? '—'}'),
                         Text(
                           '$bookedDays/14 nights booked',
                           style: TextStyle(
@@ -1411,7 +1411,7 @@ class _PropertyListTile extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'per night Â· $type',
+                    'per night · $type',
                     style: TextStyle(
                       fontSize: 9,
                       color: GinataColors.textMutedOf(context),
@@ -1765,17 +1765,19 @@ class _PropertyCardState extends State<_PropertyCard> {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
+                    if (property['bedrooms'] != null)
                     _CardSpec(
                       icon: Icons.bed_outlined,
-                      label: '${property['bedrooms'] ?? 'â€”'} beds',
+                      label: '${property['bedrooms']} ${property['bedrooms'] == 1 ? 'bedroom' : 'bedrooms'}',
                     ),
+                    if (property['bathrooms'] != null)
                     _CardSpec(
                       icon: Icons.bathtub_outlined,
-                      label: '${property['bathrooms'] ?? 'â€”'} baths',
+                      label: '${property['bathrooms']} ${property['bathrooms'] == 1 ? 'bath' : 'baths'}',
                     ),
                     _CardSpec(
                       icon: Icons.people_outline,
-                      label: '${property['max_guests'] ?? 'â€”'} guests',
+                      label: '${property['max_guests']} ${property['max_guests'] == 1 ? 'guest' : 'guests'}',
                     ),
                     if (units > 0)
                       _CardSpec(
@@ -1857,7 +1859,7 @@ class _PropertyCardState extends State<_PropertyCard> {
                             ),
                           ),
                           Text(
-                            '$type Â· per night',
+                            '$type · per night',
                             style: TextStyle(
                               fontSize: 9,
                               color: GinataColors.textMutedOf(context),

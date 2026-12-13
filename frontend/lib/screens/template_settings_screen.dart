@@ -1,3 +1,4 @@
+import '../widgets/profile_avatar_button.dart';
 import 'package:flutter/material.dart';
 import '../theme/ginata_theme.dart';
 import '../services/api_service.dart';
@@ -66,6 +67,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
   String? _templateId;
   String _logoUrl = '';
   String _currency = 'KES';
+  int _section = 0;
   bool _isLoading = true;
   bool _isSaving = false;
   bool _isApplying = false;
@@ -494,22 +496,70 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                 ),
               ),
             )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
-              children: [
-                _buildBrandCard(),
-                const SizedBox(height: 16),
-                _buildPreviewCard(),
-                const SizedBox(height: 16),
-                _buildHostProfileCard(),
-                const SizedBox(height: 16),
-                _buildSecurityCard(),
-                const SizedBox(height: 16),
-                _buildDocumentDesignCard(),
-                const SizedBox(height: 16),
-                _buildApplyCard(),
-              ],
-            ),
+          : Center(child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: Column(children: [
+                Padding(padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+                  child: SizedBox(width: double.infinity, child: SegmentedButton<int>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: 0, label: Text('Brand')),
+                      ButtonSegment(value: 1, label: Text('Profile')),
+                      ButtonSegment(value: 2, label: Text('Preview')),
+                    ],
+                    selected: {_section},
+                    onSelectionChanged: (value) => setState(() => _section = value.single),
+                  )),
+                ),
+                Expanded(child: ListView(
+                  key: PageStorageKey('studio-$_section'),
+                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 60),
+                  children: [
+                    if (_section != 2) ...[
+                      _identityHeader(),
+                      const SizedBox(height: 14),
+                    ],
+                    if (_section == 0) ...[
+                      _buildBrandCard(),
+                      const SizedBox(height: 14),
+                      _buildDocumentDesignCard(),
+                    ] else if (_section == 1) ...[
+                      _buildSecurityCard(),
+                      const SizedBox(height: 14),
+                      _buildHostProfileCard(),
+                    ] else ...[
+                      _buildPreviewCard(),
+                      const SizedBox(height: 14),
+                      _buildApplyCard(),
+                    ],
+                  ],
+                )),
+              ]),
+            )),
+    );
+  }
+
+  Widget _identityHeader() {
+    final colors = Theme.of(context).colorScheme;
+    final business = _businessNameCtrl.text.trim();
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(colors: [colors.primary, colors.secondary]),
+      ),
+      padding: const EdgeInsets.all(18),
+      child: Row(children: [
+        CircleAvatar(backgroundColor: colors.surface, radius: 29,
+          child: ProfileAvatarButton(name: ApiService.hostName, size: 44)),
+        const SizedBox(width: 14),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(business.isEmpty ? ApiService.hostName : business,
+            style: TextStyle(fontFamily: 'Ginata Serif', fontSize: 24, color: colors.onPrimary)),
+          const SizedBox(height: 4),
+          Text(_section == 0 ? 'Invoices & receipts' : ApiService.hostName,
+            style: TextStyle(fontSize: 14, color: colors.onPrimary)),
+        ])),
+      ]),
     );
   }
 
@@ -579,7 +629,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
           Row(
             children: [
               Container(
-                width: 120,
+                width: 74,
                 height: 60,
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
@@ -1078,28 +1128,28 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
           TextFormField(
             controller: _businessNameCtrl,
             decoration: const InputDecoration(
-              labelText: 'Host / Legal Entity Name *',
+              labelText: 'Business name *',
             ),
           ),
           const SizedBox(height: 12),
           TextFormField(
             controller: _emailCtrl,
             decoration: const InputDecoration(
-              labelText: 'Host Contact Email *',
+              labelText: 'Contact email *',
             ),
           ),
           const SizedBox(height: 12),
           TextFormField(
             controller: _phoneCtrl,
             decoration: const InputDecoration(
-              labelText: 'Host Phone / Concierge *',
+              labelText: 'Contact phone *',
             ),
           ),
           const SizedBox(height: 12),
           TextFormField(
             controller: _addressCtrl,
             decoration: const InputDecoration(
-              labelText: 'Physical / Postal Address',
+              labelText: 'Business address',
             ),
           ),
           const SizedBox(height: 12),

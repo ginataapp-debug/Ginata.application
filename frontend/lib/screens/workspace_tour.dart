@@ -18,25 +18,25 @@ class _WorkspaceTourState extends State<_WorkspaceTour> {
   int _index = 0;
 
   static const _hostSteps = [
-    (Icons.storefront_outlined, 'Set up your business',
-      'In Settings, add your profile photo. Open Organisation & Branding to set your business name, contact details and logo.'),
-    (Icons.apartment_outlined, 'Add and share a property',
-      'Open Estates and add your first property. Upload photos, choose a cover and use Share listing to send guests a link.'),
-    (Icons.calendar_month_outlined, 'Manage your stays',
-      'Use Calendar for availability, Stays for bookings and Stay Tracker for arrivals and departures. Guest Check-ins holds submitted guest forms.'),
-    (Icons.receipt_long_outlined, 'Handle payments and paperwork',
-      'In Finances, track payments and expenses. Use Invoice Studio to edit records and download PDFs or Word files. Set default styles in Document Settings.'),
-    (Icons.groups_outlined, 'Find your other tools',
-      'Use the desktop sidebar or More on your phone for message templates, reports, notifications, and Team & Permissions.'),
+    (Icons.storefront_outlined, 'Make Ginata yours',
+      'Open More → Host Profile & Brand Studio. Add your logo in Brand, enter your contact details in Profile, then check a sample receipt in Preview. Tap Save.'),
+    (Icons.apartment_outlined, 'Add your first home',
+      'In Estates, add a property, set its nightly rate and choose a cover photo. Open Share listing to copy the guest link.'),
+    (Icons.event_busy_outlined, 'Protect unavailable nights',
+      'In Calendar, tap the crossed calendar beside +. Select the first and last nights, then review the dates. Open the block to release those nights.'),
+    (Icons.hotel_outlined, 'Check in a guest',
+      'Tap + in Calendar to create a booking. Confirmation creates a private form. In Stays, open the booking and tap Share check-in. Review replies in Guest Check-ins.'),
+    (Icons.forum_outlined, 'Coordinate the turnover',
+      'In Messages, use Templates for guests. On Premium, open Team to invite staff, assign a property and choose a cleaner. Open Task messages to discuss the job.'),
+    (Icons.receipt_long_outlined, 'Close out a stay',
+      'Record checkout in Stay Tracker. Check the balance in Stays, add costs in Finances and send a receipt from Invoice Studio.'),
   ];
 
   static const _staffSteps = [
-    (Icons.person_outline, 'Set up your account',
-      'Sign in with the email your manager invited. In Settings, you can add your own profile photo.'),
-    (Icons.home_work_outlined, 'Find the workspace',
-      'Use the desktop sidebar or phone navigation to open the areas your manager has asked you to use.'),
-    (Icons.support_agent_outlined, 'Get help from your manager',
-      'Ask your manager which properties and work you are responsible for. Open Settings to replay this guide.'),
+    (Icons.home_work_outlined, 'Find your assignments',
+      'My work today lists the properties and tasks assigned to you. Open Task messages to ask the host about a job.'),
+    (Icons.checklist, 'Prepare the property',
+      'Start the turnover once checkout is recorded. Tick each item, report any issues, then mark the job done.'),
   ];
 
   @override
@@ -54,7 +54,9 @@ class _WorkspaceTourState extends State<_WorkspaceTour> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(description),
+            Text('Step ${_index + 1} of ${steps.length}', style: Theme.of(context).textTheme.labelLarge),
+            const SizedBox(height: 10),
+            Text(description, style: const TextStyle(height: 1.45)),
             const SizedBox(height: 18),
             LinearProgressIndicator(
               value: (_index + 1) / steps.length,

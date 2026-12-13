@@ -5,10 +5,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field, EmailStr
 from sqlalchemy import select, or_
 from sqlalchemy.orm import Session
-from backend.app.api.deps import get_current_org_id
+from backend.app.api.deps import get_current_org_id, get_current_host
+from backend.app.api.v1.staff import assigned_tasks, require_worker
+from backend.app.api.v1.organization import _require_staff_plan
 from backend.app.core.database import get_db
-from backend.app.models.models import Guest, Property, Reservation, OperationalTask
+from backend.app.models.models import Guest, Property, Reservation, OperationalTask, HostUser, TaskMessage
 from backend.app.schemas.schemas import ReservationResponse
+from backend.app.services.staff_service import sync_turnover
 from backend.app.services.audit_service import log_audit_event
 
 router = APIRouter(tags=["Guests and Operations"])
@@ -56,7 +59,7 @@ def today_operations(db: Session = Depends(get_db), org_id: str = Depends(get_cu
     reservations = db.scalars(select(Reservation).where(Reservation.organization_id == org_id, Reservation.reservation_status.in_(["confirmed", "checked_in"]))).all()
     def encode(items):
         return [ReservationResponse.model_validate(item) for item in items]
-    tasks = db.scalars(select(OperationalTask).where(OperationalTask.organization_id == org_id, OperationalTask.status != "done", or_(OperationalTask.due_date <= today, OperationalTask.due_date.is_(None))).order_by(OperationalTask.due_date, OperationalTask.created_at)).all()
+    tasks = db.scalars(select(OperationalTask).where(OperationalTask.organization_id == org_id, OperationalTask.status.not_in(("done", "cancelled")), or_(OperationalTask.due_date <= today, OperationalTask.due_date.is_(None))).order_by(OperationalTask.due_date, OperationalTask.created_at)).all()
     return {"date": today, "arrivals": encode([r for r in reservations if r.check_in_date == today]), "departures": encode([r for r in reservations if r.check_out_date == today]), "in_house": encode([r for r in reservations if r.reservation_status == "checked_in" or r.check_in_date <= today < r.check_out_date]), "tasks": [task_response(db, t) for t in tasks]}
 
 
@@ -165,9 +168,7 @@ def check_out(reservation_id: str, db: Session = Depends(get_db), org_id: str = 
     if res.reservation_status not in ("confirmed", "checked_in"):
         raise HTTPException(409, "Only a confirmed or checked-in reservation can be checked out")
     res.reservation_status, res.checked_out_at = "checked_out", datetime.now(timezone.utc).replace(tzinfo=None)
-    existing = db.scalar(select(OperationalTask).where(OperationalTask.organization_id == org_id, OperationalTask.reservation_id == res.id, OperationalTask.source == "checkout"))
-    if not existing:
-        db.add(OperationalTask(organization_id=org_id, property_id=res.property_id, reservation_id=res.id, title=f"Clean {res.property.name}"[:255], kind="cleaning", source="checkout", due_date=date.today()))
+    sync_turnover(db, res)
     log_audit_event(db, org_id, "reservation", res.id, "checked_out", "Host", {})
     db.commit()
     return res
@@ -217,3 +218,44 @@ def update_guest(guest_id: str, req: GuestUpdate, db: Session = Depends(get_db),
             setattr(guest, name, str(value) if value is not None else None)
     db.commit()
     return guest_detail(guest)
+
+class TaskReply(BaseModel):
+    body: str = Field(min_length=1, max_length=2000, pattern=r"\S")
+
+
+def conversation_task(db, host, task_id):
+    if host.role == "owner":
+        _require_staff_plan(db, host.organization_id)
+        query = select(OperationalTask).where(
+            OperationalTask.organization_id == host.organization_id,
+            OperationalTask.status != "cancelled",
+        )
+    else:
+        require_worker(host)
+        query = assigned_tasks(host)
+    task = db.scalar(query.where(OperationalTask.id == task_id).with_for_update(of=OperationalTask))
+    if not task or not task.staff_id:
+        raise HTTPException(404, "Assigned task not found")
+    return task
+
+
+@router.get("/tasks/{task_id}/messages")
+def task_messages(task_id: str, host=Depends(get_current_host), db: Session = Depends(get_db)):
+    task = conversation_task(db, host, task_id)
+    rows = db.execute(select(TaskMessage, HostUser.full_name).join(
+        HostUser, TaskMessage.author_id == HostUser.id
+    ).where(
+        TaskMessage.task_id == task.id, TaskMessage.staff_id == task.staff_id,
+        HostUser.organization_id == host.organization_id,
+    ).order_by(TaskMessage.created_at, TaskMessage.id))
+    return [{"id": msg.id, "author_name": name, "body": msg.body,
+             "mine": msg.author_id == host.id, "created_at": msg.created_at} for msg, name in rows]
+
+
+@router.post("/tasks/{task_id}/messages", status_code=201)
+def post_task_message(task_id: str, reply: TaskReply, host=Depends(get_current_host), db: Session = Depends(get_db)):
+    task = conversation_task(db, host, task_id)
+    message = TaskMessage(task_id=task.id, author_id=host.id, staff_id=task.staff_id, body=reply.body.strip())
+    db.add(message)
+    db.commit()
+    return {"id": message.id}

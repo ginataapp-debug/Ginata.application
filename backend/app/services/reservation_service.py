@@ -13,6 +13,7 @@ from backend.app.models.models import (
 from backend.app.schemas.schemas import (
     ReservationCreate, ReservationUpdate, ConflictCheckResponse, ConflictDetail
 )
+from backend.app.services.staff_service import sync_turnover
 from backend.app.services.audit_service import log_audit_event
 from backend.app.services.notification_service import (
     notify_booking_cancelled,
@@ -397,6 +398,7 @@ def create_manual_booking(
             details=audit_details
         )
 
+    sync_turnover(db, reservation)
     notify_booking_created(db, organization_id=organization_id, reservation=reservation)
     db.commit()
     db.refresh(reservation)
@@ -415,7 +417,7 @@ def update_reservation(
         select(Reservation).where(
             Reservation.id == reservation_id,
             Reservation.organization_id == organization_id
-        )
+        ).with_for_update()
     ).scalar_one_or_none()
     if not reservation:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reservation not found")
@@ -557,6 +559,7 @@ def update_reservation(
         details={"total_amount": str(reservation.total_amount), "balance_due": str(reservation.balance_due)}
     )
 
+    sync_turnover(db, reservation)
     notify_booking_changed(
         db,
         organization_id=organization_id,
@@ -580,12 +583,17 @@ def cancel_reservation(
         select(Reservation).where(
             Reservation.id == reservation_id,
             Reservation.organization_id == organization_id
-        )
+        ).with_for_update()
     ).scalar_one_or_none()
     if not reservation:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reservation not found")
 
     reservation.reservation_status = "cancelled"
+    for form in db.scalars(select(GuestFormSubmission).where(
+        GuestFormSubmission.reservation_id == reservation.id,
+        GuestFormSubmission.organization_id == organization_id,
+    )):
+        form.token_revoked = True
     log_audit_event(
         db=db,
         organization_id=organization_id,
@@ -595,6 +603,7 @@ def cancel_reservation(
         actor_name=actor_name,
         details={"reason": reason or "Cancelled by host"}
     )
+    sync_turnover(db, reservation)
     notify_booking_cancelled(db, organization_id=organization_id, reservation=reservation, reason=reason)
     db.commit()
     db.refresh(reservation)

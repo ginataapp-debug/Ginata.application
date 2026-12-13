@@ -25,6 +25,7 @@ ADDITIONS = {
     ],
     "guests": ["notes"],
     "reservations": ["checked_in_at", "checked_out_at"],
+    "operational_tasks": ["staff_id", "checklist"],
     "expenses": ["attachment_url"],
 }
 

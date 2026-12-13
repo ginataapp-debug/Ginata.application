@@ -56,12 +56,12 @@ class GinataColors {
   static const Color textMuted = Color(0xFF4D5F51);
 
   // Semantic Accents
-  static const Color warningOchre = Color(0xFFAD8652);
+  static const Color warningOchre = Color(0xFF795424);
   static const Color warningContainer = Color(0xFFFEF0C7);
   static const Color alertTerracotta = Color(0xFFD92D20);
   static const Color errorContainer = Color(0xFFFEE4E2);
-  static const Color brassGold = Color(0xFFAD8652);
-  static const Color successSage = Color(0xFF5A745E);
+  static const Color brassGold = Color(0xFF795424);
+  static const Color successSage = Color(0xFF395D42);
   static const Color successContainer = Color(0xFFD1FADF);
 
   // WCAG AAA High-Contrast Palette for Light mode only
@@ -223,7 +223,7 @@ ThemeData buildGinataTheme([
       const Color(0xFFE4EEE2),
       const Color(0xFFD3E3D4),
       const Color(0xFF194F3A),
-      const Color(0xFF456652),
+      const Color(0xFF365640),
       const Color(0xFF1D3A30),
       const Color(0xFF768C7B),
       const Color(0xFFC4D6C7),
@@ -235,7 +235,7 @@ ThemeData buildGinataTheme([
       const Color(0xFFF1E7D6),
       const Color(0xFFE5D9C2),
       const Color(0xFF324B31),
-      const Color(0xFF555D44),
+      const Color(0xFF464F35),
       const Color(0xFF303C29),
       const Color(0xFF8D826B),
       const Color(0xFFD9CDB7),

@@ -308,7 +308,7 @@ class PropertyInventoryDialogState extends State<PropertyInventoryDialog> {
                                 ),
                                 title: Text(item['name'] ?? 'Item', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                                 subtitle: Text(
-                                  '${item['category'] ?? ''} â€¢ ${item['room_location'] ?? 'House'} ${cost != null ? "â€¢ Rep: ${GinataFormatters.formatKES(cost)}" : ""}',
+                                  '${item['category'] ?? ''} • ${item['room_location'] ?? 'House'} ${cost != null ? "• Rep: ${GinataFormatters.formatKES(cost)}" : ""}',
                                   style: const TextStyle(fontSize: 11, color: Colors.grey),
                                 ),
                                 trailing: Row(
@@ -588,7 +588,7 @@ class PropertySyncDialogState extends State<PropertySyncDialog> {
 }
 
 // ==========================================
-// HOST TOOL 1 â€” AVAILABILITY / UPCOMING STAYS
+// HOST TOOL 1 — AVAILABILITY / UPCOMING STAYS
 // ==========================================
 class PropertyAvailabilityDialog extends StatefulWidget {
   final dynamic property;
@@ -761,7 +761,7 @@ class PropertyAvailabilityDialogState extends State<PropertyAvailabilityDialog> 
                                           Text(guestName.isEmpty ? 'Guest' : guestName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13), overflow: TextOverflow.ellipsis),
                                           const SizedBox(height: 3),
                                           Text(
-                                            '${inD != null ? df.format(inD) : '?'}  â†’  ${outD != null ? df.format(outD) : '?'}',
+                                            '${inD != null ? df.format(inD) : '?'}  →  ${outD != null ? df.format(outD) : '?'}',
                                             style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context)),
                                             overflow: TextOverflow.ellipsis,
                                           ),
@@ -796,7 +796,7 @@ class PropertyAvailabilityDialogState extends State<PropertyAvailabilityDialog> 
 }
 
 // ==========================================
-// HOST TOOL 2 â€” PERFORMANCE & REVENUE
+// HOST TOOL 2 — PERFORMANCE & REVENUE
 // ==========================================
 class PropertyPerformanceDialog extends StatefulWidget {
   final dynamic property;
@@ -945,7 +945,7 @@ class PropertyPerformanceDialogState extends State<PropertyPerformanceDialog> {
                                   const SizedBox(height: 6),
                                   FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(GinataFormatters.formatKES(net), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: Colors.white))),
                                   const SizedBox(height: 4),
-                                  Text('Gross ${GinataFormatters.formatKES(gross)} âˆ’ expenses ${GinataFormatters.formatKES(expenses)} âˆ’ commissions ${GinataFormatters.formatKES(commissions)}', style: const TextStyle(fontSize: 10, color: Colors.white70)),
+                                  Text('Gross ${GinataFormatters.formatKES(gross)} − expenses ${GinataFormatters.formatKES(expenses)} − commissions ${GinataFormatters.formatKES(commissions)}', style: const TextStyle(fontSize: 10, color: Colors.white70)),
                                 ],
                               ),
                             ),
@@ -1019,7 +1019,7 @@ class PropertyPerformanceDialogState extends State<PropertyPerformanceDialog> {
 }
 
 // ==========================================
-// HOST TOOL 3 â€” PROPERTY EXPENSE LOG
+// HOST TOOL 3 — PROPERTY EXPENSE LOG
 // ==========================================
 class PropertyExpensesDialog extends StatefulWidget {
   final dynamic property;
@@ -1282,7 +1282,7 @@ class PropertyExpensesDialogState extends State<PropertyExpensesDialog> {
                                               children: [
                                                 Text(e['title']?.toString() ?? 'Expense', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13), overflow: TextOverflow.ellipsis),
                                                 const SizedBox(height: 3),
-                                                Text('$catLabel â€¢ ${date != null ? df.format(date) : ''}${e['vendor_name'] != null && e['vendor_name'].toString().isNotEmpty ? " â€¢ ${e['vendor_name']}" : ""}', style: TextStyle(fontSize: 10, color: GinataColors.textSecondaryOf(context)), overflow: TextOverflow.ellipsis),
+                                                Text('$catLabel • ${date != null ? df.format(date) : ''}${e['vendor_name'] != null && e['vendor_name'].toString().isNotEmpty ? " • ${e['vendor_name']}" : ""}', style: TextStyle(fontSize: 10, color: GinataColors.textSecondaryOf(context)), overflow: TextOverflow.ellipsis),
                                               ],
                                             ),
                                           ),

@@ -128,13 +128,13 @@ const List<NavItemData> kSidebarSecondaryNavItems = [
   ),
   NavItemData(
     route: '/templates',
-    label: 'Templates',
+    label: 'Brand Studio',
     icon: Icons.text_snippet_outlined,
     iconActive: Icons.text_snippet,
   ),
   NavItemData(
     route: '/guest-forms',
-    label: 'Guest Forms',
+    label: 'Guest Check-ins',
     icon: Icons.how_to_reg_outlined,
     iconActive: Icons.how_to_reg,
   ),
@@ -336,41 +336,60 @@ class NavMobileBar extends StatelessWidget {
     );
     final moreSelected = currentIndex < 0;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: GinataColors.surfaceOf(context),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 8,
-            offset: const Offset(0, -2),
+    final scheme = Theme.of(context).colorScheme;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero : const Duration(milliseconds: 300);
+    final selected = moreSelected ? primaryItems.length : currentIndex;
+    final items = [...primaryItems, const NavItemData(route: '/more', label: 'More',
+        icon: Icons.more_horiz, iconActive: Icons.more_horiz)];
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+      child: Material(
+        color: scheme.surface,
+        elevation: 8,
+        shadowColor: scheme.primary.withValues(alpha: .32),
+        borderRadius: BorderRadius.circular(36),
+        clipBehavior: Clip.antiAlias,
+        child: NavigationBarTheme(
+          data: NavigationBarThemeData(
+            labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
+              color: scheme.onSurface, fontSize: 11,
+              fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500)),
+            iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+              color: states.contains(WidgetState.selected) ? scheme.onPrimary : scheme.onSurfaceVariant)),
           ),
-        ],
-      ),
-      child: SafeArea(
-        child: NavigationBar(
-          selectedIndex: moreSelected ? primaryItems.length : currentIndex,
-          onDestinationSelected: (index) {
-            if (index >= 0 && index < primaryItems.length) {
-              onRouteChanged(primaryItems[index].route);
-            } else if (index == primaryItems.length) {
-              onMoreSelected?.call();
-            }
-          },
-          destinations: [
-            ...primaryItems.map(
-              (item) => NavigationDestination(
-                icon: Icon(item.icon),
-                selectedIcon: Icon(item.iconActive),
-                label: item.label,
-              ),
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.more_horiz),
-              selectedIcon: Icon(Icons.more_horiz),
-              label: 'More',
-            ),
-          ],
+          child: NavigationBar(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            height: 72,
+            animationDuration: duration,
+            indicatorColor: scheme.primary,
+            selectedIndex: selected,
+            labelBehavior: MediaQuery.sizeOf(context).width < 350 || MediaQuery.textScalerOf(context).scale(11) > 14
+              ? NavigationDestinationLabelBehavior.onlyShowSelected
+              : NavigationDestinationLabelBehavior.alwaysShow,
+            onDestinationSelected: (i) {
+              if (i == primaryItems.length) {
+                onMoreSelected?.call();
+              } else {
+                onRouteChanged(items[i].route);
+              }
+            },
+            destinations: [
+              for (var i = 0; i < items.length; i++)
+                NavigationDestination(
+                  tooltip: items[i].label,
+                  label: items[i].label,
+                  icon: AnimatedScale(
+                    duration: duration,
+                    scale: selected == i ? 1.08 : .9,
+                    curve: Curves.easeOutBack,
+                    child: Icon(selected == i ? items[i].iconActive : items[i].icon),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

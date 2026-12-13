@@ -1,3 +1,4 @@
+import '../widgets/guest_checkin_share.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -342,10 +343,6 @@ class _GuestFormsScreenState extends State<GuestFormsScreen>
                   120,
                 ),
                 children: [
-                  _buildGoogleCard(),
-                  const SizedBox(height: GSpace.lg),
-                  ..._buildGoogleResponses(),
-                  const SizedBox(height: GSpace.lg),
                   if (_checkInLoadFailed)
                     ListTile(
                       title: const Text(
@@ -356,7 +353,12 @@ class _GuestFormsScreenState extends State<GuestFormsScreen>
                         child: const Text('Retry'),
                       ),
                     ),
-                  ..._buildHostedSubmissions(),
+                  if (!_checkInLoadFailed || _submissions.isNotEmpty) ..._buildHostedSubmissions(),
+                  const SizedBox(height: GSpace.lg),
+                  _buildGoogleCard(),
+                  const SizedBox(height: GSpace.lg),
+                  ..._buildGoogleResponses(),
+                  const SizedBox(height: GSpace.lg),
                 ],
               ),
             ),
@@ -1154,7 +1156,7 @@ class _GuestFormsScreenState extends State<GuestFormsScreen>
     return [
       GSectionHeader(
         title: 'Ginata check-in links',
-        subtitle: 'Responses from check-in links sent from a booking.',
+        subtitle: 'Confirmed stays get a private form automatically.',
         trailing: GStatusChip(
           label: '${_submissions.length}',
           tone: GStatusTone.info,
@@ -1166,7 +1168,7 @@ class _GuestFormsScreenState extends State<GuestFormsScreen>
           icon: Icons.assignment_outlined,
           title: 'No guest responses yet',
           message:
-              'Connect Google above, or send a check-in link from a booking, and responses will appear here automatically.',
+              'Confirm a stay, then open the booking and tap Share check-in. Google Forms is optional.',
         )
       else
         ..._submissions.map(
@@ -1251,6 +1253,10 @@ class _GuestFormsScreenState extends State<GuestFormsScreen>
                     _meta(Icons.badge_outlined, 'ID ${sub['id_number']}'),
                 ],
               ),
+              if (sub['reservation_id'] != null && sub['token_revoked'] != true &&
+                  ['unopened','opened'].contains(sub['form_status']))
+                TextButton.icon(onPressed: () => shareCheckIn(context, sub['reservation_id'].toString()),
+                  icon: const Icon(Icons.share_outlined), label: const Text('Share check-in')),
               if (canReview) ...[
                 const SizedBox(height: GSpace.sm),
                 Wrap(

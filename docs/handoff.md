@@ -1,5 +1,25 @@
 # Ginata development handoff
 
+## Host workspace · 13 December 2026
+
+Review branch `codex/host-experience` builds on calendar PR #9. [View the phone, calendar and admin captures](design/README.md). Admin screenshots show the separate PR #5 using sample data. This branch does not ship that admin rewrite.
+
+### What changed
+
+- Mobile Host Profile & Brand Studio has Brand, Profile and Preview tabs. Check the business logo and host photo separately. The floating bottom bar respects reduced motion. The quick start guide covers host and staff workflows.
+- Messages has Templates for guest text and Team for Premium team operations. Assign a property and a task, then open Task messages. Staff use their own login and My work today. Replies are scoped to the task and assigned worker and refresh every 15 seconds while open. This does not send push notifications for replies.
+- Confirming a stay automatically creates its guest form. Share through Stays or Guest Check-ins using Copy link or WhatsApp. Links open the HTML form at /fill. Sharing refreshes an expired unsubmitted link. Cancellation revokes links. Keep private links out of logs and screenshots.
+- Desktop month view has a compact day inspector. Property bed and bath labels, template colors and revenue progress contrast were corrected.
+
+### Release checks for the next developer
+
+1. Compare with the other maintainer’s private `codex/staff-release-reconciled` before merging. This review incorporates staff work from #3 and the conversation UI from #8. Avoid applying those changes twice. Preserve the working Gmail HTTPS flow, signup cutoff, iCal and calendar conflict checks.
+2. Compare the private migration `backend/migrations/20261213_staff_task_messages.sql` with this model. Verify id, task_id, staff_id, author_id, body and created_at, foreign keys and the task index. Reconcile existing records before enforcing staff_id. Check staff_property_assignments, staff_task_alerts, operational_tasks.staff_id and checklist. Test against a staging Postgres copy with RLS and anonymous/authenticated grants revoked. Table creation alone will not upgrade an existing message table.
+3. Deploy the reconciled API to staging first. Test owner, cleaner, viewer and a second organisation. Verify invitation, turnover, reply, reassignment isolation, checklist, cancellation, access loss and a double booking across blocked dates. Check real Gmail verification and password reset using designated test accounts.
+4. Then test the web build on staging. Share a confirmed stay in a private browser, submit once, review as owner, and check revoked links. Check WhatsApp handoff on a phone, large text, screen readers, all themes and reduced motion. Release Render before Cloudflare after staging passes. Build a fresh APK for this release. The earlier calendar APK has none of these host changes.
+
+Local verification passed with 152 backend tests, 65 Flutter tests and a Flutter release web build. Screenshots use fixture data. Production, staging Postgres, external delivery and physical devices were not tested in this pass.
+
 ## Calendar blocks · 13 December 2026
 
 Review branch `codex/calendar-holds` starts at Pages baseline `de4c007`. This is a separate feature from the staff and admin releases. The live API had the external block list and per-property calendar when checked. The new write routes require a backend release.

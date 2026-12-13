@@ -18,7 +18,7 @@ from backend.app.models.models import (
 )
 from backend.app.api.v1 import (
     auth, properties, reservations, guest_forms, invoices, payments,
-    documents, templates, audit, organization, finances, messages, uploads, google_oauth, notifications, account, subscription, operations, daraja, admin
+    documents, templates, audit, organization, finances, messages, uploads, google_oauth, notifications, account, subscription, operations, daraja, admin, staff
 )
 from backend.app.services.google_forms_sync_service import run_due_syncs
 
@@ -54,6 +54,7 @@ app.include_router(auth.router, prefix=api_v1_prefix)
 app.include_router(account.router, prefix=api_v1_prefix)
 app.include_router(subscription.router, prefix=api_v1_prefix)
 app.include_router(operations.router, prefix=api_v1_prefix)
+app.include_router(staff.router, prefix=api_v1_prefix)
 app.include_router(organization.router, prefix=api_v1_prefix)
 app.include_router(properties.router, prefix=api_v1_prefix)
 app.include_router(reservations.router, prefix=api_v1_prefix)
@@ -168,6 +169,18 @@ async def _google_forms_poller():
         _poller_status["running"] = False
 
 
+async def _staff_alert_poller():
+    from backend.app.services.staff_alert_service import deliver_staff_alerts
+
+    logger.info("Staff assignment email worker started")
+    while True:
+        await asyncio.sleep(60)
+        try:
+            await asyncio.to_thread(deliver_staff_alerts, SessionLocal)
+        except Exception:
+            logger.exception("Staff assignment email polling cycle failed")
+
+
 @app.on_event("startup")
 async def on_startup():
     seed_database()
@@ -177,15 +190,17 @@ async def on_startup():
     settings.STATIC_DIR.mkdir(parents=True, exist_ok=True)
     if settings.GOOGLE_FORMS_POLL_SECONDS > 0:
         app.state.google_forms_poller = asyncio.create_task(_google_forms_poller())
+    app.state.staff_alert_poller = asyncio.create_task(_staff_alert_poller())
 
 
 @app.on_event("shutdown")
 async def on_shutdown():
-    task = getattr(app.state, "google_forms_poller", None)
-    if task is not None:
-        task.cancel()
-        with suppress(asyncio.CancelledError):
-            await task
+    for name in ("google_forms_poller", "staff_alert_poller"):
+        task = getattr(app.state, name, None)
+        if task is not None:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
 
 
 @app.get("/")

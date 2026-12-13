@@ -25,11 +25,13 @@ def get_or_generate_reservation_form_token(
         select(Reservation).where(
             Reservation.id == reservation_id,
             Reservation.organization_id == organization_id
-        )
+        ).with_for_update()
     ).scalar_one_or_none()
     if not res:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reservation not found")
 
+    if res.reservation_status in ("draft", "cancelled"):
+        raise HTTPException(409, "Confirm the stay before sharing a form.")
     submission = db.execute(
         select(GuestFormSubmission).where(
             GuestFormSubmission.reservation_id == reservation_id,
@@ -37,9 +39,13 @@ def get_or_generate_reservation_form_token(
         ).order_by(GuestFormSubmission.created_at.desc())
     ).scalars().first()
 
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    if submission and submission.token_expires_at <= now and submission.form_status in ("unopened", "opened"):
+        submission.token_revoked = True
+        submission = None
     if not submission:
         token = secrets.token_urlsafe(32)
-        expiry = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=days_valid)
+        expiry = max(now + timedelta(days=days_valid), datetime.combine(res.check_in_date, datetime.min.time()) + timedelta(days=7))
         guest_name = f"{res.primary_guest.first_name} {res.primary_guest.last_name}" if res.primary_guest else ""
         submission = GuestFormSubmission(
             organization_id=organization_id,

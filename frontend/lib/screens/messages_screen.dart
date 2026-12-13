@@ -1,3 +1,4 @@
+import 'team_workspace_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../services/api_service.dart';
@@ -38,11 +39,11 @@ List<String> _extractVars(String body) {
 Color _categoryColor(String cat) {
   switch (cat.toLowerCase()) {
     case 'airbnb':
-      return const Color(0xFFFF5A5F);
+      return const Color(0xFFB42D42);
     case 'booking_com':
       return const Color(0xFF003580);
     case 'whatsapp':
-      return const Color(0xFF25D366);
+      return const Color(0xFF12673F);
     case 'sms':
       return Colors.teal;
     case 'email':
@@ -106,6 +107,8 @@ String _humanizeVar(String key) {
 
 class _MessagesScreenState extends State<MessagesScreen> {
   bool _loading = true;
+  bool _team = false;
+  bool _loadFailed = false;
   List<Map<String, dynamic>> _templates = [];
   String _categoryFilter = 'all';
   String _search = '';
@@ -129,12 +132,13 @@ class _MessagesScreenState extends State<MessagesScreen> {
       final list = await ApiService.fetchMessageTemplates();
       if (mounted) {
         setState(() {
+          _loadFailed = false;
           _templates = list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
           _loading = false;
         });
       }
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() { _loading = false; _loadFailed = true; });
     }
   }
 
@@ -265,30 +269,28 @@ class _MessagesScreenState extends State<MessagesScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         titleSpacing: 16,
-        title: const FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text('Message Templates', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-        ),
+        title: const Text('Messages'),
         actions: [
-          IconButton(icon: Icon(Icons.refresh, color: GinataColors.primaryOf(context)), onPressed: _load, tooltip: 'Refresh'),
-          IconButton(icon: Icon(Icons.add_circle_outline, color: GinataColors.primaryOf(context)), onPressed: () => _openEditor(), tooltip: 'New template'),
-          const SizedBox(width: 4),
+          if (!_team) IconButton(onPressed: _load, tooltip: 'Refresh templates', icon: const Icon(Icons.refresh)),
+          if (!_team) IconButton(onPressed: () => _openEditor(), tooltip: 'New template', icon: const Icon(Icons.add_circle_outline)),
         ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openEditor(),
-        backgroundColor: GinataColors.primary,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add),
-        label: const Text('New Template', style: TextStyle(fontWeight: FontWeight.bold)),
       ),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: _buildIntroCard(),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: SizedBox(width: double.infinity, child: SegmentedButton<bool>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: false, label: Text('Templates'), icon: Icon(Icons.short_text)),
+                ButtonSegment(value: true, label: Text('Team'), icon: Icon(Icons.forum_outlined)),
+              ],
+              selected: {_team},
+              onSelectionChanged: (value) => setState(() => _team = value.single),
+            )),
           ),
+          if (_team) const Expanded(child: TeamWorkspaceScreen(embedded: true))
+          else ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
             child: _buildSearchField(),
@@ -300,43 +302,11 @@ class _MessagesScreenState extends State<MessagesScreen> {
           Expanded(
             child: _loading
                 ? Center(child: CircularProgressIndicator(color: GinataColors.primaryOf(context)))
+                : _loadFailed ? Center(child: TextButton(onPressed: _load,
+                    child: const Text('Could not load templates. Retry')))
                 : _buildList(),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildIntroCard() {
-    final total = _templates.length;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [GinataColors.primary, GinataColors.primaryContainer], begin: Alignment.topLeft, end: Alignment.bottomRight),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12)),
-            child: const Icon(Icons.quickreply, color: Colors.white, size: 24),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Your message library · $total saved', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
-                const SizedBox(height: 3),
-                const Text(
-                  'Tap a template to personalise it, then copy & paste into Airbnb, Booking.com or WhatsApp.',
-                  style: TextStyle(color: Colors.white70, fontSize: 11.5, height: 1.35),
-                ),
-              ],
-            ),
-          ),
+          ],
         ],
       ),
     );
@@ -513,7 +483,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                               const SizedBox(width: 8),
                               Icon(Icons.content_copy, size: 11, color: Colors.grey.shade500),
                               const SizedBox(width: 3),
-                              Text('$useCount copied', style: TextStyle(fontSize: 10.5, color: Colors.grey.shade600)),
+                              Text('$useCount copied', style: TextStyle(fontSize: 10.5, color: GinataColors.textSecondaryOf(context))),
                             ],
                           ),
                         ],
