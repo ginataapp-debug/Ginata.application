@@ -171,6 +171,7 @@ class GinataFormatters {
   static String formatKES(dynamic amount, {bool showDecimals = false}) {
     if (amount == null) return 'KES 0';
     final numVal = num.tryParse(amount.toString()) ?? 0;
+    if (!numVal.isFinite || !(numVal * 100).isFinite) return '—';
     final cents = (numVal * 100).round();
     if (showDecimals || cents % 100 != 0) {
       return _kesFormatDecimals.format(numVal);
