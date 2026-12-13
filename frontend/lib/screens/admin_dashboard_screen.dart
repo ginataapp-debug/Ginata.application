@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
-import '../services/auth_service.dart';
 import '../theme/ginata_theme.dart';
 import '../widgets/pdf_viewer.dart';
+import 'admin_billing_workspace.dart';
 
 const Map<String, String> _featureLabels = {
   'google_forms': 'Google Forms check-ins',
@@ -46,9 +46,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   final _userSearch = TextEditingController();
   final _propertySearch = TextEditingController();
   final _auditOrgFilter = TextEditingController();
+  String _subscriptionSearch = '';
+  String _subscriptionStatus = 'all';
   String _propertyStatus = 'all';
   List<String> _partialErrors = [];
   bool _loading = true;
+  bool _refreshing = false;
   String? _error;
 
   @override
@@ -91,6 +94,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Future<void> _load() async {
+    if (_refreshing) return;
+    _refreshing = true;
     final hasData =
         _metrics != null || _organizations.isNotEmpty || _plans.isNotEmpty;
     setState(() {
@@ -98,8 +103,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       _error = null;
       _partialErrors = [];
     });
-    final results = await Future.wait<_AdminLoadResult>([
-      _guard(ApiService.fetchAdminDashboard()),
+    final overview = _guard(ApiService.fetchAdminDashboard());
+    final pending = Future.wait<_AdminLoadResult>([
+      overview,
       _guard(ApiService.fetchAdminReports()),
       _guard(ApiService.fetchAdminRevenue()),
       _guard(
@@ -113,16 +119,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       _guard(ApiService.fetchAdminSubscriptions()),
       _guard(ApiService.fetchAdminAuditLogs(limit: 200)),
     ]);
+    final dashboard = (await overview).value;
+    if (mounted && dashboard is Map) {
+      setState(() {
+        _metrics = Map<String, dynamic>.from(dashboard);
+        _loading = false;
+      });
+    }
+    final results = await pending;
     if (!mounted) return;
     final failures = <String>[
       for (var i = 0; i < results.length; i++)
         if (results[i].error != null) '${_loadLabels[i]}: ${results[i].error}',
     ];
     setState(() {
-      final dashboard = results[0].value;
-      if (dashboard is Map) {
-        _metrics = Map<String, dynamic>.from(dashboard);
-      }
       final reports = results[1].value;
       if (reports is Map) {
         _reports = Map<String, dynamic>.from(reports);
@@ -149,6 +159,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       if (auditLogs is List) _auditLogs = auditLogs;
       _partialErrors = failures;
       _loading = false;
+      _refreshing = false;
       if (_metrics == null && _organizations.isEmpty && _plans.isEmpty) {
         _error = failures.isEmpty
             ? 'No admin data could be loaded.'
@@ -218,84 +229,152 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       );
   }
 
+  static const _sections = <(String, IconData)>[
+    ('Overview', Icons.space_dashboard_outlined),
+    ('Organisations', Icons.business_outlined),
+    ('Users & Staff', Icons.people_outline),
+    ('Properties', Icons.home_work_outlined),
+    ('Subscriptions', Icons.card_membership_outlined),
+    ('Trials', Icons.timer_outlined),
+    ('Payments', Icons.receipt_long_outlined),
+    ('Plans', Icons.layers_outlined),
+    ('Revenue', Icons.show_chart),
+    ('Reports', Icons.bar_chart_outlined),
+    ('Audit History', Icons.history),
+    ('Settings', Icons.settings_outlined),
+  ];
+
   @override
   Widget build(BuildContext context) {
+    final desktop = MediaQuery.sizeOf(context).width >= 1060;
     return DefaultTabController(
-      length: 12,
-      child: Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        appBar: AppBar(
-          title: const Text('Ginata Super Admin'),
-          actions: [
-            IconButton(
-              tooltip: 'Refresh everything',
-              onPressed: _loading ? null : _load,
-              icon: const Icon(Icons.refresh),
-            ),
-            if (widget.onLogout != null)
-              IconButton(
-                tooltip: 'Sign out',
-                onPressed: () async {
-                  await AuthService.logout();
-                  if (!mounted) return;
-                  widget.onLogout?.call();
-                },
-                icon: const Icon(Icons.logout),
-              ),
-          ],
-          bottom: TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            labelColor: GinataColors.primaryOf(context),
-            unselectedLabelColor: GinataColors.textSecondaryOf(context),
-            indicatorColor: GinataColors.primaryOf(context),
-            tabs: [
-              Tab(text: 'Overview'),
-              Tab(text: 'Organisations'),
-              Tab(text: 'Users & Staff'),
-              Tab(text: 'Properties'),
-              Tab(text: 'Subscriptions'),
-              Tab(text: 'Trials'),
-              Tab(text: 'Payments'),
-              Tab(text: 'Plans'),
-              Tab(text: 'Revenue'),
-              Tab(text: 'Reports'),
-              Tab(text: 'Audit History'),
-              Tab(text: 'Settings'),
-            ],
-          ),
-        ),
-        body: _loading
-            ? Center(
-                child: CircularProgressIndicator(
-                  color: GinataColors.primaryOf(context),
+      length: _sections.length,
+      child: Builder(
+        builder: (shellContext) {
+          final tabs = DefaultTabController.of(shellContext);
+          final content = _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null
+              ? _errorState()
+              : Column(
+                  children: [
+                    if (_refreshing) const LinearProgressIndicator(),
+                    if (_partialErrors.isNotEmpty) _partialErrorBanner(),
+                    Expanded(
+                      child: TabBarView(
+                        physics: desktop
+                            ? const NeverScrollableScrollPhysics()
+                            : null,
+                        children: [
+                          Builder(builder: _overviewTab),
+                          _organizationsTab(),
+                          _usersTab(),
+                          _propertiesTab(),
+                          _subscriptionsTab(),
+                          _trialsTab(),
+                          _paymentsTab(),
+                          _plansTab(),
+                          _revenueTab(),
+                          _reportsTab(),
+                          _auditTab(),
+                          _settingsTab(),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+          return Scaffold(
+            appBar: AppBar(
+              backgroundColor: Theme.of(context).colorScheme.surface,
+              title: const Text('Ginata Super Admin'),
+              actions: [
+                IconButton(
+                  tooltip: 'Refresh everything',
+                  onPressed: _loading || _refreshing ? null : _load,
+                  icon: const Icon(Icons.refresh),
                 ),
-              )
-            : _error != null
-            ? _errorState()
-            : Column(
-                children: [
-                  if (_partialErrors.isNotEmpty) _partialErrorBanner(),
-                  Expanded(
-                    child: TabBarView(
-                      children: [
-                        Builder(builder: _overviewTab),
-                        _organizationsTab(),
-                        _usersTab(),
-                        _propertiesTab(),
-                        _subscriptionsTab(),
-                        _trialsTab(),
-                        _paymentsTab(),
-                        _plansTab(),
-                        _revenueTab(),
-                        _reportsTab(),
-                        _auditTab(),
-                        _settingsTab(),
+                if (widget.onLogout != null)
+                  IconButton(
+                    tooltip: 'Sign out',
+                    onPressed: widget.onLogout,
+                    icon: const Icon(Icons.logout),
+                  ),
+              ],
+              bottom: desktop
+                  ? null
+                  : TabBar(
+                      isScrollable: true,
+                      tabAlignment: TabAlignment.start,
+                      tabs: [
+                        for (final (name, icon) in _sections)
+                          Tab(icon: Icon(icon, size: 19), text: name),
                       ],
                     ),
+            ),
+            body: desktop
+                ? Row(
+                    children: [
+                      _consoleSidebar(tabs),
+                      Expanded(child: content),
+                    ],
+                  )
+                : content,
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _consoleSidebar(TabController tabs) {
+    const background = Color(0xFF0D3027);
+    const selected = Color(0xFF254E41);
+    return SizedBox(
+      width: 224,
+      child: Material(
+        color: background,
+        child: SafeArea(
+          top: false,
+          child: ListenableBuilder(
+            listenable: tabs,
+            builder: (context, _) => ListView(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
+              children: [
+                for (var index = 0; index < _sections.length; index++) ...[
+                  if (const {0, 4, 8, 10}.contains(index))
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 14, 0, 5),
+                      child: Text(
+                        switch (index) {
+                          0 => 'Workspace',
+                          4 => 'Billing',
+                          8 => 'Insights',
+                          _ => 'System',
+                        },
+                        style: const TextStyle(
+                          color: Color(0xFFB3CFC0),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    dense: true,
+                    selected: tabs.index == index,
+                    selectedTileColor: selected,
+                    textColor: const Color(0xFFD7E8DE),
+                    iconColor: const Color(0xFFB3CFC0),
+                    selectedColor: Colors.white,
+                    leading: Icon(_sections[index].$2, size: 19),
+                    title: Text(_sections[index].$1),
+                    onTap: () => tabs.animateTo(index),
                   ),
                 ],
-              ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -394,6 +473,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Widget _overviewTab(BuildContext tabContext) {
     final metrics = _metrics ?? {};
+    final tabs = DefaultTabController.of(tabContext);
     return RefreshIndicator(
       onRefresh: _load,
       color: GinataColors.primaryOf(context),
@@ -430,13 +510,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Platform overview',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -460,18 +540,61 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             runSpacing: 8,
             children: [
               FilledButton.tonalIcon(
-                onPressed: () => DefaultTabController.of(tabContext).animateTo(2),
+                onPressed: () =>
+                    DefaultTabController.of(tabContext).animateTo(2),
                 icon: const Icon(Icons.people_outline),
                 label: const Text('Manage hosts'),
               ),
               OutlinedButton.icon(
-                onPressed: () => DefaultTabController.of(tabContext).animateTo(1),
+                onPressed: () =>
+                    DefaultTabController.of(tabContext).animateTo(1),
                 icon: const Icon(Icons.business_outlined),
                 label: const Text('Manage organisations'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    DefaultTabController.of(tabContext).animateTo(4),
+                icon: const Icon(Icons.card_membership_outlined),
+                label: const Text('Manage subscriptions'),
               ),
             ],
           ),
           const SizedBox(height: 16),
+          Text(
+            'Needs attention',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 8),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.receipt_long_outlined),
+                  title: const Text('Pending payments'),
+                  subtitle: Text('${metrics['pending_payments'] ?? 0} pending'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => tabs.animateTo(6),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.timer_outlined),
+                  title: const Text('Trials expiring soon'),
+                  subtitle: Text(
+                    '${metrics['trials_expiring_soon'] ?? 0} approaching their end date',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => tabs.animateTo(5),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'Platform metrics',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 8),
           LayoutBuilder(
             builder: (context, constraints) {
               final columns = constraints.maxWidth >= 1050
@@ -826,24 +949,26 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       title: Text('Change subscription'),
                     ),
                   ),
-                  const PopupMenuItem(
-                    value: 'extend_trial',
-                    child: ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.more_time, size: 18),
-                      title: Text('Extend trial by 7 days'),
+                  if (status == 'trialing')
+                    const PopupMenuItem(
+                      value: 'extend_trial',
+                      child: ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(Icons.more_time, size: 18),
+                        title: Text('Extend trial by 7 days'),
+                      ),
                     ),
-                  ),
-                  const PopupMenuItem(
-                    value: 'revoke_trial',
-                    child: ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.timer_off_outlined, size: 18),
-                      title: Text('Revoke trial'),
+                  if (status == 'trialing')
+                    const PopupMenuItem(
+                      value: 'revoke_trial',
+                      child: ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(Icons.timer_off_outlined, size: 18),
+                        title: Text('Revoke trial'),
+                      ),
                     ),
-                  ),
                   const PopupMenuItem(
                     value: 'export',
                     child: ListTile(
@@ -875,6 +1000,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   GinataColors.warningOchre,
                 ),
             ],
+          ),
+          const SizedBox(height: 8),
+          TextButton.icon(
+            onPressed: () => _openBilling('${org['id']}'),
+            icon: const Icon(Icons.manage_accounts_outlined, size: 17),
+            label: const Text('Manage billing'),
           ),
         ],
       ),
@@ -922,7 +1053,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       return;
     }
     if (action == 'change_plan') {
-      await _changePlan(org);
+      await _openBilling(id);
       return;
     }
     if (action == 'extend_trial') {
@@ -967,26 +1098,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
-  Future<void> _changePlan(Map<String, dynamic> org) async {
-    final result = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (ctx) => _ChangePlanDialog(organization: org, plans: _plans),
+  Future<void> _openBilling(String organizationId) async {
+    var changed = false;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => AdminBillingWorkspace(
+          organizationId: organizationId,
+          onChanged: () => changed = true,
+        ),
+      ),
     );
-    if (result == null) return;
-    try {
-      await ApiService.updateAdminSubscription({
-        'organization_id': '${org['id']}',
-        'plan': result['plan'],
-        'status': result['status'],
-        'billing_cycle': result['billing_cycle'],
-        'note': result['note'],
-        'reason': result['reason'],
-      });
-      _notice('Subscription updated.');
-      await _load();
-    } catch (error) {
-      _notice(error.toString().replaceAll('Exception: ', ''), error: true);
-    }
+    if (mounted && changed) await _load();
   }
 
   Future<String?> _reasonDialog(String title, String explanation) async {
@@ -1482,6 +1604,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final subscriptions = _subscriptions
         .whereType<Map>()
         .map((raw) => Map<String, dynamic>.from(raw))
+        .where((entry) {
+          final query = _subscriptionSearch.trim().toLowerCase();
+          return (_subscriptionStatus == 'all' ||
+                  entry['status'] == _subscriptionStatus ||
+                  (_subscriptionStatus == 'cancelled' &&
+                      entry['status'] == 'canceled')) &&
+              '${entry['organization_name']} ${entry['plan']} ${entry['organization_id']}'
+                  .toLowerCase()
+                  .contains(query);
+        })
         .toList();
     return RefreshIndicator(
       onRefresh: _reloadSubscriptions,
@@ -1500,8 +1632,36 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           ),
           const SizedBox(height: 12),
+          TextFormField(
+            initialValue: _subscriptionSearch,
+            onChanged: (value) => setState(() => _subscriptionSearch = value),
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.search),
+              labelText: 'Search by organisation or plan',
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final (value, label) in const [
+                ('all', 'All'),
+                ('active', 'Active'),
+                ('trialing', 'Trial'),
+                ('past_due', 'Past due'),
+                ('cancelled', 'Cancelled'),
+              ])
+                FilterChip(
+                  selected: _subscriptionStatus == value,
+                  label: Text(label),
+                  onSelected: (_) =>
+                      setState(() => _subscriptionStatus = value),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
           if (subscriptions.isEmpty)
-            _emptyCard('No subscriptions were returned.')
+            _emptyCard('No subscriptions match these filters.')
           else ...[
             Text(
               '${subscriptions.length} subscription${subscriptions.length == 1 ? '' : 's'}',
@@ -1641,11 +1801,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              OutlinedButton.icon(
-                onPressed: () => _extendTrial(subscription),
-                icon: const Icon(Icons.more_time, size: 16),
-                label: const Text('Extend trial +7 days'),
-              ),
+              if (!trialFocus)
+                FilledButton.tonalIcon(
+                  onPressed: () =>
+                      _openBilling('${subscription['organization_id']}'),
+                  icon: const Icon(Icons.manage_accounts_outlined, size: 16),
+                  label: const Text('Manage billing'),
+                ),
+              if (status == 'trialing')
+                OutlinedButton.icon(
+                  onPressed: () => _extendTrial(subscription),
+                  icon: const Icon(Icons.more_time, size: 16),
+                  label: const Text('Extend trial +7 days'),
+                ),
               if (status == 'trialing')
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
@@ -3167,160 +3335,6 @@ class _AdminMetricData {
     this.color,
     this.caption,
   );
-}
-
-class _ChangePlanDialog extends StatefulWidget {
-  final Map<String, dynamic> organization;
-  final List<dynamic> plans;
-
-  const _ChangePlanDialog({required this.organization, required this.plans});
-
-  @override
-  State<_ChangePlanDialog> createState() => _ChangePlanDialogState();
-}
-
-class _ChangePlanDialogState extends State<_ChangePlanDialog> {
-  String _plan = 'starter';
-  String _status = 'active';
-  String _billingCycle = 'monthly';
-  final _reason = TextEditingController();
-  final _note = TextEditingController();
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    final current = '${widget.organization['subscription_plan'] ?? 'starter'}';
-    if (const {'starter', 'pro', 'premium'}.contains(current)) _plan = current;
-    final status = '${widget.organization['subscription_status'] ?? 'active'}';
-    if (const {
-      'active',
-      'trialing',
-      'past_due',
-      'cancelled',
-      'expired',
-    }.contains(status)) {
-      _status = status;
-    }
-  }
-
-  @override
-  void dispose() {
-    _reason.dispose();
-    _note.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text('Subscription · ${widget.organization['name']}'),
-      content: SizedBox(
-        width: 460,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              DropdownButtonFormField<String>(
-                initialValue: _plan,
-                decoration: const InputDecoration(labelText: 'Plan'),
-                items: const [
-                  DropdownMenuItem(value: 'starter', child: Text('Starter')),
-                  DropdownMenuItem(value: 'pro', child: Text('Pro')),
-                  DropdownMenuItem(value: 'premium', child: Text('Premium')),
-                ],
-                onChanged: (value) {
-                  if (value != null) setState(() => _plan = value);
-                },
-              ),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                initialValue: _status,
-                decoration: const InputDecoration(labelText: 'Status'),
-                items: const [
-                  DropdownMenuItem(value: 'active', child: Text('Active')),
-                  DropdownMenuItem(value: 'trialing', child: Text('Trialing')),
-                  DropdownMenuItem(value: 'past_due', child: Text('Past due')),
-                  DropdownMenuItem(
-                    value: 'cancelled',
-                    child: Text('Cancelled'),
-                  ),
-                  DropdownMenuItem(value: 'expired', child: Text('Expired')),
-                ],
-                onChanged: (value) {
-                  if (value != null) setState(() => _status = value);
-                },
-              ),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                initialValue: _billingCycle,
-                decoration: const InputDecoration(labelText: 'Billing cycle'),
-                items: const [
-                  DropdownMenuItem(value: 'monthly', child: Text('Monthly')),
-                  DropdownMenuItem(value: 'annual', child: Text('Annual')),
-                ],
-                onChanged: (value) {
-                  if (value != null) setState(() => _billingCycle = value);
-                },
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _note,
-                decoration: const InputDecoration(
-                  labelText: 'Internal note (optional)',
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _reason,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Reason (required, audit log)',
-                ),
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  _error!,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: GinataColors.alertTerracotta,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: GinataColors.primaryOf(context),
-            foregroundColor: GinataColors.onPrimaryOf(context),
-          ),
-          onPressed: () {
-            if (_reason.text.trim().length < 3) {
-              setState(() => _error = 'Give a short reason for the change.');
-              return;
-            }
-            Navigator.pop(context, {
-              'plan': _plan,
-              'status': _status,
-              'billing_cycle': _billingCycle,
-              'note': _note.text.trim(),
-              'reason': _reason.text.trim(),
-            });
-          },
-          child: const Text('Save subscription'),
-        ),
-      ],
-    );
-  }
 }
 
 class _VerifyPaymentDialog extends StatefulWidget {

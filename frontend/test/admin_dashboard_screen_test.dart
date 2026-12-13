@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -47,6 +48,37 @@ void main() {
       button.style!.foregroundColor!.resolve({}),
       theme.colorScheme.onPrimary,
     );
+  });
+
+  testWidgets('overview opens while secondary admin data is still loading', (
+    tester,
+  ) async {
+    final previous = ApiService.client;
+    final audit = Completer<http.Response>();
+    ApiService.client = MockClient((request) async {
+      final path = request.url.path;
+      if (path.endsWith('/admin/audit-logs')) return audit.future;
+      if (path.endsWith('/admin/dashboard'))
+        return _json({'total_organizations': 7});
+      if (path.endsWith('/admin/reports') || path.endsWith('/admin/revenue')) {
+        return _json({});
+      }
+      return _json([]);
+    });
+    addTearDown(() {
+      ApiService.client.close();
+      ApiService.client = previous;
+    });
+    await tester.pumpWidget(const MaterialApp(home: AdminDashboardScreen()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Platform overview'), findsOneWidget);
+    expect(
+      find.text('7 organisations · 0 hosts · 0 properties'),
+      findsOneWidget,
+    );
+    audit.complete(_json([]));
+    await tester.pumpAndSettle();
   });
 
   testWidgets(
