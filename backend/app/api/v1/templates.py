@@ -2,7 +2,7 @@ import shutil
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from typing import List
+from typing import List, Literal
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from sqlalchemy.orm import Session
 from sqlalchemy import select
@@ -10,9 +10,9 @@ from sqlalchemy import select
 from backend.app.core.config import settings
 from backend.app.core.database import get_db
 from backend.app.api.deps import get_current_org_id
-from backend.app.models.models import DocumentTemplate, Organization, Invoice, InvoiceLineItem
+from backend.app.models.models import DocumentTemplate, Organization, Invoice, InvoiceLineItem, Receipt
 from fastapi.responses import Response
-from backend.app.services.document_generator import generate_invoice_pdf
+from backend.app.services.document_generator import generate_invoice_pdf, generate_receipt_pdf
 from backend.app.schemas.schemas import DocumentTemplateResponse, DocumentTemplateUpdate, DocumentTemplateCreate
 from backend.app.services.audit_service import log_audit_event
 from backend.app.services.delivery_service import regenerate_documents_with_template
@@ -94,11 +94,27 @@ def create_template(
 @router.post("/preview")
 def preview_document_template(
     design: DocumentTemplateUpdate,
+    kind: Literal["invoice", "receipt"] = "invoice",
     db: Session = Depends(get_db),
     org_id: str = Depends(get_current_org_id),
 ):
     org = db.get(Organization, org_id)
     template = DocumentTemplate(**design.model_dump(exclude_unset=True))
+    template.logo_url = org.logo_url
+    if kind == "receipt":
+        template.header_text = template.header_text or org.name
+        receipt = Receipt(
+            receipt_number="PREVIEW-REC-001",
+            receipt_date=date.today(),
+            amount_received=Decimal("25000"),
+            remaining_balance=Decimal("78000"),
+            currency="KES",
+            payment_method="bank_transfer",
+            transaction_reference="DEMO-TRANSFER",
+            issued_to_name="Sample Guest",
+            issued_by_name=org.name,
+        )
+        return Response(generate_receipt_pdf(receipt, template=template), media_type="application/pdf")
     invoice = Invoice(
         supplier_name=design.header_text or org.name,
         supplier_address=org.address,
@@ -123,7 +139,6 @@ def preview_document_template(
         line_items=[
             InvoiceLineItem(description="Accommodation: 4 nights", quantity=Decimal("4"), unit_price=Decimal("25000"), tax_amount=Decimal("0"), total_amount=Decimal("100000")),
             InvoiceLineItem(description="Cleaning and turnover", quantity=Decimal("1"), unit_price=Decimal("4000"), tax_amount=Decimal("0"), total_amount=Decimal("4000")),
-            InvoiceLineItem(description="Stay discount", quantity=Decimal("1"), unit_price=Decimal("0"), tax_amount=Decimal("0"), total_amount=Decimal("-1000")),
         ],
     )
     return Response(generate_invoice_pdf(invoice, template=template), media_type="application/pdf")

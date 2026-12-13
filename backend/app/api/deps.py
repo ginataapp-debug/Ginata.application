@@ -35,7 +35,7 @@ def get_current_host(
             HostUser.is_active.is_(True),
         )
     ).scalar_one_or_none()
-    if host is None or (settings.REQUIRE_EMAIL_VERIFICATION and not host.is_verified):
+    if host is None or (not host.is_verified and settings.requires_email_verification(host.created_at)):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Your session has expired or is invalid. Please sign in again.",

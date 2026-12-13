@@ -1,9 +1,5 @@
 from datetime import datetime, timedelta, timezone
-from email.message import EmailMessage
-from email.utils import formataddr
 import secrets
-import smtplib
-import ssl
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials
@@ -25,7 +21,7 @@ from backend.app.schemas.schemas import (
     HostVerificationSendRequest, HostVerificationRequest,
 )
 from backend.app.services.audit_service import log_audit_event
-from backend.app.services.email_service import send_welcome_email
+from backend.app.services.email_service import email_configuration_problem, send_verification_email, send_welcome_email
 from backend.app.services.subscription_service import start_trial
 from backend.app.core.rate_limit import limit_auth_requests
 
@@ -37,6 +33,11 @@ def _now() -> datetime:
 
 
 def _issue_session(db: Session, host: HostUser) -> str:
+    active = db.scalar(select(Organization.is_active).where(
+        Organization.id == host.organization_id
+    ).with_for_update())
+    if not active:
+        raise HTTPException(403, "This organisation account is currently suspended.")
     token = generate_auth_token()
     db.add(HostSession(
         host_id=host.id, token_hash=hash_auth_token(token),
@@ -47,45 +48,19 @@ def _issue_session(db: Session, host: HostUser) -> str:
     return token
 
 
-def _require_smtp() -> None:
-    if not settings.SMTP_HOST or not settings.SMTP_FROM_EMAIL:
-        raise HTTPException(503, "Email delivery is not configured. Set SMTP_HOST and SMTP_FROM_EMAIL.")
-    if not settings.SMTP_USE_SSL and not settings.SMTP_STARTTLS:
-        raise HTTPException(503, "Email verification service requires SMTP SSL or STARTTLS.")
+def _require_email_delivery() -> None:
+    problem = email_configuration_problem()
+    if problem:
+        raise HTTPException(503, problem)
 
 
 def _send_verification_email(email: str, code: str, purpose: str = "verification") -> None:
-    _require_smtp()
-    message = EmailMessage()
-    message["Subject"] = "Reset your Ginata password" if purpose == "reset" else "Confirm your Ginata email address"
-    sender_name = (settings.SMTP_FROM_NAME or "").strip()
-    message["From"] = formataddr((sender_name, settings.SMTP_FROM_EMAIL)) if sender_name else settings.SMTP_FROM_EMAIL
-    message["To"] = email
-    minutes = 30 if purpose == "reset" else settings.EMAIL_OTP_TTL_MINUTES
-    message.set_content(
-        f"Your Ginata confirmation code is {code}.\n"
-        f"It expires in {minutes} minutes and can be used once.\n"
-        "If you did not request this code, ignore this email."
-    )
-    context = ssl.create_default_context()
-    try:
-        if settings.SMTP_USE_SSL:
-            connection = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15, context=context)
-        else:
-            connection = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15)
-        with connection as smtp:
-            if not settings.SMTP_USE_SSL:
-                smtp.starttls(context=context)
-            if settings.SMTP_USERNAME:
-                smtp.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
-            if smtp.send_message(message):
-                raise smtplib.SMTPException("Recipient refused")
-    except (OSError, smtplib.SMTPException) as exc:
-        raise HTTPException(503, "Unable to deliver the confirmation email. Please try again later.") from exc
+    if not send_verification_email(email, code, purpose):
+        raise HTTPException(503, "Unable to deliver the confirmation email. Please try again later.")
 
 
 def _create_verification(db: Session, host: HostUser) -> None:
-    _require_smtp()
+    _require_email_delivery()
     now = _now()
     latest = db.execute(
         select(HostEmailVerification).where(HostEmailVerification.host_id == host.id)
@@ -176,13 +151,15 @@ def host_signup(
         if invite.email != clean_email:
             raise HTTPException(400, "Sign up with the email address that received the invitation.")
 
+    created_at = _now()
+    verify_signup = invite is None and settings.requires_email_verification(created_at)
     if invite is not None:
         org = db.get(Organization, invite.organization_id)
         if org is None or not org.is_active:
             raise HTTPException(400, "The organisation that invited you is not available.")
     else:
-        if settings.REQUIRE_EMAIL_VERIFICATION:
-            _require_smtp()
+        if verify_signup:
+            _require_email_delivery()
         org = Organization(
             name=(req.organization_name or f"{clean_name}'s Estates").strip(),
             currency="KES",
@@ -208,6 +185,7 @@ def host_signup(
         permissions=list(invite.permissions or []) if invite else None,
         is_active=True,
         is_verified=bool(invite),
+        created_at=created_at,
         session_token=None,
     )
     db.add(host_user)
@@ -219,7 +197,7 @@ def host_signup(
             invite.accepted_at = _now()
             token = _issue_session(db, host_user)
             message = f"Welcome to {org.name}. Your staff account is ready."
-        elif settings.REQUIRE_EMAIL_VERIFICATION:
+        elif verify_signup:
             _create_verification(db, host_user)
             message = "Account created. A confirmation code was emailed to you. Confirm your email to sign in."
         else:
@@ -243,7 +221,7 @@ def host_signup(
         actor_name=host_user.full_name,
         details={"email": host_user.email, "role": host_user.role}
     )
-    if trial_sub is not None and not settings.REQUIRE_EMAIL_VERIFICATION:
+    if trial_sub is not None and not verify_signup:
         send_welcome_email(host_user.email, host_user.full_name, trial_ends_at=trial_sub.trial_ends_at)
     db.commit()
 
@@ -253,7 +231,7 @@ def host_signup(
         host=HostUserResponse.model_validate(host_user),
         organization_id=org.id,
         message=message,
-        verification_required=settings.REQUIRE_EMAIL_VERIFICATION and invite is None,
+        verification_required=verify_signup,
     )
 
 
@@ -267,7 +245,7 @@ def host_login(
     """
     host_user = _authenticate(db, str(req.email), req.password)
     host_user.session_token = None
-    if settings.REQUIRE_EMAIL_VERIFICATION and not host_user.is_verified:
+    if not host_user.is_verified and settings.requires_email_verification(host_user.created_at):
         db.commit()
         raise HTTPException(403, detail={
             "message": "Confirm your email before signing in.", "verification_required": True,
@@ -417,7 +395,7 @@ def update_host_profile(
             db.execute(update(HostEmailVerification).where(
                 HostEmailVerification.host_id == host.id, HostEmailVerification.consumed_at.is_(None),
             ).values(consumed_at=_now()))
-            if settings.REQUIRE_EMAIL_VERIFICATION:
+            if settings.requires_email_verification(host.created_at):
                 db.execute(delete(HostSession).where(HostSession.host_id == host.id))
 
     host.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)

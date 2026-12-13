@@ -12,8 +12,8 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from backend.app.api.deps import get_current_host, bearer_scheme
-from backend.app.api.v1.auth import _now, _issue_session, _response, _create_default_template, _require_smtp, _send_verification_email
+from backend.app.api.deps import get_current_host, get_current_super_admin, bearer_scheme
+from backend.app.api.v1.auth import _now, _issue_session, _response, _create_default_template, _require_email_delivery, _send_verification_email
 from backend.app.core.config import _normalize_redirect_url, settings
 from backend.app.core.database import Base, get_db
 from backend.app.core.rate_limit import limit_auth_requests
@@ -36,6 +36,10 @@ class GoogleAuthorize(BaseModel):
 class GoogleExchange(BaseModel):
     code: str = Field(min_length=1, max_length=2048)
     code_verifier: str = Field(pattern=r"^[A-Za-z0-9._~-]{43,128}$")
+
+
+class GoogleSignIn(GoogleExchange):
+    admin_console: bool = False
 
 
 def google_user(req):
@@ -93,7 +97,7 @@ def _google_host(db: Session, user_id: str, email: str):
             raise HTTPException(403, "This account has been deactivated")
         if host.email.strip().lower() == email:
             host.is_verified = True
-        if settings.REQUIRE_EMAIL_VERIFICATION and not host.is_verified:
+        if not host.is_verified and settings.requires_email_verification(host.created_at):
             raise HTTPException(403, {
                 "code": "verification_required", "verification_required": True,
                 "message": "Confirm your Ginata account email before signing in.",
@@ -117,10 +121,17 @@ def _google_identity_collision(exc: IntegrityError) -> bool:
 
 
 @router.post("/google", response_model=HostAuthResponse)
-def sign_in_google(req: GoogleExchange, db: Session = Depends(get_db)):
+def sign_in_google(req: GoogleSignIn, db: Session = Depends(get_db)):
     user = google_user(req)
     email = user["email"].strip().lower()
-    host = _google_host(db, user["id"], email)
+    if req.admin_console:
+        host = db.scalar(select(HostUser).where(HostUser.supabase_user_id == user["id"]))
+        org = db.get(Organization, host.organization_id) if host else None
+        if host is None or not host.is_active or not host.is_verified or org is None or not org.is_active:
+            raise HTTPException(403, "Choose your linked Super Admin Google account.")
+        get_current_super_admin(host)
+    else:
+        host = _google_host(db, user["id"], email)
     created = False
     trial_sub = None
     if host is None:
@@ -190,7 +201,7 @@ class ChangePassword(BaseModel):
 
 @router.post("/password/forgot")
 def forgot_password(req: ForgotPassword, db: Session = Depends(get_db)):
-    _require_smtp()
+    _require_email_delivery()
     host = db.scalar(select(HostUser).where(HostUser.email == str(req.email).lower(), HostUser.is_active.is_(True)).with_for_update())
     if host:
         code = f"{secrets.randbelow(1_000_000):06d}"
@@ -202,7 +213,7 @@ def forgot_password(req: ForgotPassword, db: Session = Depends(get_db)):
         except HTTPException:
             db.rollback()
             logger.warning("Password recovery email could not be delivered")
-    return {"success": True, "message": "If an account exists for that email, a reset code has been sent."}
+    return {"success": True, "message": "If the account is eligible, check your inbox for a reset code."}
 
 
 @router.post("/password/reset")

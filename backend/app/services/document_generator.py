@@ -9,15 +9,19 @@ from pathlib import Path
 from typing import Optional, Tuple
 
 import docx
+from PIL import Image
 from docx.shared import Inches, Pt, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.utils import ImageReader
 from reportlab.platypus import (
-    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image as RLImage, KeepTogether, HRFlowable
+    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image as RLImage
 )
 
 from backend.app.core.config import settings
@@ -55,9 +59,13 @@ def _hex_to_color(value: Optional[str], fallback):
     if not value:
         return fallback
     try:
-        return colors.HexColor(value.strip())
-    except Exception:
+        color = colors.HexColor(value.strip())
+    except (TypeError, ValueError):
         return fallback
+    channels = [value / 12.92 if value <= .04045 else ((value + .055) / 1.055) ** 2.4
+                for value in color.rgb()]
+    luminance = sum(channel * weight for channel, weight in zip(channels, (.2126, .7152, .0722)))
+    return color if 1.05 / (luminance + .05) >= 4.5 else fallback
 
 
 @dataclass
@@ -96,12 +104,16 @@ def _resolve_theme(template: Optional[DocumentTemplate]) -> _DocTheme:
     )
 
 
+def format_quantity(quantity: Decimal) -> str:
+    return format(Decimal(str(quantity)).normalize(), ',f')
+
+
 def format_kes(amount: Decimal, currency: str = "KES") -> str:
     """Formats decimal amount into readable currency string (e.g. KES 15,000.00)."""
     return f"{currency} {amount:,.2f}"
 
 
-def get_logo_path(custom_logo_url: Optional[str] = None) -> Optional[str]:
+def get_logo_path(custom_logo_url: Optional[str] = None) -> Optional[str | io.BytesIO]:
     """Finds valid logo file path."""
     if custom_logo_url:
         from pathlib import Path
@@ -126,7 +138,7 @@ def get_logo_path(custom_logo_url: Optional[str] = None) -> Optional[str]:
             # Resolve and verify the path stays within UPLOADS_DIR
             resolved = path.resolve()
             uploads_resolved = settings.UPLOADS_DIR.resolve()
-            if not str(resolved).startswith(str(uploads_resolved) + "/") and resolved != uploads_resolved:
+            if not resolved.is_relative_to(uploads_resolved):
                 raise ValueError("Invalid logo path: path escapes uploads directory")
             if not resolved.is_file():
                 raise ValueError("Logo file not found")
@@ -138,6 +150,70 @@ def get_logo_path(custom_logo_url: Optional[str] = None) -> Optional[str]:
     if static_logo.exists():
         return str(static_logo)
     return None
+
+
+def _fit_logo(logo_url: Optional[str]):
+    source = get_logo_path(logo_url)
+    if source is None:
+        return None
+    try:
+        width, height = ImageReader(source).getSize()
+        if isinstance(source, io.BytesIO):
+            source.seek(0)
+        scale = min(144 / width, 56 / height)
+        return RLImage(source, width=width * scale, height=height * scale)
+    except (OSError, ValueError, ZeroDivisionError):
+        return None
+
+
+def _brand_logo(organization, template, fallback=None):
+    if organization is not None:
+        return organization.logo_url
+    return (template.logo_url if template else None) or fallback
+
+
+def _document_heading(theme, brand, logo_url, title, reference, description, width):
+    on_dark = WHITE if theme.header_band else theme.primary
+    secondary = WHITE if theme.header_band else theme.secondary
+    align = 1 if theme.header_centered else 0
+    brand_style = ParagraphStyle("BrandName", fontName=theme.bold, fontSize=12, leading=16,
+                                 textColor=on_dark, alignment=align)
+    title_style = ParagraphStyle("DocumentName", fontName=theme.bold, fontSize=24, leading=28,
+                                 textColor=on_dark, alignment=align if theme.header_centered else 2)
+    meta_style = ParagraphStyle("DocumentMeta", fontName=theme.regular, fontSize=9, leading=15,
+                                textColor=secondary, alignment=title_style.alignment)
+    identity = [Paragraph(escape(brand), brand_style)]
+    logo = _fit_logo(logo_url)
+    if logo:
+        logo.hAlign = "CENTER" if theme.header_centered else "LEFT"
+        identity[:0] = [logo, Spacer(1, 4)]
+    meta = [Paragraph(escape(title), title_style), Paragraph(escape(reference), meta_style),
+            Paragraph(escape(description), meta_style)]
+    if theme.header_centered:
+        rows, widths = [[identity + [Spacer(1, 8)] + meta]], [width]
+    else:
+        rows, widths = [[identity, meta]], [width * .48, width * .52]
+    heading = Table(rows, colWidths=widths)
+    heading.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), theme.primary if theme.header_band else WHITE),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("TOPPADDING", (0, 0), (-1, -1), 12 if theme.header_band else 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 12),
+        ("LEFTPADDING", (0, 0), (-1, -1), 12 if theme.header_band else 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 12 if theme.header_band else 0),
+        ("LINEBELOW", (0, 0), (-1, -1), 1, theme.secondary),
+    ]))
+    return heading
+
+
+def _document_page(canvas, doc):
+    canvas.saveState()
+    canvas.setStrokeColor(BORDER_COLOR)
+    canvas.line(doc.leftMargin, 25, A4[0] - doc.rightMargin, 25)
+    canvas.setFillColor(MUTED_GRAY)
+    canvas.setFont("Helvetica", 8)
+    canvas.drawRightString(A4[0] - doc.rightMargin, 13, f"Page {doc.page}")
+    canvas.restoreState()
 
 
 def generate_invoice_pdf(
@@ -218,79 +294,16 @@ def generate_invoice_pdf(
 
     story = []
 
-    # 1. Header with Logo & Document Identification
-    logo_path = get_logo_path(invoice.supplier_logo_url)
-    logo_flowable = Paragraph(f"<b>{escape(invoice.supplier_name)}</b>", title_style)
-    if logo_path:
-        try:
-            logo_flowable = RLImage(logo_path, width=120, height=45)
-        except Exception:
-            pass
-
-    doc_label = "INVOICE"
-    if invoice.document_type == "pro_forma":
-        doc_label = "PRO FORMA INVOICE"
-    elif invoice.document_type == "quotation":
-        doc_label = "PRICE QUOTATION"
-
-    meta_block = [
-        Paragraph(doc_label, title_style),
-        Paragraph(f"<b>No:</b> {invoice.invoice_number}", subtitle_style),
-        Paragraph(f"<b>Date:</b> {invoice.issue_date.strftime('%d %b %Y')}", body_style),
-        Paragraph(f"<b>Due:</b> {invoice.due_date.strftime('%d %b %Y')}", body_style),
-        Paragraph(f"<b>Status:</b> {invoice.status.upper()}", subtitle_style),
-    ]
-
-    if theme.header_band:
-        # Modern Corporate: full-width primary color band with white document label.
-        band_label = ParagraphStyle("BandLabel", parent=title_style, textColor=WHITE, fontSize=18, leading=22)
-        band_sub = ParagraphStyle("BandSub", parent=subtitle_style, textColor=WHITE)
-        band_body = ParagraphStyle("BandBody", parent=body_style, textColor=WHITE)
-        band_inner = [
-            Paragraph(doc_label, band_label),
-            Paragraph(f"<b>No:</b> {invoice.invoice_number}", band_sub),
-            Paragraph(f"<b>Date:</b> {invoice.issue_date.strftime('%d %b %Y')} &nbsp;|&nbsp; <b>Due:</b> {invoice.due_date.strftime('%d %b %Y')}", band_body),
-            Paragraph(f"<b>Status:</b> {invoice.status.upper()}", band_sub),
-        ]
-        band_cells = [logo_flowable, band_inner] if logo_path else [band_inner]
-        band_widths = [140, 380] if logo_path else [520]
-        band = Table([band_cells], colWidths=band_widths)
-        band.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, -1), theme.primary),
-            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-            ('ALIGN', (1, 0), (1, 0), 'RIGHT') if logo_path else ('ALIGN', (0, 0), (0, 0), 'LEFT'),
-            ('TOPPADDING', (0, 0), (-1, -1), 12),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 12),
-            ('LEFTPADDING', (0, 0), (-1, -1), 14),
-            ('RIGHTPADDING', (0, 0), (-1, -1), 14),
-        ]))
-        story.append(band)
-        story.append(Spacer(1, 15))
-    elif theme.header_centered:
-        # Classic Monograph: centered serif masthead with a double rule.
-        centered = [Paragraph(f"<b>{escape(invoice.supplier_name)}</b>", title_style)] if not logo_path else [logo_flowable]
-        centered += meta_block
-        head = Table([[c] for c in centered], colWidths=[520])
-        head.setStyle(TableStyle([
-            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-            ('TOPPADDING', (0, 0), (-1, -1), 1),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
-        ]))
-        story.append(head)
-        story.append(Spacer(1, 10))
-        story.append(HRFlowable(width="100%", thickness=2, color=theme.primary, spaceBefore=0, spaceAfter=2))
-        story.append(HRFlowable(width="100%", thickness=0.5, color=theme.secondary, spaceBefore=0, spaceAfter=15))
-    else:
-        header_table_data = [[logo_flowable, meta_block]]
-        header_table = Table(header_table_data, colWidths=[300, 220])
-        header_table.setStyle(TableStyle([
-            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-            ('ALIGN', (1, 0), (1, 0), 'RIGHT'),
-        ]))
-        story.append(header_table)
-        story.append(Spacer(1, 15))
-        story.append(HRFlowable(width="100%", thickness=1, color=BORDER_COLOR, spaceBefore=0, spaceAfter=15))
+    # The template name is presentation. The invoice still shows the actual issuer below.
+    brand = (template.header_text if template else None) or invoice.supplier_name
+    logo_url = _brand_logo(invoice.organization, template, invoice.supplier_logo_url)
+    label = {"pro_forma": "Pro forma invoice", "quotation": "Quotation"}.get(invoice.document_type, "Invoice")
+    story.append(_document_heading(
+        theme, brand, logo_url, label, invoice.invoice_number,
+        f"Issued {invoice.issue_date:%d %b %Y}  |  Due {invoice.due_date:%d %b %Y}  |  {invoice.status.replace('_', ' ').title()}",
+        510,
+    ))
+    story.append(Spacer(1, 16))
 
     # 2. Supplier & Guest / Company Billing Details
     supplier_lines = [
@@ -305,6 +318,8 @@ def generate_invoice_pdf(
         Paragraph("<b>BILLED TO (GUEST)</b>", subtitle_style),
         Paragraph(escape(invoice.billing_name), body_bold),
     ]
+    if invoice.billing_company_pin:
+        billing_lines.append(Paragraph(f"Tax PIN: {escape(invoice.billing_company_pin)}", body_style))
     if invoice.billing_company_name:
         billing_lines.append(Paragraph(f"<b>Company:</b> {escape(invoice.billing_company_name)}", body_bold))
         if invoice.billing_company_address:
@@ -314,12 +329,12 @@ def generate_invoice_pdf(
     if invoice.billing_phone:
         billing_lines.append(Paragraph(f"Phone: {escape(invoice.billing_phone)}", body_style))
 
-    parties_table = Table([[supplier_lines, billing_lines]], colWidths=[260, 260])
+    parties_table = Table([[supplier_lines, billing_lines]], colWidths=[255, 255])
     parties_table.setStyle(TableStyle([
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
         ('BACKGROUND', (0, 0), (-1, -1), LIGHT_BG),
         ('BOX', (0, 0), (-1, -1), 0.5, BORDER_COLOR),
-        ('INNERGRID', (0, 0), (-1, -1), 0.5, BORDER_COLOR),
+        ('LINEBELOW', (0, 0), (-1, -1), 0.4, BORDER_COLOR),
         ('TOPPADDING', (0, 0), (-1, -1), 8),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
         ('LEFTPADDING', (0, 0), (-1, -1), 10),
@@ -346,7 +361,7 @@ def generate_invoice_pdf(
             Paragraph("<b>Booking Source:</b>", body_bold),
             Paragraph(escape((res.booking_source or "Direct").upper()) if res else "DIRECT", body_style)
         ]
-    ], colWidths=[130, 150, 100, 140])
+    ], colWidths=[120, 135, 95, 160])
     res_table.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, -1), WARM_CREAM),
         ('BOX', (0, 0), (-1, -1), 0.5, BORDER_COLOR),
@@ -373,20 +388,20 @@ def generate_invoice_pdf(
         items_data.append([
             Paragraph(str(idx), table_cell),
             Paragraph(escape(li.description), table_cell_bold),
-            Paragraph(f"{li.quantity:,.0f}", table_cell),
+            Paragraph(format_quantity(li.quantity), table_cell),
             Paragraph(format_kes(li.unit_price, invoice.currency), table_cell),
             Paragraph(format_kes(li.tax_amount, invoice.currency), table_cell),
             Paragraph(format_kes(li.total_amount, invoice.currency), table_cell_bold)
         ])
 
-    items_table = Table(items_data, colWidths=[25, 235, 45, 75, 65, 75])
+    items_table = Table(items_data, colWidths=[25, 205, 40, 80, 75, 85], repeatRows=1, splitInRow=1)
     items_style = [
         ('ALIGN', (0, 0), (-1, 0), 'LEFT'),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
         ('TOPPADDING', (0, 0), (-1, -1), 6),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
         ('BOX', (0, 0), (-1, -1), 0.5, BORDER_COLOR),
-        ('INNERGRID', (0, 0), (-1, -1), 0.5, BORDER_COLOR),
+        ('LINEBELOW', (0, 0), (-1, -1), 0.4, BORDER_COLOR),
         ('ROWBACKGROUNDS', (0, 1), (-1, -1), [WHITE, LIGHT_BG]),
     ]
     if theme.filled_table_header:
@@ -421,21 +436,26 @@ def generate_invoice_pdf(
         Paragraph(format_kes(invoice.amount_paid, invoice.currency), body_style)
     ])
     totals_data.append([
-        Paragraph("<b>Balance Outstanding:</b>", title_style),
+        Paragraph("<b>Balance outstanding</b>", subtitle_style),
         Paragraph(format_kes(invoice.balance_due, invoice.currency), title_style)
     ])
 
-    totals_table = Table(totals_data, colWidths=[150, 120])
+    totals_table = Table(totals_data, colWidths=[115, 165])
     totals_table.setStyle(TableStyle([
-        ('ALIGN', (0, 0), (-1, -1), 'RIGHT'),
+        ('BACKGROUND', (0, -1), (-1, -1), LIGHT_BG),
+        ('LINEABOVE', (0, -1), (-1, -1), 0.75, theme.secondary),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
         ('TOPPADDING', (0, 0), (-1, -1), 3),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
     ]))
 
     # Wrap totals with layout align right
-    align_table = Table([["", totals_table]], colWidths=[250, 270])
-    align_table.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'TOP')]))
+    align_table = Table([["", totals_table]], colWidths=[230, 280])
+    align_table.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+    ]))
     story.append(align_table)
     story.append(Spacer(1, 15))
 
@@ -458,7 +478,7 @@ def generate_invoice_pdf(
         instructions_block.append(Paragraph(f"<i>{escape(footer)}</i>", body_style))
 
     if instructions_block:
-        instr_table = Table([[instructions_block]], colWidths=[520])
+        instr_table = Table([[flowable] for flowable in instructions_block], colWidths=[510], splitInRow=1)
         instr_table.setStyle(TableStyle([
             ('BACKGROUND', (0, 0), (-1, -1), LIGHT_BG),
             ('BOX', (0, 0), (-1, -1), 0.5, BORDER_COLOR),
@@ -467,9 +487,9 @@ def generate_invoice_pdf(
             ('LEFTPADDING', (0, 0), (-1, -1), 10),
             ('RIGHTPADDING', (0, 0), (-1, -1), 10),
         ]))
-        story.append(KeepTogether(instr_table))
+        story.append(instr_table)
 
-    doc.build(story)
+    doc.build(story, onFirstPage=_document_page, onLaterPages=_document_page)
     pdf_bytes = buffer.getvalue()
     buffer.close()
 
@@ -478,6 +498,22 @@ def generate_invoice_pdf(
             f.write(pdf_bytes)
 
     return pdf_bytes
+
+
+def _receipt_details(receipt: Receipt) -> list[tuple[str, str]]:
+    payment = receipt.payment
+    reservation = payment.reservation if payment else None
+    property_name = reservation.property.name if reservation and reservation.property else "Ginata Property"
+    reference = reservation.booking_reference if reservation else None
+    return [
+        ("Received from", receipt.issued_to_name or "Guest"),
+        ("Payment method", (receipt.payment_method or "other").replace("_", " ").title()),
+        ("Transaction reference", receipt.transaction_reference or (payment.transaction_reference if payment else None) or "Not provided"),
+        ("Payment for", f"{property_name} · {reference}" if reference else property_name),
+        ("Verification", "Host confirmed" if payment and payment.is_verified else "Recorded by host"),
+        ("Remaining balance", format_kes(receipt.remaining_balance, receipt.currency)),
+        ("Issued by", receipt.issued_by_name or "Host"),
+    ]
 
 
 def generate_receipt_pdf(
@@ -541,67 +577,18 @@ def generate_receipt_pdf(
 
     story = []
 
-    # Header with Logo
-    logo_path = get_logo_path()
-    brand_name = (template.header_text if template and template.header_text else "GINATA PROPERTY MANAGEMENT")
-    logo_flowable = Paragraph(f"<b>{escape(brand_name)}</b>", title_style)
-    if logo_path:
-        try:
-            logo_flowable = RLImage(logo_path, width=120, height=45)
-        except Exception:
-            pass
-
-    meta_block = [
-        Paragraph("OFFICIAL RECEIPT", title_style),
-        Paragraph(f"<b>Receipt No:</b> {receipt.receipt_number}", subtitle_style),
-        Paragraph(f"<b>Date:</b> {receipt.receipt_date.strftime('%d %b %Y')}", body_style),
-    ]
-
-    if theme.header_band:
-        band_label = ParagraphStyle("RecBandLabel", parent=title_style, textColor=WHITE, fontSize=18, leading=22)
-        band_sub = ParagraphStyle("RecBandSub", parent=subtitle_style, textColor=WHITE)
-        band_body = ParagraphStyle("RecBandBody", parent=body_style, textColor=WHITE)
-        band_inner = [
-            Paragraph("OFFICIAL RECEIPT", band_label),
-            Paragraph(f"<b>Receipt No:</b> {receipt.receipt_number}", band_sub),
-            Paragraph(f"<b>Date:</b> {receipt.receipt_date.strftime('%d %b %Y')}", band_body),
-        ]
-        band_cells = [logo_flowable, band_inner] if logo_path else [band_inner]
-        band_widths = [140, 370] if logo_path else [510]
-        band = Table([band_cells], colWidths=band_widths)
-        band.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, -1), theme.primary),
-            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-            ('ALIGN', (1, 0), (1, 0), 'RIGHT') if logo_path else ('ALIGN', (0, 0), (0, 0), 'LEFT'),
-            ('TOPPADDING', (0, 0), (-1, -1), 12),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 12),
-            ('LEFTPADDING', (0, 0), (-1, -1), 14),
-            ('RIGHTPADDING', (0, 0), (-1, -1), 14),
-        ]))
-        story.append(band)
-        story.append(Spacer(1, 18))
-    elif theme.header_centered:
-        centered = ([logo_flowable] if logo_path else [Paragraph(f"<b>{escape(brand_name)}</b>", title_style)]) + meta_block
-        head = Table([[c] for c in centered], colWidths=[510])
-        head.setStyle(TableStyle([
-            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-            ('TOPPADDING', (0, 0), (-1, -1), 1),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
-        ]))
-        story.append(head)
-        story.append(Spacer(1, 10))
-        story.append(HRFlowable(width="100%", thickness=2, color=theme.primary, spaceBefore=0, spaceAfter=2))
-        story.append(HRFlowable(width="100%", thickness=0.5, color=theme.secondary, spaceBefore=0, spaceAfter=20))
-    else:
-        header_table = Table([[logo_flowable, meta_block]], colWidths=[280, 230])
-        header_table.setStyle(TableStyle([
-            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-            ('ALIGN', (1, 0), (1, 0), 'RIGHT'),
-        ]))
-        story.append(header_table)
-        story.append(Spacer(1, 15))
-        story.append(HRFlowable(width="100%", thickness=1.5, color=theme.primary, spaceBefore=0, spaceAfter=20))
+    payment = receipt.payment
+    reservation = payment.reservation if payment else None
+    organization = reservation.organization if reservation else None
+    brand_name = (template.header_text if template else None) or (
+        organization.name if organization else "Ginata Property Management"
+    )
+    logo_url = _brand_logo(organization, template)
+    story.append(_document_heading(
+        theme, brand_name, logo_url, "OFFICIAL RECEIPT", receipt.receipt_number,
+        f"Issued {receipt.receipt_date:%d %b %Y}", 500,
+    ))
+    story.append(Spacer(1, 16))
 
     # Amount Received Callout Box
     amt_box = Table([
@@ -611,7 +598,7 @@ def generate_receipt_pdf(
                 Paragraph(format_kes(receipt.amount_received, receipt.currency), big_amount)
             ]
         ]
-    ], colWidths=[510])
+    ], colWidths=[500])
     amt_box.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, -1), LIGHT_BG),
         ('BOX', (0, 0), (-1, -1), 1, theme.secondary),
@@ -624,34 +611,23 @@ def generate_receipt_pdf(
     story.append(amt_box)
     story.append(Spacer(1, 20))
 
-    # Receipt Metadata Table
-    payment = receipt.payment
-    tx_ref = receipt.transaction_reference or (payment.transaction_reference if payment else "N/A")
-    res = payment.reservation if payment else None
-    prop_name = res.property.name if res and res.property else "Ginata Property"
-
     details_data = [
-        [Paragraph("<b>Received From:</b>", body_bold), Paragraph(escape(receipt.issued_to_name), body_style)],
-        [Paragraph("<b>Payment Method:</b>", body_bold), Paragraph(escape(receipt.payment_method.upper()), body_style)],
-        [Paragraph("<b>Transaction Ref:</b>", body_bold), Paragraph(escape(tx_ref or 'Not provided'), body_style)],
-        [Paragraph("<b>Payment For:</b>", body_bold), Paragraph(escape(f"Stay at {prop_name} (Ref: {res.booking_reference if res else 'N/A'})"), body_style)],
-        [Paragraph("<b>Verification:</b>", body_bold), Paragraph("Host confirmed" if payment and payment.is_verified else "Recorded by host", body_style)],
-        [Paragraph("<b>Remaining Balance:</b>", body_bold), Paragraph(format_kes(receipt.remaining_balance, receipt.currency), body_bold)],
-        [Paragraph("<b>Issued By:</b>", body_bold), Paragraph(escape(receipt.issued_by_name), body_style)],
+        [Paragraph(escape(label), body_bold), Paragraph(escape(value), body_style)]
+        for label, value in _receipt_details(receipt)
     ]
 
-    details_table = Table(details_data, colWidths=[150, 360])
+    details_table = Table(details_data, colWidths=[151, 349])
     details_table.setStyle(TableStyle([
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
         ('BOX', (0, 0), (-1, -1), 0.5, BORDER_COLOR),
-        ('INNERGRID', (0, 0), (-1, -1), 0.5, BORDER_COLOR),
+        ('LINEBELOW', (0, 0), (-1, -1), 0.4, BORDER_COLOR),
         ('ROWBACKGROUNDS', (0, 0), (-1, -1), [WHITE, WARM_CREAM]),
         ('TOPPADDING', (0, 0), (-1, -1), 6),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
         ('LEFTPADDING', (0, 0), (-1, -1), 10),
     ]))
     story.append(details_table)
-    story.append(Spacer(1, 30))
+    story.append(Spacer(1, 18))
 
     # Signature / Verification Seal
     seal_data = [
@@ -660,7 +636,7 @@ def generate_receipt_pdf(
             Paragraph(f"<b>Host:</b><br/>{escape(receipt.issued_by_name)}", body_style)
         ]
     ]
-    seal_table = Table(seal_data, colWidths=[255, 255])
+    seal_table = Table(seal_data, colWidths=[250, 250])
     seal_table.setStyle(TableStyle([
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
         ('ALIGN', (1, 0), (1, 0), 'RIGHT'),
@@ -670,7 +646,7 @@ def generate_receipt_pdf(
         story.append(Spacer(1, 12))
         story.append(Paragraph(escape(template.footer_text), body_style))
 
-    doc.build(story)
+    doc.build(story, onFirstPage=_document_page, onLaterPages=_document_page)
     pdf_bytes = buffer.getvalue()
     buffer.close()
 
@@ -681,22 +657,84 @@ def generate_receipt_pdf(
     return pdf_bytes
 
 
+def _word_color(color):
+    return RGBColor(*(round(channel * 255) for channel in color.rgb()))
+
+
+def _word_document(theme):
+    document = docx.Document()
+    section = document.sections[0]
+    section.page_width = Pt(A4[0])
+    section.page_height = Pt(A4[1])
+    section.top_margin = section.bottom_margin = Inches(.65)
+    section.left_margin = section.right_margin = Inches(.65)
+    family = {"Times-Roman": "Georgia", "Courier": "Courier New"}.get(theme.regular, "Arial")
+    normal = document.styles["Normal"]
+    normal.font.name, normal.font.size, normal.font.color.rgb = family, Pt(10), _word_color(CHARCOAL)
+    for name, size, color in (("Heading 1", 24, theme.primary), ("Heading 2", 15, theme.secondary)):
+        font = document.styles[name].font
+        font.name, font.size, font.color.rgb = family, Pt(size), _word_color(color)
+    return document
+
+
+def _shade_cell(cell, color):
+    fill = OxmlElement("w:shd")
+    fill.set(qn("w:fill"), str(_word_color(color)))
+    cell._tc.get_or_add_tcPr().append(fill)
+
+
+def _word_logo(document, logo_url):
+    source = get_logo_path(logo_url)
+    if source is None:
+        return
+    try:
+        png = io.BytesIO()
+        with Image.open(source) as image:
+            width, height = image.size
+            image.thumbnail((576, 224))
+            image.convert("RGBA").save(png, format="PNG")
+        png.seek(0)
+        scale = min(144 / width, 56 / height)
+        document.add_picture(png, width=Pt(width * scale), height=Pt(height * scale))
+    except (OSError, ValueError, ZeroDivisionError):
+        return
+
+
+def generate_receipt_docx(receipt: Receipt, template: Optional[DocumentTemplate] = None) -> bytes:
+    document = _word_document(_resolve_theme(template))
+    organization = receipt.payment.reservation.organization if receipt.payment and receipt.payment.reservation else None
+    brand = (template.header_text if template else None) or (organization.name if organization else "Ginata Property Management")
+    logo = _brand_logo(organization, template)
+    _word_logo(document, logo)
+    document.add_paragraph(brand)
+    document.add_heading("Official receipt", level=1)
+    document.add_paragraph(f"{receipt.receipt_number}  |  {receipt.receipt_date:%d %B %Y}")
+    document.add_heading(f"Amount received: {format_kes(receipt.amount_received, receipt.currency)}", level=2)
+    table = document.add_table(rows=0, cols=2)
+    table.style = "Table Grid"
+    for label, value in _receipt_details(receipt):
+        key, detail = table.add_row().cells
+        key.text, detail.text = label, value
+        key.paragraphs[0].runs[0].bold = True
+        _shade_cell(key, LIGHT_BG)
+    if template and template.footer_text:
+        document.add_paragraph(template.footer_text)
+    buffer = io.BytesIO()
+    document.save(buffer)
+    return buffer.getvalue()
+
+
 def generate_invoice_docx(
     invoice: Invoice,
-    output_path: Optional[str] = None
+    output_path: Optional[str] = None,
+    template: Optional[DocumentTemplate] = None,
 ) -> bytes:
     """
     Generates a structured, editable Microsoft Word (.docx) document for an Invoice using python-docx.
     Allows recipients to edit or insert company logos.
     """
-    doc = docx.Document()
-
-    # Page margins
-    for section in doc.sections:
-        section.top_margin = Inches(0.5)
-        section.bottom_margin = Inches(0.5)
-        section.left_margin = Inches(0.5)
-        section.right_margin = Inches(0.5)
+    theme = _resolve_theme(template)
+    doc = _word_document(theme)
 
     # Document Header Title
     doc_label = "INVOICE"
@@ -705,11 +743,9 @@ def generate_invoice_docx(
     elif invoice.document_type == "quotation":
         doc_label = "PRICE QUOTATION"
 
-    h1 = doc.add_heading(doc_label, level=1)
-    for run in h1.runs:
-        run.font.name = "Arial"
-        run.font.size = Pt(20)
-        run.font.color.rgb = RGBColor(0x00, 0x33, 0x29)  # Forest Green
+    _word_logo(doc, _brand_logo(invoice.organization, template, invoice.supplier_logo_url))
+    doc.add_paragraph((template.header_text if template else None) or invoice.supplier_name)
+    doc.add_heading(doc_label, level=1)
 
     # Invoice Meta
     p_meta = doc.add_paragraph()
@@ -752,17 +788,26 @@ def generate_invoice_docx(
     # Itemized Table
     table_items = doc.add_table(rows=1, cols=6)
     table_items.alignment = WD_TABLE_ALIGNMENT.CENTER
+    table_items.style = "Table Grid"
+    table_items.rows[0]._tr.get_or_add_trPr().append(OxmlElement("w:tblHeader"))
+    table_items.autofit = False
+    for column, width in zip(table_items.columns, (27, 177, 37, 83, 73, 104)):
+        column.width = Pt(width)
     hdr_cells = table_items.rows[0].cells
     hdr_titles = ["#", "Description", "Qty", "Unit Price", "Tax", "Total"]
     for i, title in enumerate(hdr_titles):
         hdr_cells[i].text = title
-        hdr_cells[i].paragraphs[0].runs[0].bold = True
+        hdr_cells[i].width = table_items.columns[i].width
+        run = hdr_cells[i].paragraphs[0].runs[0]
+        run.bold = True
+        run.font.color.rgb = _word_color(WHITE)
+        _shade_cell(hdr_cells[i], theme.primary)
 
     for idx, li in enumerate(invoice.line_items, start=1):
         row_cells = table_items.add_row().cells
         row_cells[0].text = str(idx)
         row_cells[1].text = li.description
-        row_cells[2].text = f"{li.quantity:,.0f}"
+        row_cells[2].text = format_quantity(li.quantity)
         row_cells[3].text = format_kes(li.unit_price, invoice.currency)
         row_cells[4].text = format_kes(li.tax_amount, invoice.currency)
         row_cells[5].text = format_kes(li.total_amount, invoice.currency)
@@ -781,15 +826,22 @@ def generate_invoice_docx(
     p_tot.add_run(f"Balance Outstanding: {format_kes(invoice.balance_due, invoice.currency)}\n").bold = True
 
     # Payment Instructions
-    if invoice.payment_instructions:
+    payment_instructions = template.payment_instructions if template and template.payment_instructions is not None else invoice.payment_instructions
+    if payment_instructions:
         p_inst = doc.add_paragraph()
         p_inst.add_run("Payment Instructions:\n").bold = True
-        p_inst.add_run(invoice.payment_instructions)
+        p_inst.add_run(payment_instructions)
 
     if invoice.notes:
         p_notes = doc.add_paragraph()
         p_notes.add_run("Notes:\n").bold = True
         p_notes.add_run(invoice.notes)
+
+    if template and template.tax_notes:
+        doc.add_paragraph(template.tax_notes)
+    footer = template.footer_text if template and template.footer_text is not None else invoice.footer
+    if footer:
+        doc.add_paragraph(footer)
 
     buffer = io.BytesIO()
     doc.save(buffer)

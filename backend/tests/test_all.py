@@ -835,6 +835,98 @@ def test_document_preview_is_real_pdf_and_does_not_create_archive():
     assert client.get('/api/v1/documents').json() == before
 
 
+
+def test_receipt_preview_and_editable_word_export():
+    before = client.get('/api/v1/documents').json()
+    preview = client.post('/api/v1/templates/preview', params={'kind': 'receipt'}, json={
+        'header_text': 'Acacia & Lakeview',
+        'footer_text': 'Thank you for visiting Kenya.',
+        'layout_style': 'classic_monograph',
+    })
+    assert preview.status_code == 200
+    text = pypdf.PdfReader(io.BytesIO(preview.content)).pages[0].extract_text()
+    assert 'Acacia & Lakeview' in text
+    assert '25,000.00' in text
+    assert 'Thank you for visiting Kenya.' in text
+    assert client.get('/api/v1/documents').json() == before
+
+    receipt = client.get('/api/v1/payments/receipts').json()[0]
+    path = f"/api/v1/payments/receipts/{receipt['id']}/export"
+    pdf = client.post(path)
+    assert pdf.status_code == 200 and pdf.json()['file_format'] == 'pdf'
+    editable = client.post(path, json={'format': 'docx'})
+    assert editable.status_code == 200
+    archive = editable.json()
+    assert archive['file_format'] == 'docx'
+    assert archive['file_name'].endswith('.docx')
+    download = client.get(f"/api/v1/documents/{archive['id']}/download")
+    assert download.status_code == 200
+    assert download.headers['content-type'].endswith('.document')
+    document = docx.Document(io.BytesIO(download.content))
+    assert any(receipt['receipt_number'] in row.text for row in document.paragraphs)
+    assert document.tables[0].cell(0, 1).text == receipt['issued_to_name']
+    assert client.get(f"/api/v1/payments/receipts/{receipt['id']}").json() == receipt
+
+
+def test_invoice_and_receipt_pdf_exports_use_selected_layout():
+    invoice = client.get('/api/v1/invoices').json()[0]
+    receipt = client.get('/api/v1/payments/receipts').json()[0]
+    for path in (f"/api/v1/invoices/{invoice['id']}/export",
+                 f"/api/v1/payments/receipts/{receipt['id']}/export"):
+        page_contents = []
+        for style in ('classic_monograph', 'modern_corporate'):
+            response = client.post(path, json={'format': 'pdf', 'layout_style': style})
+            assert response.status_code == 200
+            download = client.get(f"/api/v1/documents/{response.json()['id']}/download")
+            assert download.status_code == 200
+            page = pypdf.PdfReader(io.BytesIO(download.content)).pages[0]
+            page_contents.append(page.get_contents().get_data())
+        assert page_contents[0] != page_contents[1]
+        assert client.post(path, json={'layout_style': 'invalid'}).status_code == 422
+
+
+def test_property_share_link_uses_main_photo_and_public_listing_fields():
+    property_id = client.get('/api/v1/properties').json()[0]['id']
+    cover = 'https://example.com/main.webp'
+    changed = client.patch(f'/api/v1/properties/{property_id}', json={
+        'name': 'Acacia & Grove', 'image_url': cover, 'address': 'Private residential address',
+    })
+    assert changed.status_code == 200
+    link = client.get(f'/api/v1/properties/{property_id}/share-link')
+    assert link.status_code == 200
+    public = TestClient(app)
+    page = public.get(link.json()['url'])
+    assert page.status_code == 200
+    assert 'Acacia &amp; Grove' in page.text
+    assert f'property="og:image" content="{cover}"' in page.text
+    assert 'Private residential address' not in page.text
+    assert 'feed.ics' not in page.text
+    assert public.get(f'/api/v1/properties/{property_id}/share-link').status_code == 401
+
+    assert page.headers["X-Ginata-Edge-Cache"] == "listing"
+    visit = public.get(link.json()["url"], params={
+        "check_in": "2039-01-01", "check_out": "2039-01-03", "guests": 1,
+    })
+    assert visit.status_code == 200
+    assert "currently available" in visit.text
+    assert "X-Ginata-Edge-Cache" not in visit.headers
+    assert "no-store" in visit.headers["Cache-Control"]
+    block = client.post(f"/api/v1/properties/{property_id}/blocks", json={
+        "start_date": "2039-01-01", "end_date": "2039-01-03",
+    })
+    assert block.status_code == 201
+    try:
+        visit = public.get(link.json()["url"], params={
+            "check_in": "2039-01-01", "check_out": "2039-01-03", "guests": 1,
+        })
+        assert visit.status_code == 200
+        assert "unavailable for your group" in visit.text
+        assert "Blocked by host" not in visit.text
+    finally:
+        assert client.delete(f"/api/v1/properties/{property_id}/blocks/{block.json()['id']}").status_code == 200
+
+
+
 def test_financial_summary_and_expense_filters():
     properties = client.get('/api/v1/properties').json()
     property_id = properties[0]['id']

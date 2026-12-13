@@ -32,6 +32,10 @@ cat > "$OUTPUT_DIR/_redirects" <<'EOF'
 /app/admin /app/index.html 200
 /app/admin/* /app/index.html 200
 EOF
+cp "${REPO_ROOT}/frontend/scripts/listing-edge.mjs" "$OUTPUT_DIR/_worker.js"
+cat > "$OUTPUT_DIR/_routes.json" <<'EOF'
+{"version":1,"include":["/stay/*","/stay-media/*"],"exclude":[]}
+EOF
 cat > "$OUTPUT_DIR/_headers" <<'EOF'
 /app/
   Cache-Control: no-cache, must-revalidate

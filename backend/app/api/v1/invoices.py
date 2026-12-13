@@ -83,7 +83,8 @@ def export_invoice(
         db=db,
         organization_id=org_id,
         invoice_id=invoice_id,
-        file_format=export_in.format
+        file_format=export_in.format,
+        layout_style=export_in.layout_style,
     )
     return gen_doc
 

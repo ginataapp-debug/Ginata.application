@@ -183,7 +183,10 @@ async def _staff_alert_poller():
 
 @app.on_event("startup")
 async def on_startup():
-    seed_database()
+    if settings.SKIP_DATABASE_INITIALIZATION:
+        logger.info("Startup database initialization is disabled.")
+    else:
+        seed_database()
     # Ensure required directories exist
     settings.DOCUMENTS_DIR.mkdir(parents=True, exist_ok=True)
     settings.UPLOADS_DIR.mkdir(parents=True, exist_ok=True)

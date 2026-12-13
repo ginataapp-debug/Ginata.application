@@ -138,17 +138,20 @@ def get_or_create_guest(
     return guest
 
 
+def booking_capacity(prop: Property, unit: Optional[PropertyUnit]) -> Optional[int]:
+    if unit is not None:
+        if unit.is_generated and prop.max_guests is not None:
+            return prop.max_guests
+        return unit.max_guests
+    if prop.max_guests is not None:
+        return prop.max_guests
+    return next((item.max_guests for item in prop.units if item.is_generated), None)
+
+
 def _validate_capacity(prop: Property, unit: Optional[PropertyUnit], guest_count: int) -> None:
     if guest_count < 1:
         raise HTTPException(400, "Guest count must be at least one")
-    if unit is not None:
-        capacity = unit.max_guests
-        if unit.is_generated and prop.max_guests is not None:
-            capacity = prop.max_guests
-    else:
-        capacity = prop.max_guests
-        if capacity is None:
-            capacity = next((item.max_guests for item in prop.units if item.is_generated), None)
+    capacity = booking_capacity(prop, unit)
     if capacity is not None and guest_count > capacity:
         label = "unit" if unit is not None else "property"
         raise HTTPException(400, f"Guest count ({guest_count}) exceeds {label} maximum capacity of {capacity}")

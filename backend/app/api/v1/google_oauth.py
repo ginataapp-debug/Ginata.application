@@ -67,7 +67,7 @@ def _consume_state(db: Session, state: str) -> HostUser:
     except GoogleOAuthError as exc:
         raise OAuthCallbackError(str(exc)) from exc
     host = db.get(HostUser, payload["host_id"])
-    if host is None or not host.is_active or (settings.REQUIRE_EMAIL_VERIFICATION and not host.is_verified):
+    if host is None or not host.is_active or (not host.is_verified and settings.requires_email_verification(host.created_at)):
         raise OAuthCallbackError("The Ginata host session is no longer eligible to connect Google. Sign in and try again.")
     now = _now()
     result = db.execute(update(GoogleOAuthState).where(

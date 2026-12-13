@@ -1,15 +1,21 @@
+import hmac
 import re
-from datetime import date, datetime, timezone
-from pydantic import BaseModel
+from datetime import date, datetime, timedelta, timezone
+from html import escape
 from itertools import count
 from typing import List, Optional
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from urllib.parse import urlsplit
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi.responses import HTMLResponse, Response
+from icalendar import Calendar, Event
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
+from backend.app.core.config import settings
 from backend.app.core.database import get_db
 from backend.app.api.deps import get_current_org_id, get_current_host
-from backend.app.services.reservation_service import check_booking_conflicts
+from backend.app.services.reservation_service import booking_capacity, check_booking_conflicts
 from backend.app.models.models import (
     Property,
     PropertyUnit,
@@ -98,6 +104,104 @@ def _generate_property_slug(db: Session, org_id: str, name: str) -> str:
 
 def _gallery(prop: Property) -> List[str]:
     return list(prop.gallery_urls or [])
+
+
+def _listing_signature(property_id: str) -> str:
+    return hmac.digest(settings.SECRET_KEY.encode(), f"guest-listing:{property_id}".encode(), "sha256").hex()
+
+
+@router.get("/{property_id}/share-link")
+def share_listing(property_id: str, db: Session = Depends(get_db), org_id: str = Depends(get_current_org_id)):
+    prop = db.scalar(select(Property).where(Property.id == property_id, Property.organization_id == org_id))
+    if prop is None or prop.status != "active":
+        raise HTTPException(404, "Active property not found")
+    signature = _listing_signature(prop.id)
+    if settings.PUBLIC_LISTING_BASE_URL:
+        return {"url": f"{settings.PUBLIC_LISTING_BASE_URL}/stay/{prop.id}/{signature}"}
+    return {"url": f"{settings.PUBLIC_API_BASE_URL}{settings.API_V1_STR}/properties/{prop.id}/listing/{signature}"}
+
+
+@router.get("/{property_id}/listing/{signature}", response_class=HTMLResponse)
+def guest_listing(
+    property_id: str,
+    signature: str,
+    check_in: Optional[date] = None,
+    check_out: Optional[date] = None,
+    guests: Optional[int] = Query(default=None, ge=1, le=1000),
+    db: Session = Depends(get_db),
+):
+    if not re.fullmatch(r"[0-9a-f]{64}", signature) or not hmac.compare_digest(signature, _listing_signature(property_id)):
+        raise HTTPException(404, "Listing not found")
+    prop = db.get(Property, property_id)
+    if prop is None or prop.status != "active":
+        raise HTTPException(404, "Listing not found")
+
+    availability_checked = any(value is not None for value in (check_in, check_out, guests))
+    availability = ""
+    if availability_checked:
+        if check_in is None or check_out is None or guests is None or not timedelta(days=1) <= check_out - check_in <= timedelta(days=365):
+            availability = "Choose a guest count and a stay between 1 and 365 nights."
+        else:
+            active_units = [unit for unit in prop.units if unit.status == "active"]
+            candidates = active_units if prop.units else [None]
+            available = any(
+                ((capacity := booking_capacity(prop, unit)) is None or capacity >= guests)
+                and not check_booking_conflicts(
+                    db, prop.organization_id, prop.id, check_in, check_out, unit_id=unit.id if unit else None
+                )
+                for unit in candidates
+            )
+            availability = (
+                "These dates are currently available. Contact the host to book."
+                if available else "These dates are unavailable for your group."
+            )
+    location = ", ".join(filter(None, (prop.city, prop.country)))
+    title, place = escape(prop.name), escape(location)
+    nightly = escape(f"{prop.currency} {prop.default_nightly_rate:,.2f}")
+    cleaning = escape(f"{prop.currency} {prop.cleaning_fee:,.2f}")
+    description = f"{place} · {nightly} per night"
+    public_description = escape((prop.description or "").strip())
+    about = f'<p class="description">{public_description}</p>' if public_description else ""
+    cover = prop.image_url or next(iter(_gallery(prop)), "")
+    cover_meta = cover_image = ""
+    if cover.startswith(f"{settings.API_V1_STR}/media/") or cover.startswith("/uploads/"):
+        cover = settings.PUBLIC_API_BASE_URL + cover
+    if settings.PUBLIC_LISTING_BASE_URL and cover.startswith(f"{settings.PUBLIC_API_BASE_URL}{settings.API_V1_STR}/media/"):
+        key = urlsplit(cover).path.rsplit("/", 1)[-1]
+        cover = f"{settings.PUBLIC_LISTING_BASE_URL}/stay-media/{key}"
+    if cover.startswith("https://"):
+        url = escape(cover, quote=True)
+        cover_meta = f'<meta property="og:image" content="{url}"><meta name="twitter:card" content="summary_large_image">'
+        cover_image = f'<img src="{url}" alt="Main photo of {title}" referrerpolicy="no-referrer">'
+
+    result = f'<p role="status">{availability}</p>' if availability else ""
+    headers = {"Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer",
+               "X-Content-Type-Options": "nosniff",
+               "Content-Security-Policy": "default-src 'none'; img-src https:; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"}
+    if not availability_checked:
+        headers["X-Ginata-Edge-Cache"] = "listing"
+    return HTMLResponse(f'''<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><meta property="og:type" content="website">
+<meta property="og:title" content="{title}"><meta property="og:description" content="{description}">
+{cover_meta}<title>{title} | Ginata</title><style>
+*{{box-sizing:border-box}}body{{margin:0;background:#edf2ed;color:#142c23;font:16px/1.5 system-ui,sans-serif}}
+main{{max-width:48rem;margin:clamp(0px,4vw,48px) auto;background:#fff;border-radius:20px;overflow:hidden}}
+img{{display:block;width:100%;max-height:420px;object-fit:cover}}article{{padding:clamp(22px,5vw,44px)}}
+h1{{font:600 clamp(30px,5vw,48px)/1.1 Georgia,serif;margin:0 0 8px}}p{{margin:0 0 12px}}
+dl{{display:flex;flex-wrap:wrap;gap:18px 44px;padding:20px 0;margin:20px 0;border-block:1px solid #dce5dc}}
+dt{{color:#3f6554;font-size:14px}}dd{{margin:4px 0 0;font-weight:650}}
+.description{{white-space:pre-line}}form{{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:16px}}
+label{{display:grid;gap:4px}}input,button{{font:inherit;padding:8px;border:1px solid #567362;border-radius:6px}}
+button{{background:#124638;color:white;cursor:pointer}}</style></head>
+<body><main>{cover_image}<article><h1>{title}</h1><p>{place}</p><dl>
+<div><dt>Nightly rate</dt><dd>{nightly}</dd></div><div><dt>Cleaning fee</dt><dd>{cleaning}</dd></div></dl>
+{about}<h2>Check availability</h2><form method="get">
+<label>Check-in<input type="date" name="check_in" required value="{check_in or ''}"></label>
+<label>Check-out<input type="date" name="check_out" required value="{check_out or ''}"></label>
+<label>Guests<input type="number" name="guests" min="1" max="1000" required value="{guests or 1}"></label>
+<button type="submit">Check dates</button></form>
+{result}<p>Contact the host who shared this listing to book your stay.</p></article></main></body></html>''', headers=headers)
 
 
 def _asset_key_from_url(image_url: str) -> str:
@@ -418,47 +522,40 @@ def export_property_ical_feed(
         )
     ).scalars().all()
 
-    from fastapi.responses import PlainTextResponse
-    lines = [
-        "BEGIN:VCALENDAR",
-        "VERSION:2.0",
-        f"PRODID:-//Ginata Luxury Estates//{prop.name}//EN",
-        "CALSCALE:GREGORIAN",
-        "METHOD:PUBLISH",
-        f"X-WR-CALNAME:Ginata - {prop.name}",
-    ]
-
-    for res in reservations:
-        start_str = res.check_in_date.strftime("%Y%m%d")
-        end_str = res.check_out_date.strftime("%Y%m%d")
-        guest_label = f"Reserved ({res.booking_source.upper()})"
-        lines.extend([
-            "BEGIN:VEVENT",
-            f"UID:{res.id}@ginata.co.ke",
-            f"DTSTAMP:{res.created_at.strftime('%Y%m%dT%H%M%SZ')}",
-            f"DTSTART;VALUE=DATE:{start_str}",
-            f"DTEND;VALUE=DATE:{end_str}",
-            f"SUMMARY:{guest_label}",
-            f"DESCRIPTION:Ref: {res.booking_reference or 'Direct'}",
-            "STATUS:CONFIRMED",
-            "END:VEVENT"
-        ])
+    calendar = Calendar()
+    calendar.add("prodid", "-//Ginata Property Management//Calendar//EN")
+    calendar.add("version", "2.0")
+    calendar.add("calscale", "GREGORIAN")
+    calendar.add("method", "PUBLISH")
+    calendar.add("x-wr-calname", f"Ginata - {prop.name}")
+    for reservation in reservations:
+        event = Event()
+        event.add("uid", f"{reservation.id}@ginata.co.ke")
+        event.add("dtstamp", reservation.created_at.replace(tzinfo=timezone.utc))
+        event.add("dtstart", reservation.check_in_date)
+        event.add("dtend", reservation.check_out_date)
+        event.add("summary", f"Reserved ({reservation.booking_source.upper()})")
+        event.add("description", f"Ref: {reservation.booking_reference or 'Direct'}")
+        event.add("status", "CONFIRMED")
+        calendar.add_component(event)
 
     holds = db.scalars(select(ExternalCalendarBlock).where(
         ExternalCalendarBlock.property_id == property_id,
         ExternalCalendarBlock.organization_id == prop.organization_id,
         ExternalCalendarBlock.source == "manual",
     ))
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.now(timezone.utc)
     for hold in holds:
-        lines.extend([
-            "BEGIN:VEVENT", f"UID:{hold.uid}@ginata.co.ke", f"DTSTAMP:{stamp}",
-            f"DTSTART;VALUE=DATE:{hold.start_date:%Y%m%d}",
-            f"DTEND;VALUE=DATE:{hold.end_date:%Y%m%d}",
-            "SUMMARY:Unavailable", "STATUS:CONFIRMED", "END:VEVENT",
-        ])
-    lines.append("END:VCALENDAR")
-    return PlainTextResponse("\r\n".join(lines), media_type="text/calendar")
+        event = Event()
+        event.add("uid", f"{hold.uid}@ginata.co.ke")
+        event.add("dtstamp", stamp)
+        event.add("dtstart", hold.start_date)
+        event.add("dtend", hold.end_date)
+        event.add("summary", "Unavailable")
+        event.add("status", "CONFIRMED")
+        calendar.add_component(event)
+
+    return Response(calendar.to_ical(), media_type="text/calendar")
 
 
 @router.post("/{property_id}/sync-channels")

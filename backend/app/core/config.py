@@ -1,10 +1,12 @@
 import os
 import secrets
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -111,11 +113,24 @@ class Settings(BaseModel):
     STATIC_DIR: Path = BASE_DIR / "app" / "static"
     DEFAULT_ORG_ID: str = "org-ginata-prime"
     APP_URL: str = os.getenv("APP_URL", "http://localhost:8000")
+    PUBLIC_LISTING_BASE_URL: str = os.getenv("PUBLIC_LISTING_BASE_URL", "").rstrip("/")
     AUTH_SESSION_TTL_HOURS: int = Field(default=int(os.getenv("AUTH_SESSION_TTL_HOURS", "168")), validate_default=True, ge=1, le=8760)
     REQUIRE_EMAIL_VERIFICATION: bool = os.getenv("REQUIRE_EMAIL_VERIFICATION", "false").lower() == "true"
+    SIGNUP_EMAIL_VERIFICATION_FROM: AwareDatetime | None = Field(
+        default_factory=lambda: os.getenv("SIGNUP_EMAIL_VERIFICATION_FROM") or None,
+        validate_default=True,
+    )
+
     EMAIL_OTP_TTL_MINUTES: int = Field(default=int(os.getenv("EMAIL_OTP_TTL_MINUTES", "10")), validate_default=True, ge=1, le=60)
     EMAIL_OTP_MAX_ATTEMPTS: int = Field(default=int(os.getenv("EMAIL_OTP_MAX_ATTEMPTS", "5")), validate_default=True, ge=1, le=10)
     EMAIL_OTP_RESEND_SECONDS: int = Field(default=int(os.getenv("EMAIL_OTP_RESEND_SECONDS", "60")), validate_default=True, ge=1)
+    EMAIL_PROVIDER: Literal["smtp", "gmail"] = Field(
+        default=os.getenv("EMAIL_PROVIDER", "smtp").strip().lower(), validate_default=True,
+    )
+    GMAIL_CLIENT_ID: str = os.getenv("GMAIL_CLIENT_ID", "").strip()
+    GMAIL_CLIENT_SECRET: str = os.getenv("GMAIL_CLIENT_SECRET", "").strip()
+    GMAIL_REFRESH_TOKEN: str = os.getenv("GMAIL_REFRESH_TOKEN", "").strip()
+    GMAIL_FROM_EMAIL: str = os.getenv("GMAIL_FROM_EMAIL", "").strip()
     SMTP_HOST: str = os.getenv("SMTP_HOST", "")
     SMTP_PORT: int = Field(default=int(os.getenv("SMTP_PORT", "587")), validate_default=True, ge=1, le=65535)
     SMTP_USERNAME: str = os.getenv("SMTP_USERNAME", "")
@@ -124,6 +139,7 @@ class Settings(BaseModel):
     SMTP_FROM_NAME: str = os.getenv("SMTP_FROM_NAME", "Ginata Property Management")
     SMTP_USE_SSL: bool = os.getenv("SMTP_USE_SSL", "false").lower() == "true"
     SMTP_STARTTLS: bool = os.getenv("SMTP_STARTTLS", "true").lower() == "true"
+    SKIP_DATABASE_INITIALIZATION: bool = os.getenv("SKIP_DATABASE_INITIALIZATION", "false").lower() == "true"
     SEED_DEMO_HOST: bool = os.getenv("SEED_DEMO_HOST", "false").lower() == "true"
     SUPABASE_URL: str = os.getenv("SUPABASE_URL", "").rstrip("/")
     SUPABASE_ANON_KEY: str = os.getenv("SUPABASE_ANON_KEY", "")
@@ -171,6 +187,16 @@ class Settings(BaseModel):
     GOOGLE_FORMS_PUSH_TOKEN: str = os.getenv("GOOGLE_FORMS_PUSH_TOKEN", "")
     CORS_ALLOWED_ORIGINS: list[str] = Field(default_factory=get_cors_origins)
     CORS_ALLOWED_ORIGIN_REGEX: str = Field(default_factory=get_cors_regex)
+
+    def requires_email_verification(self, created_at: datetime) -> bool:
+        if self.REQUIRE_EMAIL_VERIFICATION:
+            return True
+        cutoff = self.SIGNUP_EMAIL_VERIFICATION_FROM
+        if cutoff is None:
+            return False
+        if created_at.tzinfo is None:
+            created_at = created_at.replace(tzinfo=timezone.utc)
+        return created_at >= cutoff
 
     @model_validator(mode="after")
     def validate_admin_api_key_in_production(self) -> "Settings":

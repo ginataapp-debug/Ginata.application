@@ -12,6 +12,7 @@ from sqlalchemy import create_engine, event, select
 from sqlalchemy.orm import sessionmaker
 
 from backend.app.api.v1 import auth
+from backend.app.services import email_service
 from backend.app.core.config import settings
 from backend.app.core.database import Base, get_db
 from backend.app.core.security import hash_auth_token, verify_password
@@ -45,8 +46,10 @@ def auth_env(tmp_path, monkeypatch):
 
     isolated_app.dependency_overrides[get_db] = isolated_db
     monkeypatch.setattr(settings, "REQUIRE_EMAIL_VERIFICATION", False)
+    monkeypatch.setattr(settings, "SIGNUP_EMAIL_VERIFICATION_FROM", None)
     monkeypatch.setattr(settings, "RATE_LIMIT_ENABLED", False)
     monkeypatch.setattr(settings, "AUTH_SESSION_TTL_HOURS", 24)
+    monkeypatch.setattr(settings, "EMAIL_PROVIDER", "smtp")
     monkeypatch.setattr(settings, "SMTP_HOST", "smtp.example.test")
     monkeypatch.setattr(settings, "SMTP_PORT", 587)
     monkeypatch.setattr(settings, "SMTP_FROM_EMAIL", "no-reply@example.test")
@@ -61,8 +64,8 @@ def auth_env(tmp_path, monkeypatch):
     smtp_factory = MagicMock()
     smtp_factory.return_value.__enter__.return_value = smtp
     # All SMTP entry points are mocked: these tests cannot send real emails.
-    monkeypatch.setattr(auth.smtplib, "SMTP", smtp_factory)
-    monkeypatch.setattr(auth.smtplib, "SMTP_SSL", smtp_factory)
+    monkeypatch.setattr(email_service.smtplib, "SMTP", smtp_factory)
+    monkeypatch.setattr(email_service.smtplib, "SMTP_SSL", smtp_factory)
     with TestClient(isolated_app) as client:
         yield client, factory, smtp
     isolated_app.dependency_overrides.clear()
@@ -381,3 +384,37 @@ def test_verification_flag_and_email_changes_cannot_bypass_confirmation(auth_env
     assert client.get("/api/v1/auth/me", headers=headers(token)).status_code == 401
     with factory() as db:
         assert db.scalar(select(HostSession)) is None
+
+
+def test_signup_cutoff_keeps_old_unverified_hosts_and_sessions_working(auth_env, monkeypatch):
+    client, factory, smtp = auth_env
+    old = signup(client, "legacy@example.com").json()
+    assert not old["host"]["is_verified"]
+
+    boundary = now()
+    with factory() as db:
+        db.get(HostUser, old["host"]["id"]).created_at = boundary - timedelta(seconds=1)
+        db.commit()
+    monkeypatch.setattr(settings, "SIGNUP_EMAIL_VERIFICATION_FROM", boundary.replace(tzinfo=timezone.utc))
+    monkeypatch.setattr(auth, "_now", lambda: boundary)
+    assert client.get("/api/v1/auth/me", headers=headers(old["token"])).status_code == 200
+    assert login(client, "legacy@example.com").status_code == 200
+
+    response = signup(client)
+    assert response.status_code == 201
+    result = response.json()
+    assert result["verification_required"] is True
+    assert result["token"] is None
+    assert not result["host"]["is_verified"]
+    blocked = login(client)
+    assert blocked.status_code == 403
+    assert blocked.json()["detail"]["verification_required"] is True
+    assert smtp.send_message.call_count == 1
+
+    code = otp(smtp)
+    verified = verify(client, code)
+    assert verified.status_code == 200
+    assert verified.json()["host"]["is_verified"] is True
+    assert login(client).status_code == 200
+    assert verify(client, code).status_code == 400
+    assert client.get("/api/v1/auth/me", headers=headers(old["token"])).status_code == 200

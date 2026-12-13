@@ -87,6 +87,7 @@ def update_receipt_endpoint(
 @router.post("/receipts/{receipt_id}/export", response_model=GeneratedDocumentResponse)
 def export_receipt(
     receipt_id: str,
+    export_in: Optional[DocumentExportRequest] = None,
     db: Session = Depends(get_db),
     org_id: str = Depends(get_current_org_id)
 ):
@@ -94,6 +95,7 @@ def export_receipt(
         db=db,
         organization_id=org_id,
         receipt_id=receipt_id,
-        file_format="pdf"
+        file_format=export_in.format if export_in else "pdf",
+        layout_style=export_in.layout_style if export_in else None,
     )
     return gen_doc

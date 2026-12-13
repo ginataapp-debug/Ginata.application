@@ -1,6 +1,6 @@
 from datetime import datetime, date
 from decimal import Decimal
-from typing import Annotated, List, Optional, Any, Dict
+from typing import Annotated, List, Literal, Optional, Any, Dict
 from pydantic import AfterValidator, BaseModel, EmailStr, Field, model_validator
 
 # Base & Shared
@@ -637,6 +637,7 @@ class DocumentTemplateResponse(DocumentTemplateBase, OrmModel):
 # Document Generation & Delivery
 class DocumentExportRequest(BaseModel):
     format: str = "pdf"  # pdf, docx, csv
+    layout_style: Optional[Literal["minimalist_luxury", "classic_monograph", "modern_corporate"]] = None
 
 class GeneratedDocumentResponse(OrmModel):
     id: str

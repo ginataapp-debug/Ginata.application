@@ -11,10 +11,10 @@ from backend.app.models.models import (
     Invoice, Receipt, GeneratedDocument, DocumentDeliveryAttempt, Reservation, DocumentTemplate
 )
 from backend.app.services.document_generator import (
-    generate_invoice_pdf, generate_receipt_pdf, generate_invoice_docx, generate_invoice_csv
+    generate_invoice_pdf, generate_receipt_pdf, generate_receipt_docx, generate_invoice_docx, generate_invoice_csv
 )
 from backend.app.services.audit_service import log_audit_event
-from backend.app.services.email_service import send_email, smtp_configured
+from backend.app.services.email_service import email_configuration_problem, send_email
 from backend.app.services.storage_service import read_document, store_document
 
 
@@ -38,7 +38,8 @@ def create_or_get_generated_document(
     organization_id: str,
     invoice_id: Optional[str] = None,
     receipt_id: Optional[str] = None,
-    file_format: str = "pdf"
+    file_format: str = "pdf",
+    layout_style: Optional[str] = None,
 ) -> GeneratedDocument:
     """
     Renders actual file to disk in storage/documents/ and registers GeneratedDocument record
@@ -56,6 +57,13 @@ def create_or_get_generated_document(
     raw_bytes = None
     file_name = ""
     template = get_default_template(db, organization_id)
+    if layout_style:
+        branding_fields = (
+            "primary_color", "secondary_color", "font_family", "logo_url", "header_text",
+            "footer_text", "payment_instructions", "tax_notes",
+        )
+        branding = {field: getattr(template, field) for field in branding_fields} if template else {}
+        template = DocumentTemplate(layout_style=layout_style, **branding)
 
     if invoice_id:
         invoice = db.execute(
@@ -80,7 +88,7 @@ def create_or_get_generated_document(
             file_name = f"{base_slug}.docx"
             doc_key = f"{organization_id}_{secrets.token_hex(16)}_{file_name}"
             out_file = settings.DOCUMENTS_DIR / doc_key
-            raw_bytes = generate_invoice_docx(invoice, output_path=str(out_file))
+            raw_bytes = generate_invoice_docx(invoice, output_path=str(out_file), template=template)
             stored_ref = store_document(
                 raw_bytes,
                 doc_key,
@@ -105,11 +113,18 @@ def create_or_get_generated_document(
         reservation_id = receipt.payment.reservation_id
         doc_type = "receipt"
         base_slug = receipt.receipt_number.replace("/", "-")
-        file_name = f"{base_slug}.pdf"
+        if format_lower == "docx":
+            file_name = f"{base_slug}.docx"
+            raw_bytes = generate_receipt_docx(receipt, template=template)
+            mime_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        elif format_lower == "pdf":
+            file_name = f"{base_slug}.pdf"
+            raw_bytes = generate_receipt_pdf(receipt, template=template)
+            mime_type = "application/pdf"
+        else:
+            raise HTTPException(status_code=400, detail="Receipts support PDF and Word export")
         doc_key = f"{organization_id}_{secrets.token_hex(16)}_{file_name}"
-        out_file = settings.DOCUMENTS_DIR / doc_key
-        raw_bytes = generate_receipt_pdf(receipt, output_path=str(out_file), template=template)
-        stored_ref = store_document(raw_bytes, doc_key, "application/pdf")
+        stored_ref = store_document(raw_bytes, doc_key, mime_type)
 
     # Concurrency-safe secure token
     secure_token = secrets.token_urlsafe(32)
@@ -221,7 +236,7 @@ def send_document(
         if "@" not in recipient or "." not in recipient:
             attempt.status = "failed"
             attempt.error_message = "Invalid email recipient address format"
-        elif smtp_configured():
+        elif email_configuration_problem() is None:
             download_url = f"{settings.PUBLIC_API_BASE_URL}/api/v1/public/documents/{doc.secure_token}/download"
             doc_label = doc.document_type.replace("_", " ").title()
             note_html = f"<p>{custom_message}</p>" if custom_message else ""
@@ -239,12 +254,12 @@ def send_document(
                 attempt.error_message = None
             else:
                 attempt.status = "failed"
-                attempt.error_message = "SMTP delivery failed. Check email configuration."
+                attempt.error_message = "Email delivery failed. Check the configured email provider."
         else:
             attempt.status = "failed"
             attempt.error_message = (
                 "Email delivery is not configured. Ask the Ginata administrator "
-                "to enable SMTP, then retry."
+                "to configure an email provider, then retry."
             )
     else:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Unsupported channel: {channel}")

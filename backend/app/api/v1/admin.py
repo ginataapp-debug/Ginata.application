@@ -1,9 +1,10 @@
 import csv
 import hmac
 import io
+from hashlib import sha256
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status, Header
 from fastapi.responses import Response
@@ -33,7 +34,7 @@ from backend.app.models.models import (
 )
 from backend.app.services.audit_service import log_audit_event
 from backend.app.services.daraja_service import verify_manual_payment
-from backend.app.services.notification_service import notify_subscription_changed
+from backend.app.services.notification_service import notify_org, notify_subscription_changed
 from backend.app.services.subscription_service import (
     get_plan_config,
     list_plan_configs,
@@ -121,6 +122,8 @@ class AdminSubscription(BaseModel):
     trial_ends_at: Optional[datetime] = None
     current_period_end: Optional[datetime] = None
     note: Optional[str] = None
+    billing_cycle: Optional[str] = None
+    auto_renew: bool = False
     property_count: int
 
 
@@ -580,6 +583,8 @@ def admin_subscriptions(
             trial_ends_at=sub.trial_ends_at,
             current_period_end=sub.current_period_end,
             note=sub.note,
+            billing_cycle=sub.billing_cycle,
+            auto_renew=bool(sub.auto_renew),
             property_count=prop_count,
         ))
 
@@ -661,8 +666,141 @@ def admin_update_subscription(
         trial_ends_at=sub.trial_ends_at,
         current_period_end=sub.current_period_end,
         note=sub.note,
+        billing_cycle=sub.billing_cycle,
+        auto_renew=bool(sub.auto_renew),
         property_count=prop_count,
     )
+
+
+class BillingAction(BaseModel):
+    action: Literal["grant_access", "stop_renewal", "cancel_now"]
+    revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+    reason: str = Field(min_length=3, max_length=1000, pattern=r"\S")
+    plan: Literal["pro", "premium"] | None = None
+    days: Literal[30, 90, 365] | None = None
+
+
+def _billing_snapshot(sub: Subscription | None) -> dict:
+    return {
+        "plan": sub.plan if sub else "starter",
+        "status": sub.status if sub else "active",
+        "billing_cycle": sub.billing_cycle if sub else None,
+        "auto_renew": bool(sub and sub.auto_renew),
+        "current_period_end": sub.current_period_end.isoformat() + "Z" if sub and sub.current_period_end else None,
+        "trial_ends_at": sub.trial_ends_at.isoformat() + "Z" if sub and sub.trial_ends_at else None,
+        "grace_period_ends_at": sub.grace_period_ends_at.isoformat() + "Z" if sub and sub.grace_period_ends_at else None,
+    }
+
+
+def _billing_revision(org_id: str, snapshot: dict) -> str:
+    return sha256(repr((org_id, snapshot)).encode()).hexdigest()
+
+
+def _billing_workspace(db: Session, org: Organization, sub: Subscription | None) -> dict:
+    snapshot = _billing_snapshot(sub)
+    history = db.scalars(select(AuditLog).where(
+        AuditLog.organization_id == org.id,
+        AuditLog.entity_type == "subscription",
+    ).order_by(AuditLog.created_at.desc(), AuditLog.id.desc()).limit(10)).all()
+    now = _now()
+    paid = bool(sub and sub.plan in ("pro", "premium") and sub.status not in (
+        "trialing", "cancelled", "canceled", "expired",
+    ))
+    return {
+        "organization_id": org.id,
+        "organization_name": org.name,
+        "subscription": snapshot,
+        "revision": _billing_revision(org.id, snapshot),
+        "can_cancel_now": paid,
+        "can_stop_renewal": bool(paid and sub.auto_renew and sub.current_period_end and sub.current_period_end > now),
+        "history": [
+            {"id": event.id, "action": event.action, "actor_name": event.actor_name,
+             "reason": (event.details or {}).get("reason"), "created_at": event.created_at}
+            for event in history
+        ],
+    }
+
+
+@router.get("/organizations/{org_id}/billing")
+def admin_billing_workspace(
+    org_id: str,
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    org = db.get(Organization, org_id)
+    if org is None:
+        raise HTTPException(404, "Organization not found")
+    return _billing_workspace(db, org, db.get(Subscription, org_id))
+
+
+@router.post("/organizations/{org_id}/billing")
+def admin_billing_action(
+    org_id: str,
+    req: BillingAction,
+    admin: HostUser = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    reason = req.reason.strip()
+    if len(reason) < 3:
+        raise HTTPException(422, "Enter a reason of at least three characters.")
+    org = db.scalar(select(Organization).where(Organization.id == org_id).with_for_update())
+    if org is None:
+        raise HTTPException(404, "Organization not found")
+    sub = db.scalar(select(Subscription).where(Subscription.organization_id == org_id).with_for_update())
+    before = _billing_snapshot(sub)
+    if req.revision != _billing_revision(org_id, before):
+        raise HTTPException(409, "This subscription changed. Refresh billing before submitting again.")
+
+    now = _now()
+    paid = bool(sub and sub.plan in ("pro", "premium") and sub.status not in (
+        "trialing", "cancelled", "canceled", "expired",
+    ))
+    if req.action == "grant_access":
+        if req.plan is None or req.days is None:
+            raise HTTPException(422, "Choose a plan and an access duration.")
+        if sub is None:
+            sub = Subscription(organization_id=org_id, plan=req.plan)
+            db.add(sub)
+        paid_until = sub.current_period_end if paid and sub.current_period_end and sub.current_period_end > now else now
+        end = paid_until + timedelta(days=req.days) if paid and sub.plan == req.plan else max(
+            paid_until, now + timedelta(days=req.days),
+        )
+        sub.plan, sub.status, sub.current_period_end = req.plan, "active", end
+        sub.billing_cycle = "annual" if req.days == 365 else "monthly" if req.days == 30 else None
+        sub.auto_renew = False
+        sub.grace_period_ends_at = None
+        if before["status"] == "trialing":
+            sub.trial_revoked_at = now
+    elif not paid:
+        raise HTTPException(409, "There is no paid plan to cancel.")
+    elif req.action == "stop_renewal":
+        if not sub.current_period_end or sub.current_period_end <= now:
+            raise HTTPException(409, "This plan has no future billing end date.")
+        if not sub.auto_renew:
+            return _billing_workspace(db, org, sub)
+        sub.auto_renew = False
+    else:
+        sub.plan, sub.status, sub.current_period_end = "starter", "cancelled", now
+        sub.billing_cycle, sub.grace_period_ends_at = None, None
+        sub.auto_renew = False
+
+    after = _billing_snapshot(sub)
+    log_audit_event(
+        db, org_id, "subscription", org_id, f"admin_{req.action}", admin.full_name,
+        {"reason": reason, "changed_by": admin.email, "before": before, "after": after},
+    )
+    notify_org(
+        db, organization_id=org_id, kind="subscription_changed",
+        title="Your subscription was updated",
+        body={
+            "grant_access": f"Your organisation has {sub.plan.title()} access through {sub.current_period_end:%Y-%m-%d}.",
+            "stop_renewal": f"Automatic renewal is off. Paid access ends {sub.current_period_end:%Y-%m-%d}.",
+            "cancel_now": "Your paid access ended and your organisation moved to Starter.",
+        }[req.action],
+        entity_type="subscription", entity_id=org_id, email=False,
+    )
+    db.commit()
+    return _billing_workspace(db, org, sub)
 
 
 @router.get("/payments", response_model=list[AdminPayment])
@@ -751,40 +889,43 @@ def admin_organization_action(
     db: Session = Depends(get_db),
 ):
     """Perform sensitive actions on an organization: suspend, reactivate, etc."""
-    org = db.get(Organization, org_id)
+    org = db.scalar(select(Organization).where(Organization.id == org_id).with_for_update())
     if not org:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found")
 
     action = req.action.lower()
 
     if action == "suspend":
+        if org_id == admin.organization_id:
+            raise HTTPException(409, "You cannot suspend your own organisation.")
+        if not org.is_active:
+            return {"success": True, "message": "Organization is already suspended."}
         org.is_active = False
         org.suspended_at = _now()
         org.suspended_reason = req.reason
-        db.execute(
-            update(HostUser)
-            .where(HostUser.organization_id == org_id)
-            .values(is_active=False)
-        )
         db.execute(
             update(HostSession)
             .where(HostSession.host_id.in_(select(HostUser.id).where(HostUser.organization_id == org_id)))
             .values(expires_at=_now())
         )
     elif action == "reactivate":
+        if org.is_active:
+            return {"success": True, "message": "Organization is already active."}
+        suspension = db.scalars(select(AuditLog).where(
+            AuditLog.organization_id == org_id,
+            AuditLog.entity_type == "organization",
+            AuditLog.entity_id == org_id,
+            AuditLog.action == "organization_suspend",
+        ).order_by(AuditLog.created_at.desc(), AuditLog.id.desc()).limit(1)).first()
+        if not suspension or not (suspension.details or {}).get("preserved_member_access"):
+            raise HTTPException(409, "Legacy suspension requires a manual review of member access before reactivation.")
         org.is_active = True
         org.suspended_at = None
         org.suspended_reason = None
-        db.execute(
-            update(HostUser)
-            .where(HostUser.organization_id == org_id)
-            .values(is_active=True)
-        )
     elif action == "extend_trial":
         sub = db.get(Subscription, org_id)
-        if sub is None:
-            sub = Subscription(organization_id=org_id, plan="pro", status="trialing")
-            db.add(sub)
+        if not sub or sub.status != "trialing":
+            raise HTTPException(409, "Only an existing trial can be extended.")
         now = _now()
         base = sub.trial_ends_at if sub.trial_ends_at and sub.trial_ends_at > now else now
         sub.plan = "pro"
@@ -814,7 +955,10 @@ def admin_organization_action(
         entity_id=org_id,
         action=f"organization_{action}",
         actor_name=admin.full_name,
-        details={"reason": req.reason, "changed_by": admin.email},
+        details={
+            "reason": req.reason, "changed_by": admin.email,
+            **({"preserved_member_access": True} if action == "suspend" else {}),
+        },
     )
     db.commit()
 
@@ -1308,9 +1452,8 @@ def admin_extend_trial(
     if org is None:
         raise HTTPException(status_code=404, detail="Organization not found")
     sub = db.get(Subscription, org_id)
-    if sub is None:
-        sub = Subscription(organization_id=org_id, plan="pro", status="trialing")
-        db.add(sub)
+    if not sub or sub.status != "trialing":
+        raise HTTPException(409, "Only an existing trial can be extended.")
     now = _now()
     base = sub.trial_ends_at if sub.trial_ends_at and sub.trial_ends_at > now else now
     sub.plan = "pro"

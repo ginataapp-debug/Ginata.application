@@ -37,6 +37,28 @@ def google_mock(monkeypatch, email=EMAIL, user_id="11111111-1111-4111-8111-11111
 GOOGLE_BODY = {"code": "test-code", "code_verifier": "a" * 64}
 
 
+def test_google_admin_sign_in_requires_an_existing_verified_admin(platform_env, monkeypatch):
+    client, factory, _ = platform_env
+    google_mock(monkeypatch)
+    url = "/api/v1/auth/google"
+    admin_request = {**GOOGLE_BODY, "admin_console": True}
+    assert client.post(url, json=admin_request).status_code == 403
+    with factory() as db:
+        assert db.scalar(select(HostUser)) is None
+
+    assert client.post(url, json=GOOGLE_BODY).status_code == 200
+    assert client.post(url, json=admin_request).status_code == 403
+    with factory() as db:
+        host = db.scalar(select(HostUser))
+        host.is_super_admin = True
+        host.admin_role = "super_admin"
+        db.commit()
+    accepted = client.post(url, json=admin_request)
+    assert accepted.status_code == 200
+    assert accepted.json()["host"]["is_super_admin"] is True
+    assert accepted.json()["account_created"] is False
+
+
 def test_google_config_authorize_and_new_account(platform_env, monkeypatch):
     client, factory, _ = platform_env
     google_mock(monkeypatch)
@@ -545,7 +567,16 @@ def test_property_calendar_tasks_guests_and_tenant_boundaries(platform_env, monk
     assert prop["description"] == "Warm villa"
     assert prop["max_guests"] == 2
     assert client.get(f"/api/v1/properties/{prop['id']}/feed.ics").status_code == 404
-    assert client.get(f"/api/v1/properties/{prop['id']}/feed.ics?token={prop['ical_feed_token']}").status_code == 200
+    from icalendar import Calendar
+    export_name = "Café, courtyard & garden " + "é" * 38
+    assert client.patch(f"/api/v1/properties/{prop['id']}", headers=h, json={"name": export_name}).status_code == 200
+    feed_url = f"/api/v1/properties/{prop['id']}/feed.ics?token={prop['ical_feed_token']}"
+    feed = client.get(feed_url)
+    assert feed.status_code == 200
+    assert feed.headers["content-type"].startswith("text/calendar")
+    assert feed.content.endswith(b"END:VCALENDAR\r\n")
+    assert max(map(len, feed.content.split(b"\r\n"))) <= 75
+    assert str(Calendar.from_ical(feed.content)["X-WR-CALNAME"]) == f"Ginata - {export_name}"
     from backend.app.services import ical_service
     monkeypatch.setattr(ical_service, "download_feed", lambda url: b"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:test-event\r\nDTSTART;VALUE=DATE:20261201\r\nDTEND;VALUE=DATE:20261203\r\nSUMMARY:Reserved\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")
     synced = client.post(f"/api/v1/properties/{prop['id']}/sync-channels", headers=h)
@@ -564,6 +595,11 @@ def test_property_calendar_tasks_guests_and_tenant_boundaries(platform_env, monk
     assert created.status_code == 201, created.text
     res = created.json()
     assert res["nightly_rate"] == "15000.00"
+    confirmed = client.patch(f"/api/v1/reservations/{res['id']}", headers=h, json={"reservation_status": "confirmed"})
+    assert confirmed.status_code == 200
+    event, = Calendar.from_ical(client.get(feed_url).content).walk("VEVENT")
+    assert event.decoded("DTSTART").isoformat() == booking["check_in_date"]
+    assert event.decoded("DTEND").isoformat() == booking["check_out_date"]
     over_capacity_update = client.patch(
         f"/api/v1/reservations/{res['id']}",
         headers=h,
