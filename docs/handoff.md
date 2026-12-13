@@ -1,5 +1,13 @@
 # Ginata development handoff
 
+## Backend access checkpoint · 13 December 2026
+
+The backend developer reports that Render is live on xjijou/Ginata commit `599407ed512c1f4bcaf0f6c29548eea2bbe769e6` and Supabase records `20261213104701_ginata_staff_workspace_and_generated_unit`. Only production resources were visible. Do not reapply the staff migration. This was a read-only check.
+
+The GitHub connector here lists only ginataapp-debug. The private commit cannot be read yet. For immediate local development use a separate review branch from Ginata.application commit `3092bf0` and follow [the backend checklist](calendar-sharing.md). Use disposable local databases and mock email. Keep private code, credentials and production data out of this repository. The prior handoff identifies a mirror. We verified only that the shared backend/app tree matches shared main at 2e3b9b5.
+
+After access is restored, compare `git rev-parse 599407ed512c1f4bcaf0f6c29548eea2bbe769e6:backend/app` in the private checkout to `0034bb095563b80df6aeecc5fdd572084a12a01d`. Compare migrations, dependencies and subsequent private main changes separately. Reconcile any differences before porting the reviewed changes to a private branch. Staging, new migrations and deployment remain pending.
+
 ## Booking form audit · 13 December 2026
 
 [PR #12](https://github.com/ginataapp-debug/Ginata.application/pull/12) · review only, based on #11. No live writes or migrations. See [calendar and sharing instructions](calendar-sharing.md).
