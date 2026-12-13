@@ -27,6 +27,8 @@ Removed the duplicate Organisation & Branding menu. Use More → Host Profile & 
 
 Local results on this workstream include 187 backend tests on SQLite and PostgreSQL, 107 Flutter tests with flags on, 106 with one skipped by default, eight Worker tests and clean Dart analysis. Mock guest flow passed at 320, 390, 768 and 1280. The local staging web build loaded /app/ and four marketing pages without browser errors. Retest after any later Android changes. No production deployment or real device acceptance.
 
+**Android build pending.** Offline Gradle assembleDebug stopped because the installed Java 21 runtime lacks JAVA_COMPILER. Use a full JDK 21 with javac. Build with ORG_GRADLE_PROJECT_ginataStaging=true, API_URL=https://ginata-staging-api.onrender.com/api/v1, GINATA_WEB_ORIGIN set to the separate staging site and GINATA_ANDROID_CALLBACK=com.ginata.app.staging://login-callback as Dart defines. Verify the .staging package suffix and callback registration before installing. No APK published.
+
 ### Preview samples
 
 Local Flutter screens with fictional data. Captured during the redesign before final colour tuning.
