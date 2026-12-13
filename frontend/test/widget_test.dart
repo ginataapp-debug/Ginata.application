@@ -110,10 +110,15 @@ void main() {
     );
     final forgotPasswordLink = tester.getCenter(find.text('Forgot password?'));
     expect(forgotPasswordLink.dy, greaterThan(passwordField.dy));
+    expect(tester.state<FormState>(find.byType(Form)).validate(), isFalse);
+    await tester.pumpAndSettle();
+    expect(find.text('Please enter your email'), findsOneWidget);
     await tester.tap(find.text('Create Account'));
     await tester.pumpAndSettle();
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(find.byType(TextFormField), findsNWidgets(5));
+    expect(find.text('Please enter your email'), findsNothing);
+    expect(find.text('Please enter your password'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

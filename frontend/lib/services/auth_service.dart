@@ -309,7 +309,7 @@ class AuthService {
       TimeoutException() =>
         'The Ginata server took too long to respond. It may be waking up. Check your connection and try again.',
       http.ClientException() =>
-        'Could not connect to Ginata. Check your internet connection. If you are using the web app, its site address must be allowed by the server.',
+        'Could not connect to Ginata. Check your internet connection and try again.',
       _ => 'Could not $action. Check your connection and try again.',
     };
     return {'success': false, 'message': message};
