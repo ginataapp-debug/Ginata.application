@@ -4,7 +4,7 @@ Ginata is a Flutter web and Android workspace for short-stay hosts. It covers pr
 
 **[Start here for the development handoff](docs/handoff.md)** · Setup, current branch, known failures, test commands and release order.
 
-The [latest host workspace review](https://github.com/ginataapp-debug/Ginata.application/pull/10) includes two capacity reproductions that run separately from the default test suite.
+**[Property sharing and direct booking instructions for both accounts](docs/direct-booking.md)** · Start here for the paired request API, sample screens and staging checks. Capacity regression tests now run in the standard backend suite.
 
 - [Product roadmap and proposed subscription upgrades](docs/ginata-product-roadmap.md)
 - [Marketing website](https://ginata-application.pages.dev/) and [host web app](https://ginata-application.pages.dev/app/)

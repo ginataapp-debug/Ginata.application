@@ -1,5 +1,13 @@
 # Ginata development handoff
 
+## Direct booking pilot · 13 December 2026
+
+**Direct booking workstream** · [Shared instructions for both Codex accounts](direct-booking.md). Based on main 2e3b9b5. The request API is pending. See the release checkpoint below for existing live features.
+
+- Review branch `codex/direct-booking` adds WhatsApp sharing and listing preview, guest photo gallery and quotes, a request form and an owner decision inbox. The request flow is disabled by default. [Phone sample](design/stay-390.png) · [Desktop sample](design/stay-1280.png).
+- Local checks passed with 83 Flutter tests, four targeted Flutter tests repeated with the pilot enabled, six Worker tests, Chromium at 320/390/1280 and a web build with a placeholder API. Nine existing Dart informational findings. The six targeted capacity and existing listing backend tests passed with 189 warnings. The original capacity failures from the older branch are covered by main. No live booking requests were made.
+- Next developer in xjijou/Ginata should follow the first section of [the contract](direct-booking.md). Return paired PR and test results. The guest and owner tests use fixtures until that API exists. Next web task is to verify both PRs against isolated staging with the flags documented there. Keep production unchanged until coordinated release approval.
+
 ## Release checkpoint · 13 December 2026 · Premium staff, Super Admin, and guest listings
 
 - Render source is [xjijou/Ginata main](https://github.com/xjijou/Ginata/tree/main). Its first rollout commit [7da7e44](https://github.com/xjijou/Ginata/commit/7da7e4440c36cfbbeda70ec64c003053acfa01e1) deployed before the web app. This public tree mirrors the backend and schema at [599407e](https://github.com/xjijou/Ginata/commit/599407ed512c1f4bcaf0f6c29548eea2bbe769e6), which adds uncached guest date checks and supplies the listing served by Cloudflare Pages. Pages revision [38992a5](https://github.com/ginataapp-debug/Ginata.application/commit/38992a52ebe993dd59569e9b54db6c0f3da5882c) served the signed pilot listing. The first request took 818 ms and the second 183 ms with an edge cache hit. A host hold changed the result of an immediate uncached availability check. The verified Pages origin was then configured as Render's PUBLIC_LISTING_BASE_URL for new shares. Render deployed the config as dep-dcf7kkvf3r2c7380987g. A new live share link and its uploaded cover photo both used Pages, with a photo cache hit. Existing Render links remain supported. The iCalendar export parsed a new manual hold, then the pilot removed that hold.
