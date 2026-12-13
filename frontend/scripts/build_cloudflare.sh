@@ -34,7 +34,7 @@ cat > "$OUTPUT_DIR/_redirects" <<'EOF'
 EOF
 cp "${REPO_ROOT}/frontend/scripts/listing-edge.mjs" "$OUTPUT_DIR/_worker.js"
 cat > "$OUTPUT_DIR/_routes.json" <<'EOF'
-{"version":1,"include":["/stay/*","/stay-media/*"],"exclude":[]}
+{"version":1,"include":["/stay/*","/stay-media/*","/host/*"],"exclude":[]}
 EOF
 cat > "$OUTPUT_DIR/_headers" <<'EOF'
 /app/
@@ -54,7 +54,8 @@ flutter build web \
   --no-web-resources-cdn \
   --base-href=/app/ \
   --dart-define=API_URL="${GINATA_API_ORIGIN:-https://ginata-backend.onrender.com}/api/v1" \
-  --dart-define=DIRECT_BOOKING="${DIRECT_BOOKING:-false}"
+  --dart-define=DIRECT_BOOKING="${DIRECT_BOOKING:-false}" \
+  --dart-define=STOREFRONT_SHARING="${STOREFRONT_SHARING:-false}"
 mkdir -p "${OUTPUT_DIR}/app"
 cp -R "${REPO_ROOT}/frontend/build/web/." "${OUTPUT_DIR}/app/"
 

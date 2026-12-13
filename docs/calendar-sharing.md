@@ -9,6 +9,12 @@
 3. Use Month, Week, Day or Timeline. Stay filters change which details appear. They must never make an occupied night look free. All homes summarizes activity across properties. Pick a specific home to inspect it.
 4. Open **More** and search for a tool, or use the shortcuts for sharing, team tasks and messages. Open **Share homes** here or from Properties. Select one active home for its listing options. For several homes, review a single message containing a separate signed link for each. Copy it or open WhatsApp and choose the recipient yourself. Anyone with a link can open it. For a long list, copy the message or split it into batches.
 
+## Local backend review
+
+On the `codex/booking-backend-review` branch, **Choose nights** appears for a multi-night manual hold when the API advertises partial release. To free only the 19th from an 18–20 hold, choose the 19th as both the first and last night. The API receives `start_date=19` and `end_date=20` with the original bounds and a retry key. The 18th and 20th stay held. The whole-block Unblock action and individual listing links remain available.
+
+With `STOREFRONT_SHARING=true`, select at least two active homes in Share homes, choose **Create one storefront link**, and confirm publication. Copy the new `/host/*` link from the preview or share it manually. Use **Manage storefront links** to revoke it. The [review handoff](handoff.md#booking-backend-and-storefront-review--13-december-2026) records migrations, local tests and the private deployment gate.
+
 ## Screen previews
 
 These are standalone Flutter widgets with fictional data in Chromium. The surrounding navigation and modal placement can differ in the signed-in app.

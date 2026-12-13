@@ -14,6 +14,7 @@ from backend.app.schemas.schemas import (
     ConflictCheckRequest, ConflictCheckResponse, GuestFormSubmissionResponse,
     InvoiceCreate, InvoiceResponse, ReservationFinancialTimeline, FinancialTimelineItem
 )
+from backend.app.services.inventory_lock import lock_reservation
 from backend.app.services.staff_service import sync_turnover
 from backend.app.services.reservation_service import (
     create_manual_booking, update_reservation, cancel_reservation, check_booking_conflicts
@@ -114,21 +115,23 @@ def confirm_reservation(
     db: Session = Depends(get_db),
     org_id: str = Depends(get_current_org_id)
 ):
-    res = db.execute(
-        select(Reservation).where(
-            Reservation.id == reservation_id,
-            Reservation.organization_id == org_id
-        ).with_for_update()
-    ).scalar_one_or_none()
+    res = lock_reservation(db, org_id, reservation_id)
     if not res:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reservation not found")
 
     if res.reservation_status not in ("draft", "confirmed"):
         raise HTTPException(409, "This reservation cannot be confirmed from its current status")
+    if res.reservation_status == "draft":
+        conflicts = check_booking_conflicts(
+            db, org_id, res.property_id, res.check_in_date, res.check_out_date,
+            unit_id=res.unit_id, exclude_reservation_id=res.id,
+        )
+        if conflicts:
+            raise HTTPException(409, "These nights are no longer available")
     res.reservation_status = "confirmed"
     sync_turnover(db, res)
     # Ensure guest form token is generated
-    get_or_generate_reservation_form_token(db, org_id, res.id)
+    get_or_generate_reservation_form_token(db, org_id, res.id, commit=False)
 
     log_audit_event(
         db=db,

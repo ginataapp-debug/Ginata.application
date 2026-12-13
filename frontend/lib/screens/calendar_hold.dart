@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../services/api_service.dart';
@@ -68,7 +69,12 @@ Future<bool> manageHold(
   final action = remove ? 'Unblock' : 'Block';
   final fmt = DateFormat.yMMMd();
   final lastNight = DateUtils.addDaysToDate(until, -1);
-  final confirmed = await showDialog<bool>(
+  final partialAvailable =
+      remove &&
+      manual &&
+      block['can_release_partially'] == true &&
+      lastNight.isAfter(first);
+  final confirmed = await showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
       scrollable: true,
@@ -84,19 +90,81 @@ Future<bool> manageHold(
           onPressed: () => Navigator.pop(ctx),
           child: Text(manual ? 'Cancel' : 'Close'),
         ),
+        if (partialAvailable)
+          OutlinedButton(
+            onPressed: () => Navigator.pop(ctx, 'partial'),
+            child: const Text('Choose nights'),
+          ),
         if (manual)
           FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(action),
+            onPressed: () => Navigator.pop(ctx, 'whole'),
+            child: Text(partialAvailable ? 'Unblock all' : action),
           ),
       ],
     ),
   );
-  if (confirmed != true || !context.mounted) return false;
+  if (confirmed == null || !context.mounted) return false;
   final path = '/properties/$propertyId/blocks';
   final iso = DateFormat('yyyy-MM-dd');
   try {
-    if (remove) {
+    if (confirmed == 'partial') {
+      final range = await showDateRangePicker(
+        context: context,
+        firstDate: first,
+        lastDate: lastNight,
+        helpText: 'Select the first and last nights to unblock',
+        saveText: 'Unblock nights',
+      );
+      if (range == null || !context.mounted) return false;
+      final random = Random.secure();
+      final key = List.generate(
+        16,
+        (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+      ).join();
+      final release = {
+        'start_date': iso.format(range.start),
+        'end_date': iso.format(DateUtils.addDaysToDate(range.end, 1)),
+        'expected_start_date': iso.format(first),
+        'expected_end_date': iso.format(until),
+      };
+      while (true) {
+        try {
+          await ApiService.request(
+            'POST',
+            "$path/${block!['id']}/release",
+            body: release,
+            idempotencyKey: key,
+          );
+          break;
+        } on ApiException catch (error) {
+          if (error.statusCode != 0 || !context.mounted) rethrow;
+          final retry = await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Could not confirm the release'),
+              content: const Text(
+                'Retry the same release or refresh the calendar.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Refresh calendar'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          );
+          if (retry != true || !context.mounted) {
+            onUncertain?.call();
+            return false;
+          }
+        }
+      }
+      first = range.start;
+    } else if (remove) {
       await ApiService.request('DELETE', "$path/${block['id']}");
     } else {
       await ApiService.request(
@@ -111,7 +179,9 @@ Future<bool> manageHold(
         SnackBar(
           content: Text(
             remove
-                ? 'Removed this block at $name.'
+                ? (confirmed == 'partial'
+                      ? 'Released selected nights at $name.'
+                      : 'Removed this block at $name.')
                 : 'Blocked at $name through ${fmt.format(lastNight)}.',
           ),
         ),
@@ -122,7 +192,9 @@ Future<bool> manageHold(
     if (context.mounted) {
       onUncertain?.call();
       final message = error is ApiException && error.statusCode == 409
-          ? 'These nights overlap a stay or block. Check the refreshed calendar.'
+          ? (remove
+                ? 'This block changed. Check the refreshed calendar.'
+                : 'These nights overlap a stay or block. Check the refreshed calendar.')
           : error is ApiException && error.statusCode == 404 && remove
           ? 'This block is no longer available. Check the refreshed calendar.'
           : error is ApiException && [404, 405].contains(error.statusCode)

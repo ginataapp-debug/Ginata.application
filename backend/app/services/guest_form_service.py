@@ -18,7 +18,9 @@ def get_or_generate_reservation_form_token(
     db: Session,
     organization_id: str,
     reservation_id: str,
-    days_valid: int = 30
+    days_valid: int = 30,
+    *,
+    commit: bool = True,
 ) -> GuestFormSubmission:
     """Gets existing active token or creates a new secure unguessable token for reservation."""
     res = db.execute(
@@ -59,8 +61,11 @@ def get_or_generate_reservation_form_token(
             guest_phone=res.primary_guest.phone if res.primary_guest else None
         )
         db.add(submission)
-        db.commit()
-        db.refresh(submission)
+        if commit:
+            db.commit()
+            db.refresh(submission)
+        else:
+            db.flush()
 
     return submission
 

@@ -82,7 +82,7 @@ async function booking(request, env, api, action) {
     const result = await fetch(api + "/" + action, init);
     // An active listing without direct booking keeps its original enquiry page.
     if (!write && result.status === 404) return null;
-    if (!result.ok) return error([404,409,422,429].includes(result.status) ? result.status : 503);
+    if (!result.ok) return error([404,409,413,422,429].includes(result.status) ? result.status : 503);
     const data = await result.json();
     if (write) {
       const fields = action === "quote"
@@ -111,16 +111,35 @@ async function booking(request, env, api, action) {
   } catch { return error(503); }
 }
 
+async function storefront(request, apiOrigin, path) {
+  if (!/^\/host\/[A-Za-z0-9_-]{43}$/.test(path)) return error(404);
+  if (request.method !== "GET") return error(405);
+  try {
+    const result = await fetch(new URL(path, apiOrigin), {
+      cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(25000),
+    });
+    if (result.status === 404) return error(404);
+    if (!result.ok || !result.headers.get("Content-Type")?.startsWith("text/html")) return error(503);
+    return new Response(result.body, {headers: {
+      ...privateHeaders, "Content-Type": "text/html; charset=utf-8",
+      "Content-Security-Policy": "default-src 'none'; img-src 'self' https:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+    }});
+  } catch {
+    return error(503);
+  }
+}
+
 export default {
   async fetch(request, env, context) {
     const path = new URL(request.url).pathname;
+    const apiOrigin = env.GINATA_API_ORIGIN || origin;
+    if (path.startsWith("/host/")) return storefront(request, apiOrigin, path);
     const listing = path.match(/^\/stay\/([0-9a-f-]{36})\/([0-9a-f]{64})$/);
     const photo = path.match(/^\/stay-media\/((?:[A-Za-z0-9-]{1,64}_)?[a-f0-9]{32}\.(?:jpg|png|webp|gif))$/);
     if (!path.startsWith("/stay/") && !path.startsWith("/stay-media/")) {
       return env.ASSETS.fetch(request);
     }
     const route = path.match(/^\/stay\/([0-9a-f-]{36})\/([0-9a-f]{64})(?:\/(quote|requests))?$/);
-    const apiOrigin = env.GINATA_API_ORIGIN || origin;
     if (route && env.DIRECT_BOOKING === "true") {
       const action = route[3];
       if (action || (request.method === "GET" && !Array.from(dates).some(key => new URL(request.url).searchParams.has(key)))) {

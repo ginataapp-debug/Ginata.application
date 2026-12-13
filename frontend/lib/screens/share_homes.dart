@@ -4,6 +4,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/api_service.dart';
 import 'property_utils.dart';
 
+const storefrontSharing = bool.fromEnvironment('STOREFRONT_SHARING');
+
 class ShareHomes extends StatefulWidget {
   const ShareHomes({super.key, this.homes});
   final List<dynamic>? homes;
@@ -73,6 +75,147 @@ class _ShareHomesState extends State<ShareHomes> {
     } catch (_) {
       error =
           'Could not prepare every link. Check that the selected homes are active and retry.';
+    } finally {
+      if (mounted) setState(() => working = false);
+    }
+  }
+
+  Future<void> createStorefront() async {
+    final selection = homes
+        .where((home) => chosen.contains(home['id']))
+        .toList();
+    final allow = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        scrollable: true,
+        title: const Text('Publish homes to a storefront?'),
+        content: Text(
+          'Anyone with the storefront link can open the public listings for '
+          '${selection.map((home) => home['name']).join(', ')}.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Publish and create link'),
+          ),
+        ],
+      ),
+    );
+    if (allow != true || !mounted) return;
+    setState(() {
+      working = true;
+      error = null;
+    });
+    try {
+      final draft = await ApiService.request(
+        'POST',
+        '/listing-collections',
+        body: {
+          'property_ids': selection.map((home) => home['id']).toList(),
+          'publish_selected': true,
+        },
+      );
+      final url = Uri.parse(draft['url'] as String);
+      if (url.scheme != 'https' || !url.hasAuthority)
+        throw const FormatException();
+      if (mounted) {
+        setState(() => message = 'Explore these homes for your stay.\n$url');
+      }
+    } catch (failure) {
+      if (mounted) {
+        setState(
+          () => error = failure is ApiException
+              ? failure.message
+              : 'Could not prepare the storefront link.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => working = false);
+    }
+  }
+
+  Future<void> manageStorefronts() async {
+    setState(() {
+      working = true;
+      error = null;
+    });
+    try {
+      final collections =
+          await ApiService.request('GET', '/listing-collections') as List;
+      if (!mounted) return;
+      final active = collections
+          .where((item) => item['revoked'] == false)
+          .toList();
+      final id = await showDialog<String>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: const Text('Active storefront links'),
+          children: [
+            if (active.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('You have no active storefront links.'),
+              ),
+            for (final item in active)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(ctx, item['id']),
+                child: ListTile(
+                  title: Text((item['property_names'] as List).join(', ')),
+                  subtitle: Text(
+                    'Created ${(item['created_at'] as String).split('T').first}',
+                  ),
+                  trailing: const Text('Revoke'),
+                ),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+      if (id == null || !mounted) return;
+      final revoke = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Revoke this storefront link?'),
+          content: const Text(
+            'Guests will no longer be able to open this storefront.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Revoke link'),
+            ),
+          ],
+        ),
+      );
+      if (revoke != true || !mounted) return;
+      await ApiService.request(
+        'DELETE',
+        '/listing-collections/${Uri.encodeComponent(id)}',
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Storefront link revoked.')),
+        );
+      }
+    } catch (failure) {
+      if (mounted) {
+        setState(
+          () => error = failure is ApiException
+              ? failure.message
+              : 'Could not manage storefront links.',
+        );
+      }
     } finally {
       if (mounted) setState(() => working = false);
     }
@@ -204,6 +347,16 @@ class _ShareHomesState extends State<ShareHomes> {
                         : 'Share listing',
                   ),
                 ),
+                if (storefrontSharing && chosen.length >= 2)
+                  OutlinedButton(
+                    onPressed: working ? null : createStorefront,
+                    child: const Text('Create one storefront link'),
+                  ),
+                if (storefrontSharing)
+                  TextButton(
+                    onPressed: working ? null : manageStorefronts,
+                    child: const Text('Manage storefront links'),
+                  ),
               ],
             ],
           ),

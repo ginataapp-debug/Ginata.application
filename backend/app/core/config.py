@@ -131,6 +131,13 @@ class Settings(BaseModel):
     GMAIL_CLIENT_SECRET: str = os.getenv("GMAIL_CLIENT_SECRET", "").strip()
     GMAIL_REFRESH_TOKEN: str = os.getenv("GMAIL_REFRESH_TOKEN", "").strip()
     GMAIL_FROM_EMAIL: str = os.getenv("GMAIL_FROM_EMAIL", "").strip()
+    DIRECT_BOOKING_ENABLED: bool = os.getenv("DIRECT_BOOKING_ENABLED", "false").lower() == "true"
+    BOOKING_MAIL_ENABLED: bool = os.getenv("BOOKING_MAIL_ENABLED", "false").lower() == "true"
+    BOOKING_EMAIL_PROVIDER: Literal["gmail", "brevo"] = Field(
+        default=os.getenv("BOOKING_EMAIL_PROVIDER", "gmail").strip().lower(), validate_default=True,
+    )
+    BREVO_API_KEY: str = os.getenv("BREVO_API_KEY", "").strip()
+    BREVO_FROM_EMAIL: str = os.getenv("BREVO_FROM_EMAIL", "").strip()
     SMTP_HOST: str = os.getenv("SMTP_HOST", "")
     SMTP_PORT: int = Field(default=int(os.getenv("SMTP_PORT", "587")), validate_default=True, ge=1, le=65535)
     SMTP_USERNAME: str = os.getenv("SMTP_USERNAME", "")

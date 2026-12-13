@@ -50,3 +50,31 @@ test("cache only listing markup and photos, always fetch date queries", async ()
   assert.equal((await read(listing + "/missing", "/api/missing")).status, 404);
   assert.equal(responses.has(listing + "/missing"), false);
 });
+
+test("storefronts bypass caches and revocation is reflected on the next request", async () => {
+  const { default: worker } = await import("./listing-edge.mjs");
+  const token = "A".repeat(43);
+  const path = "/host/" + token;
+  let attempts = 0;
+  globalThis.fetch = async (url, init) => {
+    assert.equal(url.href, "https://staging.example.com" + path);
+    assert.equal(init.cache, "no-store");
+    assert.equal(init.headers, undefined);
+    attempts++;
+    if (attempts > 1) return new Response(null, {status: 404});
+    return new Response("<h1>Garden Homes</h1>", {headers: {"Content-Type": "text/html"}});
+  };
+  const env = {GINATA_API_ORIGIN: "https://staging.example.com"};
+  const read = () => worker.fetch(new Request("https://preview.example.com" + path + "?ignored=1", {
+    headers: {Cookie: "private=session", Authorization: "Bearer private"},
+  }), env);
+  const first = await read();
+  assert.equal(first.status, 200);
+  assert.equal(first.headers.get("Cache-Control"), "private, no-store");
+  assert.equal(first.headers.get("Referrer-Policy"), "no-referrer");
+  assert.match(await first.text(), /Garden Homes/);
+  const revoked = await read();
+  assert.equal(revoked.status, 404);
+  assert.equal(revoked.headers.get("Cache-Control"), "private, no-store");
+  assert.equal(attempts, 2);
+});

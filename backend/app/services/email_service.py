@@ -34,7 +34,16 @@ def email_configuration_problem() -> str | None:
     return None
 
 
-def _send_gmail(message: EmailMessage) -> bool:
+def smtp_api_status(code: int) -> str:
+    if 200 <= code < 300:
+        return "sent"
+    if code == 429:
+        return "retry"
+    # A server-side failure from a send endpoint can follow acceptance.
+    return "uncertain" if code >= 500 or code == 408 else "failed"
+
+
+def gmail_delivery_result(message: EmailMessage) -> str:
     try:
         token_response = httpx.post(
             "https://oauth2.googleapis.com/token",
@@ -48,7 +57,7 @@ def _send_gmail(message: EmailMessage) -> bool:
         )
     except httpx.RequestError as exc:
         logger.warning("Gmail OAuth request failed (%s).", type(exc).__name__)
-        return False
+        return "retry"
 
     try:
         token_data = token_response.json()
@@ -62,11 +71,11 @@ def _send_gmail(message: EmailMessage) -> bool:
             logger.warning("Gmail OAuth client was rejected (invalid_client). Check the client ID and secret.")
         else:
             logger.warning("Gmail OAuth refresh failed (HTTP %s).", token_response.status_code)
-        return False
+        return "retry" if token_response.status_code == 429 or token_response.status_code >= 500 else "failed"
     access_token = token_data.get("access_token") if isinstance(token_data, dict) else None
     if not isinstance(access_token, str) or not access_token:
         logger.warning("Gmail OAuth response did not include an access token.")
-        return False
+        return "retry"
 
     raw = urlsafe_b64encode(message.as_bytes(policy=SMTP_POLICY)).decode("ascii")
     try:
@@ -78,12 +87,17 @@ def _send_gmail(message: EmailMessage) -> bool:
         )
     except httpx.RequestError as exc:
         logger.warning("Gmail send request failed (%s).", type(exc).__name__)
-        return False
+        return "retry" if isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)) else "uncertain"
     if not response.is_success:
         logger.warning("Gmail send request was refused (HTTP %s). Check API access, sender, and scope.", response.status_code)
-        return False
+        return smtp_api_status(response.status_code)
     logger.info("Gmail API accepted a Ginata email.")
-    return True
+    return "sent"
+
+
+
+def _send_gmail(message: EmailMessage) -> bool:
+    return gmail_delivery_result(message) == "sent"
 
 
 def _deliver_email(recipient: str, subject: str, plain: str, markup: str | None = None) -> bool:

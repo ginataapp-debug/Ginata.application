@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+import re
 from contextlib import suppress
 from datetime import timezone, datetime, date, timedelta
 from decimal import Decimal
@@ -20,9 +21,24 @@ from backend.app.api.v1 import (
     auth, properties, reservations, guest_forms, invoices, payments,
     documents, templates, audit, organization, finances, messages, uploads, google_oauth, notifications, account, subscription, operations, daraja, admin, staff
 )
+from backend.app.api.v1 import booking, listing_collections
 from backend.app.services.google_forms_sync_service import run_due_syncs
 
 logger = logging.getLogger("uvicorn.error")
+
+class _PrivateAccessPathFilter(logging.Filter):
+    def filter(self, record):
+        if isinstance(record.args, tuple) and len(record.args) == 5:
+            client, method, path, version, status = record.args
+            if isinstance(path, str):
+                path = re.sub(r"(/properties/[^/]+/listing/)[^/?]+(?:\?.*)?", r"\1[redacted]", path)
+                path = re.sub(r"(/(?:listing-collections/public|host)/)[^/?]+(?:\?.*)?", r"\1[redacted]", path)
+                record.args = (client, method, path, version, status)
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_PrivateAccessPathFilter())
+
 
 # Initialize FastAPI App
 app = FastAPI(
@@ -38,7 +54,7 @@ app.add_middleware(
     allow_origin_regex=settings.CORS_ALLOWED_ORIGIN_REGEX or None,
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Accept", "Authorization", "Content-Type"],
+    allow_headers=["Accept", "Authorization", "Content-Type", "Idempotency-Key"],
 )
 
 # Ensure uploads directory exists before mounting StaticFiles
@@ -57,6 +73,9 @@ app.include_router(operations.router, prefix=api_v1_prefix)
 app.include_router(staff.router, prefix=api_v1_prefix)
 app.include_router(organization.router, prefix=api_v1_prefix)
 app.include_router(properties.router, prefix=api_v1_prefix)
+app.include_router(booking.router, prefix=api_v1_prefix)
+app.include_router(listing_collections.router, prefix=api_v1_prefix)
+app.include_router(listing_collections.web_router)
 app.include_router(reservations.router, prefix=api_v1_prefix)
 app.include_router(google_oauth.router, prefix=api_v1_prefix)
 app.include_router(guest_forms.router, prefix=api_v1_prefix)
@@ -181,6 +200,17 @@ async def _staff_alert_poller():
             logger.exception("Staff assignment email polling cycle failed")
 
 
+async def _booking_mail_poller():
+    from backend.app.services.booking_mail import deliver_booking_mail
+
+    while True:
+        await asyncio.sleep(30)
+        try:
+            await asyncio.to_thread(deliver_booking_mail, SessionLocal)
+        except Exception as exc:
+            logger.warning("Booking mail polling cycle failed (%s).", type(exc).__name__)
+
+
 @app.on_event("startup")
 async def on_startup():
     if settings.SKIP_DATABASE_INITIALIZATION:
@@ -194,11 +224,13 @@ async def on_startup():
     if settings.GOOGLE_FORMS_POLL_SECONDS > 0:
         app.state.google_forms_poller = asyncio.create_task(_google_forms_poller())
     app.state.staff_alert_poller = asyncio.create_task(_staff_alert_poller())
+    if settings.BOOKING_MAIL_ENABLED:
+        app.state.booking_mail_poller = asyncio.create_task(_booking_mail_poller())
 
 
 @app.on_event("shutdown")
 async def on_shutdown():
-    for name in ("google_forms_poller", "staff_alert_poller"):
+    for name in ("google_forms_poller", "staff_alert_poller", "booking_mail_poller"):
         task = getattr(app.state, name, None)
         if task is not None:
             task.cancel()

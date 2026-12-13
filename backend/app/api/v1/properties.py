@@ -1,11 +1,10 @@
-import hmac
 import re
 from datetime import date, datetime, timedelta, timezone
 from html import escape
 from itertools import count
 from typing import List, Optional
 from urllib.parse import urlsplit
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, UploadFile, status
 from fastapi.responses import HTMLResponse, Response
 from icalendar import Calendar, Event
 from pydantic import BaseModel
@@ -24,6 +23,9 @@ from backend.app.models.models import (
     Organization,
     StorageAsset,
 )
+from backend.app.services.public_listing import listing_url, signed_property
+from backend.app.services.inventory_lock import lock_property
+from backend.app.models.booking import CalendarBlockRelease
 from backend.app.services.ical_service import block_response, sync_property
 from backend.app.services.storage_service import (
     MAX_IMAGE_BYTES,
@@ -106,20 +108,12 @@ def _gallery(prop: Property) -> List[str]:
     return list(prop.gallery_urls or [])
 
 
-def _listing_signature(property_id: str) -> str:
-    return hmac.digest(settings.SECRET_KEY.encode(), f"guest-listing:{property_id}".encode(), "sha256").hex()
-
-
 @router.get("/{property_id}/share-link")
 def share_listing(property_id: str, db: Session = Depends(get_db), org_id: str = Depends(get_current_org_id)):
     prop = db.scalar(select(Property).where(Property.id == property_id, Property.organization_id == org_id))
     if prop is None or prop.status != "active":
         raise HTTPException(404, "Active property not found")
-    signature = _listing_signature(prop.id)
-    if settings.PUBLIC_LISTING_BASE_URL:
-        return {"url": f"{settings.PUBLIC_LISTING_BASE_URL}/stay/{prop.id}/{signature}"}
-    return {"url": f"{settings.PUBLIC_API_BASE_URL}{settings.API_V1_STR}/properties/{prop.id}/listing/{signature}"}
-
+    return {"url": listing_url(prop.id)}
 
 @router.get("/{property_id}/listing/{signature}", response_class=HTMLResponse)
 def guest_listing(
@@ -130,11 +124,7 @@ def guest_listing(
     guests: Optional[int] = Query(default=None, ge=1, le=1000),
     db: Session = Depends(get_db),
 ):
-    if not re.fullmatch(r"[0-9a-f]{64}", signature) or not hmac.compare_digest(signature, _listing_signature(property_id)):
-        raise HTTPException(404, "Listing not found")
-    prop = db.get(Property, property_id)
-    if prop is None or prop.status != "active":
-        raise HTTPException(404, "Listing not found")
+    prop = signed_property(db, property_id, signature)
 
     availability_checked = any(value is not None for value in (check_in, check_out, guests))
     availability = ""
@@ -231,10 +221,7 @@ def calendar_owner(host=Depends(get_current_host)):
 @router.post("/{property_id}/blocks", status_code=201)
 def block_dates(property_id: str, dates: CalendarHold, db: Session = Depends(get_db),
                 org_id: str = Depends(calendar_owner)):
-    # Serialize with booking creation and date changes on PostgreSQL.
-    prop = db.scalar(select(Property).where(
-        Property.id == property_id, Property.organization_id == org_id
-    ).with_for_update())
+    prop = lock_property(db, org_id, property_id)
     if not prop:
         raise HTTPException(404, "Property not found")
     if check_booking_conflicts(db, org_id, property_id, dates.start_date, dates.end_date):
@@ -249,19 +236,86 @@ def block_dates(property_id: str, dates: CalendarHold, db: Session = Depends(get
     return block_response(block)
 
 
-@router.delete("/{property_id}/blocks/{block_id}")
-def unblock_dates(property_id: str, block_id: str, db: Session = Depends(get_db),
-                  org_id: str = Depends(calendar_owner)):
-    block = db.scalar(select(ExternalCalendarBlock).where(
+def _manual_block(db, org_id, property_id, block_id):
+    return db.scalar(select(ExternalCalendarBlock).where(
         ExternalCalendarBlock.id == block_id, ExternalCalendarBlock.source == "manual",
         ExternalCalendarBlock.organization_id == org_id,
         ExternalCalendarBlock.property_id == property_id,
     ).with_for_update())
-    if not block:
+
+
+@router.delete("/{property_id}/blocks/{block_id}")
+def unblock_dates(property_id: str, block_id: str, db: Session = Depends(get_db),
+                  org_id: str = Depends(calendar_owner)):
+    if lock_property(db, org_id, property_id) is None:
+        raise HTTPException(404, "Property not found")
+    block = _manual_block(db, org_id, property_id, block_id)
+    if block is None:
         raise HTTPException(404, "Host block not found")
     db.delete(block)
     db.commit()
     return {"removed": True}
+
+
+class CalendarRelease(CalendarHold):
+    expected_start_date: date
+    expected_end_date: date
+
+
+@router.post("/{property_id}/blocks/{block_id}/release")
+def release_dates(
+    property_id: str, block_id: str, dates: CalendarRelease,
+    idempotency_key: str = Header(min_length=1, max_length=128),
+    db: Session = Depends(get_db), org_id: str = Depends(calendar_owner),
+):
+    if lock_property(db, org_id, property_id) is None:
+        raise HTTPException(404, "Property not found")
+    payload = dates.model_dump(mode="json")
+    prior = db.get(CalendarBlockRelease, (property_id, idempotency_key))
+    if prior is not None:
+        if prior.block_id != block_id or prior.payload != payload:
+            raise HTTPException(409, "Idempotency key was used for a different release")
+        return prior.result
+
+    if not dates.expected_start_date <= dates.start_date < dates.end_date <= dates.expected_end_date:
+        raise HTTPException(422, "Release dates must fall within the original block")
+    block = _manual_block(db, org_id, property_id, block_id)
+    if block is None:
+        released = db.scalar(select(CalendarBlockRelease.block_id).where(
+            CalendarBlockRelease.property_id == property_id, CalendarBlockRelease.block_id == block_id
+        ).limit(1))
+        if released:
+            raise HTTPException(409, "Calendar block changed. Refresh and try again.")
+        raise HTTPException(404, "Host block not found")
+    if (block.start_date, block.end_date) != (dates.expected_start_date, dates.expected_end_date):
+        raise HTTPException(409, "Calendar block changed. Refresh and try again.")
+
+    remaining = []
+    if dates.start_date > block.start_date:
+        remaining.append(block)
+        if dates.end_date < block.end_date:
+            right = ExternalCalendarBlock(
+                organization_id=org_id, property_id=property_id, source="manual",
+                uid=secrets.token_hex(16), summary=block.summary,
+                start_date=dates.end_date, end_date=block.end_date,
+            )
+            db.add(right)
+            remaining.append(right)
+        block.end_date = dates.start_date
+    elif dates.end_date < block.end_date:
+        block.start_date = dates.end_date
+        remaining.append(block)
+    else:
+        db.delete(block)
+
+    db.flush()
+    result = {"remaining_blocks": [
+        {**block_response(item), "start_date": item.start_date.isoformat(), "end_date": item.end_date.isoformat()}
+        for item in remaining
+    ]}
+    db.add(CalendarBlockRelease(property_id=property_id, key=idempotency_key, block_id=block_id, payload=payload, result=result))
+    db.commit()
+    return result
 
 
 @router.get("/external-blocks")
@@ -372,9 +426,7 @@ def update_property(
 ):
     if prop_in.slug is not None or prop_in.status == "active":
         db.scalar(select(Organization).where(Organization.id == org_id).with_for_update())
-    prop = db.execute(
-        select(Property).where(Property.id == property_id, Property.organization_id == org_id).with_for_update()
-    ).scalar_one_or_none()
+    prop = lock_property(db, org_id, property_id)
     if not prop:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Property not found")
 
@@ -435,9 +487,7 @@ def delete_property(
     db: Session = Depends(get_db),
     org_id: str = Depends(get_current_org_id)
 ):
-    prop = db.execute(
-        select(Property).where(Property.id == property_id, Property.organization_id == org_id)
-    ).scalar_one_or_none()
+    prop = lock_property(db, org_id, property_id)
     if not prop:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Property not found")
 

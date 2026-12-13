@@ -19,7 +19,8 @@ if db_url.startswith("postgresql://") and not db_url.startswith("postgresql+"):
 engine = create_engine(
     db_url,
     connect_args={"check_same_thread": False} if db_url.startswith("sqlite") else {},
-    echo=False
+    echo=False,
+    hide_parameters=True
 )
 
 if db_url.startswith("sqlite"):

@@ -76,11 +76,12 @@ class ApiService {
     }
     throw ApiException(response.statusCode, message, code: code, details: details);
   }
-  static Future<http.Response> _response(String method, Uri uri, {Object? body}) async {
+  static Future<http.Response> _response(String method, Uri uri, {Object? body, String? idempotencyKey}) async {
     if (uri.origin != Uri.parse(baseUrl).origin) throw const ApiException(0, 'Untrusted download address');
     final http.Response response;
     try {
       final req = http.Request(method, uri)..headers.addAll(_headers)..followRedirects = false;
+      if (idempotencyKey != null) req.headers['Idempotency-Key'] = idempotencyKey;
       if (body != null) req.body = jsonEncode(body);
       response = await http.Response.fromStream(await client.send(req)).timeout(const Duration(seconds: 60));
     } on TimeoutException {
@@ -91,8 +92,8 @@ class ApiService {
     await _checkResponse(response);
     return response;
   }
-  static Future<dynamic> request(String method, String path, {Object? body, Map<String, String>? query}) async {
-    final response = await _response(method, Uri.parse('$baseUrl$path').replace(queryParameters: query), body: body);
+  static Future<dynamic> request(String method, String path, {Object? body, Map<String, String>? query, String? idempotencyKey}) async {
+    final response = await _response(method, Uri.parse('$baseUrl$path').replace(queryParameters: query), body: body, idempotencyKey: idempotencyKey);
     return response.body.isEmpty ? null : jsonDecode(response.body);
   }
   static Future<Map<String, dynamic>> _map(String method, String path, {Object? body, Map<String, String>? query}) async => Map<String, dynamic>.from(await request(method, path, body: body, query: query) as Map);

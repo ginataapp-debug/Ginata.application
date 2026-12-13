@@ -3,11 +3,15 @@ import ipaddress
 import socket
 import ssl
 from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from urllib.parse import urlsplit
 
-from sqlalchemy import select, delete, or_
+from sqlalchemy import select, or_
 from backend.app.models.models import ExternalCalendarBlock, Property
+from backend.app.services.inventory_lock import lock_property
 from backend.app.services.subscription_service import get_subscription, PLANS
+
+PROPERTY_TIMEZONE = ZoneInfo("Africa/Nairobi")
 
 MAX_FEED_BYTES = 2 * 1024 * 1024
 
@@ -77,9 +81,9 @@ def parse_feed(data):
         start = event.decoded("DTSTART")
         end = event.decoded("DTEND") if event.get("DTEND") else start + timedelta(days=1)
         if isinstance(start, datetime):
-            start = start.date()
+            start = (start.astimezone(PROPERTY_TIMEZONE) if start.tzinfo else start).date()
         if isinstance(end, datetime):
-            end = end.date()
+            end = (end.astimezone(PROPERTY_TIMEZONE) if end.tzinfo else end).date()
         if not isinstance(start, date) or not isinstance(end, date) or end <= start:
             raise ValueError("Calendar event dates are invalid")
         events[uid] = (start, end, str(event.get("SUMMARY", "Reserved"))[:255])
@@ -89,19 +93,36 @@ def parse_feed(data):
 
 
 def block_response(block):
-    return {name: getattr(block, name) for name in ("id", "property_id", "source", "start_date", "end_date", "summary")}
+    return {
+        **{name: getattr(block, name) for name in ("id", "property_id", "source", "start_date", "end_date", "summary")},
+        "can_release_partially": block.source == "manual",
+    }
 
 
 def sync_property(db, prop):
-    result = {"success": True, "imported": 0, "updated": 0, "removed": 0, "errors": [], "last_synced_at": prop.last_synced_at}
-    for source, url in (("airbnb", prop.airbnb_ical_url), ("booking_com", prop.booking_com_ical_url)):
-        current = {b.uid: b for b in db.scalars(select(ExternalCalendarBlock).where(ExternalCalendarBlock.organization_id == prop.organization_id, ExternalCalendarBlock.property_id == prop.id, ExternalCalendarBlock.source == source))}
+    property_id, org_id = prop.id, prop.organization_id
+    snapshot = (prop.airbnb_ical_url, prop.booking_com_ical_url, prop.last_synced_at)
+    result = {"success": True, "imported": 0, "updated": 0, "removed": 0, "errors": [], "last_synced_at": snapshot[2]}
+    feeds = {}
+    for source, url in zip(("airbnb", "booking_com"), snapshot[:2]):
         try:
-            events = parse_feed(download_feed(url)) if url else {}
+            feeds[source] = parse_feed(download_feed(url)) if url else {}
         except (ValueError, OSError, http.client.HTTPException) as exc:
             result["success"] = False
             result["errors"].append({"source": source, "message": str(exc) if isinstance(exc, ValueError) else "Calendar provider could not be reached"})
-            continue
+    prop = lock_property(db, org_id, property_id)
+    if prop is None or snapshot != (prop.airbnb_ical_url, prop.booking_com_ical_url, prop.last_synced_at):
+        db.rollback()
+        result["success"] = False
+        result["errors"].append({"source": "calendar", "message": "Calendar changed during sync. Try again."})
+        return result
+
+    for source, events in feeds.items():
+        current = {b.uid: b for b in db.scalars(select(ExternalCalendarBlock).where(
+            ExternalCalendarBlock.organization_id == org_id,
+            ExternalCalendarBlock.property_id == property_id,
+            ExternalCalendarBlock.source == source,
+        ))}
         for uid, (start, end, summary) in events.items():
             block = current.pop(uid, None)
             if block is None:

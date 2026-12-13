@@ -1,0 +1,401 @@
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
+from hashlib import sha256
+import os
+from threading import Barrier
+from uuid import uuid4
+
+import httpx
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from icalendar import Calendar
+from sqlalchemy import create_engine, event, func, select, text
+from sqlalchemy.engine import make_url
+from sqlalchemy.orm import sessionmaker
+
+from backend.app.api.v1 import auth, booking, listing_collections, properties, reservations
+from backend.app.core.config import settings
+from backend.app.core.database import Base, get_db
+from backend.app.models.booking import BookingMailEvent, BookingRequest, ListingCollection
+from backend.app.models.models import ExternalCalendarBlock, GuestFormSubmission, HostUser, OperationalTask, Property, Reservation
+from backend.app.services import booking_mail, direct_booking
+from backend.app.services.public_listing import listing_signature
+from backend.tests.test_auth import headers, signup
+
+
+@pytest.fixture(params=["sqlite", "postgresql"])
+def api(request, tmp_path, monkeypatch):
+    schema = None
+    if request.param == "sqlite":
+        engine = create_engine(f"sqlite:///{tmp_path / 'review.sqlite'}", connect_args={"check_same_thread": False})
+
+        @event.listens_for(engine, "connect")
+        def sqlite_setup(connection, _):
+            connection.execute("PRAGMA foreign_keys=ON")
+            connection.execute("PRAGMA journal_mode=WAL")
+    else:
+        config = os.getenv("GINATA_TEST_POSTGRES_URL")
+        if not config:
+            pytest.skip("Set GINATA_TEST_POSTGRES_URL for a disposable PostgreSQL server")
+        url = make_url(config)
+        if url.host not in ("localhost", "127.0.0.1", "::1") or url.database != "ginata_test":
+            pytest.fail("Only a local disposable PostgreSQL database named ginata_test is supported")
+        schema = "booking_test_" + uuid4().hex
+        admin = create_engine(url)
+        with admin.begin() as connection:
+            connection.execute(text(f"CREATE SCHEMA {schema}"))
+        engine = create_engine(url, connect_args={"options": f"-c search_path={schema}"}, hide_parameters=True)
+
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(bind=engine, autoflush=False)
+    app = FastAPI()
+    for module in (auth, properties, reservations, booking, listing_collections):
+        app.include_router(module.router, prefix="/api/v1")
+    app.include_router(listing_collections.web_router)
+
+    def db_for_test():
+        with factory() as db:
+            yield db
+
+    app.dependency_overrides[get_db] = db_for_test
+    monkeypatch.setattr(settings, "DIRECT_BOOKING_ENABLED", True)
+    monkeypatch.setattr(settings, "SIGNUP_EMAIL_VERIFICATION_FROM", None)
+    monkeypatch.setattr(settings, "REQUIRE_EMAIL_VERIFICATION", False)
+    monkeypatch.setattr(settings, "RATE_LIMIT_ENABLED", False)
+    monkeypatch.setattr(settings, "EMAIL_PROVIDER", "smtp")
+    monkeypatch.setattr(settings, "SMTP_HOST", "")
+    monkeypatch.setattr(settings, "PUBLIC_LISTING_BASE_URL", "https://preview.example.com")
+
+    try:
+        with TestClient(app) as client:
+            yield client, factory
+    finally:
+        engine.dispose()
+        if schema:
+            with admin.begin() as connection:
+                connection.execute(text(f"DROP SCHEMA {schema} CASCADE"))
+            admin.dispose()
+
+
+def owner(c, suffix="one"):
+    response = signup(c, email=f"owner-{suffix}@example.com")
+    assert response.status_code == 201, response.text
+    return headers(response.json()["token"])
+
+
+def home(c, host, **fields):
+    data = {"name": "Garden House", "city": "Nairobi", "max_guests": 4, "default_nightly_rate": "8500.00",
+            "cleaning_fee": "1500.00", "address": "Private address", **fields}
+    response = c.post("/api/v1/properties", headers=host, json=data)
+    assert response.status_code == 201, response.text
+    return f"/api/v1/properties/{response.json()['id']}"
+
+
+def calendar_dates(start=None, nights=3):
+    start = start or date.today() + timedelta(days=45)
+    return {"start_date": start.isoformat(), "end_date": (start + timedelta(days=nights)).isoformat()}
+
+
+def stay_dates(start=None, nights=3, guests=2):
+    dates = calendar_dates(start, nights)
+    return {"check_in": dates["start_date"], "check_out": dates["end_date"], "guests": guests}
+
+
+def listing(c, host, path, *, opt_in=True):
+    if opt_in:
+        response = c.patch(path + "/booking-settings", headers=host, json={"enabled": True})
+        assert response.status_code == 200, response.text
+    return f"{path}/listing/{listing_signature(path.split('/')[-1])}"
+
+
+def request_quote(c, public, *, dates=None, key="guest-retry", email="visitor@ginata.example"):
+    quote = c.post(public + "/quote", json=dates or stay_dates())
+    assert quote.status_code == 200, quote.text
+    values = {"quote_id": quote.json()["quote_id"], "idempotency_key": key,
+              "name": "Sample Guest", "email": email, "phone": "+254700000000"}
+    request = c.post(public + "/requests", json=values)
+    assert request.status_code == 201, request.text
+    return quote.json(), values, request.json()
+
+
+def race(*calls):
+    barrier = Barrier(len(calls))
+
+    def compete(call):
+        barrier.wait(timeout=10)
+        return call()
+
+    with ThreadPoolExecutor(max_workers=len(calls)) as pool:
+        jobs = [pool.submit(compete, call) for call in calls]
+        return [job.result(timeout=20) for job in jobs]
+
+
+def test_partial_release_retries_ical_and_permissions(api):
+    c, factory = api
+    host, outsider = owner(c), owner(c, "other")
+    path = home(c, host)
+    whole = calendar_dates()
+    block = c.post(path + "/blocks", json=whole, headers=host)
+    assert block.status_code == 201, block.text
+    property_id = path.split("/")[-1]
+    with factory() as db:
+        prop = db.get(Property, property_id)
+        feed_url = f"{path}/feed.ics?token={prop.ical_feed_token}"
+        original_id = block.json()["id"]
+    original = Calendar.from_ical(c.get(feed_url).content).walk("VEVENT")
+    assert len(original) == 1
+    middle = calendar_dates(date.fromisoformat(whole["start_date"]) + timedelta(days=1), 1)
+    payload = {**middle, **{f"expected_{key}": value for key, value in whole.items()}}
+    url = f"{path}/blocks/{original_id}/release"
+    assert c.post(url, json=payload, headers={**outsider, "Idempotency-Key": "cut"}).status_code == 404
+
+    result = c.post(url, json=payload, headers={**host, "Idempotency-Key": "cut"})
+    assert result.status_code == 200, result.text
+    left, right = result.json()["remaining_blocks"]
+    assert left["id"] == original_id and right["id"] != original_id
+    assert left["end_date"] == middle["start_date"] and right["start_date"] == middle["end_date"]
+    assert c.post(url, json=payload, headers={**host, "Idempotency-Key": "cut"}).json() == result.json()
+    assert c.post(url, json=payload, headers={**host, "Idempotency-Key": "different"}).status_code == 409
+    assert c.post(url, json={**payload, **whole}, headers={**host, "Idempotency-Key": "cut"}).status_code == 409
+    assert c.post(url, json={**payload, "start_date": "1900-01-01"}, headers={**host, "Idempotency-Key": "invalid"}).status_code == 422
+
+    events = sorted(Calendar.from_ical(c.get(feed_url).content).walk("VEVENT"), key=lambda event: event.decoded("DTSTART"))
+    assert len(events) == 2
+    assert events[0]["UID"] == original[0]["UID"] and events[1]["UID"] != original[0]["UID"]
+    assert str(events[0]["SUMMARY"]) == "Unavailable"
+    assert c.post("/api/v1/reservations", headers=host, json={
+        "property_id": property_id, "check_in_date": middle["start_date"], "check_out_date": middle["end_date"],
+    }).status_code == 201
+    with factory.begin() as db:
+        prop = db.get(Property, property_id)
+        imported = ExternalCalendarBlock(property_id=property_id, organization_id=prop.organization_id,
+            source="airbnb", uid="test-import", start_date=date.fromisoformat(whole["start_date"]),
+            end_date=date.fromisoformat(whole["end_date"]))
+        db.add(imported)
+        db.flush()
+        import_url = f"{path}/blocks/{imported.id}"
+        staff = db.scalar(select(HostUser).where(HostUser.organization_id == prop.organization_id))
+        staff.role = "cleaner"
+    assert c.post(url, json=payload, headers={**host, "Idempotency-Key": "staff"}).status_code == 403
+    assert c.delete(import_url, headers=outsider).status_code == 404
+
+
+def test_request_contract_pricing_rollbacks_and_expiry(api, monkeypatch):
+    c, factory = api
+    host, outsider = owner(c), owner(c, "other")
+    path = home(c, host)
+    public = listing(c, host, path, opt_in=False)
+    assert c.get(public + "/details").status_code == 404
+    assert c.get(public).status_code == 200
+    assert c.get(public[:-1] + ("a" if public[-1] != "a" else "b") + "/details").status_code == 404
+    listing(c, host, path)
+    details = c.get(public + "/details")
+    assert details.status_code == 200 and "no-store" in details.headers["cache-control"]
+    assert "Private address" not in details.text and "owner-one@" not in details.text
+    quote, values, receipt = request_quote(c, public)
+    assert (quote["nights"], quote["total"], quote["currency"]) == (3, "27000.00", "KES")
+    assert c.post(public + "/requests", json=values).json() == receipt
+    assert c.post(public + "/requests", json={**values, "phone": "+254711111111"}).status_code == 409
+    assert c.post(public + "/requests", json={**values, "idempotency_key": "other-key"}).status_code == 409
+    assert c.post(public + "/quote", json=stay_dates(date.today() - timedelta(days=1))).status_code == 422
+    assert c.post(public + "/quote", json=stay_dates(nights=366)).status_code == 422
+    assert c.post(public + "/quote", json=stay_dates(guests=6)).status_code == 409
+    assert c.post(public + "/quote", content=b"x" * 4097).status_code == 413
+    malformed = c.post(public + "/requests", json={**values, "email": "private-invalid"})
+    assert malformed.status_code == 422 and "private-invalid" not in malformed.text
+
+    pending = c.get("/api/v1/booking-requests", headers=host).json()
+    req = "/api/v1/booking-requests/" + pending[0]["id"]
+    assert pending[0]["reference"] == receipt["reference"]
+    assert c.get("/api/v1/booking-requests", headers=outsider).json() == []
+    assert c.post(req + "/accept", headers=outsider, json={}).status_code == 404
+    with factory() as db:
+        assert db.scalar(select(func.count(Reservation.id))) == 0
+        assert db.scalar(select(func.count(BookingMailEvent.id))) == 2
+    assert c.patch(path, headers=host, json={"default_nightly_rate": "9000"}).status_code == 200
+    assert c.post(req + "/accept", headers=host, json={}).status_code == 409
+    assert c.patch(path, headers=host, json={"default_nightly_rate": "8500"}).status_code == 200
+    original_event = direct_booking.BookingMailEvent
+
+    def fail_to_queue(**kwargs):
+        raise RuntimeError("synthetic transaction failure")
+
+    with monkeypatch.context() as fault:
+        fault.setattr(direct_booking, "BookingMailEvent", fail_to_queue)
+        with pytest.raises(RuntimeError, match="synthetic transaction"):
+            c.post(req + "/accept", headers=host, json={})
+    with factory() as db:
+        assert db.scalar(select(func.count(Reservation.id))) == 0
+        assert db.scalar(select(func.count(GuestFormSubmission.id))) == 0
+        assert db.scalar(select(func.count(OperationalTask.id))) == 0
+        assert db.scalar(select(func.count(original_event.id))) == 2
+
+    approved = c.post(req + "/accept", headers=host, json={})
+    assert approved.status_code == 200, approved.text
+    assert c.post(req + "/accept", headers=host, json={}).json() == approved.json()
+    assert c.post(req + "/decline", headers=host, json={}).status_code == 409
+    new_quote, new_values, _ = request_quote(c, public, dates=stay_dates(nights=3, start=date.today() + timedelta(days=60)), key="later")
+    with factory.begin() as db:
+        item = db.scalar(select(BookingRequest).where(BookingRequest.quote_id == new_quote["quote_id"]))
+        item.expires_at = direct_booking.utc_now() - timedelta(minutes=1)
+        expired = f"/api/v1/booking-requests/{item.id}"
+    assert c.get("/api/v1/booking-requests", headers=host).json() == []
+    assert c.post(expired + "/decline", headers=host, json={}).status_code == 409
+    assert c.patch(path + "/booking-settings", headers=host, json={"enabled": False}).status_code == 200
+    assert c.post(public + "/requests", json=new_values).status_code == 201
+    assert c.post(public + "/quote", json=stay_dates()).status_code == 404
+
+
+def test_independent_approvals_and_manual_hold_race(api):
+    c, factory = api
+    host = owner(c)
+    path = home(c, host)
+    public = listing(c, host, path)
+    request_quote(c, public, key="first")
+    request_quote(c, public, key="second")
+    inbox = c.get("/api/v1/booking-requests", headers=host).json()
+    tasks = [lambda booking_id=item["id"]: c.post(f"/api/v1/booking-requests/{booking_id}/accept", headers=host, json={})
+             for item in inbox]
+    assert sorted(item.status_code for item in race(*tasks)) == [200, 409]
+    with factory() as db:
+        assert db.scalar(select(func.count(Reservation.id))) == 1
+        assert db.scalar(select(func.count(GuestFormSubmission.id))) == 1
+        assert db.scalar(select(func.count(OperationalTask.id))) == 1
+        assert db.scalar(select(func.count(BookingMailEvent.id))) == 5
+        stay = db.scalar(select(Reservation))
+        assert stay.booking_source == "direct" and stay.amount_paid == 0 and stay.total_amount == 27000
+
+    later = calendar_dates(date.today() + timedelta(days=80))
+    result = race(
+        lambda: c.post(path + "/blocks", headers=host, json=later),
+        lambda: c.post("/api/v1/reservations", headers=host, json={
+            "property_id": path.split("/")[-1], "check_in_date": later["start_date"], "check_out_date": later["end_date"],
+        }),
+    )
+    assert sorted(item.status_code for item in result) == [201, 409]
+
+
+def test_storefront_order_token_digest_roles_and_revocation(api):
+    c, factory = api
+    host, other = owner(c), owner(c, "other")
+    path_a, path_b = home(c, host), home(c, host, name="Lake House")
+    stray = home(c, other, name="Another host")
+    ids = [path_b.split("/")[-1], path_a.split("/")[-1]]
+    endpoint = "/api/v1/listing-collections"
+    assert c.post(endpoint, headers=host, json={"property_ids": ids}).status_code == 409
+    for path in (path_a, path_b):
+        assert c.put(path + "/storefront-publication", headers=host, json={"enabled": True}).status_code == 200
+    assert c.post(endpoint, headers=host, json={"property_ids": [ids[0], ids[0]]}).status_code == 422
+    assert c.post(endpoint, headers=host, json={"property_ids": [ids[0], stray.split("/")[-1]]}).status_code == 404
+    created = c.post(endpoint, headers=host, json={"property_ids": ids})
+    assert created.status_code == 201, created.text
+    collection_id, token = created.json()["id"], created.json()["url"].split("/")[-1]
+    with factory() as db:
+        assert db.get(ListingCollection, collection_id).token_digest == sha256(token.encode()).hexdigest()
+    public = f"{endpoint}/public/{token}"
+    results = c.get(public)
+    assert "no-store" in results.headers["cache-control"]
+    assert [item["name"] for item in results.json()["listings"]] == ["Lake House", "Garden House"]
+    assert "Private address" not in results.text
+    assert c.get("/host/" + token).status_code == 200
+    assert c.delete(f"{endpoint}/{collection_id}", headers=other).status_code == 404
+    assert c.delete(f"{endpoint}/{collection_id}", headers=host).status_code == 200
+    assert c.get(public).status_code == 404 and c.get("/host/" + token).status_code == 404
+
+
+def test_brevo_statuses_and_booking_mail_outbox(api, monkeypatch):
+    c, factory = api
+    host = owner(c)
+    public = listing(c, host, home(c, host))
+    request_quote(c, public)
+    monkeypatch.setattr(settings, "BOOKING_EMAIL_PROVIDER", "brevo")
+    monkeypatch.setattr(settings, "BREVO_FROM_EMAIL", "booking@ginata.example")
+    monkeypatch.setattr(settings, "BREVO_API_KEY", "test-only")
+    seen = []
+
+    def send(url, **kwargs):
+        assert url == "https://api.brevo.com/v3/smtp/email"
+        seen.append(kwargs["json"]["tags"][0])
+        assert kwargs["headers"]["api-key"] == "test-only"
+        return httpx.Response(429 if len(seen) == 1 else 201)
+
+    monkeypatch.setattr(booking_mail.httpx, "post", send)
+    booking_mail.deliver_booking_mail(factory)
+    with factory.begin() as db:
+        event = db.scalar(select(BookingMailEvent).where(BookingMailEvent.kind == "guest_pending"))
+        assert event.status == "retry"
+        event.next_attempt_at = direct_booking.utc_now() - timedelta(seconds=1)
+    booking_mail.deliver_booking_mail(factory)
+    booking_mail.deliver_booking_mail(factory)
+    assert len(seen) == 2 and seen[0] == seen[1]
+    with factory() as db:
+        assert db.scalar(select(BookingMailEvent.status).where(BookingMailEvent.id == seen[0])) == "sent"
+    monkeypatch.setattr(booking_mail.httpx, "post", lambda *args, **kwargs: (_ for _ in ()).throw(httpx.ReadTimeout("ambiguous")))
+    assert booking_mail.send_booking_mail("visitor@ginata.example", "Subject", "Body", "event") == "uncertain"
+
+
+def test_concurrent_retry_decline_and_imported_hold(api, monkeypatch):
+    c, factory = api
+    host = owner(c)
+    path = home(c, host)
+    public = listing(c, host, path)
+    request_quote(c, public, key="first")
+    dates = stay_dates(date.today() + timedelta(days=60))
+    quote = c.post(public + "/quote", json=dates).json()
+    contact = {"quote_id": quote["quote_id"], "idempotency_key": "second", "name": "Another Guest",
+               "email": "another@ginata.example", "phone": "+254700000001"}
+    replies = race(*[lambda: c.post(public + "/requests", json=contact)] * 2)
+    assert [reply.status_code for reply in replies] == [201, 201]
+    assert replies[0].json() == replies[1].json()
+    prop_id = path.split("/")[-1]
+    with factory.begin() as db:
+        db.get(Property, prop_id).airbnb_ical_url = "https://calendar.google.com/synthetic.ics"
+    imported_start = date.fromisoformat(dates["check_in"])
+    imported_end = date.fromisoformat(dates["check_out"])
+    from backend.app.services import ical_service
+
+    monkeypatch.setattr(ical_service, "download_feed", lambda url: b"mock feed")
+    monkeypatch.setattr(ical_service, "parse_feed", lambda feed: {
+        "channel-id": (imported_start, imported_end, "private channel label"),
+    })
+    second = next(item for item in c.get("/api/v1/booking-requests", headers=host).json()
+                  if item["reference"] == replies[0].json()["reference"])
+    decision = f"/api/v1/booking-requests/{second['id']}"
+    with factory() as db:
+        assert ical_service.sync_property(db, db.get(Property, prop_id))["imported"] == 1
+    assert c.post(public + "/quote", json=dates).status_code == 409
+    assert c.post(decision + "/accept", headers=host, json={}).status_code == 409
+    assert c.post(decision + "/decline", headers=host, json={}).json() == {"status": "declined"}
+    assert c.post(decision + "/decline", headers=host, json={}).json() == {"status": "declined"}
+    assert c.post(decision + "/accept", headers=host, json={}).status_code == 409
+    with factory() as db:
+        assert db.scalar(select(func.count(Reservation.id))) == 0
+        assert db.scalar(select(func.count(BookingMailEvent.id))) == 5
+
+
+def test_release_trim_and_remove(api):
+    c, factory = api
+    host = owner(c)
+    path = home(c, host)
+    whole = calendar_dates()
+    block = c.post(path + "/blocks", json=whole, headers=host).json()
+    prop_id = path.split("/")[-1]
+    with factory() as db:
+        uid = db.get(ExternalCalendarBlock, block["id"]).uid
+    first_night = calendar_dates(date.fromisoformat(whole["start_date"]), 1)
+    url = f"{path}/blocks/{block['id']}/release"
+    trimmed = c.post(url, json={**first_night, **{f"expected_{k}": v for k, v in whole.items()}},
+                     headers={**host, "Idempotency-Key": "trim"})
+    assert trimmed.status_code == 200, trimmed.text
+    [remaining] = trimmed.json()["remaining_blocks"]
+    assert remaining["id"] == block["id"] and remaining["start_date"] == first_night["end_date"]
+    with factory() as db:
+        assert db.get(ExternalCalendarBlock, block["id"]).uid == uid
+        assert db.get(Property, prop_id) is not None
+    bounds = {key: remaining[key] for key in whole}
+    payload = {**bounds, **{f"expected_{k}": v for k, v in bounds.items()}}
+    removed = c.post(url, json=payload, headers={**host, "Idempotency-Key": "delete"})
+    assert removed.json() == {"remaining_blocks": []}
+    assert c.post(url, json=payload, headers={**host, "Idempotency-Key": "delete"}).json() == removed.json()
+    assert c.post(url, json=payload, headers={**host, "Idempotency-Key": "stale"}).status_code == 409
