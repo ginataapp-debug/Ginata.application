@@ -64,7 +64,10 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
     _load();
   }
 
+  int _loadVersion = 0;
   Future<void> _load({bool showSpinner = false}) async {
+    final version = ++_loadVersion;
+    bool staysFailed = false;
     final id = propertyText(_property['id']);
     if (id.isEmpty) {
       setState(() => _loading = false);
@@ -78,9 +81,10 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
       ApiService.fetchPropertyCalendar(id).catchError(
             (_) => <String, dynamic>{},
           ),
-      ApiService.fetchReservations(propertyId: id).catchError(
-            (_) => <dynamic>[],
-          ),
+      ApiService.fetchReservations(propertyId: id).catchError((_) {
+        staysFailed = true;
+        return <dynamic>[];
+      }),
       ApiService.fetchFinancialSummary(propertyId: id).catchError(
             (_) => <String, dynamic>{},
           ),
@@ -88,12 +92,20 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
             (_) => <dynamic>[],
           ),
     ]);
-    if (!mounted) return;
+    if (!mounted || version != _loadVersion) return;
     final refreshedProperty = propertyMap(results[0]);
     setState(() {
       if (refreshedProperty.isNotEmpty) _property = refreshedProperty;
       _calendar = propertyMap(results[1]);
-      _reservations = propertyActiveReservations(results[2]);
+      // A failed reservations call must not turn booked nights into vacancies.
+      if (staysFailed && _calendar['slots'] is! List) _calendar = {};
+      _reservations = staysFailed
+          ? [
+              for (final slot in propertyMapList(_calendar['slots']))
+                {...slot, 'id': slot['reservation_id'],
+                 'primary_guest': {'first_name': slot['guest_name']}},
+            ]
+          : propertyActiveReservations(results[2]);
       final summary = propertyMap(results[3]);
       _summary = summary.isEmpty ? null : summary;
       _inventory = propertyMapList(results[4]);
@@ -402,7 +414,7 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
       ),
       builder: (ctx) {
         final bottom = MediaQuery.viewPaddingOf(ctx).bottom;
-        return Padding(
+        return SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(20, 10, 20, 20 + bottom),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -486,7 +498,7 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
                   ),
                   subtitle: Text(
                     '${propertySourceLabel(stay['booking_source'])} · '
-                    '${propertyText(stay['reservation_status'])}',
+                    '${propertyText(stay['reservation_status']).replaceAll('_', ' ')}',
                     style: const TextStyle(fontSize: 11),
                   ),
                   trailing: Text(
@@ -528,7 +540,7 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
                     style: const TextStyle(fontSize: 11),
                   ),
                 ),
-              if (stays.isEmpty && blocks.isEmpty)
+              if (stays.isEmpty && blocks.isEmpty && !day.isBefore(propertyDay(DateTime.now())))
                 TextButton.icon(onPressed: () { Navigator.pop(ctx); _manageBlock(day); },
                   icon: const Icon(Icons.event_busy_outlined), label: const Text('Block dates')),
               const SizedBox(height: 8),
@@ -1112,7 +1124,10 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
   }
 
   Future<void> _manageBlock(DateTime day, [Map? block]) async {
-    if (await manageHold(context, [_property], day, block: block) && mounted) {
+    if (await manageHold(context, [_property], day, block: block,
+      onSaved: (first, _) { if(mounted && block == null) _month = DateTime(first.year, first.month); },
+      onUncertain: () => _load(showSpinner: true),
+    ) && mounted) {
       await _load(showSpinner: true);
     }
   }

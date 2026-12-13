@@ -1,5 +1,9 @@
 # Ginata development handoff
 
+## Calendar and home sharing · 13 December 2026
+
+[Start here for screenshots, host steps, backend tasks and release checks](calendar-sharing.md). Branch `codex/calendar-sharing` builds on PR #11. Review only. Fixes inclusive block selection, conflict refresh and misleading availability after failed property reads. Adds searchable More and multi-home sharing via individual links. Partial release, one public collection URL and direct booking still need backend work. Keep Gmail HTTPS enabled. Leave direct booking disabled until staging passes.
+
 ## Direct booking pilot · 13 December 2026
 
 **Direct booking workstream** · [Shared instructions for both Codex accounts](direct-booking.md). Based on main 2e3b9b5. The request API is pending. See the release checkpoint below for existing live features.

@@ -1,3 +1,4 @@
+import 'share_homes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -465,10 +466,17 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
         elevation: 0,
         titleSpacing: sidePadding,
         title: const Text(
-          'Property Portfolio',
+          'Properties',
           style: TextStyle(fontWeight: FontWeight.w800, fontSize: 19),
         ),
         actions: [
+          IconButton(
+            tooltip: 'Share homes',
+            icon: const Icon(Icons.ios_share),
+            onPressed: _properties.isEmpty ? null : () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => ShareHomes(homes: _properties)),
+            ),
+          ),
           Padding(
             padding: EdgeInsets.only(right: sidePadding, left: 4),
             child: FilledButton.icon(

@@ -1,3 +1,5 @@
+import 'screens/workspace_menu.dart';
+import 'screens/share_homes.dart';
 import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
@@ -654,248 +656,45 @@ class _MainNavigationShellState extends State<MainNavigationShell> with WidgetsB
     }
   }
 
-  void _showMoreMenu() {
-    showModalBottomSheet(
+  Future<void> _showMoreMenu() async {
+    final tool = await showModalBottomSheet<Tool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: GinataColors.surfaceOf(context),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Container(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(ctx).size.height * 0.85,
-          ),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 14),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              Row(
-                children: [
-                  Image.asset(
-                    'assets/images/brand_mark.png',
-                    height: 22,
-                    errorBuilder: (context, error, stackTrace) => Icon(
-                      Icons.villa,
-                      color: GinataColors.primaryOf(context),
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Workspace tools',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: GinataColors.primaryOf(context),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  physics: const BouncingScrollPhysics(),
-                  children: [
-                    ListTile(
-                      leading: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: GinataColors.secondaryContainer,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Badge(
-                          isLabelVisible:
-                              NotificationCenter.instance.unreadCount > 0,
-                          label: Text(
-                            '${NotificationCenter.instance.unreadCount}',
-                          ),
-                          child: Icon(
-                            Icons.notifications_outlined,
-                            color: GinataColors.primaryOf(context),
-                            size: 20,
-                          ),
-                        ),
-                      ),
-                      title: Text(
-                        'Notifications',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                          color: GinataColors.textPrimaryOf(context),
-                        ),
-                      ),
-                      subtitle: Text(
-                        'New guest check-ins and sync alerts',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: GinataColors.textSecondaryOf(context),
-                        ),
-                      ),
-                      trailing: Icon(
-                        Icons.chevron_right,
-                        size: 20,
-                        color: GinataColors.secondaryOf(context),
-                      ),
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        _showNotifications();
-                      },
-                    ),
-                    _moreSection('Hosting and guests'),
-                    _moreMenuItem(Icons.palette_outlined, 'Host Profile & Brand Studio',
-                      'Your details, logo and document designs', 6, ctx),
-                    _moreMenuItem(
-                      Icons.track_changes_outlined,
-                      'Stay Tracker',
-                      'Arrivals, departures, guests in-house & balances',
-                      9,
-                      ctx,
-                    ),
-                    _moreMenuItem(
-                      Icons.account_balance_wallet_outlined,
-                      'Finances & Expenses',
-                      'Net profit, house expenses & cash collected',
-                      4,
-                      ctx,
-                    ),
-                    _moreMenuItem(
-                      Icons.text_snippet_outlined,
-                      'Messages',
-                      'Guest templates, team tasks and replies',
-                      5,
-                      ctx,
-                    ),
-                    _moreMenuItem(
-                      Icons.how_to_reg_outlined,
-                      'Guest Check-ins',
-                      'Share check-in links and review responses',
-                      7,
-                      ctx,
-                    ),
-                    _moreMenuItem(
-                      Icons.receipt_long_outlined,
-                      'Invoice Studio',
-                      'Generate guest receipts, invoices & vouchers',
-                      8,
-                      ctx,
-                    ),
-                    _moreMenuItem(Icons.palette_outlined, 'Document Styles', 'Choose layouts and preview invoices and receipts', 6, ctx),
-                    _moreSection('Settings and support'),
-                    ListTile(
-                      leading: const Icon(Icons.play_circle_outline),
-                      title: const Text('Quick start guide'),
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        showWorkspaceTour(context, staff: (AuthService.tourProfile?.role ?? 'owner') != 'owner');
-                      },
-                    ),
-                    _moreMenuRouteItem(
-                      Icons.settings_outlined,
-                      'Settings',
-                      'Appearance, account, billing, team & support',
-                      ctx,
-                      SettingsScreen(onSignOut: _signOutToEntry),
-                    ),
-                    _moreMenuRouteItem(
-                      Icons.workspace_premium_outlined,
-                      'Subscription & Billing',
-                      'Plans, trial status, M-Pesa payments & history',
-                      ctx,
-                      const SubscriptionScreen(),
-                    ),
-                    _moreMenuRouteItem(
-                      Icons.insights_outlined,
-                      'Financial Reports',
-                      'Daily, monthly & annual reports with CSV/PDF export',
-                      ctx,
-                      const ReportsScreen(),
-                    ),
-                    _moreMenuRouteItem(
-                      Icons.groups_2_outlined,
-                      'Team & Permissions',
-                      'Invite staff and control what they can access',
-                      ctx,
-                      const StaffManagementScreen(),
-                    ),
-                    _moreMenuRouteItem(
-                      Icons.store_outlined,
-                      'Organisation & Branding',
-                      'Business details, logo, colours and account controls',
-                      ctx,
-                      const OrganizationSettingsScreen(),
-                    ),
-                    if (_isSuperAdmin)
-                      _moreMenuRouteItem(
-                        Icons.admin_panel_settings_outlined,
-                        'Super Admin Console',
-                        'Platform metrics, organisations, payments & plans',
-                        ctx,
-                        null,
-                        onOpen: _openAdminConsole,
-                        highlight: true,
-                      ),
-                    const SizedBox(height: 8),
-                    ListTile(
-                      leading: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: GinataColors.errorContainer,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(
-                          Icons.logout,
-                          color: GinataColors.alertTerracotta,
-                          size: 20,
-                        ),
-                      ),
-                      title: const Text(
-                        'Sign Out',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                          color: GinataColors.alertTerracotta,
-                        ),
-                      ),
-                      subtitle: Text(
-                        'End your session',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: GinataColors.textSecondaryOf(context),
-                        ),
-                      ),
-                      onTap: () async {
-                        Navigator.pop(ctx);
-                        await _signOutToEntry();
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => FractionallySizedBox(
+        heightFactor: .91,
+        child: WorkspaceMenu(
+          name: ApiService.hostName,
+          admin: _isSuperAdmin,
+          unread: NotificationCenter.instance.unreadCount,
         ),
       ),
     );
+    if (!mounted || tool == null) return;
+    void open(Widget screen) => Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => screen),
+    );
+    switch (tool) {
+      case Tool.share: open(const ShareHomes());
+      case Tool.tasks: open(const TeamWorkspaceScreen());
+      case Tool.messages: _onTabSelected(5);
+      case Tool.tracker: _onTabSelected(9);
+      case Tool.checkins: _onTabSelected(7);
+      case Tool.permissions: open(const StaffManagementScreen());
+      case Tool.finance: _onTabSelected(4);
+      case Tool.invoices: _onTabSelected(8);
+      case Tool.reports: open(const ReportsScreen());
+      case Tool.brand: _onTabSelected(6);
+      case Tool.organisation: open(const OrganizationSettingsScreen());
+      case Tool.subscription: open(const SubscriptionScreen());
+      case Tool.settings: open(SettingsScreen(onSignOut: _signOutToEntry));
+      case Tool.guide: showWorkspaceTour(context, staff: (AuthService.tourProfile?.role ?? 'owner') != 'owner');
+      case Tool.admin: if (_isSuperAdmin) await _openAdminConsole();
+      case Tool.logout: await _signOutToEntry();
+      case Tool.alerts: _showNotifications();
+    }
   }
-
-  Widget _moreSection(String title) => Padding(
-    padding: const EdgeInsets.fromLTRB(14, 14, 0, 8),
-    child: Text(title, style: Theme.of(context).textTheme.titleSmall),
-  );
 
   Future<void> _signOutToEntry() async {
     await AuthService.logout();
@@ -903,145 +702,6 @@ class _MainNavigationShellState extends State<MainNavigationShell> with WidgetsB
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const AppEntryPoint()),
       (route) => false,
-    );
-  }
-
-  Widget _moreMenuItem(
-    IconData icon,
-    String title,
-    String subtitle,
-    int tabIndex,
-    BuildContext ctx,
-  ) {
-    final isSelected = _currentIndex == tabIndex;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: isSelected
-            ? GinataColors.primaryContainerOf(context).withValues(alpha: 0.28)
-            : GinataColors.surfaceSubduedOf(context),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isSelected
-              ? GinataColors.primaryOf(context)
-              : Colors.transparent,
-          width: 1.2,
-        ),
-      ),
-      child: ListTile(
-        leading: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? GinataColors.primaryOf(context)
-                : GinataColors.surfaceOf(context),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(
-            icon,
-            color: isSelected
-                ? GinataColors.onPrimaryOf(context)
-                : GinataColors.primaryOf(context),
-            size: 20,
-          ),
-        ),
-        title: Text(
-          title,
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 14,
-            color: isSelected
-                ? GinataColors.primaryOf(context)
-                : GinataColors.textPrimaryOf(context),
-          ),
-        ),
-        subtitle: Text(
-          subtitle,
-          style: TextStyle(
-            fontSize: 11,
-            color: GinataColors.textSecondaryOf(context),
-          ),
-        ),
-        trailing: Icon(
-          Icons.chevron_right,
-          size: 20,
-          color: GinataColors.secondaryOf(context),
-        ),
-        onTap: () {
-          Navigator.pop(ctx);
-          _onTabSelected(tabIndex);
-        },
-      ),
-    );
-  }
-
-  Widget _moreMenuRouteItem(
-    IconData icon,
-    String title,
-    String subtitle,
-    BuildContext ctx,
-    Widget? screen, {
-    VoidCallback? onOpen,
-    bool highlight = false,
-  }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: highlight
-            ? GinataColors.brassGold.withValues(alpha: 0.12)
-            : GinataColors.surfaceSubduedOf(context),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: highlight
-              ? GinataColors.brassGold.withValues(alpha: 0.55)
-              : Colors.transparent,
-          width: 1.2,
-        ),
-      ),
-      child: ListTile(
-        leading: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: highlight
-                ? GinataColors.brassGold
-                : GinataColors.surfaceOf(context),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(
-            icon,
-            color: highlight ? Colors.white : GinataColors.primaryOf(context),
-            size: 20,
-          ),
-        ),
-        title: Text(
-          title,
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 14,
-            color: GinataColors.textPrimaryOf(context),
-          ),
-        ),
-        subtitle: Text(
-          subtitle,
-          style: TextStyle(
-            fontSize: 11,
-            color: GinataColors.textSecondaryOf(context),
-          ),
-        ),
-        trailing: Icon(
-          Icons.arrow_forward_ios,
-          size: 14,
-          color: GinataColors.secondaryOf(context),
-        ),
-        onTap: () {
-          Navigator.pop(ctx);
-          if (onOpen != null) {
-            onOpen();
-          } else if (screen != null) {
-            Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
-          }
-        },
-      ),
     );
   }
 
