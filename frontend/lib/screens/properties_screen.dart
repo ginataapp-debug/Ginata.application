@@ -24,6 +24,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
 
   List<Map<String, dynamic>> _properties = [];
   List<Map<String, dynamic>> _reservations = [];
+  List<Map<String, dynamic>> _blocks = [];
   bool _loading = true;
   String? _error;
   String _searchQuery = '';
@@ -61,11 +62,13 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
       final results = await Future.wait<dynamic>([
         ApiService.fetchProperties(),
         ApiService.fetchReservations(),
+        ApiService.fetchExternalBlocks(),
       ]);
       if (!mounted) return;
       setState(() {
         _properties = propertyMapList(results[0]);
         _reservations = propertyActiveReservations(results[1]);
+        _blocks = propertyMapList(results[2]);
         _loading = false;
       });
     } catch (error) {
@@ -947,6 +950,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
               SizedBox(
                 width: cardWidth,
                 child: _PropertyCard(
+                  blocks: _blocks.where((b) => b['property_id'] == property['id']).toList(),
                   property: property,
                   reservations:
                       grouped[propertyText(property['id'])] ?? const [],
@@ -1470,6 +1474,7 @@ class _PropertyListTile extends StatelessWidget {
 }
 
 class _PropertyCard extends StatefulWidget {
+  final List<Map<String, dynamic>> blocks;
   final Map<String, dynamic> property;
   final List<Map<String, dynamic>> reservations;
   final VoidCallback onOpen;
@@ -1477,6 +1482,7 @@ class _PropertyCard extends StatefulWidget {
   final ValueChanged<String> onAction;
 
   const _PropertyCard({
+    required this.blocks,
     required this.property,
     required this.reservations,
     required this.onOpen,
@@ -1828,6 +1834,7 @@ class _PropertyCardState extends State<_PropertyCard> {
                 ],
                 const SizedBox(height: 10),
                 _MiniAvailability(
+                  blocks: widget.blocks,
                   reservations: widget.reservations,
                   bookedDays: bookedDays,
                   onTap: widget.onOpen,
@@ -1968,11 +1975,13 @@ class _CardSpec extends StatelessWidget {
 }
 
 class _MiniAvailability extends StatelessWidget {
+  final List<Map<String, dynamic>> blocks;
   final List<Map<String, dynamic>> reservations;
   final int bookedDays;
   final VoidCallback onTap;
 
   const _MiniAvailability({
+    required this.blocks,
     required this.reservations,
     required this.bookedDays,
     required this.onTap,
@@ -2034,15 +2043,16 @@ class _MiniAvailability extends StatelessWidget {
     final booked = reservations
         .any((reservation) => propertyCoversDay(reservation, day));
     final isToday = propertyDay(DateTime.now()) == day;
-    final label =
-        '${day.day}/${day.month} Â· ${booked ? 'Booked' : 'Available'}';
+    final blocked = blocks.any((b) => propertyCoversDay(b, day));
+    final state = booked ? 'Booked' : blocked ? 'Blocked' : 'Available';
+    final label = '${day.day}/${day.month} · $state';
     return Tooltip(
       message: label,
       child: Container(
         height: 18,
         margin: const EdgeInsets.symmetric(horizontal: 1),
         decoration: BoxDecoration(
-          color: booked
+          color: blocked && !booked ? GinataColors.warningOchre : booked
               ? GinataColors.primary.withValues(alpha: 0.82)
               : GinataColors.surfaceContainerHighOf(context),
           borderRadius: BorderRadius.circular(3),

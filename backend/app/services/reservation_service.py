@@ -80,8 +80,21 @@ def check_booking_conflicts(
     from backend.app.models.models import ExternalCalendarBlock
     blocks = db.scalars(select(ExternalCalendarBlock).where(ExternalCalendarBlock.organization_id == organization_id, ExternalCalendarBlock.property_id == property_id, ExternalCalendarBlock.start_date < check_out_date, ExternalCalendarBlock.end_date > check_in_date))
     for block in blocks:
-        conflicts.append(ConflictDetail(reservation_id=block.id, booking_reference=block.source, guest_name="External calendar block", check_in_date=block.start_date, check_out_date=block.end_date, reservation_status="external"))
+        manual = block.source == "manual"
+        conflicts.append(ConflictDetail(
+            reservation_id=block.id,
+            booking_reference=block.source,
+            guest_name="Blocked by host" if manual else "External calendar block",
+            check_in_date=block.start_date,
+            check_out_date=block.end_date,
+            reservation_status="blocked" if manual else "external",
+        ))
     return conflicts
+
+
+def reject_host_blocks(conflicts: List[ConflictDetail]):
+    if any(item.reservation_status == "blocked" for item in conflicts):
+        raise HTTPException(409, "These dates are blocked. Unblock them in Calendar first.")
 
 
 def get_or_create_guest(
@@ -139,7 +152,7 @@ def create_manual_booking(
         select(Property).where(
             Property.id == booking_in.property_id,
             Property.organization_id == organization_id
-        )
+        ).with_for_update()
     ).scalar_one_or_none()
     if not prop:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Property not found")
@@ -178,6 +191,7 @@ def create_manual_booking(
         unit_id=booking_in.unit_id
     )
 
+    reject_host_blocks(conflicts)
     has_conflict = len(conflicts) > 0
     if has_conflict:
         if not booking_in.override_conflict:
@@ -427,7 +441,7 @@ def update_reservation(
     )
     if guest_count < 1:
         raise HTTPException(400, "Guest count must be at least one")
-    prop = db.scalar(select(Property).where(Property.id == reservation.property_id))
+    prop = db.scalar(select(Property).where(Property.id == reservation.property_id).with_for_update())
     capacity = unit.max_guests if unit is not None else prop.max_guests
     if capacity is not None and guest_count > capacity:
         capacity_label = "unit" if unit is not None else "property"
@@ -448,6 +462,7 @@ def update_reservation(
             unit_id=new_unit_id,
             exclude_reservation_id=reservation.id
         )
+        reject_host_blocks(conflicts)
         if len(conflicts) > 0:
             if not update_in.override_conflict:
                 raise HTTPException(

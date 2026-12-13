@@ -1,3 +1,4 @@
+import 'calendar_hold.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../theme/ginata_theme.dart';
@@ -44,20 +45,63 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
     if (oldWidget.refreshVersion != widget.refreshVersion) _loadCalendar();
   }
 
+  int _loadVersion = 0;
+  bool _loadFailed = false;
+
   Future<void> _loadCalendar() async {
+    final version = ++_loadVersion;
     setState(() => _isLoading = true);
-    final props = await ApiService.fetchProperties();
-    final res = await ApiService.fetchReservations();
-    if (!mounted) return;
-    setState(() {
-      _properties = props;
-      _reservations = res;
-      _isLoading = false;
-    });
+    try {
+      final results = await Future.wait([
+        ApiService.fetchProperties(),
+        ApiService.fetchReservations(),
+        ApiService.fetchExternalBlocks(),
+      ]);
+      if (!mounted || version != _loadVersion) return;
+      final properties = {for (final p in results[0]) p['id']: p};
+      setState(() {
+        _properties = results[0];
+        _reservations = [
+          ...results[1],
+          for (final block in results[2])
+            if (properties.containsKey(block['property_id']))
+              {
+                'block': block,
+                'reservation_status': 'blocked',
+                'booking_source': 'blocked',
+                'property_id': block['property_id'],
+                'property': properties[block['property_id']],
+                'primary_guest': {'first_name': 'Blocked'},
+                'check_in_date': block['start_date'],
+                'check_out_date': block['end_date'],
+              },
+        ];
+        _loadFailed = false;
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (!mounted || version != _loadVersion) return;
+      setState(() {
+        _loadFailed = true;
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _manageBlock([Map? block]) async {
+    if (await manageHold(context, _filteredProperties,
+        _rangeCheckIn ?? _selectedDate ?? _anchorDate,
+        end: _rangeCheckOut, block: block) && mounted) {
+      _rangeCheckIn = _rangeCheckOut = null;
+      await _loadCalendar();
+    }
   }
 
   List<dynamic> get _filteredReservations {
     return _reservations.where((r) {
+      if (r['block'] != null) {
+        return _selectedPropertyId == 'all' || r['property_id'] == _selectedPropertyId;
+      }
       final status = '${r['reservation_status'] ?? 'confirmed'}';
       if (_selectedStatus == 'all') {
         if (status == 'cancelled') return false;
@@ -115,6 +159,8 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
 
   Color _getChannelColor(String source) {
     switch (source.toLowerCase()) {
+      case 'blocked':
+        return GinataColors.warningOchre;
       case 'airbnb':
         return const Color(0xFFFF5A5F);
       case 'booking_com':
@@ -133,6 +179,8 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
     switch (source.toLowerCase()) {
       case 'airbnb':
         return 'Airbnb';
+      case 'blocked':
+        return 'Unavailable';
       case 'booking_com':
         return 'Booking.com';
       case 'phone':
@@ -182,6 +230,10 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
   }
 
   void _showBookingInspector(dynamic res) {
+    if (res['block'] != null) {
+      _manageBlock(res['block']);
+      return;
+    }
     final guest = res['primary_guest'] ?? {};
     final guestName = '${guest['first_name'] ?? ''} ${guest['last_name'] ?? ''}'
         .trim();
@@ -599,6 +651,8 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
         actions: [
+          IconButton(tooltip: 'Block dates', icon: const Icon(Icons.event_busy_outlined),
+            onPressed: _isLoading || _loadFailed || _filteredProperties.isEmpty ? null : () => _manageBlock()),
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: IconButton(
@@ -619,6 +673,8 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                 color: GinataColors.primaryOf(context),
               ),
             )
+          : _loadFailed
+          ? Center(child: TextButton(onPressed: _loadCalendar, child: const Text('Could not load calendar. Retry')))
           : Column(
               children: [
                 // Clean Single Navigation & Header Card
@@ -1252,7 +1308,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                             fit: BoxFit.scaleDown,
                             child: Text(
                               activeBookings.length > 1
-                                  ? '${activeBookings.length} Stays'
+                                  ? '${activeBookings.length} entries'
                                   : (activeBookings
                                             .first['primary_guest']?['first_name'] ??
                                         'Stay'),
@@ -1408,7 +1464,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                 else
                   Text(
                     bookingsOnSelected.isNotEmpty
-                        ? '${bookingsOnSelected.length} Booking${bookingsOnSelected.length > 1 ? "s" : ""}'
+                        ? '${bookingsOnSelected.length} ${bookingsOnSelected.length == 1 ? 'entry' : 'entries'}'
                         : 'Available',
                     style: TextStyle(
                       fontSize: 11,
@@ -1785,7 +1841,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                                         FittedBox(
                                           fit: BoxFit.scaleDown,
                                           child: Text(
-                                            isCheckIn
+                                            isCheckIn && booking['block'] == null
                                                 ? '▶ ARRIVAL'
                                                 : (guestName.isNotEmpty
                                                       ? guestName

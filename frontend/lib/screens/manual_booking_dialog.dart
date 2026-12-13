@@ -55,6 +55,7 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
   final _agentCommissionPctCtrl = TextEditingController(text: '10');
 
   // Conflict state
+  bool _hostBlocked = false;
   bool _hasConflict = false;
   String? _conflictMessage;
   String? _conflictCheckError;
@@ -235,7 +236,9 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
       if (mounted && sequence == _conflictCheckSequence) {
         setState(() {
           _hasConflict = conflict['has_conflict'] == true;
-          _conflictMessage = conflict['message'];
+          _hostBlocked = (conflict['conflicts'] as List? ?? []).any((c) => c['reservation_status'] == 'blocked');
+          if (_hostBlocked) _overrideConflict = false;
+          _conflictMessage = _hostBlocked ? 'Unblock these nights in Calendar or choose different dates.' : conflict['message'];
           _isCheckingConflict = false;
         });
         return true;
@@ -263,6 +266,7 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
 
     if (!await _checkConflictsRealtime() || !mounted) return;
 
+    if (_hostBlocked) return;
     if (_hasConflict && !_overrideConflict) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -783,7 +787,7 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                                 style: TextStyle(fontSize: 12, color: GinataColors.textPrimaryOf(context)),
                               ),
                               const SizedBox(height: 8),
-                              CheckboxListTile(
+                              if (!_hostBlocked) CheckboxListTile(
                                 contentPadding: EdgeInsets.zero,
                                 controlAffinity: ListTileControlAffinity.leading,
                                 title: const Text('Authorized Override Conflict', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),

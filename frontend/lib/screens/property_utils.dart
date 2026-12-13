@@ -144,8 +144,8 @@ Color propertyStatusColor(String status) {
 }
 
 bool propertyCoversDay(Map<String, dynamic> reservation, DateTime day) {
-  final checkIn = propertyDate(reservation['check_in_date']);
-  final checkOut = propertyDate(reservation['check_out_date']);
+  final checkIn = propertyDate(reservation['check_in_date'] ?? reservation['start_date']);
+  final checkOut = propertyDate(reservation['check_out_date'] ?? reservation['end_date']);
   if (checkIn == null || checkOut == null) return false;
   return !day.isBefore(checkIn) && day.isBefore(checkOut);
 }

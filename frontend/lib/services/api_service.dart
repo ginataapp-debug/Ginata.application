@@ -100,7 +100,7 @@ class ApiService {
 
   static Future<List<dynamic>> fetchProperties() => _list('/properties');
   static Future<Map<String, dynamic>> fetchProperty(String id) => _map('GET', '/properties/$id');
-  static Future<Map<String, dynamic>?> fetchPropertyCalendar(String id) => _map('GET', '/properties/$id/calendar');
+  static Future<Map<String, dynamic>> fetchPropertyCalendar(String id) => _map('GET', '/properties/$id/calendar');
   static Future<Map<String, dynamic>> createProperty(Map<String, dynamic> data) => _map('POST', '/properties', body: data);
   static Future<Map<String, dynamic>> updateProperty(String id, Map<String, dynamic> data) => _map('PATCH', '/properties/$id', body: data);
   static Future<void> deleteProperty(String id) async { await request('DELETE', '/properties/$id'); }

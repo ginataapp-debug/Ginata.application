@@ -601,6 +601,7 @@ class PropertyAvailabilityDialog extends StatefulWidget {
 class PropertyAvailabilityDialogState extends State<PropertyAvailabilityDialog> {
   bool _loading = true;
   List<dynamic> _stays = [];
+  bool _availabilityError = false;
 
   @override
   void initState() {
@@ -611,16 +612,22 @@ class PropertyAvailabilityDialogState extends State<PropertyAvailabilityDialog> 
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final res = await ApiService.fetchReservations(propertyId: widget.property['id'].toString());
-      final stays = res.where((r) => r['reservation_status'] != 'cancelled').toList();
+      final calendar = await ApiService.fetchPropertyCalendar(widget.property['id'].toString());
+      final stays = [
+        for (final stay in calendar['slots'])
+          {...stay, 'primary_guest': {'first_name': stay['guest_name']}},
+        for (final block in calendar['external_blocks'])
+          {'check_in_date': block['start_date'], 'check_out_date': block['end_date'],
+           'primary_guest': {'first_name': 'Blocked'}, 'reservation_status': 'blocked'},
+      ];
       stays.sort((a, b) {
         final da = DateTime.tryParse(a['check_in_date']?.toString() ?? '') ?? DateTime(2100);
         final db = DateTime.tryParse(b['check_in_date']?.toString() ?? '') ?? DateTime(2100);
         return da.compareTo(db);
       });
-      if (mounted) setState(() { _stays = stays; _loading = false; });
+      if (mounted) setState(() { _stays = stays; _availabilityError = false; _loading = false; });
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() { _availabilityError = true; _loading = false; });
     }
   }
 
@@ -632,7 +639,7 @@ class PropertyAvailabilityDialogState extends State<PropertyAvailabilityDialog> 
     final today = DateTime(now.year, now.month, now.day);
     final upcoming = _stays.where((s) {
       final out = _parse(s['check_out_date']);
-      return out != null && !out.isBefore(today);
+      return s['reservation_status'] != 'blocked' && out != null && out.isAfter(today);
     }).toList();
     final nextIn = upcoming.isNotEmpty ? _parse(upcoming.first['check_in_date']) : null;
     final df = DateFormat('EEE, dd MMM yyyy');
@@ -700,6 +707,8 @@ class PropertyAvailabilityDialogState extends State<PropertyAvailabilityDialog> 
               Expanded(
                 child: _loading
                     ? Center(child: CircularProgressIndicator(color: GinataColors.primaryOf(context)))
+                    : _availabilityError
+                        ? Center(child: TextButton(onPressed: _load, child: const Text('Retry availability')))
                     : _stays.isEmpty
                         ? Center(
                             child: Column(

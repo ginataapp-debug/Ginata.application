@@ -665,3 +665,35 @@ def test_ical_rejects_ssrf_and_invalid_calendars():
             validate_feed_url(url)
     with pytest.raises(ValueError):
         parse_feed(b"<html>not a calendar</html>")
+
+
+def test_host_calendar_blocks(platform_env):
+    client, _, _ = platform_env
+    owner = headers(signup(client).json()["token"])
+    other = headers(signup(client, "other@example.com").json()["token"])
+    prop = client.post("/api/v1/properties", headers=owner, json={"name": "Villa", "slug": "villa"}).json()
+    path = f"/api/v1/properties/{prop['id']}"
+    dates = {"start_date": "2031-02-01", "end_date": "2031-02-03"}
+    assert client.post(path + "/blocks", headers=other, json=dates).status_code == 404
+    assert client.post(path + "/blocks", headers=owner, json={**dates, "end_date": dates["start_date"]}).status_code == 400
+    created = client.post(path + "/blocks", headers=owner, json=dates)
+    assert created.status_code == 201, created.text
+    assert client.post(path + "/blocks", headers=owner, json=dates).status_code == 409
+    feed = path + "/feed.ics?token=" + prop["ical_feed_token"]
+    assert "DTEND;VALUE=DATE:20310203" in client.get(feed).text
+    assert client.get(path + "/calendar", headers=owner).json()["external_blocks"] == [created.json()]
+    remove = path + "/blocks/" + created.json()["id"]
+    assert client.delete(remove, headers=other).status_code == 404
+    booking = {"property_id": prop["id"], "guest_first_name": "Test", "guest_last_name": "Guest",
+               "check_in_date": "2031-02-02", "check_out_date": "2031-02-04", "number_of_guests": 1,
+               "override_conflict": True, "conflict_override_reason": "test override"}
+    endpoint = "/api/v1/reservations"
+    assert client.post(endpoint, headers=owner, json=booking).status_code == 409
+    adjacent = client.post(endpoint, headers=owner, json={**booking, "check_in_date": dates["end_date"]})
+    assert adjacent.status_code == 201
+    change = {"check_in_date": "2031-02-02", "override_conflict": True,
+              "conflict_override_reason": "date extension"}
+    assert client.patch(endpoint + "/" + adjacent.json()["id"], headers=owner, json=change).status_code == 409
+    assert client.delete(remove, headers=owner).status_code == 200
+    assert "SUMMARY:Unavailable" not in client.get(feed).text
+    assert client.post(path + "/blocks", headers=owner, json={**dates, "end_date": "2031-02-04"}).status_code == 409

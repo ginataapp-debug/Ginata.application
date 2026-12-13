@@ -1,5 +1,17 @@
 # Ginata development handoff
 
+## Calendar blocks · 13 December 2026
+
+Review branch `codex/calendar-holds` starts at Pages baseline `de4c007`. This is a separate feature from the staff and admin releases. The live API had the external block list and per-property calendar when checked. The new write routes require a backend release.
+
+- Owners select **Calendar → Block dates** or open a property's calendar. Select the first and last nights inclusive. Select a block and confirm **Unblock** to remove its whole interval. Imported channel holds stay read-only.
+- The API takes an exclusive end date. A block covering the nights of 1 and 2 February ends on 3 February. Guests can check out on the 1st or arrive on the 3rd. A manual block covers all units and cannot override an existing stay. A booking override cannot bypass a host block.
+- Port the changes in `backend/app/api/v1/properties.py` and `backend/app/services/reservation_service.py` to the current Render source. Keep Gmail, iCal, private media, public links, and staff code there. Confirm the existing external_calendar_blocks table and owner role. No schema changes on this baseline. The iCal export publishes only Unavailable for holds. External services poll on their own schedule.
+- Run the calendar regression in `backend/tests/test_platform.py` and race a block against a booking on staging PostgreSQL. Check property row locks on both write paths. Confirm 403 for a staff member, cross-tenant 404, no override, and the time boundaries above. Test the shared property flow in the private backend separately if it accepts bookings. The web repository has no guest reservation write endpoint.
+- Deploy Render first. Verify POST /api/v1/properties/{property_id}/blocks and DELETE /api/v1/properties/{property_id}/blocks/{block_id}, then check the calendar, feed, edit and create flows on a test property. Smoke-test Gmail verification and reset in a controlled inbox. Publish the matching Pages bundle and sign Android with the original release key. Record both deployed revisions.
+- Local checks passed with temporary SQLite, the Flutter suite and a phone-sized block and unblock test. The preview APK uses a separate package ID and test signature and connects to live Render. It needs the backend routes to save blocks. Keep it out of the production download page.
+
+
 **Updated 11 December 2026.** Start on `ginataapp-debug/Ginata.application` → `main`. Read this checkpoint, then use the [roadmap](ginata-product-roadmap.md) for feature requirements and release checks.
 
 ## Production readiness checkpoint, 12 December 2026

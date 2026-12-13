@@ -1,5 +1,6 @@
 import re
-from datetime import date
+from datetime import date, datetime, timezone
+from pydantic import BaseModel
 from itertools import count
 from typing import List, Optional
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
@@ -7,7 +8,8 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select
 
 from backend.app.core.database import get_db
-from backend.app.api.deps import get_current_org_id
+from backend.app.api.deps import get_current_org_id, get_current_host
+from backend.app.services.reservation_service import check_booking_conflicts
 from backend.app.models.models import (
     Property,
     PropertyUnit,
@@ -110,6 +112,53 @@ def list_properties(
         select(Property).where(Property.organization_id == org_id)
     ).scalars().all()
     return props
+
+class CalendarHold(BaseModel):
+    start_date: date
+    end_date: date
+
+
+def calendar_owner(host=Depends(get_current_host)):
+    if host.role != "owner":
+        raise HTTPException(403, "Only the owner can change calendar blocks.")
+    return host.organization_id
+
+
+@router.post("/{property_id}/blocks", status_code=201)
+def block_dates(property_id: str, dates: CalendarHold, db: Session = Depends(get_db),
+                org_id: str = Depends(calendar_owner)):
+    # Serialize with booking creation and date changes on PostgreSQL.
+    prop = db.scalar(select(Property).where(
+        Property.id == property_id, Property.organization_id == org_id
+    ).with_for_update())
+    if not prop:
+        raise HTTPException(404, "Property not found")
+    if check_booking_conflicts(db, org_id, property_id, dates.start_date, dates.end_date):
+        raise HTTPException(409, "These nights already include a stay or a calendar block.")
+    block = ExternalCalendarBlock(
+        organization_id=org_id, property_id=property_id, source="manual",
+        uid=secrets.token_hex(16), summary="Blocked by host",
+        start_date=dates.start_date, end_date=dates.end_date,
+    )
+    db.add(block)
+    db.commit()
+    return block_response(block)
+
+
+@router.delete("/{property_id}/blocks/{block_id}")
+def unblock_dates(property_id: str, block_id: str, db: Session = Depends(get_db),
+                  org_id: str = Depends(calendar_owner)):
+    block = db.scalar(select(ExternalCalendarBlock).where(
+        ExternalCalendarBlock.id == block_id, ExternalCalendarBlock.source == "manual",
+        ExternalCalendarBlock.organization_id == org_id,
+        ExternalCalendarBlock.property_id == property_id,
+    ).with_for_update())
+    if not block:
+        raise HTTPException(404, "Host block not found")
+    db.delete(block)
+    db.commit()
+    return {"removed": True}
+
 
 @router.get("/external-blocks")
 def list_external_blocks(start: Optional[date] = None, end: Optional[date] = None, db: Session = Depends(get_db), org_id: str = Depends(get_current_org_id)):
@@ -388,6 +437,19 @@ def export_property_ical_feed(
             "END:VEVENT"
         ])
 
+    holds = db.scalars(select(ExternalCalendarBlock).where(
+        ExternalCalendarBlock.property_id == property_id,
+        ExternalCalendarBlock.organization_id == prop.organization_id,
+        ExternalCalendarBlock.source == "manual",
+    ))
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    for hold in holds:
+        lines.extend([
+            "BEGIN:VEVENT", f"UID:{hold.uid}@ginata.co.ke", f"DTSTAMP:{stamp}",
+            f"DTSTART;VALUE=DATE:{hold.start_date:%Y%m%d}",
+            f"DTEND;VALUE=DATE:{hold.end_date:%Y%m%d}",
+            "SUMMARY:Unavailable", "STATUS:CONFIRMED", "END:VEVENT",
+        ])
     lines.append("END:VCALENDAR")
     return PlainTextResponse("\r\n".join(lines), media_type="text/calendar")
 
@@ -479,7 +541,6 @@ def update_property_inventory_item(
     if item_in.replacement_cost_kes is not None: item.replacement_cost_kes = item_in.replacement_cost_kes
     if item_in.notes is not None: item.notes = item_in.notes
 
-    from datetime import datetime, timezone
     item.last_inspected_at = datetime.now(timezone.utc).replace(tzinfo=None)
 
     db.commit()

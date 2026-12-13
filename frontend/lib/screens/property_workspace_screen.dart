@@ -1,3 +1,4 @@
+import 'calendar_hold.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -125,12 +126,7 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
   }
 
   List<Map<String, dynamic>> _blocksOn(DateTime day) {
-    return _externalBlocks.where((block) {
-      final start = propertyDate(block['start_date']);
-      final end = propertyDate(block['end_date']);
-      if (start == null || end == null) return false;
-      return !day.isBefore(start) && day.isBefore(end);
-    }).toList();
+    return _externalBlocks.where((block) => propertyCoversDay(block, day)).toList();
   }
 
   double get _occupancy30 {
@@ -436,7 +432,7 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
                 stays.isEmpty && blocks.isEmpty
                     ? 'Available for a direct booking.'
                     : '${stays.length} stay${stays.length == 1 ? '' : 's'} · '
-                        '${blocks.length} channel block${blocks.length == 1 ? '' : 's'}',
+                        '${blocks.length} block${blocks.length == 1 ? '' : 's'}',
                 style: TextStyle(
                   fontSize: 12,
                   color: GinataColors.textSecondaryOf(context),
@@ -517,18 +513,26 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
                     ),
                   ),
                   title: Text(
-                    '${propertySourceLabel(block['source'])} block',
+                    block['source'] == 'manual' ? 'Blocked by host' : '${propertySourceLabel(block['source'])} block',
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
+                  trailing: block['source'] == 'manual' ? TextButton(
+                    onPressed: () { Navigator.pop(ctx); _manageBlock(day, block); },
+                    child: const Text('Unblock'),
+                  ) : null,
                   subtitle: Text(
                     propertyText(block['summary']).ifEmpty('External calendar hold'),
                     style: const TextStyle(fontSize: 11),
                   ),
                 ),
+              if (stays.isEmpty && blocks.isEmpty)
+                TextButton.icon(onPressed: () { Navigator.pop(ctx); _manageBlock(day); },
+                  icon: const Icon(Icons.event_busy_outlined), label: const Text('Block dates')),
               const SizedBox(height: 8),
+              if (blocks.isEmpty)
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
@@ -1107,7 +1111,17 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
     );
   }
 
+  Future<void> _manageBlock(DateTime day, [Map? block]) async {
+    if (await manageHold(context, [_property], day, block: block) && mounted) {
+      await _load(showSpinner: true);
+    }
+  }
+
   Widget _buildCalendarCard(BuildContext context) {
+    if (!_calendar.containsKey('external_blocks')) {
+      return TextButton(onPressed: () => _load(showSpinner: true),
+          child: const Text('Availability unavailable. Tap to retry.'));
+    }
     final width = MediaQuery.sizeOf(context).width;
     final compact = width < 480;
     final daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
@@ -1169,6 +1183,11 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
                 ),
               ),
               IconButton(
+                tooltip: 'Block dates',
+                icon: const Icon(Icons.event_busy_outlined),
+                onPressed: () => _manageBlock(_month),
+              ),
+              IconButton(
                 tooltip: 'Previous month',
                 visualDensity: VisualDensity.compact,
                 onPressed: _month.isAfter(nowMonth)
@@ -1218,7 +1237,7 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
             runSpacing: 6,
             children: const [
               _LegendDot(color: GinataColors.primary, label: 'Booked'),
-              _LegendDot(color: GinataColors.warningOchre, label: 'Channel block'),
+              _LegendDot(color: GinataColors.warningOchre, label: 'Blocked'),
               _LegendDot(color: GinataColors.surfaceContainerHigh, label: 'Available'),
               _LegendDot(color: GinataColors.brassGold, label: 'Today'),
             ],
@@ -1291,7 +1310,7 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
                     ),
                   ),
                   Text(
-                    'The calendar is clear. Share the listing or add a booking.',
+                    'No upcoming stays. Check the calendar for blocked dates.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 10,
