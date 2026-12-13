@@ -1,5 +1,7 @@
 # Ginata development handoff
 
+**Direct booking workstream** · [Shared instructions for both Codex accounts](direct-booking.md). Based on main 2e3b9b5. The request API is pending. See the release checkpoint below for existing live features.
+
 ## Release checkpoint · 13 December 2026 · Premium staff, Super Admin, and guest listings
 
 - Render source is [xjijou/Ginata main](https://github.com/xjijou/Ginata/tree/main). Its first rollout commit [7da7e44](https://github.com/xjijou/Ginata/commit/7da7e4440c36cfbbeda70ec64c003053acfa01e1) deployed before the web app. This public tree mirrors the backend and schema at [599407e](https://github.com/xjijou/Ginata/commit/599407ed512c1f4bcaf0f6c29548eea2bbe769e6), which adds uncached guest date checks and supplies the listing served by Cloudflare Pages. Pages revision [38992a5](https://github.com/ginataapp-debug/Ginata.application/commit/38992a52ebe993dd59569e9b54db6c0f3da5882c) served the signed pilot listing. The first request took 818 ms and the second 183 ms with an edge cache hit. A host hold changed the result of an immediate uncached availability check. The verified Pages origin was then configured as Render's PUBLIC_LISTING_BASE_URL for new shares. Render deployed the config as dep-dcf7kkvf3r2c7380987g. A new live share link and its uploaded cover photo both used Pages, with a photo cache hit. Existing Render links remain supported. The iCalendar export parsed a new manual hold, then the pilot removed that hold.
