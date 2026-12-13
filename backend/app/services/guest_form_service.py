@@ -25,11 +25,13 @@ def get_or_generate_reservation_form_token(
         select(Reservation).where(
             Reservation.id == reservation_id,
             Reservation.organization_id == organization_id
-        )
+        ).with_for_update()
     ).scalar_one_or_none()
     if not res:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reservation not found")
 
+    if res.reservation_status in ("draft", "cancelled"):
+        raise HTTPException(409, "Confirm the stay before sharing a form.")
     submission = db.execute(
         select(GuestFormSubmission).where(
             GuestFormSubmission.reservation_id == reservation_id,
@@ -37,9 +39,13 @@ def get_or_generate_reservation_form_token(
         ).order_by(GuestFormSubmission.created_at.desc())
     ).scalars().first()
 
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    if submission and submission.token_expires_at <= now and submission.form_status in ("unopened", "opened"):
+        submission.token_revoked = True
+        submission = None
     if not submission:
         token = secrets.token_urlsafe(32)
-        expiry = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=days_valid)
+        expiry = max(now + timedelta(days=days_valid), datetime.combine(res.check_in_date, datetime.min.time()) + timedelta(days=7))
         guest_name = f"{res.primary_guest.first_name} {res.primary_guest.last_name}" if res.primary_guest else ""
         submission = GuestFormSubmission(
             organization_id=organization_id,
@@ -96,7 +102,7 @@ def get_public_form_view(db: Session, token: str) -> PublicGuestFormView:
     Marks form status as 'opened' if it was 'unopened'.
     """
     submission = db.execute(
-        select(GuestFormSubmission).where(GuestFormSubmission.token == token)
+        select(GuestFormSubmission).where(GuestFormSubmission.token == token).with_for_update()
     ).scalar_one_or_none()
     if not submission:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invalid registration link")
@@ -105,13 +111,13 @@ def get_public_form_view(db: Session, token: str) -> PublicGuestFormView:
     if submission.token_revoked or is_expired:
         return PublicGuestFormView(
             token=token,
-            reservation_id=submission.reservation_id,
+            reservation_id="",
             property_name="Ginata Estate",
             check_in_date=datetime.now(timezone.utc).replace(tzinfo=None).date(),
             check_out_date=datetime.now(timezone.utc).replace(tzinfo=None).date(),
             number_of_nights=0,
             number_of_guests=0,
-            primary_guest_name=submission.guest_name or "",
+            primary_guest_name="",
             form_status="expired" if is_expired else "revoked",
             token_expires_at=submission.token_expires_at,
             is_expired=is_expired,
@@ -138,8 +144,24 @@ def get_public_form_view(db: Session, token: str) -> PublicGuestFormView:
         form_status=submission.form_status,
         token_expires_at=submission.token_expires_at,
         is_expired=False,
-        is_revoked=False
+        is_revoked=False,
+        is_reviewed=_review_finalized(submission),
     )
+
+
+def _review_finalized(submission: GuestFormSubmission) -> bool:
+    return submission.reviewed_at is not None and submission.form_status == "completed"
+
+
+def _lock_registration(db: Session, *criteria):
+    # Cancellation and link renewal also lock the reservation before changing the form.
+    reservation = db.scalar(select(Reservation).join(
+        GuestFormSubmission, GuestFormSubmission.reservation_id == Reservation.id,
+    ).where(*criteria).with_for_update(of=Reservation))
+    if reservation is None:
+        return None, None
+    submission = db.scalar(select(GuestFormSubmission).where(*criteria).with_for_update())
+    return reservation, submission
 
 
 def submit_public_guest_form(
@@ -160,9 +182,7 @@ def submit_public_guest_form(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Spam submission rejected")
 
     # 2. Token lookup
-    submission = db.execute(
-        select(GuestFormSubmission).where(GuestFormSubmission.token == token)
-    ).scalar_one_or_none()
+    reservation, submission = _lock_registration(db, GuestFormSubmission.token == token)
     if not submission:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invalid registration link")
 
@@ -172,10 +192,8 @@ def submit_public_guest_form(
     if datetime.now(timezone.utc).replace(tzinfo=None) > submission.token_expires_at:
         raise HTTPException(status_code=status.HTTP_410_GONE, detail="This registration link has expired")
 
-    # 3. Associate with confirmed reservation
-    reservation = submission.reservation
-    if not reservation:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Linked reservation not found")
+    if _review_finalized(submission):
+        raise HTTPException(status_code=409, detail="The host has already reviewed this registration")
 
     # 4. Save submission details idempotently
     submission.submitted_at = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -250,12 +268,9 @@ def review_guest_form_submission(
     actor_name: str = "Host"
 ) -> GuestFormSubmission:
     """Host reviews submission, updates review notes, and marks status."""
-    submission = db.execute(
-        select(GuestFormSubmission).where(
-            GuestFormSubmission.id == submission_id,
-            GuestFormSubmission.organization_id == organization_id
-        )
-    ).scalar_one_or_none()
+    reservation, submission = _lock_registration(
+        db, GuestFormSubmission.id == submission_id, GuestFormSubmission.organization_id == organization_id,
+    )
     if not submission:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Submission not found")
 
@@ -265,9 +280,7 @@ def review_guest_form_submission(
     submission.reviewed_by = actor_name
     submission.reviewed_at = datetime.now(timezone.utc).replace(tzinfo=None)
 
-    res = submission.reservation
-    if res:
-        res.guest_info_status = new_status
+    reservation.guest_info_status = new_status
 
     log_audit_event(
         db=db,

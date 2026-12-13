@@ -1,3 +1,4 @@
+import '../widgets/guest_checkin_share.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../theme/ginata_theme.dart';
@@ -859,68 +860,6 @@ class _ReservationDetailsPageState extends State<ReservationDetailsPage> {
     await Future.wait([_refreshReservation(), _loadTimeline()]);
   }
 
-  void _shareGuestForm() async {
-    final resId = _reservation['id'].toString();
-    try {
-      final form = await ApiService.generateGuestForm(resId);
-      final token = form['token'];
-      final link = '${ApiService.baseUrl}/public/forms/$token';
-
-      if (mounted) {
-        showDialog(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: const Text('Guest Registration Portal Link'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Share this secure post-confirmation check-in link with the guest:',
-                ),
-                const SizedBox(height: 12),
-                SelectableText(
-                  link,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: GinataColors.primaryOf(context),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Token: $token',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: GinataColors.textSecondaryOf(context),
-                  ),
-                ),
-                Text(
-                  'Status: ${form['form_status']}',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: GinataColors.secondaryOf(context),
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Close'),
-              ),
-            ],
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error: $e')));
-      }
-    }
-  }
-
   void _editBooking() async {
     final updated = await showDialog<bool>(
       context: context,
@@ -1177,6 +1116,7 @@ class _ReservationDetailsPageState extends State<ReservationDetailsPage> {
                       }
                     },
                   ),
+                  if (['confirmed', 'checked_in'].contains(res['reservation_status']))
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(
@@ -1186,10 +1126,10 @@ class _ReservationDetailsPageState extends State<ReservationDetailsPage> {
                     ),
                     icon: const Icon(Icons.link, size: 15),
                     label: const Text(
-                      'Form Link',
+                      'Share check-in',
                       style: TextStyle(fontSize: 12),
                     ),
-                    onPressed: _shareGuestForm,
+                    onPressed: () => shareCheckIn(context, res['id'].toString()),
                   ),
                   if (res['reservation_status'] != 'cancelled')
                     OutlinedButton.icon(

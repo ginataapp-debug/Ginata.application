@@ -13,6 +13,7 @@ from backend.app.models.models import (
 from backend.app.schemas.schemas import (
     ReservationCreate, ReservationUpdate, ConflictCheckResponse, ConflictDetail
 )
+from backend.app.services.staff_service import sync_turnover
 from backend.app.services.audit_service import log_audit_event
 from backend.app.services.notification_service import (
     notify_booking_cancelled,
@@ -137,6 +138,22 @@ def get_or_create_guest(
     return guest
 
 
+def _validate_capacity(prop: Property, unit: Optional[PropertyUnit], guest_count: int) -> None:
+    if guest_count < 1:
+        raise HTTPException(400, "Guest count must be at least one")
+    if unit is not None:
+        capacity = unit.max_guests
+        if unit.is_generated and prop.max_guests is not None:
+            capacity = prop.max_guests
+    else:
+        capacity = prop.max_guests
+        if capacity is None:
+            capacity = next((item.max_guests for item in prop.units if item.is_generated), None)
+    if capacity is not None and guest_count > capacity:
+        label = "unit" if unit is not None else "property"
+        raise HTTPException(400, f"Guest count ({guest_count}) exceeds {label} maximum capacity of {capacity}")
+
+
 def create_manual_booking(
     db: Session,
     organization_id: str,
@@ -168,18 +185,7 @@ def create_manual_booking(
         ).scalar_one_or_none()
         if not unit:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Property unit not found")
-    capacity = unit.max_guests if unit is not None else prop.max_guests
-    if booking_in.number_of_guests < 1:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Guest count must be at least one"
-        )
-    if capacity is not None and booking_in.number_of_guests > capacity:
-        capacity_label = "unit" if unit is not None else "property"
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Guest count ({booking_in.number_of_guests}) exceeds {capacity_label} maximum capacity of {capacity}"
-        )
+    _validate_capacity(prop, unit, booking_in.number_of_guests)
 
     # 3. Check dates & overlapping conflicts
     conflicts = check_booking_conflicts(
@@ -397,6 +403,7 @@ def create_manual_booking(
             details=audit_details
         )
 
+    sync_turnover(db, reservation)
     notify_booking_created(db, organization_id=organization_id, reservation=reservation)
     db.commit()
     db.refresh(reservation)
@@ -415,7 +422,7 @@ def update_reservation(
         select(Reservation).where(
             Reservation.id == reservation_id,
             Reservation.organization_id == organization_id
-        )
+        ).with_for_update()
     ).scalar_one_or_none()
     if not reservation:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reservation not found")
@@ -423,6 +430,7 @@ def update_reservation(
     new_check_in = update_in.check_in_date or reservation.check_in_date
     new_check_out = update_in.check_out_date or reservation.check_out_date
     new_unit_id = update_in.unit_id if update_in.unit_id is not None else reservation.unit_id
+    prop = db.scalar(select(Property).where(Property.id == reservation.property_id).with_for_update())
     unit = None
     if new_unit_id:
         unit = db.scalar(
@@ -439,16 +447,7 @@ def update_reservation(
         if update_in.number_of_guests is not None
         else reservation.number_of_guests
     )
-    if guest_count < 1:
-        raise HTTPException(400, "Guest count must be at least one")
-    prop = db.scalar(select(Property).where(Property.id == reservation.property_id).with_for_update())
-    capacity = unit.max_guests if unit is not None else prop.max_guests
-    if capacity is not None and guest_count > capacity:
-        capacity_label = "unit" if unit is not None else "property"
-        raise HTTPException(
-            400,
-            f"Guest count ({guest_count}) exceeds {capacity_label} maximum capacity of {capacity}",
-        )
+    _validate_capacity(prop, unit, guest_count)
 
     dates_changed = (new_check_in != reservation.check_in_date) or (new_check_out != reservation.check_out_date) or (new_unit_id != reservation.unit_id)
 
@@ -557,6 +556,7 @@ def update_reservation(
         details={"total_amount": str(reservation.total_amount), "balance_due": str(reservation.balance_due)}
     )
 
+    sync_turnover(db, reservation)
     notify_booking_changed(
         db,
         organization_id=organization_id,
@@ -580,12 +580,17 @@ def cancel_reservation(
         select(Reservation).where(
             Reservation.id == reservation_id,
             Reservation.organization_id == organization_id
-        )
+        ).with_for_update()
     ).scalar_one_or_none()
     if not reservation:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reservation not found")
 
     reservation.reservation_status = "cancelled"
+    for form in db.scalars(select(GuestFormSubmission).where(
+        GuestFormSubmission.reservation_id == reservation.id,
+        GuestFormSubmission.organization_id == organization_id,
+    )):
+        form.token_revoked = True
     log_audit_event(
         db=db,
         organization_id=organization_id,
@@ -595,6 +600,7 @@ def cancel_reservation(
         actor_name=actor_name,
         details={"reason": reason or "Cancelled by host"}
     )
+    sync_turnover(db, reservation)
     notify_booking_cancelled(db, organization_id=organization_id, reservation=reservation, reason=reason)
     db.commit()
     db.refresh(reservation)

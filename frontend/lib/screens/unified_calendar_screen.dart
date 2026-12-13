@@ -1077,7 +1077,8 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
     final daysInMonth = DateTime(year, month + 1, 0).day;
     final startWeekday = firstDayOfMonth.weekday % 7; // Sunday = 0
 
-    return Column(
+    final desktop = MediaQuery.sizeOf(context).width >= 1060;
+    final calendar = Column(
       children: [
         // Weekday header with clear typography
         Container(
@@ -1109,11 +1110,11 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
           flex: 5,
           child: GridView.builder(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 7,
               crossAxisSpacing: 6,
               mainAxisSpacing: 6,
-              childAspectRatio: 0.95,
+              mainAxisExtent: desktop ? 66 : 58,
             ),
             itemCount: startWeekday + daysInMonth,
             itemBuilder: (ctx, idx) {
@@ -1185,7 +1186,10 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                 cellBorder = Border.all(color: Colors.grey.shade200);
               }
 
-              return InkWell(
+              return Semantics(
+                label: DateFormat.yMMMMEEEEd().format(curDate),
+                selected: isCheckIn || isCheckOut || isInRange,
+                child: InkWell(
                 onTap: () {
                   setState(() {
                     if (_rangeCheckIn == null ||
@@ -1325,15 +1329,30 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                     ],
                   ),
                 ),
-              );
+              ));
             },
           ),
         ),
 
-        // Interactive Date Range / Selected Date Inspector Panel
-        _buildDateInspectorPanel(),
       ],
     );
+    final inspector = SingleChildScrollView(child: _buildDateInspectorPanel());
+    if (desktop) {
+      return Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1100),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: calendar),
+            SizedBox(width: 318, child: inspector),
+          ]),
+        ),
+      );
+    }
+    return Column(children: [
+      Expanded(child: calendar),
+      ConstrainedBox(constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .28), child: inspector),
+    ]);
   }
 
   // ==========================================

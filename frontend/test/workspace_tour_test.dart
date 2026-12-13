@@ -17,8 +17,8 @@ void main() {
       ));
       await tester.tap(find.text('Open guide'));
       await tester.pumpAndSettle();
-      expect(find.text(staff ? 'Set up your account' : 'Set up your business'), findsOneWidget);
-      for (var step = 1; step < (staff ? 3 : 5); step++) {
+      expect(find.text(staff ? 'Find your assignments' : 'Make Ginata yours'), findsOneWidget);
+      for (var step = 1; step < (staff ? 2 : 6); step++) {
         await tester.tap(find.text('Next'));
         await tester.pumpAndSettle();
       }

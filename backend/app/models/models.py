@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, date
 from decimal import Decimal
 from sqlalchemy import (
-    Column, String, Integer, Numeric, Boolean, Date, DateTime, Text, ForeignKey, JSON, Index, UniqueConstraint
+    Column, String, Integer, Numeric, Boolean, Date, DateTime, Text, ForeignKey, JSON, Index, UniqueConstraint, false
 )
 from sqlalchemy.orm import relationship
 from backend.app.core.database import Base
@@ -118,9 +118,42 @@ class OperationalTask(Base):
     status = Column(String(20), nullable=False, default="open")
     due_date = Column(Date, nullable=True)
     assignee = Column(String(200), nullable=True)
+    staff_id = Column(String(36), nullable=True)
+    checklist = Column(JSON, nullable=True)
     completed_at = Column(DateTime, nullable=True)
     source = Column(String(20), nullable=False, default="manual")
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class TaskMessage(Base):
+    __tablename__ = "staff_task_messages"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    task_id = Column(String(36), ForeignKey("operational_tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    staff_id = Column(String(36), ForeignKey("host_users.id", ondelete="CASCADE"), nullable=False)
+    author_id = Column(String(36), ForeignKey("host_users.id", ondelete="CASCADE"), nullable=False)
+    body = Column(String(2000), nullable=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class StaffTaskAlert(Base):
+    __tablename__ = "staff_task_alerts"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    task_id = Column(String(36), ForeignKey("operational_tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    staff_id = Column(String(36), ForeignKey("host_users.id", ondelete="CASCADE"), nullable=False)
+    status = Column(String(20), nullable=False, default="pending")
+    attempts = Column(Integer, nullable=False, default=0)
+    next_attempt_at = Column(DateTime, nullable=False, index=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class StaffPropertyAssignment(Base):
+    __tablename__ = "staff_property_assignments"
+
+    property_id = Column(String(36), ForeignKey("properties.id", ondelete="CASCADE"), primary_key=True)
+    staff_id = Column(String(36), ForeignKey("host_users.id", ondelete="CASCADE"), primary_key=True)
+    default_cleaner = Column(Boolean, nullable=False, default=False)
 
 
 class ExternalCalendarBlock(Base):
@@ -246,6 +279,7 @@ class PropertyUnit(Base):
     max_guests = Column(Integer, default=4, nullable=False)
     bedrooms = Column(Integer, default=1, nullable=False)
     bathrooms = Column(Integer, default=1, nullable=False)
+    is_generated = Column(Boolean, default=False, server_default=false(), nullable=False)
     status = Column(String(50), default="active", nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 

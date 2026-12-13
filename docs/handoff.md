@@ -1,5 +1,158 @@
 # Ginata development handoff
 
+## Start here · 13 December 2026 · capacity fix and application audit
+
+Use [PR #10](https://github.com/ginataapp-debug/Ginata.application/pull/10) on `codex/host-experience`. Tested source is [`7149d6c`](https://github.com/ginataapp-debug/Ginata.application/commit/7149d6cf3bafa7e083a8c2eb6c80c4e2dbafdb51). The [staff rollout handoff](ginata-staff-rollout-handoff.md) records the earlier staff work and the partner's separate admin and marketing PRs.
+
+### What changed and passed
+
+- **Capacity.** The original two tests failed because the generated unit always held four guests. Generated units now store a provenance flag and mirror property capacity, bedrooms and bathrooms, including zero bedrooms or bathrooms. Booking create and edit apply the same limits. Without a unit, a saved property limit wins, then the generated unit's fallback. Without saved values the generated unit retains the defaults of four guests, two bedrooms and two bathrooms. Explicit custom units retain their own limits. Leave legacy unit flags false until an owner can identify the generated records from reliable evidence. A name or a match on old defaults is insufficient; the migration does not rewrite old capacity or booking data.
+- **Scheduling.** The capacity regression covers exact limits, increasing capacity, confirmed booking edits, selecting a smaller unit, same-day checkout and arrival, and a manual block that cannot be overridden. New coverage lives in [the standard backend test suite](../backend/tests/test_property_capacity.py). Three Flutter tests check that the booking dialog displays the same limit for generated, custom, and property-only stays.
+- **Guest forms.** Expired and revoked links return no guest name or reservation ID. Before review the guest may correct their submission; once the host approves it, the public form is closed and the API preserves the approved details. Sharing refreshes expired, unsubmitted links. Cancellation revokes them. Chromium at phone width opened a disposable form, submitted it, saw the approved screen, and received HTTP 410 after cancellation. The browser sent no messages externally.
+- **Finance.** A draft no longer counts as booked revenue, occupied nights, or pending balance. Confirmed and checked-in or checked-out stays still count, and verified payments use the cash ledger. The report UI and CSV/PDF identify verified net profit separately from projected net host profit. A test compared a partial payment, pending balance and expense across the summary and both downloads.
+- **Staff.** Invited accounts accepted real test email via an isolated STARTTLS inbox. Assigned staff saw checkout unlock their work, completed it, exchanged task messages with the owner, and the owner saw Ready. The unassigned account, viewer and a different organisation were denied access. The rehearsal used disposable PostgreSQL. Both additive migrations ran twice, preserved an old unit, and kept direct client roles out of staff tables. See the [staff rollout handoff](ginata-staff-rollout-handoff.md) for the live acceptance and signing dependencies.
+
+### Verification of this checkpoint
+
+| Check | Result |
+|---|---|
+| All backend tests on temporary SQLite | 160 passed using `python -m pytest -q -n 3 backend/tests --disable-warnings` with `pytest-xdist`. The normal nonparallel command is also supported. |
+| Flutter and web | 77 passed using `flutter test --no-pub`. The release web build passed with the localhost API. See the [390 px grid](design/capacity-audit-grid.png) and [390 px list](design/capacity-audit-list.png) captured against the local API with synthetic records. |
+| Static analysis | `dart analyze lib test` exited successfully with seven pre-existing `curly_braces_in_flow_control_structures` informational findings. |
+| Staff and migration rehearsal | PostgreSQL (local PGlite) plus STARTTLS passed; migration tests verified RLS, grants and legacy values. |
+| Current live revisions | Render's dashboard reports `df3b521`, and the Pages [production revision marker](https://ginata-application.pages.dev/deployment.json) shows `de4c007`. This review branch has not been promoted. |
+
+### Next handoff
+
+1. Compare `7149d6c` with the active API in `xjijou/Ginata`. Keep Gmail HTTPS delivery, the verification cutoff, calendar exports, Supabase storage and Google integrations. Reconcile the two reviewed migration files with the actual staging schema. Leave the current production migration bypass in place and coordinate an explicit migration, API-first deployment and rollback point with the service owner.
+2. Repeat the staff pilot on a Premium test workspace with a controlled Gmail inbox. Verify actual invitation and assignment delivery, verification and reset, and assignment access after a real reassignment. Rehearse calendar and booking writes concurrently on staging PostgreSQL before promotion. Runtime acceptance remains open for Google Forms, host-controlled Airbnb and Booking.com feeds, physical-phone WhatsApp handoff, screen readers and signed Android upgrades. Include a decision on how portfolio occupancy should count multi-unit properties and holds, and check refunds against the payment provider rather than treating a booking status as money returned.
+3. Keep the partner's [Super Admin redesign](https://github.com/ginataapp-debug/Ginata.application/pull/5) separate. It remains a review for the genuine billing, subscription-search and reactivation changes. Follow its [rollout plan](https://github.com/ginataapp-debug/Ginata.application/blob/codex/ginata-admin-console/docs/ginata-admin-console-handoff.md) for staging. The live admin shortcut is from the earlier release. Use [issue #1](https://github.com/ginataapp-debug/Ginata.application/issues/1) to find earlier checkpoints.
+
+---
+
+## Previous checkpoint · 13 December 2026 · original capacity reproduction
+
+At this checkpoint the property list layout had been fixed and the booking capacity mismatch still reproduced. The latest checkpoint above records the fixes and current rollout status.
+
+Ginata helps short-stay hosts manage properties, guest registration, stays, calendar, payments, documents and staff. Owners and staff use the same Flutter app with separate logins. A guest receives a private form link. Staff should only see their assigned work. Keep the wider audit open until each workflow has evidence.
+
+### Find the right copy
+
+| Location | What to use |
+|---|---|
+| [Ginata.application PR #10](https://github.com/ginataapp-debug/Ginata.application/pull/10) | Current integration review, branch `codex/host-experience`. Code checkpoint `b32480a` follows `3ede194`. The README links to this file. Start here even if sent only this document. |
+| [Calendar #9](https://github.com/ginataapp-debug/Ginata.application/pull/9) | #10 is based on `codex/calendar-holds` at `711072f`. Inspect the combined diff against main before release. Public main was `de4c007` at handoff. It lacks the reviewed property corrections. |
+| [Backend repository](https://github.com/xjijou/Ginata) | The backend maintainer controls Render and Supabase. The public tree includes Python code for local tests and review. A commit here does not prove the backend was deployed. Obtain the private branch and compare before porting. |
+| [Website](https://ginata-application.pages.dev/) and [app](https://ginata-application.pages.dev/app/) | Cloudflare Pages serves the marketing folder at the root and Flutter at /app/. Last teammate report listed Pages `de4c007` and Render `df3b521`. Recheck both deployment dashboards before using those values. No production verification in this checkpoint. |
+
+### Set up a new machine
+
+Use a fresh directory. If you already have a checkout, inspect `git status -sb` first and preserve existing changes. Use Python 3.12 and Flutter 3.44.6 as the tested reference. From a POSIX shell with Git, Python and Flutter installed, run
+
+```sh
+git clone --branch codex/host-experience https://github.com/ginataapp-debug/Ginata.application.git
+cd Ginata.application
+git log -2 --oneline
+git switch -c fix/generated-unit-capacity
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt pytest aiosmtpd
+python -m pytest -q backend/tests/test_property_capacity.py
+```
+
+On Windows use `py -3.12 -m venv .venv` and `.venv\Scripts\Activate.ps1`. If #10 has merged and the branch is gone, start from the verified merge commit containing both test files. No live credentials are needed. The pytest configuration in `backend/tests/conftest.py` selects temporary SQLite. Keep that configuration in effect because the full suite drops and recreates test tables. Never point tests at a real database.
+
+### Release blocker · property capacity
+
+The explicit test above fails twice at this checkpoint. It uses a disposable owner and the unit ID the booking dialog selects automatically. The regular pytest command does not discover this manual file.
+
+| Reproduction | Observed | Required |
+|---|---|---|
+| Create a two-person studio with zero bedrooms, one bath and no explicit units. Select its generated unit and book three guests. | Unit reports four. HTTP 201 accepts the booking. | Reject three with HTTP 400 and a capacity message. Accept two. |
+| Edit the same kind of property to allow six. Select the generated unit and book five. | Unit still reports four. HTTP 400 rejects five. | Accept five with HTTP 201. Reject seven. |
+
+1. Trace `backend/app/api/v1/properties.py` in create_property and update_property. Generated Main Residence starts at four guests, two bedrooms and two bathrooms. Property edits do not synchronize it. The wizard sends the property details in `frontend/lib/screens/property_wizard_screen.dart`.
+2. Trace `frontend/lib/screens/manual_booking_dialog.dart` and both create and update validation paths in `backend/app/services/reservation_service.py`. The selected unit takes precedence. Check behaviour with and without a unit ID.
+3. Make generated units follow the saved values, including zero bedrooms. Preserve deliberately configured units. Decide with the backend owner how to identify legacy generated records before changing old rows. A matching name alone is unsafe. Document the policy for missing capacity and custom unit limits. Test a hand-configured unit and a multi-unit property.
+4. Verify both booking creation and editing, property edits, zero and missing fields, same-day checkout and arrival, and an overlapping manual block. Once both reproductions pass, move them into a normally collected test module, update the command above and record the new suite count.
+
+### What is saved and how to verify it
+
+- Five of nine new widget cases failed before the fix. Missing counts could display “null guests”. At 320 pixels the compact list overflowed. The updated card hides absent guest counts and narrow rows place actions below the summary. The previous change corrected broken punctuation in `properties_screen.dart` and `property_dialogs.dart`. The original wizard tests exercised form entry without checking the portfolio text.
+- The new test renders grid and list at widths 320, 390 and 1280 with missing, singular and plural counts. It checks card wording, encoding and layout exceptions. It uses mocked data. Real phones, text scaling, long names, screen readers and all themes still need review.
+- The local mail test uses OpenSSL, a temporary database and an isolated STARTTLS listener. It passed invitation acceptance, cleaner-only mail, assignment isolation, checkout, checklist and Ready. It cannot verify Gmail delivery.
+
+Run these additional checks from the repo root with the virtual environment active.
+
+```sh
+python -m pytest -q backend/tests
+python -m backend.tests.manual.staff_starttls_acceptance
+cd frontend
+flutter pub get
+flutter test test/portfolio_audit_test.dart
+flutter test
+dart analyze lib test
+flutter build web --dart-define=API_URL=http://localhost:8000/api/v1 --base-href=/app/ --no-web-resources-cdn --no-wasm-dry-run
+```
+
+**Local results for code checkpoint b32480a**
+
+| Check | Result | Interpretation |
+|---|---|---|
+| Standard backend suite | 152 passed, 2,859 warnings | Temporary SQLite. Review warnings separately. |
+| Capacity reproductions at `b32480a` | **2 failed** | The current [standard capacity tests](../backend/tests/test_property_capacity.py) replace the former explicit manual command. |
+| Flutter suite | 74 passed | Includes [nine portfolio cases](../frontend/test/portfolio_audit_test.dart). |
+| [Local STARTTLS acceptance](../backend/tests/manual/staff_starttls_acceptance.py) | Passed | No external messages or production accounts. |
+| Dart analysis | 7 informational findings | Missing braces on single-statement conditionals. No warnings or errors reported by the analyzer. |
+| Web build and Android | Previous web build passed at the earlier host checkpoint. Neither build repeated for this patch. | The older calendar APK does not include the host workspace or the portfolio fixes. |
+
+For the next pull request, include the two test outcomes before and after the change, a phone screenshot of both property views, and the commit tested. Link the [handoff issue](https://github.com/ginataapp-debug/Ginata.application/issues/1) so the thread remains discoverable.
+
+The build command above targets localhost and is for local verification only. For a release, supply the appropriate environment’s API URL. To test interactively with a local API running on port 8000, use `flutter run -d chrome --dart-define=API_URL=http://localhost:8000/api/v1`. The default API in `frontend/lib/services/api_service.dart` points at Render. Use only test accounts and synthetic data.
+
+### Coordinate releases across both repositories
+
+- [#2 refresh](https://github.com/ginataapp-debug/Ginata.application/pull/2), [#3 staff](https://github.com/ginataapp-debug/Ginata.application/pull/3) and [#8 conversations](https://github.com/ginataapp-debug/Ginata.application/pull/8) overlap with #10. The teammate reported a combined `codex/staff-release-reconciled` in their checkouts. It was absent from this public origin when checked. Ask the maintainer for both exact commits or review branches and compare the SQL and API contracts. Keep a single task workspace.
+- [#4 Gmail](https://github.com/ginataapp-debug/Ginata.application/pull/4) is historical on the public side. The teammate reported Gmail HTTPS working on Render. Preserve the live implementation, signup cutoff and iCal support. The teammate’s PostgreSQL rehearsal reportedly passed migration checks but stopped at SMTP TLS during invite testing. The local SQLite mail result does not close that staging gap.
+- Keep [#5 admin](https://github.com/ginataapp-debug/Ginata.application/pull/5) separate. Verify reactivation, plan changes, suspension, audit history and non-admin denial in a disposable organisation. [#6 marketing and guide](https://github.com/ginataapp-debug/Ginata.application/pull/6) is separate too. #7 document work merged. Check current PR states again before merging anything.
+- Follow the detailed release checks under Host workspace in the history below. Confirm staging exists before migrations. Record prior revisions and database recovery point. Roll out the reviewed migration and Render API first, verify health, Gmail codes, staff access and bookings, then publish matching Pages assets. If checks fail, stop promotion and restore a compatible previous app/API pair with the service owner. Preserve data and avoid destructive SQL rollback. Build a fresh APK only from the accepted code.
+
+### Remaining audit and next handoff
+
+- [ ] Run a disposable Premium owner, assigned cleaner, unassigned staff member, viewer and second organisation through invitations, assignment, reassignment, private replies, maintenance, checkout, readiness and revocation. Confirm unauthorized access is denied from the API.
+- [ ] Check the HTML guest form link, WhatsApp sharing, submission review, expiry, cancellation and mobile keyboard. Test calendar blocks across Properties, Calendar, bookings and exported feeds.
+- [ ] Compare labels and actual totals for gross, collected, pending, refunds, expenses, invoices and receipts. Check theme contrast, refresh, offline errors, keyboard focus and reduced motion. Record device, route, fixture, expected and observed result for each failure.
+- [ ] Use the [product roadmap](ginata-product-roadmap.md) for direct booking, reviews, expenses and subscription ideas. A roadmap entry is not evidence of release. See the [staff plan](ginata-staff-implementation-plan.md), [screens](design/README.md) and [Android notes](android-release.md).
+- [ ] Before leaving, prepend a dated checkpoint here and link it from the next PR. Include owner, both repository branches and SHAs, deployed revisions or “unverified”, exact tests and failures, migration state, blockers, first next command and rollback point. Never paste credentials, private guest links or personal data.
+
+**Suggested first instruction for the next Codex session**
+
+> Read docs/handoff.md on ginataapp-debug/Ginata.application branch codex/host-experience. Verify the checkout, run the two explicit capacity reproductions, then fix generated unit capacity without overwriting custom units. Cover booking edits and legacy data. Run both suites, continue the audit checklist and update the handoff with evidence. Keep production unchanged.
+
+---
+
+## Earlier checkpoint history
+
+## Host workspace · 13 December 2026
+
+Review branch `codex/host-experience` builds on calendar PR #9. [View the phone, calendar and admin captures](design/README.md). Admin screenshots show the separate PR #5 using sample data. This branch does not ship that admin rewrite.
+
+### What changed
+
+- Mobile Host Profile & Brand Studio has Brand, Profile and Preview tabs. Check the business logo and host photo separately. The floating bottom bar respects reduced motion. The quick start guide covers host and staff workflows.
+- Messages has Templates for guest text and Team for Premium team operations. Assign a property and a task, then open Task messages. Staff use their own login and My work today. Replies are scoped to the task and assigned worker and refresh every 15 seconds while open. This does not send push notifications for replies.
+- Confirming a stay automatically creates its guest form. Share through Stays or Guest Check-ins using Copy link or WhatsApp. Links open the HTML form at /fill. Sharing refreshes an expired unsubmitted link. Cancellation revokes links. Keep private links out of logs and screenshots.
+- Desktop month view has a compact day inspector. Property bed and bath labels, template colors and revenue progress contrast were corrected.
+
+### Release checks for the next developer
+
+1. Compare with the other maintainer’s private `codex/staff-release-reconciled` before merging. This review incorporates staff work from #3 and the conversation UI from #8. Avoid applying those changes twice. Preserve the working Gmail HTTPS flow, signup cutoff, iCal and calendar conflict checks.
+2. Compare the private migration `backend/migrations/20261213_staff_task_messages.sql` with this model. Verify id, task_id, staff_id, author_id, body and created_at, foreign keys and the task index. Reconcile existing records before enforcing staff_id. Check staff_property_assignments, staff_task_alerts, operational_tasks.staff_id and checklist. Test against a staging Postgres copy with RLS and anonymous/authenticated grants revoked. Table creation alone will not upgrade an existing message table.
+3. Deploy the reconciled API to staging first. Test owner, cleaner, viewer and a second organisation. Verify invitation, turnover, reply, reassignment isolation, checklist, cancellation, access loss and a double booking across blocked dates. Check real Gmail verification and password reset using designated test accounts.
+4. Then test the web build on staging. Share a confirmed stay in a private browser, submit once, review as owner, and check revoked links. Check WhatsApp handoff on a phone, large text, screen readers, all themes and reduced motion. Release Render before Cloudflare after staging passes. Build a fresh APK for this release. The earlier calendar APK has none of these host changes.
+
+Local verification passed with 152 backend tests, 65 Flutter tests and a Flutter release web build. Screenshots use fixture data. Production, staging Postgres, external delivery and physical devices were not tested in this pass.
+
 ## Calendar blocks · 13 December 2026
 
 Review branch `codex/calendar-holds` starts at Pages baseline `de4c007`. This is a separate feature from the staff and admin releases. The live API had the external block list and per-property calendar when checked. The new write routes require a backend release.

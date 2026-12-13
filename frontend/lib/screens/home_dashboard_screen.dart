@@ -262,7 +262,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   Widget build(BuildContext context) {
     final activeStays = _reservations.where((r) {
       final status = (r['reservation_status'] ?? '').toString().toLowerCase();
-      return status != 'cancelled';
+      return status == 'confirmed' || status == 'checked_in' || status == 'checked_out';
     }).toList();
 
     final pendingBal = double.tryParse(
@@ -407,9 +407,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               borderRadius: BorderRadius.circular(3),
               child: LinearProgressIndicator(
                 value: (gross > 0) ? (collected / gross).clamp(0.0, 1.0) : 0.0,
-                backgroundColor: colors.onSurface.withValues(alpha: 0.15),
-                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF79E0A8)),
-                minHeight: 4,
+                backgroundColor: colors.surface,
+                valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
+                semanticsLabel: 'Revenue collected',
+                minHeight: 9,
               ),
             ),
           ],

@@ -619,7 +619,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                 const SizedBox(height: 6),
                 Text(
                   'Open a home to see its calendar, gallery, finances, '
-                  'inventory and guest stays â€” or add another property.',
+                  'inventory and guest stays — or add another property.',
                   style: TextStyle(
                     fontSize: 13,
                     height: 1.45,
@@ -644,12 +644,12 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                     _PortfolioPill(
                       icon: Icons.event_available_outlined,
                       value: '$_upcomingStays',
-                      label: 'stays Â· 30d',
+                      label: 'stays · 30d',
                     ),
                     _PortfolioPill(
                       icon: Icons.percent_rounded,
                       value: '${occupancy.toStringAsFixed(0)}%',
-                      label: 'occupancy Â· 30d',
+                      label: 'occupancy · 30d',
                     ),
                     if (maintenance > 0)
                       _PortfolioPill(
@@ -744,7 +744,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                 controller: _searchCtrl,
                 onChanged: (value) => setState(() => _searchQuery = value),
                 decoration: InputDecoration(
-                  hintText: 'Search homes, cities, amenitiesâ€¦',
+                  hintText: 'Search homes, cities, amenities…',
                   prefixIcon: Icon(
                     Icons.search,
                     size: 20,
@@ -841,7 +841,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                 itemBuilder: (context) => const [
                   PopupMenuItem(value: 'newest', child: Text('Newest first')),
                   PopupMenuItem(value: 'oldest', child: Text('Oldest first')),
-                  PopupMenuItem(value: 'name', child: Text('Name Aâ€“Z')),
+                  PopupMenuItem(value: 'name', child: Text('Name A–Z')),
                   PopupMenuItem(
                     value: 'price_low',
                     child: Text('Rate: low to high'),
@@ -855,9 +855,9 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                   icon: Icons.sort,
                   label: switch (_sortBy) {
                     'oldest' => 'Oldest',
-                    'name' => 'Aâ€“Z',
-                    'price_low' => 'Rate â†‘',
-                    'price_high' => 'Rate â†“',
+                    'name' => 'A–Z',
+                    'price_low' => 'Rate ↑',
+                    'price_high' => 'Rate ↓',
                     _ => 'Newest',
                   },
                   active: _sortBy != 'newest',
@@ -1300,12 +1300,14 @@ class _PropertyListTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: GinataColors.outlineVariantOf(context)),
           ),
-          child: Row(
+          child: LayoutBuilder(builder: (context, bounds) {
+            final narrow = bounds.maxWidth < 490 || MediaQuery.textScalerOf(context).scale(14) > 17;
+            final summary = Row(
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: SizedBox(
-                  width: 94,
+                  width: narrow ? 58 : 94,
                   height: 88,
                   child: photos.isEmpty
                       ? Container(
@@ -1340,10 +1342,10 @@ class _PropertyListTile extends StatelessWidget {
                             propertyText(property['name']).ifEmpty('Untitled home'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w800,
-                              color: GinataColors.textPrimary,
+                              color: Theme.of(context).colorScheme.onSurface,
                             ),
                           ),
                         ),
@@ -1382,9 +1384,9 @@ class _PropertyListTile extends StatelessWidget {
                       spacing: 10,
                       runSpacing: 3,
                       children: [
-                        _inlineSpec(Icons.bed_outlined, '${property['bedrooms'] ?? 'â€”'}'),
-                        _inlineSpec(Icons.bathtub_outlined, '${property['bathrooms'] ?? 'â€”'}'),
-                        _inlineSpec(Icons.people_outline, '${property['max_guests'] ?? 'â€”'}'),
+                        _inlineSpec(Icons.bed_outlined, '${property['bedrooms'] ?? '—'}'),
+                        _inlineSpec(Icons.bathtub_outlined, '${property['bathrooms'] ?? '—'}'),
+                        _inlineSpec(Icons.people_outline, '${property['max_guests'] ?? '—'}'),
                         Text(
                           '$bookedDays/14 nights booked',
                           style: TextStyle(
@@ -1399,19 +1401,20 @@ class _PropertyListTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Column(
+            ]);
+            final actions = Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
                     GinataFormatters.formatKES(property['default_nightly_rate']),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w900,
-                      color: GinataColors.primary,
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
                   Text(
-                    'per night Â· $type',
+                    'per night · $type',
                     style: TextStyle(
                       fontSize: 9,
                       color: GinataColors.textMutedOf(context),
@@ -1446,9 +1449,14 @@ class _PropertyListTile extends StatelessWidget {
                     ],
                   ),
                 ],
-              ),
-            ],
-          ),
+              );
+            if (narrow) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                summary, const SizedBox(height: 8), actions,
+              ]);
+            }
+            return Row(children: [Expanded(child: summary), actions]);
+          }),
         ),
       ),
     );
@@ -1765,17 +1773,20 @@ class _PropertyCardState extends State<_PropertyCard> {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
+                    if (property['bedrooms'] != null)
                     _CardSpec(
                       icon: Icons.bed_outlined,
-                      label: '${property['bedrooms'] ?? 'â€”'} beds',
+                      label: '${property['bedrooms']} ${property['bedrooms'] == 1 ? 'bedroom' : 'bedrooms'}',
                     ),
+                    if (property['bathrooms'] != null)
                     _CardSpec(
                       icon: Icons.bathtub_outlined,
-                      label: '${property['bathrooms'] ?? 'â€”'} baths',
+                      label: '${property['bathrooms']} ${property['bathrooms'] == 1 ? 'bath' : 'baths'}',
                     ),
+                    if (property['max_guests'] != null)
                     _CardSpec(
                       icon: Icons.people_outline,
-                      label: '${property['max_guests'] ?? 'â€”'} guests',
+                      label: '${property['max_guests']} ${property['max_guests'] == 1 ? 'guest' : 'guests'}',
                     ),
                     if (units > 0)
                       _CardSpec(
@@ -1857,7 +1868,7 @@ class _PropertyCardState extends State<_PropertyCard> {
                             ),
                           ),
                           Text(
-                            '$type Â· per night',
+                            '$type · per night',
                             style: TextStyle(
                               fontSize: 9,
                               color: GinataColors.textMutedOf(context),

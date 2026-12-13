@@ -13,19 +13,7 @@ const Map<String, String> _roleLabels = {
   'viewer': 'Viewer',
 };
 
-const Map<String, String> _permissionLabels = {
-  'properties': 'Properties',
-  'reservations': 'Bookings & calendar',
-  'guests': 'Guests & check-ins',
-  'finances': 'Finances & expenses',
-  'reports': 'Reports & exports',
-  'messages': 'Guest messages',
-  'documents': 'Invoices & documents',
-  'settings': 'Organisation settings',
-};
-
-/// Team management: invite staff, set roles and permissions, and revoke access.
-/// Staff accounts are a Premium entitlement enforced by the backend.
+/// Invite staff, manage roles, and revoke access to the team workspace.
 class StaffManagementScreen extends StatefulWidget {
   const StaffManagementScreen({super.key});
 
@@ -36,7 +24,6 @@ class StaffManagementScreen extends StatefulWidget {
 class _StaffManagementScreenState extends State<StaffManagementScreen> {
   List<dynamic> _members = [];
   List<dynamic> _invites = [];
-  Set<String> _availablePermissions = _permissionLabels.keys.toSet();
   bool _staffEntitled = true;
   bool _loading = true;
   bool _busy = false;
@@ -58,15 +45,11 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
       final entitlements = Map<String, dynamic>.from(
         (data['entitlements'] as Map?) ?? const {},
       );
-      final permissions = (entitlements['permissions'] as List?) ?? const [];
       if (!mounted) return;
       setState(() {
         _members = (data['members'] as List?) ?? const [];
         _invites = (data['invites'] as List?) ?? const [];
         _staffEntitled = entitlements['staff_accounts'] == true;
-        if (permissions.isNotEmpty) {
-          _availablePermissions = permissions.map((e) => '$e').toSet();
-        }
         _loading = false;
       });
     } catch (error) {
@@ -95,7 +78,7 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
   Future<void> _invite() async {
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (ctx) => _StaffInviteDialog(permissions: _availablePermissions),
+      builder: (ctx) => const _StaffInviteDialog(),
     );
     if (result == null) return;
     setState(() => _busy = true);
@@ -104,17 +87,56 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
         email: '${result['email']}',
         fullName: '${result['full_name']}',
         role: '${result['role']}',
-        permissions: (result['permissions'] as List).map((e) => '$e').toList(),
+        permissions: const [],
       );
+      if (!mounted) return;
       final url = '${invite['invite_url'] ?? ''}';
-      if (url.isNotEmpty) {
-        await Clipboard.setData(ClipboardData(text: url));
+      final emailSent = invite['email_sent'] == true;
+      if (url.isEmpty) {
+        _notice(emailSent ? 'Invitation emailed.' : 'Invitation created.');
+      } else {
+        await showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Invitation created'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  emailSent
+                      ? 'The invite was emailed. You can also share this link directly.'
+                      : 'Share this link privately with the staff member.',
+                ),
+                const SizedBox(height: 12),
+                SelectableText(url),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Done'),
+              ),
+              FilledButton(
+                onPressed: () async {
+                  try {
+                    await Clipboard.setData(ClipboardData(text: url));
+                    if (context.mounted) Navigator.pop(context);
+                    _notice('Invite link copied.');
+                  } catch (_) {
+                    _notice(
+                      'Select and copy the link shown above.',
+                      error: true,
+                    );
+                  }
+                },
+                child: const Text('Copy link'),
+              ),
+            ],
+          ),
+        );
       }
-      _notice(
-        url.isNotEmpty
-            ? 'Invitation sent. The secure invite link was copied to your clipboard.'
-            : 'Invitation sent.',
-      );
+      if (!mounted) return;
       await _load();
     } catch (error) {
       _notice(error.toString().replaceAll('Exception: ', ''), error: true);
@@ -126,8 +148,7 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
   Future<void> _editMember(Map<String, dynamic> member) async {
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (ctx) =>
-          _StaffEditDialog(member: member, permissions: _availablePermissions),
+      builder: (ctx) => _StaffEditDialog(member: member),
     );
     if (result == null) return;
     setState(() => _busy = true);
@@ -210,7 +231,7 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Team & Permissions'),
+        title: const Text('Team members'),
         actions: [
           IconButton(
             tooltip: 'Refresh',
@@ -278,7 +299,7 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
                   ],
                   _sectionHeader(
                     'Members',
-                    'Owners and staff with access to this organisation.',
+                    'Staff sign in with their own account and see their assigned properties and tasks.',
                   ),
                   const SizedBox(height: 10),
                   for (final raw in _members)
@@ -352,8 +373,7 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Invite managers, housekeepers and accountants with permissions '
-            'scoped to their work. Upgrade to Premium to enable team access.',
+            'Upgrade to Premium to invite staff and assign property work.',
             style: TextStyle(
               fontSize: 11.5,
               height: 1.5,
@@ -404,9 +424,6 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
   Widget _memberCard(Map<String, dynamic> member) {
     final role = '${member['role'] ?? 'staff'}';
     final isOwner = role == 'owner';
-    final permissions = ((member['permissions'] as List?) ?? const [])
-        .map((value) => _permissionLabels['$value'] ?? '$value')
-        .toList();
     final active = member['is_active'] == true;
     final name = '${member['full_name'] ?? 'Team member'}';
     final email = '${member['email'] ?? ''}';
@@ -506,41 +523,6 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
                     color: GinataColors.textSecondaryOf(context),
                   ),
                 ),
-                if (permissions.isNotEmpty && !isOwner) ...[
-                  const SizedBox(height: 7),
-                  Wrap(
-                    spacing: 5,
-                    runSpacing: 5,
-                    children: [
-                      for (final permission in permissions.take(5))
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: GinataColors.surfaceSubduedOf(context),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            permission,
-                            style: TextStyle(
-                              fontSize: 9,
-                              color: GinataColors.textSecondaryOf(context),
-                            ),
-                          ),
-                        ),
-                      if (permissions.length > 5)
-                        Text(
-                          '+${permissions.length - 5}',
-                          style: TextStyle(
-                            fontSize: 9,
-                            color: GinataColors.textMutedOf(context),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
                 if (isOwner) ...[
                   const SizedBox(height: 5),
                   Text(
@@ -569,7 +551,7 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
                     dense: true,
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(Icons.manage_accounts_outlined, size: 18),
-                    title: Text('Edit role & permissions'),
+                    title: Text('Edit role'),
                   ),
                 ),
                 PopupMenuItem(
@@ -672,9 +654,7 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
 }
 
 class _StaffInviteDialog extends StatefulWidget {
-  final Set<String> permissions;
-
-  const _StaffInviteDialog({required this.permissions});
+  const _StaffInviteDialog();
 
   @override
   State<_StaffInviteDialog> createState() => _StaffInviteDialogState();
@@ -684,7 +664,6 @@ class _StaffInviteDialogState extends State<_StaffInviteDialog> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   String _role = 'staff';
-  final Set<String> _selected = {'reservations', 'guests'};
   String? _error;
 
   @override
@@ -705,12 +684,7 @@ class _StaffInviteDialogState extends State<_StaffInviteDialog> {
       setState(() => _error = 'Enter a valid email address.');
       return;
     }
-    Navigator.pop(context, {
-      'full_name': name,
-      'email': email,
-      'role': _role,
-      'permissions': _selected.toList(),
-    });
+    Navigator.pop(context, {'full_name': name, 'email': email, 'role': _role});
   }
 
   @override
@@ -751,35 +725,9 @@ class _StaffInviteDialogState extends State<_StaffInviteDialog> {
                 },
               ),
               const SizedBox(height: 14),
-              Text(
-                'Permissions',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: GinataColors.primaryOf(context),
-                ),
+              const Text(
+                'Viewers have read-only access to assigned work. All other staff can update assigned tasks.',
               ),
-              const SizedBox(height: 4),
-              for (final entry in _permissionLabels.entries)
-                if (widget.permissions.contains(entry.key))
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    value: _selected.contains(entry.key),
-                    title: Text(
-                      entry.value,
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                    onChanged: (checked) {
-                      setState(() {
-                        if (checked == true) {
-                          _selected.add(entry.key);
-                        } else {
-                          _selected.remove(entry.key);
-                        }
-                      });
-                    },
-                  ),
               if (_error != null) ...[
                 const SizedBox(height: 8),
                 Text(
@@ -814,9 +762,8 @@ class _StaffInviteDialogState extends State<_StaffInviteDialog> {
 
 class _StaffEditDialog extends StatefulWidget {
   final Map<String, dynamic> member;
-  final Set<String> permissions;
 
-  const _StaffEditDialog({required this.member, required this.permissions});
+  const _StaffEditDialog({required this.member});
 
   @override
   State<_StaffEditDialog> createState() => _StaffEditDialogState();
@@ -824,7 +771,6 @@ class _StaffEditDialog extends StatefulWidget {
 
 class _StaffEditDialogState extends State<_StaffEditDialog> {
   late String _role;
-  late Set<String> _selected;
   late bool _active;
 
   @override
@@ -832,9 +778,6 @@ class _StaffEditDialogState extends State<_StaffEditDialog> {
     super.initState();
     _role = '${widget.member['role'] ?? 'staff'}';
     if (!_roleLabels.containsKey(_role) || _role == 'owner') _role = 'staff';
-    _selected = ((widget.member['permissions'] as List?) ?? const [])
-        .map((value) => '$value')
-        .toSet();
     _active = widget.member['is_active'] != false;
   }
 
@@ -879,34 +822,9 @@ class _StaffEditDialogState extends State<_StaffEditDialog> {
                 onChanged: (value) => setState(() => _active = value),
               ),
               const SizedBox(height: 6),
-              Text(
-                'Permissions',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: GinataColors.primaryOf(context),
-                ),
+              const Text(
+                'Viewers have read-only access to assigned work. All other staff can update assigned tasks.',
               ),
-              for (final entry in _permissionLabels.entries)
-                if (widget.permissions.contains(entry.key))
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    value: _selected.contains(entry.key),
-                    title: Text(
-                      entry.value,
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                    onChanged: (checked) {
-                      setState(() {
-                        if (checked == true) {
-                          _selected.add(entry.key);
-                        } else {
-                          _selected.remove(entry.key);
-                        }
-                      });
-                    },
-                  ),
             ],
           ),
         ),
@@ -921,11 +839,8 @@ class _StaffEditDialogState extends State<_StaffEditDialog> {
             backgroundColor: GinataColors.primaryOf(context),
             foregroundColor: GinataColors.onPrimaryOf(context),
           ),
-          onPressed: () => Navigator.pop(context, {
-            'role': _role,
-            'permissions': _selected.toList(),
-            'is_active': _active,
-          }),
+          onPressed: () =>
+              Navigator.pop(context, {'role': _role, 'is_active': _active}),
           child: const Text('Save changes'),
         ),
       ],

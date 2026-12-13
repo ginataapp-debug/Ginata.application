@@ -13,13 +13,14 @@ import 'services/oauth_callback_url.dart'
 import 'services/api_service.dart';
 import 'services/notification_center.dart';
 import 'widgets/ginata_nav_shell.dart';
+import 'screens/staff_management_screen.dart';
 import 'screens/admin_dashboard_screen.dart';
 import 'screens/admin_login_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/organization_settings_screen.dart';
 import 'screens/reports_screen.dart';
-import 'screens/staff_management_screen.dart';
+import 'screens/team_workspace_screen.dart';
 import 'screens/subscription_screen.dart';
 import 'screens/server_unavailable_screen.dart';
 import 'screens/home_dashboard_screen.dart';
@@ -104,6 +105,7 @@ class AppEntryPoint extends StatefulWidget {
 
 class _AppEntryPointState extends State<AppEntryPoint> {
   bool? _adminVerified;
+  bool _isStaff = false;
   bool _adminAfterGoogle = false;
   String? _adminError;
 
@@ -200,6 +202,8 @@ class _AppEntryPointState extends State<AppEntryPoint> {
     final validation = loggedIn
         ? await AuthService.validateSession()
         : SessionValidation.invalid;
+    final isStaff =
+        validation == SessionValidation.valid && await AuthService.isStaff();
     bool? adminVerified;
     if (_wantsAdmin && validation == SessionValidation.valid) {
       adminVerified = await _verifyAdminSession();
@@ -208,6 +212,7 @@ class _AppEntryPointState extends State<AppEntryPoint> {
       setState(() {
         _sessionValidation = validation;
         _adminVerified = adminVerified;
+        _isStaff = isStaff;
       });
     }
   }
@@ -307,6 +312,9 @@ class _AppEntryPointState extends State<AppEntryPoint> {
   }
 
   Future<void> _onLoginSuccess() async {
+    if (kIsWeb && Uri.base.queryParameters.containsKey('invite')) {
+      clearOAuthCallbackUrl(Uri(path: Uri.base.path));
+    }
     if (mounted) {
       setState(() {
         _sessionValidation = null;
@@ -352,7 +360,10 @@ class _AppEntryPointState extends State<AppEntryPoint> {
     }
 
     return switch (_sessionValidation!) {
-      SessionValidation.valid => const MainNavigationShell(),
+      SessionValidation.valid =>
+        _isStaff
+            ? TeamWorkspaceScreen(onSignOut: _signOut)
+            : const MainNavigationShell(),
       SessionValidation.invalid => LoginScreen(
         onLoginSuccess: _onLoginSuccess,
         googleAuthMessage: _googleAuthMessage,
@@ -745,6 +756,8 @@ class _MainNavigationShellState extends State<MainNavigationShell> with WidgetsB
                       },
                     ),
                     _moreSection('Hosting and guests'),
+                    _moreMenuItem(Icons.palette_outlined, 'Host Profile & Brand Studio',
+                      'Your details, logo and document designs', 6, ctx),
                     _moreMenuItem(
                       Icons.track_changes_outlined,
                       'Stay Tracker',
@@ -761,15 +774,15 @@ class _MainNavigationShellState extends State<MainNavigationShell> with WidgetsB
                     ),
                     _moreMenuItem(
                       Icons.text_snippet_outlined,
-                      'Message Templates',
-                      'Pre-built guest messages for Airbnb & more',
+                      'Messages',
+                      'Guest templates, team tasks and replies',
                       5,
                       ctx,
                     ),
                     _moreMenuItem(
                       Icons.how_to_reg_outlined,
                       'Guest Check-ins',
-                      'Google Forms sync & guest check-in review',
+                      'Share check-in links and review responses',
                       7,
                       ctx,
                     ),

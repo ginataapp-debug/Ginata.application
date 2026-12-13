@@ -353,7 +353,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         'Operating costs',
       ),
       _Metric(
-        'Net profit',
+        'Verified net profit',
         GinataFormatters.formatKES(report['verified_net_profit']),
         Icons.trending_up,
         GinataColors.primary,

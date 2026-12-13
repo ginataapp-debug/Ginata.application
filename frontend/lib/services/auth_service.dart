@@ -27,6 +27,7 @@ class AuthService {
   static const String _keyGoogleCodeVerifier = 'google_code_verifier';
   static const String _keyGoogleRedirectUri = 'google_redirect_uri';
   static const String _keyGoogleAdminIntent = 'google_admin_intent';
+  static const String _keyRole = 'host_workspace_role';
   static const String _keySuperAdmin = 'host_is_super_admin';
   static ({String id, String role, DateTime? createdAt})? tourProfile;
 
@@ -463,6 +464,7 @@ class AuthService {
       lastLoginAt: host['last_login_at']?.toString(),
       isVerified: host['is_verified'] == true,
       isSuperAdmin: host['is_super_admin'] == true,
+      role: host['role']?.toString() ?? 'owner',
       avatarUrl: host['avatar_url']?.toString(),
     );
     _rememberTourProfile(host);
@@ -555,6 +557,7 @@ class AuthService {
           lastLoginAt: host['last_login_at']?.toString(),
           isVerified: host['is_verified'] == true,
           isSuperAdmin: host['is_super_admin'] == true,
+          role: host['role']?.toString() ?? 'owner',
           avatarUrl: host['avatar_url']?.toString(),
         );
         _rememberTourProfile(host);
@@ -580,6 +583,7 @@ class AuthService {
     bool? isVerified,
     bool? isSuperAdmin,
     String? avatarUrl,
+    required String role,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_keyToken);
@@ -594,6 +598,7 @@ class AuthService {
       prefs.setBool(_keyLoggedIn, true),
       prefs.setString(_keyTimestamp, DateTime.now().toIso8601String()),
       prefs.setString(_keyOrgId, orgId),
+      prefs.setString(_keyRole, role.toLowerCase()),
       if (lastLoginAt != null) prefs.setString(_keyLastLogin, lastLoginAt),
       if (isVerified != null) prefs.setBool(_keyVerified, isVerified),
       if (isSuperAdmin != null) prefs.setBool(_keySuperAdmin, isSuperAdmin),
@@ -602,6 +607,11 @@ class AuthService {
     if (ApiService.authToken == token) {
       ApiService.profileAvatar.value = ApiService.mediaUrl(avatarUrl);
     }
+  }
+
+  static Future<bool> isStaff() async {
+    final prefs = await SharedPreferences.getInstance();
+    return (prefs.getString(_keyRole) ?? 'owner') != 'owner';
   }
 
   static Future<bool> isSuperAdmin() async {
@@ -643,6 +653,7 @@ class AuthService {
       prefs.remove(_keyLastLogin),
       prefs.remove(_keyVerified),
       prefs.remove(_keySuperAdmin),
+      prefs.remove(_keyRole),
     ]);
     await ApiService.loadSession();
   }

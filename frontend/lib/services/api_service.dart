@@ -232,6 +232,9 @@ class ApiService {
   static Future<Map<String, dynamic>> fetchToday() => _map('GET', '/tasks/today');
   static Future<Map<String, dynamic>> createTask(Map<String, dynamic> data) => _map('POST', '/tasks', body: data);
   static Future<Map<String, dynamic>> updateTask(String id, Map<String, dynamic> data) => _map('PATCH', '/tasks/$id', body: data);
+  static Future<List<dynamic>> fetchTaskMessages(String id) => _list('/tasks/$id/messages');
+  static Future<Map<String, dynamic>> sendTaskMessage(String id, String message) =>
+      _map('POST', '/tasks/$id/messages', body: {'body': message});
   static Future<void> deleteTask(String id) async { await request('DELETE', '/tasks/$id'); }
   static Future<List<dynamic>> fetchGuests({String search = ''}) => _list('/guests', query: {'search': search});
   static Future<Map<String, dynamic>> fetchGuest(String id) => _map('GET', '/guests/$id');

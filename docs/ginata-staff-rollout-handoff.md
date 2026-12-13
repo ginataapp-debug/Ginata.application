@@ -1,0 +1,22 @@
+# Ginata staff rollout handoff
+
+Updated 13 December 2026 (East Africa Time). Start with [the current checkpoint](handoff.md) in [PR #10](https://github.com/ginataapp-debug/Ginata.application/pull/10).
+
+## Staff acceptance
+
+- Use `ginataapp-debug/Ginata.application` branch `codex/host-experience`. Its Team workspace combines partner [PR #3](https://github.com/ginataapp-debug/Ginata.application/pull/3) with task conversations. The earlier [backend draft](https://github.com/xjijou/Ginata/pull/2) and [app draft](https://github.com/ginataapp-debug/Ginata.application/pull/8) remain useful for comparison. Their separate task workspace and message table are superseded by the combined branch.
+- The [STARTTLS harness](../backend/tests/manual/staff_starttls_acceptance.py) passed against both a fresh SQLite database and disposable local PostgreSQL. Two staff accounts and a viewer were invited through SMTP. The assigned cleaner signed in, received the assignment email, saw checkout unlock the task, completed the checklist and replied to the owner. The owner saw Ready. The unassigned worker, viewer and second organisation were denied access to the thread.
+- [Staff migration](../backend/migrations/20261213_staff_workspace.sql) creates property assignments, alerts, and `staff_task_messages`, with `staff_id` on every message. It adds `staff_id` and `checklist` to existing tasks. The migration passed twice on disposable PostgreSQL, with RLS enabled and no direct read access for `anon` or `authenticated`. The same rehearsal applied the [generated-unit marker](../backend/migrations/20261213_generated_property_unit.sql) twice and preserved a legacy unit's values.
+- The isolated SMTP inbox proves delivery, invitation acceptance and alert routing within staging. Live Gmail invitation and alert delivery still need an inbox test. The live disposable owner previously checked has no Premium staff entitlement. Use a Premium pilot workspace, then repeat invitations, assignment, checkout, replies and denial checks. Production currently has neither draft nor canonical message tables. Never infer the intended worker for any old thread from its task's current assignment.
+- Compare current Render `xjijou/Ginata` `main` with the reviewed API before porting. Preserve its live Gmail transport, signup cutoff, Supabase storage, calendar and Google integrations. Confirm the recovery point, apply the approved additive migrations on staging, validate role boundaries and Gmail codes there, then release the API before Pages. No production database or deployment was modified in this pass.
+
+## Admin, other PRs and Android
+
+| Work | Where to resume |
+|---|---|
+| Partner Super Admin redesign | [PR #5](https://github.com/ginataapp-debug/Ginata.application/pull/5) and its [admin rollout handoff](https://github.com/ginataapp-debug/Ginata.application/blob/codex/ginata-admin-console/docs/ginata-admin-console-handoff.md). The grouped sidebar, searchable subscriptions, audited billing actions and safer organisation reactivation are pending. Port the backend independently and test a disposable subscription and reactivation before deploying the web changes. The live shortcut is a separate release. |
+| Settings and refresh | [PR #2](https://github.com/ginataapp-debug/Ginata.application/pull/2) overlaps the current host branch. Inspect the permission, refresh and update behavior before merging any remaining pieces. |
+| Gmail and marketing | The live Gmail API came from [PR #4](https://github.com/ginataapp-debug/Ginata.application/pull/4). [PR #6](https://github.com/ginataapp-debug/Ginata.application/pull/6) adds the marketing guide, video and SEO assets. Owner review of privacy and retention and post-release Search Console checks are pending. |
+| Android | Use the original signing key with the ignored local `frontend/android/key.properties`. The earlier release attempt reached ARM64 AOT and the Windows Dart snapshotter crashed. Retry from the accepted staff and host source, preferably on a known-good build host, then verify the signature and test upgrade on a physical device. No release key or signed production APK was available. |
+
+The [handoff issue](https://github.com/ginataapp-debug/Ginata.application/issues/1) and [roadmap](ginata-product-roadmap.md) track Google Forms consent and import, managed iCal feeds, direct booking, guest reviews, expense approvals and payment reconciliation.

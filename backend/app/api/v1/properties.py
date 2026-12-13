@@ -183,6 +183,12 @@ def get_property(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Property not found")
     return prop
 
+def _sync_generated_unit(prop: Property, unit: PropertyUnit) -> None:
+    unit.max_guests = prop.max_guests if prop.max_guests is not None else 4
+    unit.bedrooms = prop.bedrooms if prop.bedrooms is not None else 2
+    unit.bathrooms = prop.bathrooms if prop.bathrooms is not None else 2
+
+
 @router.post("", response_model=PropertyResponse, status_code=status.HTTP_201_CREATED)
 def create_property(
     prop_in: PropertyCreate,
@@ -231,15 +237,12 @@ def create_property(
             )
             db.add(unit)
     else:
-        # Create default main unit if none supplied
         unit = PropertyUnit(
             property_id=prop.id,
             name="Main Residence",
-            max_guests=4,
-            bedrooms=2,
-            bathrooms=2,
-            status="active"
+            is_generated=True,
         )
+        _sync_generated_unit(prop, unit)
         db.add(unit)
 
     log_audit_event(
@@ -266,7 +269,7 @@ def update_property(
     if prop_in.slug is not None or prop_in.status == "active":
         db.scalar(select(Organization).where(Organization.id == org_id).with_for_update())
     prop = db.execute(
-        select(Property).where(Property.id == property_id, Property.organization_id == org_id)
+        select(Property).where(Property.id == property_id, Property.organization_id == org_id).with_for_update()
     ).scalar_one_or_none()
     if not prop:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Property not found")
@@ -303,6 +306,10 @@ def update_property(
     for field in ("description", "house_rules", "amenities", "gallery_urls", "bedrooms", "bathrooms", "max_guests", "airbnb_ical_url", "booking_com_ical_url"):
         if field in prop_in.model_fields_set:
             setattr(prop, field, getattr(prop_in, field))
+    if prop_in.model_fields_set & {"max_guests", "bedrooms", "bathrooms"}:
+        for unit in prop.units:
+            if unit.is_generated:
+                _sync_generated_unit(prop, unit)
 
     log_audit_event(
         db=db,

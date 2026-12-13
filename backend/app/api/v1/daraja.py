@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.api.deps import get_current_host, get_current_org_id
+from backend.app.api.deps import get_current_owner, get_current_org_id
 from backend.app.core.config import settings
 from backend.app.core.database import get_db
 from backend.app.models.models import HostUser, Subscription, SubscriptionPayment
@@ -25,7 +25,7 @@ class STKPushRequest(BaseModel):
 @router.post("/stk-push/initiate")
 async def initiate_stk_push_endpoint(
     req: STKPushRequest,
-    host: HostUser = Depends(get_current_host),
+    host: HostUser = Depends(get_current_owner),
     db: Session = Depends(get_db),
 ):
     """Initiate an M-Pesa STK Push for the signed-in organisation.
@@ -108,7 +108,7 @@ def daraja_status(
 @router.get("/status/{organization_id}")
 def legacy_daraja_status(
     organization_id: str,
-    host: HostUser = Depends(get_current_host),
+    host: HostUser = Depends(get_current_owner),
     db: Session = Depends(get_db),
 ):
     """Compatibility route; only the signed-in organisation can be queried."""

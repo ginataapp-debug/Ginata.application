@@ -50,8 +50,14 @@ def get_current_host(
     return host
 
 
+def get_current_owner(host: HostUser = Depends(get_current_host)) -> HostUser:
+    if (host.role or "owner").lower() != "owner":
+        raise HTTPException(403, "Only the organisation owner can access this workspace.")
+    return host
+
+
 def get_current_org_id(
-    host: HostUser = Depends(get_current_host),
+    host: HostUser = Depends(get_current_owner),
 ) -> str:
     """Enforces tenant isolation: the organization always comes from the signed-in host."""
     return host.organization_id
