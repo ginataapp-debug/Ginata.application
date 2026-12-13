@@ -13,11 +13,25 @@
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#173e35">
-  <meta name="description" content="Meet Ginata: a calmer way to manage your properties, bookings, guest messages, payments and invoices. Thoughtfully made for short-stay hosts.">
-  <meta property="og:title" content="Ginata — Great stays. Calmer days.">
-  <meta property="og:description" content="Your properties, bookings and finances. Beautifully brought together. Discover a more thoughtful way to host.">
+  <meta name="description" content="Manage short-stay properties in Kenya with Ginata. Track reservations, guest check-ins, payments, expenses and invoices from your web workspace.">
+  <link rel="canonical" href="https://ginata-application.pages.dev/">
+  <meta property="og:site_name" content="Ginata">
+  <meta property="og:title" content="Ginata | Property Management for Short-Stay Hosts">
+  <meta property="og:description" content="Bring reservations, guest check-ins, payments and property expenses into one workspace.">
   <meta property="og:type" content="website">
-  <title>Ginata — Great stays. Calmer days.</title>
+  <meta property="og:url" content="https://ginata-application.pages.dev/">
+  <meta property="og:image" content="https://ginata-application.pages.dev/assets/ginata-social.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Ginata’s Great stays, calmer days message beside a warmly lit villa.">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>Ginata | Property Management for Short-Stay Hosts</title>
+  <script type="application/ld+json">
+    {"@context":"https://schema.org","@graph":[
+      {"@type":"WebSite","@id":"https://ginata-application.pages.dev/#site","name":"Ginata","url":"https://ginata-application.pages.dev/"},
+      {"@type":"SoftwareApplication","@id":"https://ginata-application.pages.dev/#software","name":"Ginata","url":"https://ginata-application.pages.dev/","operatingSystem":"Web","applicationCategory":"BusinessApplication","description":"Property management software for short-stay hosts, with reservations, guest check-ins, payments, expenses and invoices."}
+    ]}
+  </script>
   <link rel="icon" type="image/webp" href="assets/ginata-tree.webp">
   <link rel="preload" href="assets/dm-serif.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="assets/dm-sans-regular.ttf" as="font" type="font/ttf" crossorigin>
@@ -56,8 +70,8 @@
       <a class="mobile-signin" href="app/">Sign in</a>
       <button class="menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav"><span></span><span></span></button>
       <nav class="site-nav" id="site-nav" aria-label="Main navigation">
-        <a href="#features">Why Ginata</a><a href="#workspace">The experience</a><a href="#how-it-works">How it works</a><a href="#pricing">Pricing</a><a href="#faq">FAQs</a>
-        <div class="nav-actions"><a class="button button-small button-outline" href="app/">Sign in</a><a class="button button-small button-dark" href="download.html">Download app <svg class="icon"><use href="#i-download"/></svg></a></div>
+        <a href="#features">Why Ginata</a><a href="#workspace">The experience</a><a href="#how-it-works">How it works</a><a href="#pricing">Pricing</a><a href="guide.html">Host &amp; staff guide</a>
+        <div class="nav-actions"><a class="button button-small button-outline" href="app/">Sign in</a><a class="button button-small button-dark" href="download.html">Get Ginata <svg class="icon"><use href="#i-arrow"/></svg></a></div>
       </nav>
     </div>
   </header>
@@ -67,11 +81,11 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="status-dot"></span> YOUR SPACE TO HOST BETTER</p>
         <h1>Great stays.<br> <em>Calmer days.</em></h1>
-        <p class="hero-description">You bring the hospitality.<br>  We bring everything else together.</p>
-        <p class="hero-detail">Your properties, bookings, guests and finances.<br class="desktop-break"> One thoughtful app. A little more peace of mind.</p>
-        <div class="hero-actions"><a class="button button-dark" href="app/?mode=signup">Create your host account <svg class="icon"><use href="#i-arrow"/></svg></a><a class="button button-outline" href="download.html">Download mobile app <svg class="icon"><use href="#i-download"/></svg></a></div>
+        <p class="hero-description">Property management for short-stay hosts in Kenya.</p>
+        <p class="hero-detail">Manage reservations, guest check-ins, payments and property expenses in one browser workspace.</p>
+        <div class="hero-actions"><a class="button button-dark" href="app/?mode=signup">Create your host account <svg class="icon"><use href="#i-arrow"/></svg></a><a class="button button-outline" href="watch.html">Watch the animated ad <svg class="icon"><use href="#i-arrow"/></svg></a></div>
         <p class="hero-signin">Already hosting with Ginata? <a class="contact-link" href="app/">Sign in</a></p>
-        <div class="hero-footnote"><svg class="icon"><use href="#i-phone"/></svg><svg class="icon"><use href="#i-monitor"/></svg><span>Made for Android &amp; web.<br> <strong>Made for the way you host.</strong></span></div>
+        <div class="hero-footnote"><svg class="icon"><use href="#i-phone"/></svg><svg class="icon"><use href="#i-monitor"/></svg><span>Open Ginata on your computer or phone.<br> <strong>Made for the way you host.</strong></span></div>
       </div>
       <div class="hero-visual">
         <div class="hero-photo"><img src="assets/villa.webp" alt="A warmly lit contemporary home surrounded by trees at dusk" width="1600" height="1067" fetchpriority="high"><span class="photo-caption"><svg class="icon"><use href="#i-home"/></svg> Good spaces deserve great hosting.</span></div>
@@ -85,13 +99,13 @@
     <section class="property-types container" aria-label="Who Ginata is for"><p>FOR THE SPACES<br> YOU CARE ABOUT</p><span><svg class="icon"><use href="#i-key"/></svg> Short stays</span><span><svg class="icon"><use href="#i-home"/></svg> Holiday homes</span><span><svg class="icon"><use href="#i-building"/></svg> Serviced apartments</span><span><svg class="icon"><use href="#i-grid"/></svg> Growing portfolios</span></section>
 
     <section class="account-section container" id="account" aria-labelledby="account-title">
-      <div class="section-heading centered reveal"><p class="eyebrow">YOUR WORKSPACE IS READY</p><h2 id="account-title">Sign in. Sign up.<br> <em>Or take Ginata with you.</em></h2><p>Use Ginata right here in your browser, or download the mobile app.<br> One host account works on both.</p></div>
+      <div class="section-heading centered reveal"><p class="eyebrow">YOUR WORKSPACE IS READY</p><h2 id="account-title">Sign in. Sign up.<br> <em>Or take Ginata with you.</em></h2><p>Use Ginata in your browser on a computer or a phone.</p></div>
       <div class="account-grid">
         <article class="account-card account-card-light reveal"><span class="feature-icon"><svg class="icon"><use href="#i-key"/></svg></span><h3>Welcome back.</h3><p>Already have a host account? Sign in to the Ginata web app to see your properties, bookings, guests and finances.</p><a class="button button-outline" href="app/">Sign in to Ginata <svg class="icon"><use href="#i-arrow"/></svg></a></article>
         <article class="account-card feature-green reveal"><span class="feature-icon"><svg class="icon"><use href="#i-leaf"/></svg></span><h3>New to Ginata?</h3><p>Create your host account in a minute. Add your first property and start organising your stays straight away.</p><a class="button button-cream" href="app/?mode=signup">Create your account <svg class="icon"><use href="#i-arrow"/></svg></a></article>
-        <article class="account-card reveal"><span class="feature-icon"><svg class="icon"><use href="#i-phone"/></svg></span><h3>Host from your phone.</h3><p>Prefer an app? Download Ginata for Android and sign in with the same account you use on the web.</p><a class="button button-dark" href="download.html">Download mobile app <svg class="icon"><use href="#i-download"/></svg></a></article>
+        <article class="account-card reveal"><span class="feature-icon"><svg class="icon"><use href="#i-phone"/></svg></span><h3>Host from your phone.</h3><p>Use Ginata in your phone browser. Check the mobile page for Android build availability.</p><a class="button button-dark" href="download.html">View mobile options <svg class="icon"><use href="#i-arrow"/></svg></a></article>
       </div>
-      <p class="account-note"><svg class="icon"><use href="#i-shield"/></svg><span>The web app and the mobile app share the same features and the same secure host account. Questions? Email <a class="contact-link" href="mailto:ginata.app@gmail.com">ginata.app@gmail.com</a>.</span></p>
+      <p class="account-note"><svg class="icon"><use href="#i-shield"/></svg><span>Your host account works across supported Ginata releases. Questions? Email <a class="contact-link" href="mailto:ginata.app@gmail.com">ginata.app@gmail.com</a>.</span></p>
     </section>
 
     <section class="workspace-section section" id="workspace">
@@ -169,7 +183,7 @@
             <span class="price-tag">STARTER</span>
             <h3>Everything to begin.</h3>
             <p class="price-amount"><small>KES</small> 0<span>/month</span></p>
-            <p class="price-note">Free forever. No card required.</p>
+            <p class="price-note">Free plan. No card required to start.</p>
             <ul class="price-list">
               <li>Up to 2 active properties</li>
               <li>Reservations, guests &amp; stay tracker</li>
@@ -193,8 +207,8 @@
               <li>2 GB photo storage</li>
               <li>iCal calendar sync</li>
             </ul>
-            <a class="button button-dark price-cta" href="app/?mode=signup">Start 7-day free trial</a>
-            <p class="price-fine">Then KES 999/month. Cancel or change plan anytime.</p>
+            <a class="button button-dark price-cta" href="app/?mode=signup">Try Pro for 7 days</a>
+            <p class="price-fine">Choose a paid plan when you’re ready.</p>
           </article>
           <article class="price-card">
             <span class="price-tag">PREMIUM</span>
@@ -209,8 +223,8 @@
               <li>10 GB photo storage</li>
               <li>Team accounts &amp; permissions</li>
             </ul>
-            <a class="button button-outline price-cta" href="app/?mode=signup">Start 7-day free trial</a>
-            <p class="price-fine">Then KES 2,499/month. Cancel or change plan anytime.</p>
+            <a class="button button-outline price-cta" href="app/?mode=signup">Get started</a>
+            <p class="price-fine">Choose Premium in the app.</p>
           </article>
         </div>
         <div class="pricing-foot reveal">
@@ -228,14 +242,14 @@
       <details><summary>Does Ginata process M-Pesa payments?<span aria-hidden="true"></span></summary><p>Ginata lets you record payments received through M-Pesa, bank transfer, cash or card, attach the actual transaction reference and track the remaining balance. Recording a payment is not the same as collecting it through a payment gateway. Host checks are labeled as manual verification.</p></details>
       <details><summary>Can I download my invoices and receipts?<span aria-hidden="true"></span></summary><p>Yes. You can create invoices and receipts, choose document layouts, preview PDFs with zoom controls and download them to your device. Your documents include the relevant host, guest, payment and booking details.</p></details>
       <details><summary>How does my host account work?<span aria-hidden="true"></span></summary><p>You have your own host account and account-based workspace. The native app uses secure device storage for session credentials, and signing out revokes that device's session. Email confirmation is available when enabled on the hosted service. Always use HTTPS and sign out on shared devices.</p></details>
-      <details><summary>Where can I use Ginata?<span aria-hidden="true"></span></summary><p>Sign in or create an account in the Ginata web app straight from this website, or download the Android app from the download page. Both use the same host account and the same features. The Android build is a preview release that you install directly, not yet a Play Store listing.</p></details>
+      <details><summary>Where can I use Ginata?<span aria-hidden="true"></span></summary><p>Sign in or create an account in your browser on a computer or phone. The mobile page lists Android build availability. The Android build is a preview release that you install directly, not yet a Play Store listing.</p></details>
       <details><summary>How do I get help?<span aria-hidden="true"></span></summary><p>Email the Ginata team at <a class="contact-link" href="mailto:ginata.app@gmail.com">ginata.app@gmail.com</a>. Please never send passwords, ID documents or payment details by email.</p></details>
     </div></div></section>
 
-    <section class="closing-section container"><div class="closing-card reveal"><div class="closing-copy"><p class="eyebrow">MAKE ROOM FOR WHAT MATTERS</p><h2>Less managing.<br> <em>More welcoming.</em></h2><p>Your next chapter in hosting starts with a calmer day.</p><div class="closing-actions"><a class="button button-cream" href="app/?mode=signup">Create your host account <svg class="icon"><use href="#i-arrow"/></svg></a><a href="download.html">Download mobile app <span aria-hidden="true">↗</span></a></div></div><svg class="botanical" viewBox="0 0 360 440" fill="none" aria-hidden="true"><path d="M167 446c-15-95-10-184 31-294M158 378C61 371 25 307 31 232c83 6 131 63 127 146Zm3-52c87-7 149-75 141-155-85 2-135 71-141 155Zm24-119C107 185 88 113 103 53c69 19 110 88 82 154Zm23-61C262 119 281 61 260 9c-63 25-78 80-52 137Z" stroke="currentColor" stroke-width="1.5"/><path d="M41 252c54 37 92 74 117 126m127-186c-52 44-91 90-124 134M111 72c25 51 54 92 74 135m70-177c-15 42-31 72-47 116" stroke="currentColor" stroke-width="1"/></svg></div></section>
+    <section class="closing-section container"><div class="closing-card reveal"><div class="closing-copy"><p class="eyebrow">MAKE ROOM FOR WHAT MATTERS</p><h2>Less managing.<br> <em>More welcoming.</em></h2><p>Your next chapter in hosting starts with a calmer day.</p><div class="closing-actions"><a class="button button-cream" href="app/?mode=signup">Create your host account <svg class="icon"><use href="#i-arrow"/></svg></a><a href="download.html">View mobile options <span aria-hidden="true">↗</span></a></div></div><svg class="botanical" viewBox="0 0 360 440" fill="none" aria-hidden="true"><path d="M167 446c-15-95-10-184 31-294M158 378C61 371 25 307 31 232c83 6 131 63 127 146Zm3-52c87-7 149-75 141-155-85 2-135 71-141 155Zm24-119C107 185 88 113 103 53c69 19 110 88 82 154Zm23-61C262 119 281 61 260 9c-63 25-78 80-52 137Z" stroke="currentColor" stroke-width="1.5"/><path d="M41 252c54 37 92 74 117 126m127-186c-52 44-91 90-124 134M111 72c25 51 54 92 74 135m70-177c-15 42-31 72-47 116" stroke="currentColor" stroke-width="1"/></svg></div></section>
   </main>
 
-  <footer class="site-footer container"><div class="footer-top"><div><a class="brand" href="#" aria-label="Ginata home"><img src="assets/ginata-tree.webp" alt="" width="37" height="42"><span>Ginata<small>PROPERTY MANAGEMENT</small></span></a><p>Thoughtfully made for hosts.<br> And the spaces they care about.</p><p class="footer-contact">Contact us: <a class="contact-link" href="mailto:ginata.app@gmail.com">ginata.app@gmail.com</a></p></div><div class="footer-links"><div><h3>Explore</h3><a href="#features">Why Ginata</a><a href="#workspace">The experience</a><a href="#how-it-works">Getting started</a><a href="#pricing">Plans &amp; pricing</a></div><div><h3>Your account</h3><a href="app/">Sign in</a><a href="app/?mode=signup">Create an account</a><a href="download.html">Download mobile app</a></div><div><h3>A little more</h3><a href="#faq">Common questions</a><a href="mailto:ginata.app@gmail.com">Email us</a><a href="privacy.html">Privacy policy</a><a href="account-deletion.html">Delete your account</a><button type="button" id="privacy-button">Website privacy</button></div></div><span class="footer-signoff">A little more<br> <em>peace of mind.</em><svg class="icon"><use href="#i-leaf"/></svg></span></div><div class="footer-bottom"><span>© <span id="year">2026</span> Ginata Property Management.</span><span>Made with intention. Built for hospitality.</span><a href="#main">Back to top ↑</a></div></footer>
+  <footer class="site-footer container"><div class="footer-top"><div><a class="brand" href="#" aria-label="Ginata home"><img src="assets/ginata-tree.webp" alt="" width="37" height="42"><span>Ginata<small>PROPERTY MANAGEMENT</small></span></a><p>Thoughtfully made for hosts.<br> And the spaces they care about.</p><p class="footer-contact">Contact us: <a class="contact-link" href="mailto:ginata.app@gmail.com">ginata.app@gmail.com</a></p></div><div class="footer-links"><div><h3>Explore</h3><a href="#features">Why Ginata</a><a href="#workspace">The experience</a><a href="#how-it-works">Getting started</a><a href="#pricing">Plans &amp; pricing</a></div><div><h3>Your account</h3><a href="app/">Sign in</a><a href="app/?mode=signup">Create an account</a><a href="download.html">Mobile options</a></div><div><h3>A little more</h3><a href="#faq">Common questions</a><a href="mailto:ginata.app@gmail.com">Email us</a><a href="guide.html">Host &amp; staff guide</a> · <a href="privacy.html">Privacy policy</a><a href="account-deletion.html">Delete your account</a><button type="button" id="privacy-button">Website privacy</button></div></div><span class="footer-signoff">A little more<br> <em>peace of mind.</em><svg class="icon"><use href="#i-leaf"/></svg></span></div><div class="footer-bottom"><span>© <span id="year">2026</span> Ginata Property Management.</span><span>Made with intention. Built for hospitality.</span><a href="#main">Back to top ↑</a></div></footer>
 
   <dialog class="privacy-dialog" id="privacy-dialog" aria-labelledby="privacy-title"><button class="dialog-close icon-button" type="button" data-close-dialog aria-label="Close privacy information"><svg class="icon"><use href="#i-close"/></svg></button><p class="eyebrow">A NOTE ON THIS WEBSITE</p><h2 id="privacy-title">Your visit.<br> <em>Simply explained.</em></h2><p>This promotional website does not include analytics, advertising trackers or a mailing-list form. Sign-in and account creation happen inside the Ginata web app, which connects securely to the Ginata service. Images and fonts are served locally. Your hosting provider may keep standard request logs.</p><p>The interactive workspace uses fictional sample data. Changes you make in the preview stay in the current page and are not sent to a server. The copy button writes the message you choose to your clipboard.</p><p>This is website information, not a privacy policy for the Ginata app. The app connects to its hosted service when you sign in. Questions: <a class="contact-link" href="mailto:ginata.app@gmail.com">ginata.app@gmail.com</a>.</p><p class="image-credit">Property photography sourced from Unsplash. Images illustrate the hosting experience and are not Ginata-owned rental listings.</p></dialog>
   <noscript><div class="noscript-note">JavaScript is off. You can still explore the site and FAQs. <a href="app/">Sign in</a> · <a href="download.html">Download the mobile app</a>.</div></noscript>

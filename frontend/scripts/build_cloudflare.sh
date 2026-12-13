@@ -23,6 +23,10 @@ cp "${REPO_ROOT}/ginata property website/index.html" \
   "${REPO_ROOT}/ginata property website/download.html" \
   "${REPO_ROOT}/ginata property website/privacy.html" \
   "${REPO_ROOT}/ginata property website/account-deletion.html" \
+  "${REPO_ROOT}/ginata property website/guide.html" \
+  "${REPO_ROOT}/ginata property website/watch.html" \
+  "${REPO_ROOT}/ginata property website/robots.txt" \
+  "${REPO_ROOT}/ginata property website/sitemap.xml" \
   "${REPO_ROOT}/ginata property website/legal.css" \
   "${REPO_ROOT}/ginata property website/palette.css" \
   "${REPO_ROOT}/ginata property website/script.js" \
@@ -37,6 +41,8 @@ cat > "$OUTPUT_DIR/_routes.json" <<'EOF'
 {"version":1,"include":["/stay/*","/stay-media/*"],"exclude":[]}
 EOF
 cat > "$OUTPUT_DIR/_headers" <<'EOF'
+/app/*
+  X-Robots-Tag: noindex
 /app/
   Cache-Control: no-cache, must-revalidate
 /app/index.html
