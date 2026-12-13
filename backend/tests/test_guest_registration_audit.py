@@ -70,3 +70,24 @@ def test_host_review_protects_finished_form_while_pre_review_corrections_work(re
     saved = next(row for row in submissions if row["id"] == form["id"])
     assert (saved["guest_name"], saved["eta"], saved["review_notes"]) == ("Sample Guest", "17:00", "Confirmed")
     assert client.get(f"/api/v1/reservations/{booking_id}", headers=host).json()["guest_info_status"] == "completed"
+
+
+def test_guest_correction_replaces_only_this_stay_and_revokes_old_link(registration):
+    client, factory, host, booking_id, form = registration
+    path = f"/api/v1/reservations/{booking_id}"
+    before = client.get(path, headers=host).json()
+    correction = {"expected_guest_id": before["primary_guest_id"], "first_name": "Alex", "last_name": "Test"}
+    assert client.patch(path, headers=host, json={"guest_correction": dict(correction, first_name=" ")}).status_code == 422
+    result = client.patch(path, headers=host, json={"guest_correction": correction})
+    assert result.status_code == 200, result.text
+    after = result.json()
+    assert after["primary_guest_id"] != before["primary_guest_id"]
+    assert after["primary_guest"]["first_name"] == "Alex"
+    assert client.get(f"/api/v1/public/forms/{form['token']}/fill").status_code == 410
+    assert client.patch(path, headers=host, json={"guest_correction": correction}).status_code == 409
+    replacement = client.post(path + "/guest-form", headers=host).json()
+    assert replacement["guest_name"] == "Alex Test"
+    assert client.post(f"/api/v1/public/forms/{replacement['token']}/submit", json={"guest_name": "Alex Test"}).status_code == 200
+    correction.update(expected_guest_id=after["primary_guest_id"], first_name="Different")
+    assert client.patch(path, headers=host, json={"guest_correction": correction}).status_code == 409
+    assert client.get(path, headers=host).json()["primary_guest_id"] == after["primary_guest_id"]

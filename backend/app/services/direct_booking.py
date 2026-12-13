@@ -158,7 +158,7 @@ def decide_request(db, host, prop, booking, decision):
                     cleaning_fee=quote.cleaning_fee, tax_amount=quote.tax, currency=quote.currency,
                     booking_reference=booking.reference,
                 ),
-                actor_name=host.full_name[:100], commit=False, audit_guest_name=False,
+                actor_name=host.full_name[:100], commit=False, audit_guest_name=False, reuse_guest=False,
             )
         except HTTPException as exc:
             raise HTTPException(409, "The booking request can no longer be accepted") from exc

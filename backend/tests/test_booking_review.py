@@ -18,7 +18,7 @@ from backend.app.api.v1 import auth, booking, listing_collections, properties, r
 from backend.app.core.config import settings
 from backend.app.core.database import Base, get_db
 from backend.app.models.booking import BookingMailEvent, BookingRequest, ListingCollection
-from backend.app.models.models import ExternalCalendarBlock, GuestFormSubmission, HostUser, OperationalTask, Property, Reservation
+from backend.app.models.models import ExternalCalendarBlock, Guest, GuestFormSubmission, HostUser, OperationalTask, Property, Reservation
 from backend.app.services import booking_mail, direct_booking
 from backend.app.services.public_listing import listing_signature
 from backend.tests.test_auth import headers, signup
@@ -434,3 +434,26 @@ def test_inbox_cursor_survives_decisions_and_is_tenant_scoped(api):
     with factory.begin() as db:
         db.get(BookingRequest, cursor).expires_at = direct_booking.utc_now() - timedelta(hours=1)
     assert c.get(url, headers=host, params={"status":"declined"}).json()[0]["id"] == cursor
+
+def test_shared_contact_does_not_attach_another_guests_record(api):
+    c, factory = api
+    host = owner(c)
+    public = listing(c, host, home(c, host))
+    request_quote(c, public)
+    with factory.begin() as db:
+        request = db.scalar(select(BookingRequest))
+        request_id = request.id
+        previous = Guest(organization_id=request.organization_id, first_name="Previous",
+                         last_name="Visitor", email=request.email, phone=request.phone)
+        db.add(previous)
+        db.flush()
+        previous_id = previous.id
+    response = c.post(f"/api/v1/booking-requests/{request_id}/accept", headers=host, json={})
+    assert response.status_code == 200
+    with factory() as db:
+        stay = db.get(Reservation, response.json()["reservation_id"])
+        assert stay.primary_guest_id != previous_id
+        assert stay.primary_guest.first_name == "Sample"
+        assert db.get(Guest, previous_id).first_name == "Previous"
+        form = db.scalar(select(GuestFormSubmission).where(GuestFormSubmission.reservation_id == stay.id))
+        assert form.guest_name == "Sample Guest"
