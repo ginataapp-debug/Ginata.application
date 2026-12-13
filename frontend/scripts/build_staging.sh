@@ -13,10 +13,15 @@ if [[ -n "${CF_PAGES_URL:-}" && "$CF_PAGES_URL" != "$STAGING_WEB_ORIGIN" && "$CF
   exit 1
 fi
 export GINATA_WEB_ORIGIN="$STAGING_WEB_ORIGIN"
+if [[ -n "${CF_PAGES_BRANCH:-}" && "$CF_PAGES_BRANCH" != codex/staging-ui ]]; then
+  echo "Unexpected staging branch" >&2
+  exit 1
+fi
 bash frontend/scripts/build_cloudflare.sh
 python3 - <<'PY'
 from pathlib import Path
 import os
+import re
 root = Path('frontend/build/cloudflare-pages')
 web = os.environ['STAGING_WEB_ORIGIN']
 api = os.environ['GINATA_API_ORIGIN']
@@ -29,10 +34,20 @@ source = source.replace('const apiOrigin = env.GINATA_API_ORIGIN || origin;',
 worker.write_text(source)
 for page in [*root.glob('*.html'), root/'app/index.html']:
     html = page.read_text().replace('https://ginata-application.pages.dev', web)
+    html = html.replace('.ginata-application.pages.dev', '.' + web.removeprefix('https://'))
+    if page.name == 'download.html':
+        html, count = re.subn(r'<a [^>]*id="apk-download"[^>]*>.*?</a>',
+            '<span>Staging APK available only to testers</span>', html, flags=re.S)
+        assert count == 1
     page.write_text(html)
 (root / 'robots.txt').write_text('User-agent: *\nDisallow: /\n')
 (root / 'sitemap.xml').write_text('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>')
 with (root / '_headers').open('a') as f:
     f.write('\n/*\n  X-Robots-Tag: noindex, nofollow\n')
 assert api in (root / 'app/main.dart.js').read_text()
+for path in [worker, *root.glob('*.html'), root/'app/index.html', root/'app/main.dart.js']:
+    source = path.read_text()
+    for forbidden in ('ginata-backend.onrender.com', 'ginata-application.pages.dev', 'releases/latest/download'):
+        if forbidden in source:
+            raise SystemExit(f'Unexpected production reference in {path.name}: {forbidden}')
 PY

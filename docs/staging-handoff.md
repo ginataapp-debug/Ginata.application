@@ -1,5 +1,12 @@
 # Ginata staging handoff · 13 December 2026
 
+## Continuation from a4d3f0d
+
+- Backend trees identical. Private fda7c0d restricts OAuth callbacks and mail, uses a TLS session pooler, and checks the runtime role. Direct IPv6 failed. Regional index 1 rejected the staging tenant on dep-dcfemu7f3r2c738kpl50. Verification continues.
+- Staging web build passed with a sample origin. Removed the public APK download from staging, corrected preview redirects and added branch and production reference checks. Eight Worker tests passed. Pages access and the actual origin are pending.
+- Brevo sender 1 is active with Gmail, zero domains. No staging transactional credentials found. Mail forced off in private staging. SQLite 178 passed with 9 PostgreSQL cases skipped.
+- Full JDK 21 installed locally. Run bash frontend/scripts/build_staging_android.sh with STAGING_WEB_ORIGIN and ANDROID_HOME for debug package and callback checks. Do not distribute builds using a sample origin.
+
 **Do not change production.** Work only on `codex/staging-ui` in both repositories. Do not merge to main or send real mail. [Full backlog](main-developer-release.md) · [Earlier checkpoint](release-checkpoint-1213.md).
 
 ## Start here
