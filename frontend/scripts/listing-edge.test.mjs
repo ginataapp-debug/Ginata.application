@@ -83,3 +83,16 @@ test("storefronts bypass caches and revocation is reflected on the next request"
   assert.equal(revoked.headers.get("Cache-Control"), "private, no-store");
   assert.equal(attempts, 2);
 });
+
+test("storefront forwards only guest filters", async () => {
+  const {default: worker} = await import("./listing-edge.mjs");
+  const path = "/host/" + "B".repeat(43);
+  let forwarded;
+  globalThis.fetch = async url => {
+    forwarded = Object.fromEntries(url.searchParams);
+    return new Response("ok", {headers: {"Content-Type":"text/html"}});
+  };
+  await worker.fetch(new Request("https://test.example"+path+"?city=Lake&guests=2&budget=9000&token=hidden"),
+    {STOREFRONT_SHARING:"true", GINATA_API_ORIGIN:"https://example.com"});
+  assert.deepEqual(forwarded, {guests:"2",city:"Lake",budget:"9000"});
+});

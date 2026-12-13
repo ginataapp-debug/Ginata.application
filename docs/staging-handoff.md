@@ -1,5 +1,9 @@
 # Ginata staging handoff · 13 December 2026
 
+## GitHub Pages preview rehearsal
+
+The codex/staging-ui branch now selects the isolated Render API automatically in the GitHub-connected Pages build. Only the exact codex-staging-ui preview alias serves this build. Preview static files and signed guest routes are public unless STAGING_PASSWORD is configured. Host data still requires authentication. Dedicated staging projects continue to require the tester password. Keep main untouched. Enabled the sharing and booking UI for this preview. Added ordered selections, search, one-time link preview and filter forwarding. 107 Flutter and 10 Worker tests passed. Verify the Pages check and revision before use.
+
 ## Latest verified checkpoint
 
 Live **staging only** — private 69afd6a, Render dep-dcfess6q1p3s73dfdij0, /staging/ready HTTP 200. Confirmed root revision and startup initialization disabled. Repeated two-owner hosted smoke below after rollout and removed both synthetic organizations. Preserve STAGING_POOLER_HOST. Both branches share backend tree 9ce7a726408d8854ea2143200657b4e20b04d383. Final private suite 190 passed with disposable PostgreSQL and SQLite. Public ccc1953 includes Android guards. 107 Flutter and 9 Node tests passed, clean Dart analysis. Earlier entries are historical.
