@@ -1059,6 +1059,7 @@ class _LoginScreenState extends State<LoginScreen>
       child: Form(
         key: _formKey,
         child: Column(
+          key: ValueKey(_authMode),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (_inviteToken == null) ...[
