@@ -20,6 +20,7 @@ engine = create_engine(
     db_url,
     connect_args={"check_same_thread": False} if db_url.startswith("sqlite") else {},
     echo=False,
+    pool_pre_ping=db_url.startswith("postgresql"),
     hide_parameters=True
 )
 

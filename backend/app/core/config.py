@@ -177,6 +177,9 @@ class Settings(BaseModel):
     GOOGLE_OAUTH_STATE_TTL_MINUTES: int = Field(
         default=int(os.getenv("GOOGLE_OAUTH_STATE_TTL_MINUTES", "10")), validate_default=True, ge=1, le=30
     )
+    CALENDAR_POLL_SECONDS: int | None = Field(
+        default=os.getenv("CALENDAR_POLL_SECONDS"), validate_default=True, ge=0, le=86400
+    )
     GOOGLE_FORMS_POLL_SECONDS: int = Field(
         default=int(os.getenv("GOOGLE_FORMS_POLL_SECONDS", "60")), validate_default=True, ge=0, le=3600
     )

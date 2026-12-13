@@ -1,5 +1,11 @@
 # Ginata staging handoff · 13 December 2026
 
+## Runtime and recovery checks
+
+Separated calendar polling from Google Forms errors. CALENDAR_POLL_SECONDS=900 enables independent polling, 0 disables it. When omitted, the interval follows 15 Google cycles with a first check within a minute. Both remain paused on staging. Added PostgreSQL connection checks on checkout, hid query strings and private guest/document links from application access logs, and disabled document caching. Upstream provider logs require separate review.
+
+A disposable PostgreSQL custom-format dump restored into a separate empty database with all 52 tables and the synthetic organization intact. This does not establish a hosted backup schedule. Render staging lacks durable Supabase Storage credentials so file persistence across deploys remains unverified. No real uploads or email. Keep the previous deployment dep-dcfeoimq1p3s73df0gtg as the recovery target with its pooler override.
+
 ## Hosted database verification · 13 December
 
 **Resolved the 503.** Render deployment dep-dcfeoimq1p3s73df0gtg runs fda7c0d with STAGING_POOLER_HOST=aws-0-eu-west-1.pooler.supabase.com. Preserve the dedicated direct URL secret. The staging entry rewrites only the endpoint and role suffix at startup. GET /staging/ready returned HTTP 200 ready true. Private 7c08341 matches the verified fallback. This supersedes earlier connection instructions.
