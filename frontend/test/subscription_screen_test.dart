@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ginata_app/screens/home_dashboard_screen.dart';
 import 'package:ginata_app/screens/subscription_screen.dart';
 import 'package:ginata_app/services/api_service.dart';
 import 'package:http/http.dart' as http;
@@ -15,6 +16,14 @@ http.Response _json(Object body) => http.Response(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('paid reminder distinguishes expiry from automatic renewal', () {
+    final now = DateTime(2026, 12, 13, 10);
+    final end = now.add(const Duration(hours: 3));
+    expect(planReminderTitle('premium', end, now, false), startsWith('Premium ends on '));
+    expect(planReminderTitle('pro', end, now, true), startsWith('Pro renews on '));
+    expect(planReminderTitle('premium', now, now, false), 'Your Premium plan is due');
+  });
 
   testWidgets(
     'plans, entitlements, trial and payment history use backend data on mobile',

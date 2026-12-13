@@ -10,6 +10,13 @@ import '../services/notification_center.dart';
 import 'manual_booking_dialog.dart';
 import 'subscription_screen.dart';
 
+String planReminderTitle(String plan, DateTime end, DateTime now, bool autoRenew) {
+  final label = plan == 'premium' ? 'Premium' : 'Pro';
+  if (!end.isAfter(now)) return 'Your $label plan is due';
+  final action = autoRenew ? 'renews' : 'ends';
+  return '$label $action on ${GinataFormatters.formatDate(end)}';
+}
+
 class HomeDashboardScreen extends StatefulWidget {
   final Function(int) onNavigateTab;
   final VoidCallback? onShowNotifications;
@@ -139,14 +146,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     } else if ((plan == 'pro' || plan == 'premium') &&
         periodEnd != null &&
         periodEnd.difference(now).inDays <= 7) {
-      final days = periodEnd.difference(now).inDays;
-      headline = days <= 0
-          ? 'Your ${plan == 'pro' ? 'Pro' : 'Premium'} plan is due'
-          : 'Plan renews in ${days == 1 ? '1 day' : '$days days'}';
+      headline = planReminderTitle(plan, periodEnd, now, sub['auto_renew'] == true);
       detail =
           'Manage M-Pesa renewal, update auto-renew or download past receipts.';
       cta = 'Manage';
-      accent = days <= 0 ? GinataColors.warningOchre : GinataColors.brassGold;
+      accent = !periodEnd.isAfter(now) ? GinataColors.warningOchre : GinataColors.brassGold;
     } else if (plan == 'starter' && sub['trial_used'] == true) {
       headline = 'You are on the free Starter plan';
       detail =

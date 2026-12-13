@@ -1,5 +1,16 @@
 # Ginata development handoff
 
+## Premium device and booking rehearsal · 13 December 2026
+
+Frontend review [#13](https://github.com/ginataapp-debug/Ginata.application/pull/13) uses codex/android-form-network-fixes from 2e3b9b5. Private draft [#3](https://github.com/xjijou/Ginata/pull/3) is dd44225, matching the backend in f6ad23f. No production deploy, migration, customer data change or live email send was part of this rehearsal.
+
+- Render and Supabase exposed production only. The isolated staging server ran FastAPI with startup initialization disabled and PostgreSQL 17.11 on loopback. A local-only Android 13 x86-64 build connected via adb reverse. Staging used disposable Premium owner, staff, viewer, second owner and guest fixtures. The public APK uses production HTTPS. Keep the loopback test build private.
+- The owner session survived a restart and displayed one property and the accepted three-night KES 27,000 reservation. Staff saw one assigned home and a turnover locked until checkout, started a separate task, read the owner message, replied, completed the task and signed out. The viewer saw the assigned home without work controls. The database showed two task messages and done status. Viewer message access returned 403.
+- Two public requests were each submitted twice. The owner accepted one and declined one, yielding one reservation. Staff and viewer received 403 on the inbox, decisions, listing settings and admin dashboard. A second owner received 404 on both decisions. The booking mail worker generated six correctly addressed messages with the right references, one attempt each, through a captured Gmail API transport. This covers deduplication and routing. Real provider delivery and hosted staging remain open.
+- The emulator revealed that the paid-plan reminder promised renewal even when auto-renew was off. The review fix distinguishes expiry from renewal and shows the date instead of rounding the remaining days down. All 83 Flutter tests passed, including the reminder regression.
+- Android distribution has two signing histories. Version 1.0.3 build 5 was present on secondary profiles of a test phone with a different signer from the published 1.0.2 build 4. Restoring the installed package on the active profile worked without uninstalling anything. Check version code and certificate before updates. Preserve both keys and do not publish one as an in-place upgrade for both groups.
+- Next, rehearse with an isolated managed staging instance and approved recipient mailbox. Recheck role grants and provider failure handling before any promotion. Keep production on the previous rollback points. Run flutter test --no-pub from frontend to repeat the client suite.
+
 ## Android emulator and backend deployment review · 13 December 2026
 
 - The published universal APK v1.0.2 build 4 matches SHA-256 0743b670e91649b0bedbb7830f5864d9882f994f0e3f441ed484fab9bdb368e6. It installed and cold-started on Android 13 API 33 x86-64 (Pixel 4 profile). Checked empty sign-in, signup switching, offline sign-in, reset email validation and a second cold start. An empty sign-in incorrectly showed email and password errors on signup's name and email fields.
