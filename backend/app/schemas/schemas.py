@@ -889,6 +889,7 @@ class StaffInviteResponse(BaseModel):
     accepted_at: Optional[datetime] = None
     created_at: datetime
     invite_url: Optional[str] = None
+    email_sent: Optional[bool] = None
 
 class StaffMemberResponse(BaseModel):
     id: str

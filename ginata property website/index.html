@@ -97,14 +97,14 @@
     <section class="workspace-section section" id="workspace">
       <div class="container">
         <div class="section-heading centered reveal"><p class="eyebrow">A PLACE FOR EVERYTHING</p><h2>Your hosting day.<br> <em>With a little more clarity.</em></h2><p>From the first hello to the final receipt, see what matters.<br> Without jumping between spreadsheets and conversations.</p></div>
-        <div class="preview-appearance">
-          <label for="site-appearance">Appearance</label>
-          <select id="site-appearance">
-            <option value="classic">Current Ginata</option>
-            <option value="sage">Sage Glass</option>
-            <option value="boutique">Boutique Stays</option>
-          </select>
-        </div>
+        <fieldset class="preview-appearance">
+          <legend>Appearance</legend>
+          <div class="appearance-options">
+            <button type="button" data-theme-choice="classic" aria-pressed="true"><span aria-hidden="true" class="appearance-swatch"></span><span><strong>Current Ginata</strong><small>Cream and forest green</small></span></button>
+            <button type="button" data-theme-choice="sage" aria-pressed="false"><span aria-hidden="true" class="appearance-swatch"></span><span><strong>Sage Glass</strong><small>Soft sage surfaces</small></span></button>
+            <button type="button" data-theme-choice="boutique" aria-pressed="false"><span aria-hidden="true" class="appearance-swatch"></span><span><strong>Boutique Stays</strong><small>Warm sand and olive</small></span></button>
+          </div>
+        </fieldset>
         <div class="preview-tabs" role="tablist" aria-label="Explore Ginata features">
           <button id="tab-overview" role="tab" aria-selected="true" aria-controls="panel-overview" data-tab="overview"><svg class="icon"><use href="#i-grid"/></svg> At a glance</button>
           <button id="tab-calendar" role="tab" aria-selected="false" aria-controls="panel-calendar" tabindex="-1" data-tab="calendar"><svg class="icon"><use href="#i-calendar"/></svg> Stay organised</button>

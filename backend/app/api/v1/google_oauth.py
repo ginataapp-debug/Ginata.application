@@ -9,7 +9,7 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from backend.app.api.deps import get_current_host
+from backend.app.api.deps import get_current_owner
 from backend.app.core.config import settings
 from backend.app.core.database import get_db
 from backend.app.models.models import GoogleOAuthCredential, GoogleOAuthState, HostUser
@@ -85,7 +85,7 @@ def _consume_state(db: Session, state: str) -> HostUser:
 
 @router.get("/authorize")
 def authorize_google(
-    host: HostUser = Depends(get_current_host),
+    host: HostUser = Depends(get_current_owner),
     db: Session = Depends(get_db),
 ):
     try:
@@ -186,7 +186,7 @@ def google_callback(
 
 @router.get("/status")
 def google_status(
-    host: HostUser = Depends(get_current_host),
+    host: HostUser = Depends(get_current_owner),
     db: Session = Depends(get_db),
 ):
     credential = db.execute(select(GoogleOAuthCredential).where(
@@ -204,7 +204,7 @@ def google_status(
 
 @router.delete("/connection")
 def disconnect_google(
-    host: HostUser = Depends(get_current_host),
+    host: HostUser = Depends(get_current_owner),
     db: Session = Depends(get_db),
 ):
     credential = db.execute(select(GoogleOAuthCredential).where(

@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme/ginata_theme.dart';
 import '../services/auth_service.dart';
+import '../services/oauth_callback_url.dart'
+    if (dart.library.js_interop) '../services/oauth_callback_url_web.dart';
 
 class LoginScreen extends StatefulWidget {
   final VoidCallback onLoginSuccess;
@@ -644,7 +646,9 @@ class _LoginScreenState extends State<LoginScreen>
                     if (isWide) _buildDesktopBrand() else _buildHeader(),
                     SizedBox(height: compact ? 24 : 32),
                     Text(
-                      isWide
+                      _inviteToken != null
+                          ? 'Join your Ginata team'
+                          : isWide
                           ? (_authMode == 0
                                 ? 'Welcome back'
                                 : 'Make room for better hosting')
@@ -662,7 +666,9 @@ class _LoginScreenState extends State<LoginScreen>
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      isWide
+                      _inviteToken != null
+                          ? 'Use the email address your invitation was sent to.'
+                          : isWide
                           ? (_authMode == 0
                                 ? 'Your stays are in good hands. Sign in to pick up where you left off.'
                                 : 'Create your host account and bring every stay into one considered workspace.')
@@ -677,44 +683,6 @@ class _LoginScreenState extends State<LoginScreen>
                       ),
                     ),
                     const SizedBox(height: 24),
-                    if (_inviteToken != null) ...[
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: GinataColors.secondaryOf(
-                            context,
-                          ).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: GinataColors.outlineVariantOf(context),
-                          ),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                              Icons.group_add_outlined,
-                              size: 18,
-                              color: GinataColors.primaryOf(context),
-                            ),
-                            SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'You have been invited to join a team on Ginata. '
-                                'Create your account with the email address that '
-                                'received the invitation.',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  height: 1.45,
-                                  color: GinataColors.primaryOf(context),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                    ],
                     Theme(
                       data: Theme.of(context).copyWith(
                         inputDecorationTheme: Theme.of(context)
@@ -873,9 +841,7 @@ class _LoginScreenState extends State<LoginScreen>
       fit: StackFit.expand,
       children: [
         DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: GinataColors.storyGradient,
-          ),
+          decoration: BoxDecoration(gradient: GinataColors.storyGradient),
         ),
         Positioned(
           top: -150,
@@ -950,7 +916,9 @@ class _LoginScreenState extends State<LoginScreen>
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: GinataColors.primaryContainer.withValues(alpha: 0.3),
+                        color: GinataColors.primaryContainer.withValues(
+                          alpha: 0.3,
+                        ),
                         borderRadius: BorderRadius.circular(30),
                         border: Border.all(
                           color: GinataColors.primary.withValues(alpha: 0.3),
@@ -1004,7 +972,9 @@ class _LoginScreenState extends State<LoginScreen>
                     Container(
                       padding: const EdgeInsets.all(18),
                       decoration: BoxDecoration(
-                        color: GinataColors.primaryContainer.withValues(alpha: 0.25),
+                        color: GinataColors.primaryContainer.withValues(
+                          alpha: 0.25,
+                        ),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
                           color: GinataColors.primary.withValues(alpha: 0.3),
@@ -1091,117 +1061,124 @@ class _LoginScreenState extends State<LoginScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Tabs grow with text size rather than clipping translated/scaled text.
-            Container(
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                color: GinataColors.surfaceContainerOf(context),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: _buildModeTab('Sign In', 0)),
-                    Expanded(child: _buildModeTab('Create Account', 1)),
-                  ],
+            if (_inviteToken == null) ...[
+              // Tabs grow with text size rather than clipping translated/scaled text.
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: GinataColors.surfaceContainerOf(context),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: _buildModeTab('Sign In', 0)),
+                      Expanded(child: _buildModeTab('Create Account', 1)),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 20),
+              const SizedBox(height: 20),
 
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 52),
-              child: OutlinedButton.icon(
-                onPressed: _isLoading ? null : _handleGoogleSignIn,
-                icon: Container(
-                  width: 26,
-                  height: 26,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: GinataColors.surfaceContainerHighOf(context),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Text(
-                    'G',
-                    style: TextStyle(
-                      color: Color(0xFF4285F4),
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 52),
+                child: OutlinedButton.icon(
+                  onPressed: _isLoading ? null : _handleGoogleSignIn,
+                  icon: Container(
+                    width: 26,
+                    height: 26,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: GinataColors.surfaceContainerHighOf(context),
+                      borderRadius: BorderRadius.circular(8),
                     ),
-                  ),
-                ),
-                label: const Text(
-                  'Continue with Google',
-                  textAlign: TextAlign.center,
-                ),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 14,
-                  ),
-                  foregroundColor: GinataColors.textPrimaryOf(context),
-                  side: BorderSide(
-                    color: GinataColors.outlineVariantOf(context),
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  textStyle: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-            if (widget.googleAuthMessage != null) ...[
-              const SizedBox(height: 10),
-              Text(
-                widget.googleAuthMessage!,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.error,
-                  fontSize: 12,
-                ),
-              ),
-            ],
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Expanded(
-                  child: Divider(color: GinataColors.outlineVariantOf(context)),
-                ),
-                Flexible(
-                  flex: 4,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Text(
-                      'or continue with email',
-                      textAlign: TextAlign.center,
+                    child: const Text(
+                      'G',
                       style: TextStyle(
-                        color: GinataColors.textSecondaryOf(context),
-                        fontSize: 12,
-                        height: 1.4,
+                        color: Color(0xFF4285F4),
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
+                  label: const Text(
+                    'Continue with Google',
+                    textAlign: TextAlign.center,
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 14,
+                    ),
+                    foregroundColor: GinataColors.textPrimaryOf(context),
+                    side: BorderSide(
+                      color: GinataColors.outlineVariantOf(context),
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
-                Expanded(
-                  child: Divider(color: GinataColors.outlineVariantOf(context)),
+              ),
+              if (widget.googleAuthMessage != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  widget.googleAuthMessage!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.error,
+                    fontSize: 12,
+                  ),
                 ),
               ],
-            ),
-            const SizedBox(height: 18),
-
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: Divider(
+                      color: GinataColors.outlineVariantOf(context),
+                    ),
+                  ),
+                  Flexible(
+                    flex: 4,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Text(
+                        'or continue with email',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: GinataColors.textSecondaryOf(context),
+                          fontSize: 12,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Divider(
+                      color: GinataColors.outlineVariantOf(context),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+            ],
             if (_authMode == 1) ...[
               // Full Name
               TextFormField(
                 controller: _nameController,
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Host Full Name *',
+                decoration: InputDecoration(
+                  labelText: _inviteToken == null
+                      ? 'Host Full Name *'
+                      : 'Full Name *',
                   hintText: 'e.g. Clara Kariuki',
-                  prefixIcon: Icon(Icons.person_outline, size: 20),
+                  prefixIcon: const Icon(Icons.person_outline, size: 20),
                 ),
                 validator: (val) {
                   if (_authMode == 1 && (val == null || val.trim().isEmpty)) {
@@ -1218,10 +1195,12 @@ class _LoginScreenState extends State<LoginScreen>
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(
-                labelText: 'Host Email Address *',
-                hintText: 'host@ginata.ke',
-                prefixIcon: Icon(Icons.email_outlined, size: 20),
+              decoration: InputDecoration(
+                labelText: _inviteToken == null
+                    ? 'Host Email Address *'
+                    : 'Email Address *',
+                hintText: 'you@example.com',
+                prefixIcon: const Icon(Icons.email_outlined, size: 20),
               ),
               validator: (val) {
                 if (val == null || val.trim().isEmpty) {
@@ -1357,6 +1336,8 @@ class _LoginScreenState extends State<LoginScreen>
                     : Text(
                         _authMode == 0
                             ? 'Sign In to Host Portal'
+                            : _inviteToken != null
+                            ? 'Join team'
                             : 'Create Host Account',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
@@ -1366,6 +1347,20 @@ class _LoginScreenState extends State<LoginScreen>
                       ),
               ),
             ),
+            if (_inviteToken != null)
+              TextButton(
+                onPressed: _isLoading
+                    ? null
+                    : () {
+                        if (kIsWeb)
+                          clearOAuthCallbackUrl(Uri(path: Uri.base.path));
+                        setState(() {
+                          _inviteToken = null;
+                          _authMode = 0;
+                        });
+                      },
+                child: const Text('Already joined? Sign in'),
+              ),
           ],
         ),
       ),
@@ -1500,7 +1495,7 @@ class _PasswordResetDialogState extends State<PasswordResetDialog> {
         _codeSent = true;
         _notice =
             response['message']?.toString() ??
-            'If an account exists for that email, a reset code has been sent.';
+            'If the account is eligible, check your inbox for a reset code.';
       } else {
         _error =
             response['message']?.toString() ??
