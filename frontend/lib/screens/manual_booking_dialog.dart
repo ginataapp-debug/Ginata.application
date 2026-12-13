@@ -351,10 +351,14 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
       (unit) => unit['id']?.toString() == _selectedUnitId,
       orElse: () => null,
     );
-    final maxGuests = int.tryParse(
-      (selectedUnit?['max_guests'] ?? currentProp?['max_guests'])?.toString() ??
-          '',
+    final generatedUnit = units.firstWhere(
+      (unit) => unit['is_generated'] == true,
+      orElse: () => null,
     );
+    final capacity = selectedUnit != null && selectedUnit['is_generated'] != true
+        ? selectedUnit['max_guests']
+        : currentProp?['max_guests'] ?? (selectedUnit ?? generatedUnit)?['max_guests'];
+    final maxGuests = int.tryParse(capacity?.toString() ?? '');
 
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),

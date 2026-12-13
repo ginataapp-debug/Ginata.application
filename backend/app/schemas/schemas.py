@@ -63,6 +63,7 @@ class PropertyUnitResponse(PropertyUnitBase, OrmModel):
     id: str
     property_id: str
     created_at: datetime
+    is_generated: bool = False
 
 # Property
 class PropertyDetails(BaseModel):
@@ -388,6 +389,7 @@ class PublicGuestFormView(BaseModel):
     token_expires_at: datetime
     is_expired: bool
     is_revoked: bool
+    is_reviewed: bool = False
 
 class PublicGuestFormSubmitRequest(BaseModel):
     guest_name: str

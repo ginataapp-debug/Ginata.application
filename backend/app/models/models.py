@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, date
 from decimal import Decimal
 from sqlalchemy import (
-    Column, String, Integer, Numeric, Boolean, Date, DateTime, Text, ForeignKey, JSON, Index, UniqueConstraint
+    Column, String, Integer, Numeric, Boolean, Date, DateTime, Text, ForeignKey, JSON, Index, UniqueConstraint, false
 )
 from sqlalchemy.orm import relationship
 from backend.app.core.database import Base
@@ -279,6 +279,7 @@ class PropertyUnit(Base):
     max_guests = Column(Integer, default=4, nullable=False)
     bedrooms = Column(Integer, default=1, nullable=False)
     bathrooms = Column(Integer, default=1, nullable=False)
+    is_generated = Column(Boolean, default=False, server_default=false(), nullable=False)
     status = Column(String(50), default="active", nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 

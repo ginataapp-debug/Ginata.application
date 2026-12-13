@@ -152,6 +152,7 @@ CREATE TABLE property_units (
 	max_guests INTEGER NOT NULL, 
 	bedrooms INTEGER NOT NULL, 
 	bathrooms INTEGER NOT NULL, 
+	is_generated BOOLEAN DEFAULT false NOT NULL,
 	status VARCHAR(50) NOT NULL, 
 	created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL, 
 	PRIMARY KEY (id), 

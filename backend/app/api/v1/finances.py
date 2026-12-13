@@ -107,7 +107,7 @@ def _financial_data(
 
     reservation_query = select(Reservation).where(
         Reservation.organization_id == org_id,
-        Reservation.reservation_status != "cancelled",
+        Reservation.reservation_status.in_(("confirmed", "checked_in", "checked_out")),
         Reservation.check_in_date < end + timedelta(days=1),
         Reservation.check_out_date > start,
     )
@@ -548,7 +548,8 @@ def export_financial_report(
         writer.writerow(["Unverified payments (KES)", f"{report['unverified_payments']:.2f}"])
         writer.writerow(["Pending balance (KES)", f"{report['pending_balance']:.2f}"])
         writer.writerow(["Expenses (KES)", f"{report['total_expenses']:.2f}"])
-        writer.writerow(["Net profit (KES)", f"{report['net_operating_profit']:.2f}"])
+        writer.writerow(["Verified net profit (KES)", f"{report['verified_net_profit']:.2f}"])
+        writer.writerow(["Projected net host profit (KES)", f"{report['net_operating_profit']:.2f}"])
         writer.writerow(["Occupancy (%)", f"{report['occupancy_rate']:.1f}"])
         writer.writerow(["ADR (KES)", f"{report['adr']:.2f}"])
         writer.writerow([])
@@ -619,7 +620,8 @@ def export_financial_report(
         ["Unverified payments", f"KES {report['unverified_payments']:,.2f}"],
         ["Pending balance", f"KES {report['pending_balance']:,.2f}"],
         ["Expenses", f"KES {report['total_expenses']:,.2f}"],
-        ["Net profit", f"KES {report['net_operating_profit']:,.2f}"],
+        ["Verified net profit", f"KES {report['verified_net_profit']:,.2f}"],
+        ["Projected net host profit", f"KES {report['net_operating_profit']:,.2f}"],
         ["Occupancy", f"{report['occupancy_rate']:.1f}%"],
         ["ADR", f"KES {report['adr']:,.2f}"],
     ]

@@ -262,7 +262,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   Widget build(BuildContext context) {
     final activeStays = _reservations.where((r) {
       final status = (r['reservation_status'] ?? '').toString().toLowerCase();
-      return status != 'cancelled';
+      return status == 'confirmed' || status == 'checked_in' || status == 'checked_out';
     }).toList();
 
     final pendingBal = double.tryParse(

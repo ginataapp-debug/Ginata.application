@@ -23,6 +23,7 @@ ADDITIONS = {
         "description", "house_rules", "amenities", "gallery_urls", "bedrooms", "bathrooms", "max_guests",
         "property_type", "status",
     ],
+    "property_units": ["is_generated"],
     "guests": ["notes"],
     "reservations": ["checked_in_at", "checked_out_at"],
     "operational_tasks": ["staff_id", "checklist"],

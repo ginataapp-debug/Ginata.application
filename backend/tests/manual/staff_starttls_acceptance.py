@@ -28,7 +28,9 @@ class Mailbox:
         return "250 accepted"
 
 
-def run(tmp):
+def run(tmp, *, database_url=None):
+    if database_url and urlsplit(database_url).hostname != "127.0.0.1":
+        raise ValueError("Only a disposable loopback PostgreSQL database may be used")
     cert, key = tmp / "localhost.crt", tmp / "localhost.key"
     subprocess.run([
         "openssl", "req", "-new", "-x509", "-newkey", "rsa:2048", "-nodes",
@@ -43,7 +45,7 @@ def run(tmp):
         port = listener.getsockname()[1]
     os.environ.update(
         ENVIRONMENT="development",
-        DATABASE_URL=f"sqlite:///{(tmp / 'staff.sqlite').as_posix()}",
+        DATABASE_URL=database_url or f"sqlite:///{(tmp / 'staff.sqlite').as_posix()}",
         SEED_DEMO_HOST="false",
         SUPABASE_URL="",
         SUPABASE_ANON_KEY="",
@@ -68,6 +70,8 @@ def run(tmp):
         verify(mailbox)
     finally:
         server.stop()
+        from backend.app.core.database import engine
+        engine.dispose()
 
 
 def verify(mailbox):
@@ -97,9 +101,9 @@ def verify(mailbox):
             subscription.plan, subscription.status = "premium", "active"
         owner_auth = session(owner)
 
-        def invite_and_join(email):
+        def invite_and_join(email, role="staff"):
             invited = api("POST", "/organization/staff/invite", auth=owner_auth, data={
-                "full_name": "Acceptance Staff", "email": email, "role": "staff",
+                "full_name": "Acceptance Staff", "email": email, "role": role,
             }, status=201)
             assert invited["email_sent"] is True
             recipients, message = mailbox.messages[-1]
@@ -114,13 +118,17 @@ def verify(mailbox):
 
         cleaner = invite_and_join("cleaner@example.com")
         colleague = invite_and_join("colleague@example.com")
+        viewer = invite_and_join("viewer@example.com", role="viewer")
+        other_owner = api("POST", "/auth/signup", data={
+            "full_name": "Other Owner", "email": "other@example.com", "password": password,
+        }, status=201)
         cleaner_auth = session(api("POST", "/auth/login", data={"email": "cleaner@example.com", "password": password}))
         property_id = api("POST", "/properties", auth=owner_auth, data={
             "name": "Acceptance Villa", "slug": "acceptance-villa",
         }, status=201)["id"]
         staff_id = cleaner["host"]["id"]
         api("PUT", f"/team/properties/{property_id}", auth=owner_auth, data={
-            "staff_ids": [staff_id], "default_cleaner_id": staff_id,
+            "staff_ids": [staff_id, viewer["host"]["id"]], "default_cleaner_id": staff_id,
         })
         today = operations_now().date()
         booking_id = api("POST", "/reservations", auth=owner_auth, data={
@@ -143,7 +151,18 @@ def verify(mailbox):
             api("PATCH", path, auth=cleaner_auth, data={"check_item": item, "checked": True})
         api("PATCH", path, auth=cleaner_auth, data={"status": "done"})
         assert api("GET", "/team/operations", auth=owner_auth)["properties"][0]["readiness"] == "ready"
-        print("Passed: STARTTLS invitation and acceptance, cleaner-only email, assignment isolation, checkout, checklist, and Ready.")
+        thread = f"/tasks/{task['id']}/messages"
+        api("POST", thread, auth=owner_auth, data={"body": "Please check the linen cupboard."}, status=201)
+        api("POST", thread, auth=cleaner_auth, data={"body": "Restocked and ready."}, status=201)
+        assert [message["body"] for message in api("GET", thread, auth=cleaner_auth)] == [
+            "Please check the linen cupboard.", "Restocked and ready.",
+        ]
+        forbidden = client.get("/api/v1" + thread, headers=session(colleague))
+        assert forbidden.status_code in (403, 404)
+        assert api("GET", "/team/my-work", auth=session(viewer))["can_work"] is False
+        assert client.get("/api/v1" + thread, headers=session(viewer)).status_code == 403
+        assert client.get("/api/v1" + thread, headers=session(other_owner)).status_code in (403, 404)
+        print("Passed: STARTTLS invitations, cleaner-only mail, checkout, checklist, Ready, and private replies. Viewer and cross-workspace access were denied.")
 
 
 if __name__ == "__main__":
