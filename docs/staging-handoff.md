@@ -1,5 +1,13 @@
 # Ginata staging handoff · 13 December 2026
 
+## Hosted database verification · 13 December
+
+**Resolved the 503.** Render deployment dep-dcfeoimq1p3s73df0gtg runs fda7c0d with STAGING_POOLER_HOST=aws-0-eu-west-1.pooler.supabase.com. Preserve the dedicated direct URL secret. The staging entry rewrites only the endpoint and role suffix at startup. GET /staging/ready returned HTTP 200 ready true. Private 7c08341 matches the verified fallback. This supersedes earlier connection instructions.
+
+Two synthetic verified owners signed in through the hosted API. Property and cross-month block creation returned 201. Cross-tenant release returned 404. Middle-night release and identical retry returned the same two ranges. Reservation creation returned 201 and overlap returned 409. Removed both disposable organizations and confirmed zero fixture accounts. Registration and real mail remain untested. Staging had 52/52 public tables with RLS, zero direct anon/authenticated table reads, 93 foreign keys and no unvalidated constraints. No migration was needed.
+
+107 Flutter tests passed with both flags enabled. All nine booking tests passed on both disposable PostgreSQL and SQLite, including competing approvals and a block. The full SQLite run passed 178 tests. Keep hosted guest intake and delivery off. Prioritize existing workflows before new features.
+
 ## Continuation from a4d3f0d
 
 - Backend trees identical. Private fda7c0d restricts OAuth callbacks and mail, uses a TLS session pooler, and checks the runtime role. Direct IPv6 failed. Regional index 1 rejected the staging tenant on dep-dcfemu7f3r2c738kpl50. Verification continues.
