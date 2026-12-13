@@ -1,5 +1,11 @@
 # Ginata staging handoff · 13 December 2026
 
+## Pages and Android safeguards
+
+Pages bundle now covers every path with a tester login. Configure an encrypted runtime STAGING_PASSWORD (32–128 random printable ASCII characters excluding spaces) for user tester. Without it, or on a mismatched origin, the Worker returns 503. Set STAGING_WEB_ORIGIN only after verifying project ownership. No preview aliases. Smoke-tested the generated Worker locally on /, /app/, /admin, /host, /stay and deployment metadata. All nine Node tests passed. No Pages API access or live deployment. CF-Pages-Skip commits require a separate manual staging build. The API is independently reachable, so keep intake off.
+
+Full JDK 21, Android 36 and NDK 28.2 produced a debug APK. Verified application ID com.ginata.app.ginata_app.staging, staging login callback and debug signature. Sample Pages origin only. Keep private and rebuild before device testing. Confirmed published 1.0.2+4 hash and certificate, corrected Android signing instructions. Second signing history still needs original APK/device.
+
 ## Runtime and recovery checks
 
 Separated calendar polling from Google Forms errors. CALENDAR_POLL_SECONDS=900 enables independent polling, 0 disables it. When omitted, the interval follows 15 Google cycles with a first check within a minute. Both remain paused on staging. Added PostgreSQL connection checks on checkout, hid query strings and private guest/document links from application access logs, and disabled document caching. Upstream provider logs require separate review.

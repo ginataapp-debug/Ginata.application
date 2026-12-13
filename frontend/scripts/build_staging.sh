@@ -31,7 +31,17 @@ assert 'const apiOrigin = env.GINATA_API_ORIGIN || origin;' in source
 source = source.replace('https://ginata-backend.onrender.com', api)
 source = source.replace('const apiOrigin = env.GINATA_API_ORIGIN || origin;',
     'if (env.GINATA_API_ORIGIN && env.GINATA_API_ORIGIN !== origin) return error(503); const apiOrigin = origin;')
-worker.write_text(source)
+gate = Path('frontend/scripts/staging-gate.mjs').read_text()
+marker = 'async fetch(request, env, context) {'
+if source.count(marker) != 1:
+    raise SystemExit('Unexpected Worker entry point')
+source = source.replace(marker, marker + f"""
+    const checked = await stagingGate(request, env, '{web}');
+    if (checked instanceof Response) return checked;
+    request = checked;
+""")
+worker.write_text(gate + '\n' + source)
+(root / '_routes.json').write_text('{"version":1,"include":["/*"],"exclude":[]}')
 for page in [*root.glob('*.html'), root/'app/index.html']:
     html = page.read_text().replace('https://ginata-application.pages.dev', web)
     html = html.replace('.ginata-application.pages.dev', '.' + web.removeprefix('https://'))
