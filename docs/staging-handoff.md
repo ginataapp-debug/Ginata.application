@@ -1,5 +1,11 @@
 # Ginata staging handoff · 13 December 2026
 
+## Latest verified checkpoint
+
+Live **staging only** — private 69afd6a, Render dep-dcfess6q1p3s73dfdij0, /staging/ready HTTP 200. Confirmed root revision and startup initialization disabled. Repeated two-owner hosted smoke below after rollout and removed both synthetic organizations. Preserve STAGING_POOLER_HOST. Both branches share backend tree 9ce7a726408d8854ea2143200657b4e20b04d383. Final private suite 190 passed with disposable PostgreSQL and SQLite. Public ccc1953 includes Android guards. 107 Flutter and 9 Node tests passed, clean Dart analysis. Earlier entries are historical.
+
+Release remains on hold. Infrastructure owner needs to connect a Pages-scoped Cloudflare account, verify ownership of a dedicated staging project and sender domain, configure private storage, confirm hosted backups and set staging-only transactional credentials in Render. Keep Gmail separate and delivery disabled. No real mail sent. QA still needs real-device signing and upgrade checks, hosted guest intake, verification and recovery, staff invitations, finance and admin acceptance. Do not promote or enable public submissions.
+
 Android rebuild verified SHA-256 9ec88c0447ebb71e61c879b1fc79d5fa623047bdca02520dd7ee9dea3fa83f51. Gradle rejects staging builds missing explicit isolated Dart defines. Verified that the negative test fails as intended. Debug artifacts include default literals in embedded source. Do not distribute. Rebuild against an owned Pages origin, verify traffic and run separate physical device acceptance before release. pdfx still uses the legacy Kotlin plugin.
 
 ## Pages and Android safeguards
