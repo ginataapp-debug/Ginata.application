@@ -1,5 +1,7 @@
 # Ginata staging handoff · 13 December 2026
 
+Android rebuild verified SHA-256 9ec88c0447ebb71e61c879b1fc79d5fa623047bdca02520dd7ee9dea3fa83f51. Gradle rejects staging builds missing explicit isolated Dart defines. Verified that the negative test fails as intended. Debug artifacts include default literals in embedded source. Do not distribute. Rebuild against an owned Pages origin, verify traffic and run separate physical device acceptance before release. pdfx still uses the legacy Kotlin plugin.
+
 ## Pages and Android safeguards
 
 Pages bundle now covers every path with a tester login. Configure an encrypted runtime STAGING_PASSWORD (32–128 random printable ASCII characters excluding spaces) for user tester. Without it, or on a mismatched origin, the Worker returns 503. Set STAGING_WEB_ORIGIN only after verifying project ownership. No preview aliases. Smoke-tested the generated Worker locally on /, /app/, /admin, /host, /stay and deployment metadata. All nine Node tests passed. No Pages API access or live deployment. CF-Pages-Skip commits require a separate manual staging build. The API is independently reachable, so keep intake off.

@@ -79,13 +79,16 @@ Output: `frontend/build/app/outputs/bundle/release/app-release.aab`
 ### Verify signing
 
 ```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\build-tools\<version>\apksigner.bat" verify --print-certs `
-  frontend\build\app\outputs\bundle\release\app-release.aab
+jarsigner -verify frontend\build\app\outputs\bundle\release\app-release.aab
+keytool -printcert -jarfile frontend\build\app\outputs\bundle\release\app-release.aab
 ```
 
-The certificate DN must match the owner upload key, not `CN=Android Debug`.
-If `key.properties` is missing, Gradle falls back to the debug key and warns in the
-build log; such a bundle is rejected by Play.
+Require a verified signature and compare the SHA-256 fingerprint with the Play upload certificate.
+The current Gradle configuration leaves release builds unsigned when key.properties is missing.
+For direct APK upgrades, compare the APK signer with the existing installation separately.
+Published universal 1.0.2+4 has certificate SHA-256
+`3975441fc82cf9ee03bf0229f356daeecd1044051d129cc396a63d0deccb783b`.
+The reported 1.0.3+5 signer still requires the original APK or test device.
 
 ## 4. Build an APK for internal testing
 

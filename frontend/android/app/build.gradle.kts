@@ -1,5 +1,6 @@
 import java.io.FileInputStream
 import java.util.Properties
+import java.util.Base64
 
 plugins {
     id("com.android.application")
@@ -14,6 +15,19 @@ if (keystorePropertiesFile.exists()) {
 }
 
 val stagingBuild = providers.gradleProperty("ginataStaging").orNull == "true"
+if (stagingBuild) {
+    val defines = providers.gradleProperty("dart-defines").orNull.orEmpty()
+        .split(",").filter { it.isNotBlank() }
+        .map { String(Base64.getDecoder().decode(it), Charsets.UTF_8) }
+    fun onlyValue(key: String) = defines.filter { it.startsWith("$key=") }
+        .singleOrNull()?.substringAfter("=")
+    require(onlyValue("API_URL") == "https://ginata-staging-api.onrender.com/api/v1" &&
+        onlyValue("GINATA_ANDROID_CALLBACK") == "com.ginata.app.staging://login-callback" &&
+        Regex("https://[a-z0-9-]*staging[a-z0-9-]*[.]pages[.]dev")
+            .matches(onlyValue("GINATA_WEB_ORIGIN").orEmpty())) {
+        "Staging requires explicit isolated endpoints. Run frontend/scripts/build_staging_android.sh."
+    }
+}
 
 android {
     namespace = "com.ginata.app.ginata_app"
