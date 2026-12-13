@@ -1,5 +1,13 @@
 # Ginata development handoff
 
+## Release integration · 13 December 2026 · review only
+
+Start from codex/release-integration-1213 based on 5adcf51. Read the [release checkpoint](release-checkpoint-1213.md) and [full checklist](main-developer-release.md). Private [PR #3](https://github.com/xjijou/Ginata/pull/3) targets auto-deploying main. No promotion before approval. No production settings, database or release changes.
+
+- The combined backend and private dd44225 had identical tree 373201caae66afb4a778115a903077c8e075136b. Public #13 added an Android rehearsal note preserved below. Public 4fc7608 and private d8f6b33 share backend tree e8eb1b84feaafc4500cd992071177d57cfa50f6e.
+- Added owner inbox pages, historical decisions and provider status, branded booking mail, guest receipt privacy, server and edge storefront controls, sitemap and robots files. Live Pages served HTML at both crawler URLs.
+- STOREFRONT_SHARING must match on Render, Worker and client builds. Default off. Revocation remains available during a pause. Individual links are separate.
+
 ## Start here · Combined release candidate
 
 [Lead developer instructions, rollout and acceptance checklist](main-developer-release.md). The combined review includes the booking backend, calendar, sharing, Android form and timeout fixes. Earlier access and feature statuses below are historical. Production deployment remains unverified.
