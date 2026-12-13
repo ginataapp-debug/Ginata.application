@@ -1300,12 +1300,14 @@ class _PropertyListTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: GinataColors.outlineVariantOf(context)),
           ),
-          child: Row(
+          child: LayoutBuilder(builder: (context, bounds) {
+            final narrow = bounds.maxWidth < 490 || MediaQuery.textScalerOf(context).scale(14) > 17;
+            final summary = Row(
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: SizedBox(
-                  width: 94,
+                  width: narrow ? 58 : 94,
                   height: 88,
                   child: photos.isEmpty
                       ? Container(
@@ -1340,10 +1342,10 @@ class _PropertyListTile extends StatelessWidget {
                             propertyText(property['name']).ifEmpty('Untitled home'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w800,
-                              color: GinataColors.textPrimary,
+                              color: Theme.of(context).colorScheme.onSurface,
                             ),
                           ),
                         ),
@@ -1399,15 +1401,16 @@ class _PropertyListTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Column(
+            ]);
+            final actions = Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
                     GinataFormatters.formatKES(property['default_nightly_rate']),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w900,
-                      color: GinataColors.primary,
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
                   Text(
@@ -1446,9 +1449,14 @@ class _PropertyListTile extends StatelessWidget {
                     ],
                   ),
                 ],
-              ),
-            ],
-          ),
+              );
+            if (narrow) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                summary, const SizedBox(height: 8), actions,
+              ]);
+            }
+            return Row(children: [Expanded(child: summary), actions]);
+          }),
         ),
       ),
     );
@@ -1775,6 +1783,7 @@ class _PropertyCardState extends State<_PropertyCard> {
                       icon: Icons.bathtub_outlined,
                       label: '${property['bathrooms']} ${property['bathrooms'] == 1 ? 'bath' : 'baths'}',
                     ),
+                    if (property['max_guests'] != null)
                     _CardSpec(
                       icon: Icons.people_outline,
                       label: '${property['max_guests']} ${property['max_guests'] == 1 ? 'guest' : 'guests'}',
