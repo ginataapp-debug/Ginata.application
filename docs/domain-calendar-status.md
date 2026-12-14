@@ -2,7 +2,40 @@
 
 **Hold release pending signed-in staging acceptance.** The browser challenge works. The local owner, guest and staff tests below used synthetic data. Nobody has verified the full journey on the hosted candidate. Production approval covered domain fixes only.
 
-## Session evidence · 14 December 2026 UTC
+## Latest review · 14 December 2026 · 13:12 UTC
+
+Both repositories are on `codex/domain-calendar-review`. [API c408a64](https://github.com/xjijou/Ginata/commit/c408a64fc297aaf3c7e617c80b7ab8001b469702) and [app 6b4df1a](https://github.com/ginataapp-debug/Ginata.application/commit/6b4df1aab37376dca56e328ca1b8fffc1bda06d2) share backend tree `7ff05006546381f586b73a3262d3e08bc7357ae3`. This entry supersedes the earlier test counts, migration guidance and debug APK hash. The review branches contain code only. Neither hosted environment has received this update.
+
+### Fixes and local verification
+
+- All 200 backend tests passed on the private review checkout with warnings treated as errors. No warnings or skips were reported. The five focused checks also passed with the extra owner-history assertions on SQLite and PostgreSQL.
+
+- The approval dialog now offers an unchecked option to include the private check-in form when the matching API reports that delivery is configured. The original submission ID is bound to the confirmation job. No private URL is stored in the job or returned in the inbox. Synthetic email tests covered duplicate approvals, disabled or wrong-environment configuration, expired, submitted and revoked forms, changed recipients and cancellation. Actual Gmail delivery remains untested.
+- The former platform test expected a fresh check-in form after checkout. The new privacy rule closes the guest link at checkout, consistent with the sharing button on active stays. The updated test checks that the link works during the stay and closes after checkout. The owner retains submitted information and can still review it. Verify this change with operations before release.
+- Replaced deprecated UTC defaults while retaining naive UTC database values. Migrated FastAPI lifecycle and Pydantic configuration, added the modern Starlette test transport and made Python test warnings fail the run. Updated pdfx to 2.11.1. The previous Android Kotlin plugin warning disappeared. Retained the compatible Gradle settings after the built-in Kotlin trial failed with the current app_links and Flutter plugins. A future toolchain upgrade still needs coordinated testing.
+- Flutter analysis was clean. The feature build passed 113 tests. Defaults passed 112 with one storefront test skipped by design. Node passed 14 tests. Chromium passed guest flow checks at 320, 390, 768 and 1280 pixels. Separate local Chromium sign-ins reached owner onboarding and the assigned cleaner workspace. The web build and generated staging gate passed. The staging debug APK passed signature, package, callback and staging URL checks. SHA-256 `62c4a66980fd9aa0fdb95f4dc14cb382537f8e1f5553bc4ad1ce8dc6ab1e47c9`. It was not distributed or installed on hardware.
+- Local STARTTLS acceptance passed on both SQLite and PostgreSQL, covering invitations, cleaner-only alerts, readiness, private replies, viewer restrictions and cross-organization denial. The new PostgreSQL recovery drill restored 52 tables, a synthetic property, an expense and the mail-to-form relationship. This does not verify managed backups, uploaded files or a production restore.
+- All 15 read-only routing checks passed. Staging Render still reports `cbd73a1` and Google disabled. The browser challenge returned 401. Hosted owner and staff sign-ins remain blocked without the Preview secret and synthetic credentials. Gmail settings were not changed. Brevo remains deferred.
+
+### Exact next steps
+
+1. QA should provision Preview and synthetic staging credentials in a secure environment. Establish baseline sign-in, verification, reset and staff invitation delivery with staging-only inboxes. Do not enable outbound jobs without checking pending recipients first.
+2. After approval, the database owner should verify a restorable backup, check the migration history and apply the missing [nullable guest form reference](https://github.com/xjijou/Ginata/blob/codex/domain-calendar-review/backend/migrations/20261214_booking_form_delivery.sql) before the API. It ran twice on local PostgreSQL. Existing jobs retain a null reference. Never rerun the staging baseline or role scripts.
+3. Preserve the staging launcher and limited database role. Deploy API first, confirm readiness and existing bookings, then deploy web and Android. Follow the [approval and mail contract](direct-booking.md) for explicit staging opt-in. Verify one delivery, retries, cancellation, checkout and correction with real test inboxes. Roll back by pausing booking mail and restoring compatible builds. Keep the nullable column.
+4. The live acceptance checklist in section 3 and backlog in section 4 remain open. Prioritize physical devices, staff roles, independent calendar imports, payment reconciliation and recovery, then review invitations and moderation. No production release recommendation.
+
+### Repeat the warning and recovery checks
+
+Use Python 3.12 and an isolated environment from the repository root. Set GINATA_TEST_POSTGRES_URL to a disposable local postgresql+psycopg database named ginata_test with explicit 127.0.0.1, port and username. The restore drill requires PostgreSQL client utilities and permission to create local databases. It uses two random temporary database names.
+
+```sh
+python -m pip install './backend[test]'
+python -m pytest -W error -q backend/tests
+python -W error -m backend.tests.manual.staff_starttls_acceptance
+python -W error -m backend.scripts.rehearse_restore
+```
+
+## Earlier session evidence · 14 December 2026 UTC
 
 Both repositories use `codex/domain-calendar-review`. The private [API f36515f](https://github.com/xjijou/Ginata/commit/f36515f51abf137ca94497fe52718fd7203e87a2) and [app 4652d3a](https://github.com/ginataapp-debug/Ginata.application/commit/4652d3a0a2356c7dc6f77b76dbf94b19d9656487) have identical backend tree `232cfaf73b6d7550aaf1609df44e94882c5b79aa`. [ab9dcef](https://github.com/ginataapp-debug/Ginata.application/commit/ab9dcef4a45a2d6ba10a5858257aed66eb012cab) includes the API mirror, staging provider check, Android custom origin fix and guest search changes. The next commit removes an incorrect Host label observed on the staff sign-in dialog. No staging or production deployment, migration, customer update or Gmail configuration change was made.
 
