@@ -1,5 +1,7 @@
 # Ginata development handoff
 
+**Start with the [14 December release and domain checklist](domain-calendar-status.md).** It supersedes older branch and deployment instructions.
+
 ## 14 December 2026 · Staging integration
 
 Read the [staging checkpoint](staging-handoff.md) first. The earlier database readiness blocker is resolved. Keep production unchanged. The owner bought ginata.co.ke and wants DNS work later. No domain, mail sender, production configuration or release changes were made during this checkpoint.
