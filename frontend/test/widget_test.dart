@@ -11,6 +11,21 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  testWidgets('password login stays available without a Google provider', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginScreen(onLoginSuccess: () {}, googleAvailable: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Continue with Google'), findsNothing);
+    expect(find.text('or continue with email'), findsNothing);
+    expect(find.text('Sign In to Host Portal'), findsOneWidget);
+    expect(find.text('Forgot password?'), findsOneWidget);
+  });
+
   test('light Ginata theme uses legible action colors', () {
     final theme = buildGinataTheme();
     final button = theme.elevatedButtonTheme.style!;
@@ -110,10 +125,15 @@ void main() {
     );
     final forgotPasswordLink = tester.getCenter(find.text('Forgot password?'));
     expect(forgotPasswordLink.dy, greaterThan(passwordField.dy));
+    expect(tester.state<FormState>(find.byType(Form)).validate(), isFalse);
+    await tester.pumpAndSettle();
+    expect(find.text('Please enter your email'), findsOneWidget);
     await tester.tap(find.text('Create Account'));
     await tester.pumpAndSettle();
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(find.byType(TextFormField), findsNWidgets(5));
+    expect(find.text('Please enter your email'), findsNothing);
+    expect(find.text('Please enter your password'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -424,5 +444,13 @@ void main() {
     expect(sample, contains('15,000'));
     expect(GinataFormatters.formatKES(1001.50), 'KES 1,001.50');
     expect(GinataFormatters.formatKES(500.75), 'KES 500.75');
+    for (final invalid in [
+      double.nan,
+      double.infinity,
+      double.negativeInfinity,
+      1e308,
+    ]) {
+      expect(GinataFormatters.formatKES(invalid), '—');
+    }
   });
 }

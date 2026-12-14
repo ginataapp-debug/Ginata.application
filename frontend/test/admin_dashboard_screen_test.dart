@@ -58,8 +58,9 @@ void main() {
     ApiService.client = MockClient((request) async {
       final path = request.url.path;
       if (path.endsWith('/admin/audit-logs')) return audit.future;
-      if (path.endsWith('/admin/dashboard'))
+      if (path.endsWith('/admin/dashboard')) {
         return _json({'total_organizations': 7});
+      }
       if (path.endsWith('/admin/reports') || path.endsWith('/admin/revenue')) {
         return _json({});
       }

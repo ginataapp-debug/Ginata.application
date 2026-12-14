@@ -772,11 +772,12 @@ class _TaskThreadState extends State<_TaskThread> {
       final request = ++_request;
       final messages = await ApiService.fetchTaskMessages(_id);
       if (request != _request) return;
-      if (mounted)
+      if (mounted) {
         setState(() {
           _messages = messages;
           _error = null;
         });
+      }
     } catch (error) {
       if (mounted) setState(() => _error = error);
     }

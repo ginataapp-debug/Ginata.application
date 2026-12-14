@@ -248,7 +248,17 @@ class ReservationCreate(BaseModel):
     agent_phone: Optional[str] = None
     agent_commission_percent: Decimal = Decimal("0.00")
 
+class GuestCorrection(BaseModel):
+    model_config = {"extra": "forbid", "str_strip_whitespace": True}
+    expected_guest_id: str = Field(min_length=1, max_length=36)
+    first_name: str = Field(min_length=1, max_length=100)
+    last_name: str = Field(max_length=100)
+    email: Optional[EmailStr] = None
+    phone: Optional[str] = Field(default=None, max_length=50)
+
+
 class ReservationUpdate(BaseModel):
+    guest_correction: Optional[GuestCorrection] = None
     unit_id: Optional[str] = None
     check_in_date: Optional[date] = None
     check_out_date: Optional[date] = None

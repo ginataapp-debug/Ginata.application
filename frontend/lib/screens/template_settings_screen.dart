@@ -66,7 +66,6 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
   String _secondaryColor = '#466557';
   String? _templateId;
   String _logoUrl = '';
-  String _currency = 'KES';
   int _section = 0;
   bool _isLoading = true;
   bool _isSaving = false;
@@ -114,7 +113,6 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
       if (!mounted) return;
       if (org != null) {
         _logoUrl = ApiService.mediaUrl(org['logo_url']);
-        _currency = org['currency']?.toString() ?? 'KES';
         _businessNameCtrl.text = org['name'] ?? _businessNameCtrl.text;
         _emailCtrl.text = org['email'] ?? _emailCtrl.text;
         _phoneCtrl.text = org['phone'] ?? _phoneCtrl.text;
@@ -285,7 +283,6 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
         'address': _addressCtrl.text.trim(),
         'city': _cityCtrl.text.trim(),
         'country': _countryCtrl.text.trim(),
-        'currency': _currency,
       });
 
       final payload = _templatePayload();
@@ -417,16 +414,11 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
           child: Text(
-            'Host Profile & Brand Studio',
+            'Profile & brand',
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
           ),
         ),
         actions: [
-          IconButton(
-            icon: Icon(Icons.refresh, color: GinataColors.primaryOf(context)),
-            tooltip: 'Reload',
-            onPressed: _loadProfileAndTemplate,
-          ),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: ElevatedButton.icon(
@@ -524,9 +516,18 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                       const SizedBox(height: 14),
                       _buildDocumentDesignCard(),
                     ] else if (_section == 1) ...[
-                      _buildSecurityCard(),
-                      const SizedBox(height: 14),
+                      ListTile(
+                        leading: const Icon(Icons.storefront_outlined),
+                        title: const Text('Business & account'),
+                        subtitle: const Text('Currency, tax, payments and privacy'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => const OrganizationSettingsScreen(),
+                        )),
+                      ),
                       _buildHostProfileCard(),
+                      const SizedBox(height: 14),
+                      _buildSecurityCard(),
                     ] else ...[
                       _buildPreviewCard(),
                       const SizedBox(height: 14),
@@ -545,7 +546,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        gradient: LinearGradient(colors: [colors.primary, colors.secondary]),
+        gradient: GinataColors.revenueGradient,
       ),
       padding: const EdgeInsets.all(18),
       child: Row(children: [
@@ -554,10 +555,10 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
         const SizedBox(width: 14),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(business.isEmpty ? ApiService.hostName : business,
-            style: TextStyle(fontFamily: 'Ginata Serif', fontSize: 24, color: colors.onPrimary)),
+            style: TextStyle(fontFamily: 'Ginata Serif', fontSize: 22, color: Colors.white)),
           const SizedBox(height: 4),
           Text(_section == 0 ? 'Invoices & receipts' : ApiService.hostName,
-            style: TextStyle(fontSize: 14, color: colors.onPrimary)),
+            style: TextStyle(fontSize: 14, color: Colors.white)),
         ])),
       ]),
     );
@@ -590,7 +591,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
 
   Widget _sectionCard({required Widget child}) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 420 ? 12 : 20),
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
@@ -671,7 +672,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
           ),
           TextButton.icon(
             icon: const Icon(Icons.edit_outlined),
-            label: const Text('Manage workspace logo'),
+            label: const Text('Edit business identity'),
             onPressed: () async {
               await Navigator.of(context).push<void>(MaterialPageRoute(
                 builder: (_) => const OrganizationSettingsScreen(openBranding: true),
@@ -681,9 +682,11 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                 final org = await ApiService.fetchOrganization();
                 if (mounted) setState(() => _logoUrl = ApiService.mediaUrl(org?['logo_url']));
               } catch (_) {
-                if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Could not check for a new logo.')),
                 );
+                }
               }
             },
           ),
@@ -712,51 +715,33 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(child: _sectionLabel('LIVE DOCUMENT PREVIEW')),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  _layoutLabels[_layoutStyle] ?? 'Custom',
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
-                    color: primary,
-                  ),
+          _sectionLabel('DOCUMENT PREVIEW'),
+          const SizedBox(height: 6),
+          Text('${_layoutLabels[_layoutStyle] ?? "Custom"} · $_fontFamily',
+              style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 14),
+          Center(child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: FittedBox(fit: BoxFit.scaleDown,
+              child: SizedBox(width: 380,
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.1,
+                  child: Theme(data: ThemeData.light().copyWith(colorScheme: const ColorScheme.light(surface: Colors.white)), child: Builder(
+                    builder: (paperContext) => _buildPaperPreview(paperContext, business, primary, secondary),
+                  )),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Typography: ${_fontLabels[_fontFamily] ?? _fontFamily}',
-            style: TextStyle(fontSize: 10, color: GinataColors.textMutedOf(context)),
-          ),
-          const SizedBox(height: 12),
-          _buildPaperPreview(business, primary, secondary),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              OutlinedButton.icon(
-                onPressed: _isPreviewing ? null : () => _previewPdf('invoice'),
-                icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                label: const Text('Preview invoice PDF'),
-              ),
-              OutlinedButton.icon(
-                onPressed: _isPreviewing ? null : () => _previewPdf('receipt'),
-                icon: const Icon(Icons.receipt_long_outlined, size: 18),
-                label: const Text('Preview receipt PDF'),
-              ),
-            ],
-          ),
+            ),
+          )),
+          const SizedBox(height: 14),
+          for (final kind in ['invoice', 'receipt'])
+            Padding(padding: const EdgeInsets.only(bottom: 8),
+              child: SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                onPressed: _isPreviewing ? null : () => _previewPdf(kind),
+                icon: Icon(kind == 'invoice' ? Icons.picture_as_pdf_outlined : Icons.receipt_long_outlined, size: 18),
+                label: Text('Preview $kind PDF'),
+              ))),
           Text(
             'Sample figures only. The PDF preview shows the exact printed typography.',
             style: TextStyle(fontSize: 10, color: GinataColors.textMutedOf(context)),
@@ -766,7 +751,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
     );
   }
 
-  Widget _buildPaperPreview(String business, Color primary, Color secondary) {
+  Widget _buildPaperPreview(BuildContext context, String business, Color primary, Color secondary) {
     final ff = _previewFontFamily;
     TextStyle h(double size, {FontWeight w = FontWeight.bold, Color? c}) =>
         TextStyle(
@@ -951,7 +936,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          _buildItemsTable(primary, tableHeaderFilled, ff),
+          _buildItemsTable(context, primary, tableHeaderFilled, ff),
           const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -974,7 +959,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
     );
   }
 
-  Widget _buildItemsTable(Color primary, bool filled, String? ff) {
+  Widget _buildItemsTable(BuildContext context, Color primary, bool filled, String? ff) {
     final headTextColor = filled ? Colors.white : primary;
     return Container(
       decoration: BoxDecoration(
@@ -1036,15 +1021,16 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
               ],
             ),
           ),
-          _previewRow('Accommodation · 4 nights', '4', 'KES 100,000', ff),
-          _previewRow('Cleaning & turnover', '1', 'KES 4,000', ff, alt: true),
-          _previewRow('Stay discount', '1', '-KES 1,000', ff),
+          _previewRow(context, 'Accommodation · 4 nights', '4', 'KES 100,000', ff),
+          _previewRow(context, 'Cleaning & turnover', '1', 'KES 4,000', ff, alt: true),
+          _previewRow(context, 'Stay discount', '1', '-KES 1,000', ff),
         ],
       ),
     );
   }
 
   Widget _previewRow(
+    BuildContext context,
     String desc,
     String qty,
     String total,
@@ -1103,27 +1089,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(child: _sectionLabel('HOST PROFILE & BUSINESS DETAILS')),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: GinataColors.secondaryContainer,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  'KES PRIMARY',
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
-                    color: GinataColors.primaryOf(context),
-                  ),
-                ),
-              ),
-            ],
-          ),
+          _sectionLabel('BUSINESS CONTACT'),
           const SizedBox(height: 12),
           TextFormField(
             controller: _businessNameCtrl,
@@ -1277,7 +1243,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(
+                      Flexible(child: Text(
                         name,
                         style: TextStyle(
                           fontSize: 11,
@@ -1286,7 +1252,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                               : FontWeight.normal,
                           color: GinataColors.textPrimaryOf(context),
                         ),
-                      ),
+                      )),
                     ],
                   ),
                 ),

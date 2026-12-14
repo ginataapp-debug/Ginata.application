@@ -33,6 +33,8 @@ test("cache only listing markup and photos, always fetch date queries", async ()
   assert.equal((await read(listing, "/api/listing")).headers.get("X-Ginata-Cache"), "MISS");
   const hit = await read(listing, "/api/listing");
   assert.equal(hit.headers.get("X-Ginata-Cache"), "HIT");
+  assert.match(hit.headers.get("X-Robots-Tag"), /noindex/);
+  assert.equal(hit.headers.get("Referrer-Policy"), "no-referrer");
   assert.equal(hit.headers.get("Cache-Control"), "private, no-store");
   assert.equal(responses.get(listing).headers.get("Cache-Control"), "public, max-age=60");
   for (let i = 0; i < 2; i++) {
@@ -51,13 +53,57 @@ test("cache only listing markup and photos, always fetch date queries", async ()
   assert.equal(responses.has(listing + "/missing"), false);
 });
 
+test("storefronts bypass caches and revocation is reflected on the next request", async () => {
+  const { default: worker } = await import("./listing-edge.mjs");
+  const token = "A".repeat(43);
+  const path = "/host/" + token;
+  let attempts = 0;
+  globalThis.fetch = async (url, init) => {
+    assert.equal(url.href, "https://staging.example.com" + path);
+    assert.equal(init.cache, "no-store");
+    assert.equal(init.headers, undefined);
+    attempts++;
+    if (attempts > 1) return new Response(null, {status: 404});
+    return new Response("<h1>Garden Homes</h1>", {headers: {"Content-Type": "text/html"}});
+  };
+  const env = {GINATA_API_ORIGIN: "https://staging.example.com"};
+  const read = () => worker.fetch(new Request("https://preview.example.com" + path + "?ignored=1", {
+    headers: {Cookie: "private=session", Authorization: "Bearer private"},
+  }), env);
+  assert.equal((await read()).status, 404);
+  assert.equal(attempts, 0);
+  env.STOREFRONT_SHARING = "true";
+  const first = await read();
+  assert.equal(first.status, 200);
+  assert.equal(first.headers.get("Cache-Control"), "private, no-store");
+  assert.equal(first.headers.get("Referrer-Policy"), "no-referrer");
+  assert.match(await first.text(), /Garden Homes/);
+  const revoked = await read();
+  assert.equal(revoked.status, 404);
+  assert.equal(revoked.headers.get("Cache-Control"), "private, no-store");
+  assert.equal(attempts, 2);
+});
+
+test("storefront forwards only guest filters", async () => {
+  const {default: worker} = await import("./listing-edge.mjs");
+  const path = "/host/" + "B".repeat(43);
+  let forwarded;
+  globalThis.fetch = async url => {
+    forwarded = Object.fromEntries(url.searchParams);
+    return new Response("ok", {headers: {"Content-Type":"text/html"}});
+  };
+  await worker.fetch(new Request("https://test.example"+path+"?city=Lake&guests=2&budget=9000&token=hidden"),
+    {STOREFRONT_SHARING:"true", GINATA_API_ORIGIN:"https://example.com"});
+  assert.deepEqual(forwarded, {guests:"2",city:"Lake",budget:"9000"});
+});
+
 test("old listing links keep path and dates on the Kenyan domain", async () => {
   const worker = (await import("./listing-edge.mjs")).default;
   const path = "/stay/home/signed?check_in=2027-02-01&guests=2";
-  const response = worker.fetch(new Request("https://ginata-application.pages.dev" + path), {}, {});
+  const response = await worker.fetch(new Request("https://ginata-application.pages.dev" + path), {}, {});
   assert.equal(response.status, 302);
   assert.equal(response.headers.get("location"), "https://ginata.co.ke" + path);
-  assert.equal(worker.fetch(new Request("https://ginata.co.ke" + path), {}, {waitUntil(){}}).status, 404);
+  assert.equal((await worker.fetch(new Request("https://ginata.co.ke" + path), {}, {waitUntil(){}})).status, 404);
 });
 
 test("web entry points redirect only the old host and preserve query parameters", async () => {
@@ -68,12 +114,12 @@ test("web entry points redirect only the old host and preserve query parameters"
   for (const path of ["/", "/app/", "/app", "/admin", "/download", "/privacy", "/account-deletion", "/robots.txt", "/sitemap.xml"]) {
     assert.ok(routes.includes(path));
     const suffix = path + "?mode=signup&source=test";
-    const res = worker.fetch(new Request("https://ginata-application.pages.dev" + suffix), {}, {});
+    const res = await worker.fetch(new Request("https://ginata-application.pages.dev" + suffix), {}, {});
     assert.equal(res.status,302);
-    const www = worker.fetch(new Request("https://www.ginata.co.ke" + suffix), {}, {});
+    const www = await worker.fetch(new Request("https://www.ginata.co.ke" + suffix), {}, {});
     assert.equal(www.headers.get("Location"), "https://ginata.co.ke" + suffix);
     assert.equal(res.headers.get("Location"),"https://ginata.co.ke" + suffix);
     const env = {ASSETS:{fetch: () => new Response("app")}};
-    assert.equal(worker.fetch(new Request("https://ginata.co.ke" + suffix), env, {}).status,200);
+    assert.equal((await worker.fetch(new Request("https://ginata.co.ke" + suffix), env, {})).status,200);
   }
 });

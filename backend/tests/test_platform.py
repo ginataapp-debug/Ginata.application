@@ -608,6 +608,14 @@ def test_property_calendar_tasks_guests_and_tenant_boundaries(platform_env, monk
     assert over_capacity_update.status_code == 400
     assert client.post(f"/api/v1/reservations/{res['id']}/check-in", headers=other).status_code == 404
     assert client.post(f"/api/v1/reservations/{res['id']}/check-in", headers=h).status_code == 200
+    summary = client.get("/api/v1/tasks/today", headers=h)
+    assert summary.status_code == 200
+    stay, = summary.json()["in_house"]
+    assert stay["primary_guest"]["first_name"] == "Guest"
+    assert stay["property"]["name"] == export_name
+    assert client.get("/api/v1/tasks/today", headers=other).json()["in_house"] == []
+    form = client.post(f"/api/v1/reservations/{res['id']}/guest-form", headers=h).json()
+    assert client.get(f"/api/v1/public/forms/{form['token']}/fill").status_code == 200
     assert client.post(f"/api/v1/reservations/{res['id']}/check-out", headers=h).status_code == 200
     assert client.post(f"/api/v1/reservations/{res['id']}/check-out", headers=h).status_code == 409
     tasks = client.get("/api/v1/tasks", headers=h).json()
@@ -618,8 +626,8 @@ def test_property_calendar_tasks_guests_and_tenant_boundaries(platform_env, monk
     guests = client.get("/api/v1/guests", headers=h).json()
     assert len(guests) == 1
     assert client.get("/api/v1/guests/" + guests[0]["id"], headers=other).status_code == 404
-    form = client.post(f"/api/v1/reservations/{res['id']}/guest-form", headers=h).json()
-    assert client.get(f"/api/v1/public/forms/{form['token']}/fill").status_code == 200
+    assert client.get(f"/api/v1/public/forms/{form['token']}/fill").status_code == 410
+    assert client.post(f"/api/v1/reservations/{res['id']}/guest-form", headers=h).status_code == 409
 
 
 def test_initiate_stk_push_creates_subscription_payment(platform_env, monkeypatch):
@@ -714,6 +722,7 @@ def test_host_calendar_blocks(platform_env):
     assert client.post(path + "/blocks", headers=owner, json={**dates, "end_date": dates["start_date"]}).status_code == 400
     created = client.post(path + "/blocks", headers=owner, json=dates)
     assert created.status_code == 201, created.text
+    assert created.json()["can_release_partially"] is False
     assert client.post(path + "/blocks", headers=owner, json=dates).status_code == 409
     feed = path + "/feed.ics?token=" + prop["ical_feed_token"]
     assert "DTEND;VALUE=DATE:20310203" in client.get(feed).text
@@ -733,3 +742,20 @@ def test_host_calendar_blocks(platform_env):
     assert client.delete(remove, headers=owner).status_code == 200
     assert "SUMMARY:Unavailable" not in client.get(feed).text
     assert client.post(path + "/blocks", headers=owner, json={**dates, "end_date": "2031-02-04"}).status_code == 409
+
+def test_calendar_network_io_releases_database_connection(platform_env, monkeypatch):
+    from backend.app.services import ical_service
+
+    client, factory, _ = platform_env
+    owner = headers(signup(client).json()["token"])
+    prop = client.post("/api/v1/properties", headers=owner, json={"name": "Calendar fixture"}).json()
+    with factory() as db:
+        home = db.get(Property, prop["id"])
+        home.airbnb_ical_url = "https://www.airbnb.com/calendar/ical/test.ics"
+        db.commit()
+        def download(url):
+            assert not db.in_transaction()
+            return b"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n"
+
+        monkeypatch.setattr(ical_service, "download_feed", download)
+        assert ical_service.sync_property(db, home)["success"]

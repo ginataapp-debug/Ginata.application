@@ -1140,13 +1140,14 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
+          isExpanded: true,
           initialValue: _status,
           decoration: const InputDecoration(labelText: 'Listing status'),
           items: _statusOptions.entries
               .map(
                 (entry) => DropdownMenuItem(
                   value: entry.key,
-                  child: Text(entry.value),
+                  child: Text(entry.value, overflow: TextOverflow.ellipsis),
                 ),
               )
               .toList(),
@@ -1631,7 +1632,7 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
     return ClipRRect(
       borderRadius: BorderRadius.circular(14),
       child: AspectRatio(
-        aspectRatio: 16 / 9,
+        aspectRatio: image == null ? 1.5 : 16 / 9,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -1661,9 +1662,7 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          _isEditing
-                              ? 'Upload a cover or choose from the gallery.'
-                              : 'Add photos below and choose a cover.',
+                          _isEditing ? 'Choose a photo below.' : 'Add a photo below.',
                           style: TextStyle(
                             fontSize: 10.5,
                             color: GinataColors.textMutedOf(context),

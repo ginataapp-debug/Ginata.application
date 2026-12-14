@@ -48,6 +48,8 @@ class FinancesScreen extends StatefulWidget {
 
 class _FinancesScreenState extends State<FinancesScreen> {
   bool _loading = true;
+  bool _loadFailed = false;
+  int _request = 0;
   List<dynamic> _properties = [];
   List<dynamic> _expenses = [];
   Map<String, dynamic> _summary = {};
@@ -71,28 +73,35 @@ class _FinancesScreenState extends State<FinancesScreen> {
     if (oldWidget.refreshVersion != widget.refreshVersion) _loadData();
   }
 
-  Future<void> _loadData() async {
-    setState(() => _loading = true);
+  Future<void> _loadData({bool filterChanged = false}) async {
+    if (!mounted) return;
+    final request = ++_request;
+    setState(() {
+      _loading = filterChanged || _summary.isEmpty;
+      _loadFailed = false;
+    });
     try {
-      final props = await ApiService.fetchProperties();
-      final summary = await ApiService.fetchFinancialSummary(
-        propertyId: _selectedPropertyId,
-      );
-      final expenses = await ApiService.fetchExpenses(
-        propertyId: _selectedPropertyId,
-        category: _selectedCategory == 'all' ? null : _selectedCategory,
-      );
-
-      if (mounted) {
-        setState(() {
-          _properties = props;
-          _summary = summary;
-          _expenses = expenses;
-          _loading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) setState(() => _loading = false);
+      final (props, summary, expenses) = await (
+        ApiService.fetchProperties(),
+        ApiService.fetchFinancialSummary(propertyId: _selectedPropertyId),
+        ApiService.fetchExpenses(
+          propertyId: _selectedPropertyId,
+          category: _selectedCategory == 'all' ? null : _selectedCategory,
+        ),
+      ).wait;
+      if (!mounted || request != _request) return;
+      setState(() {
+        _properties = props;
+        _summary = summary;
+        _expenses = expenses;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted || request != _request) return;
+      setState(() {
+        _loadFailed = true;
+        _loading = false;
+      });
     }
   }
 
@@ -223,7 +232,13 @@ class _FinancesScreenState extends State<FinancesScreen> {
           ),
         ],
       ),
-      body: _loading
+      body: _loadFailed
+          ? Center(child: TextButton.icon(
+              onPressed: () => _loadData(filterChanged: true),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Could not load finances. Retry'),
+            ))
+          : _loading
           ? Center(
               child: CircularProgressIndicator(color: GinataColors.primaryOf(context)),
             )
@@ -257,7 +272,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     if (_selectedPropertyId == null &&
                         _properties.isNotEmpty) ...[
                       Text(
-                        'House Financial Profiles',
+                        'By property',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -314,250 +329,72 @@ class _FinancesScreenState extends State<FinancesScreen> {
   }
 
   Widget _buildOverviewCards() {
-    final gross = (_summary['gross_revenue'] ?? 0.0).toDouble();
-    final commissions = (_summary['total_agent_commissions'] ?? 0.0).toDouble();
-    final expenses = (_summary['total_expenses'] ?? 0.0).toDouble();
-    final netProfit = (_summary['net_operating_profit'] ?? 0.0).toDouble();
-    final collected = (_summary['collected_revenue'] ?? 0.0).toDouble();
-    final pending = (_summary['pending_balance'] ?? 0.0).toDouble();
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: GinataColors.surfaceOf(context),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.3),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    String money(String field) => GinataFormatters.formatKES(
+      double.tryParse('${_summary[field]}') ?? 0,
+    );
+    final start = DateTime.tryParse('${_summary['start_date']}');
+    final end = DateTime.tryParse('${_summary['end_date']}');
+    final period = start == null || end == null
+        ? 'Last 30 days'
+        : '${DateFormat('d MMM').format(start)} – ${DateFormat('d MMM').format(end)}';
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: colors.surface,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          DecoratedBox(
+            decoration: BoxDecoration(gradient: GinataColors.revenueGradient),
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  Text(period, style: const TextStyle(color: Color(0xFFC5E9D9), fontSize: 12)),
+                  const SizedBox(height: 6),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(money('net_operating_profit'),
+                        style: const TextStyle(color: Colors.white, fontSize: 27, fontWeight: FontWeight.bold)),
+                  ),
+                  const Text('Projected net profit', style: TextStyle(color: Colors.white, fontSize: 13)),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final row in const [
+                  ('Gross bookings', 'gross_revenue'),
+                  ('Agent commissions', 'total_agent_commissions'),
+                  ('House expenses', 'total_expenses'),
+                  ('Collected', 'collected_revenue'),
+                  ('Outstanding', 'pending_balance'),
+                ]) ...[
+                  if (row.$2 == 'collected_revenue') const Divider(height: 14),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 10,
+                      runSpacing: 3,
                       children: [
-                        Text(
-                          'Projected Net Host Profit',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: GinataColors.textSecondaryOf(context),
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            GinataFormatters.formatKES(netProfit),
-                            style: TextStyle(
-                              fontSize: 26,
-                              fontWeight: FontWeight.bold,
-                              color: netProfit >= 0
-                                  ? GinataColors.primary
-                                  : GinataColors.alertTerracotta,
-                            ),
-                          ),
-                        ),
+                        Text(row.$1, style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13)),
+                        Text(money(row.$2), style: TextStyle(
+                          color: colors.onSurface, fontSize: 14, fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        )),
                       ],
                     ),
                   ),
                 ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          const Divider(height: 1),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: _buildMetricTile(
-                  label: 'Gross Bookings',
-                  amount: gross,
-                  color: GinataColors.textPrimaryOf(context),
-                  icon: Icons.trending_up,
-                ),
-              ),
-              Container(width: 1, height: 40, color: Colors.grey.shade200),
-              Expanded(
-                child: _buildMetricTile(
-                  label: 'Agent Commissions',
-                  amount: commissions,
-                  color: Colors.deepPurple,
-                  icon: Icons.handshake_outlined,
-                ),
-              ),
-              Container(width: 1, height: 40, color: Colors.grey.shade200),
-              Expanded(
-                child: _buildMetricTile(
-                  label: 'House Expenses',
-                  amount: expenses,
-                  color: GinataColors.alertTerracotta,
-                  icon: Icons.receipt_outlined,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          _buildCollectionStrip(gross, collected, pending),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCollectionStrip(double gross, double collected, double pending) {
-    final ratio = gross > 0 ? (collected / gross).clamp(0.0, 1.0) : 0.0;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: GinataColors.surfaceSubduedOf(context),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Collection progress',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: GinataColors.textSecondaryOf(context),
-                ),
-              ),
-              Text(
-                '${(ratio * 100).toStringAsFixed(0)}% collected',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: GinataColors.primaryOf(context),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: ratio,
-              minHeight: 8,
-              backgroundColor: GinataColors.surfaceContainerHighOf(context),
-              valueColor: const AlwaysStoppedAnimation(
-                GinataColors.successSage,
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _miniStat(
-                  'Collected',
-                  GinataFormatters.formatKES(collected),
-                  GinataColors.successSage,
-                ),
-              ),
-              Expanded(
-                child: _miniStat(
-                  'Outstanding',
-                  GinataFormatters.formatKES(pending),
-                  pending > 0
-                      ? GinataColors.warningOchre
-                      : GinataColors.textMutedOf(context),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _miniStat(String label, String value, Color color) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 10,
-            color: GinataColors.textSecondaryOf(context),
-          ),
-        ),
-        const SizedBox(height: 2),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            value,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildMetricTile({
-    required String label,
-    required double amount,
-    required Color color,
-    required IconData icon,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 14, color: color),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: GinataColors.textSecondaryOf(context),
-                    fontWeight: FontWeight.w500,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              GinataFormatters.formatKES(amount),
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                color: color,
-              ),
+              ],
             ),
           ),
         ],
@@ -571,7 +408,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
       children: [
         // Property Dropdown
         Container(
-          height: 42,
+          constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
             color: GinataColors.surfaceOf(context),
@@ -601,6 +438,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     value: p['id'].toString(),
                     child: Text(
                       p['name'] ?? 'House',
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 13),
                     ),
                   ),
@@ -608,7 +446,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
               ],
               onChanged: (val) {
                 setState(() => _selectedPropertyId = val);
-                _loadData();
+                _loadData(filterChanged: true);
               },
             ),
           ),
@@ -616,7 +454,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
         const SizedBox(height: 10),
         // Category Chips / Scrollable
         SizedBox(
-          height: 36,
+          height: 48,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: _categoryLabels.length,
@@ -638,6 +476,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   ),
                 ),
                 selected: isSelected,
+                checkmarkColor: Colors.white,
                 selectedColor: GinataColors.primary,
                 backgroundColor: GinataColors.surfaceOf(context),
                 padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -652,7 +491,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 onSelected: (selected) {
                   if (selected) {
                     setState(() => _selectedCategory = key);
-                    _loadData();
+                    _loadData(filterChanged: true);
                   }
                 },
               );
@@ -664,107 +503,34 @@ class _FinancesScreenState extends State<FinancesScreen> {
   }
 
   Widget _buildPropertyCardsList() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth > 900
-            ? 3
-            : (constraints.maxWidth > 600 ? 2 : 1);
-        return GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: crossAxisCount,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            childAspectRatio: 2.2,
-          ),
-          itemCount: _properties.length,
-          itemBuilder: (ctx, i) {
-            final p = _properties[i];
-            return InkWell(
+    return Material(
+      color: GinataColors.surfaceOf(context),
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (final p in _properties) ...[
+            if (p != _properties.first) const Divider(height: 1, indent: 52),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              leading: Icon(Icons.home_outlined, color: GinataColors.primaryOf(context)),
+              title: Text(
+                p['name'] ?? 'House',
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(
+                '${GinataFormatters.formatKES(p['default_nightly_rate'] ?? 0)} per night',
+                style: const TextStyle(fontSize: 12),
+              ),
+              trailing: const Icon(Icons.chevron_right),
               onTap: () {
                 setState(() => _selectedPropertyId = p['id'].toString());
-                _loadData();
+                _loadData(filterChanged: true);
               },
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: GinataColors.surfaceOf(context),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.3),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 14,
-                          backgroundColor: GinataColors.primary.withValues(
-                            alpha: 0.1,
-                          ),
-                          child: Icon(
-                            Icons.home,
-                            size: 16,
-                            color: GinataColors.primaryOf(context),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            p['name'] ?? 'Property',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                              color: GinataColors.textPrimaryOf(context),
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Rate: ${GinataFormatters.formatKES(p['default_nightly_rate'] ?? 0)}/night',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: GinataColors.textSecondaryOf(context),
-                          ),
-                        ),
-                        Row(
-                          children: [
-                            Text(
-                              'Filter Ledger',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: GinataColors.primaryOf(context),
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(width: 2),
-                            Icon(
-                              Icons.chevron_right,
-                              size: 14,
-                              color: GinataColors.primaryOf(context),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
+            ),
+          ],
+        ],
+      ),
     );
   }
 

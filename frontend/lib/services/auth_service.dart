@@ -12,6 +12,19 @@ enum SessionValidation { valid, invalid, unavailable }
 class AuthService {
   static String get _baseUrl => ApiService.baseUrl;
   static http.Client client = http.Client();
+  static Future<bool> googleAvailable() async {
+    try {
+      final response = await client
+          .get(Uri.parse('$_baseUrl/auth/config'))
+          .timeout(const Duration(seconds: 15));
+      return response.statusCode == 200 &&
+          jsonDecode(response.body)['google_sign_in_enabled'] == true;
+    } catch (_) {
+      // The optional provider must never block password login.
+      return false;
+    }
+  }
+
   static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
   static const String _defaultOrgId = 'org-ginata-prime';
 
@@ -39,10 +52,10 @@ class AuthService {
     );
   }
   static const String androidGoogleRedirectUri =
-      'com.ginata.app://login-callback';
+      String.fromEnvironment('GINATA_ANDROID_CALLBACK', defaultValue: 'com.ginata.app://login-callback');
 
   static const productionGoogleRedirectUri =
-      'https://ginata.co.ke/app/';
+      '${String.fromEnvironment('GINATA_WEB_ORIGIN', defaultValue: 'https://ginata.co.ke')}/app/';
 
   static String googleWebRedirectUri(Uri currentUri) {
     if (currentUri.host == 'localhost' || currentUri.host == '127.0.0.1') {
@@ -159,7 +172,7 @@ class AuthService {
       return {
         'success': false,
         'message':
-            'Google returned to a different Ginata address. Please start sign-in again from the production website.',
+            'Google returned to a different Ginata address. Please restart sign-in from the original app or website.',
       };
     }
 
@@ -298,7 +311,7 @@ class AuthService {
 
   static Map<String, dynamic> _decodeBody(http.Response response) {
     try {
-      final body = jsonDecode(response.body);
+      final body = jsonDecode(utf8.decode(response.bodyBytes));
       if (body is Map) return Map<String, dynamic>.from(body);
     } catch (_) {}
     return {};
@@ -309,7 +322,7 @@ class AuthService {
       TimeoutException() =>
         'The Ginata server took too long to respond. It may be waking up. Check your connection and try again.',
       http.ClientException() =>
-        'Could not connect to Ginata. Check your internet connection. If you are using the web app, its site address must be allowed by the server.',
+        'Could not connect to Ginata. Check your internet connection and try again.',
       _ => 'Could not $action. Check your connection and try again.',
     };
     return {'success': false, 'message': message};
@@ -527,7 +540,8 @@ class AuthService {
       return SessionValidation.invalid;
     }
     try {
-      final response = await client
+      // Retry only the read-only session lookup while a sleeping API starts.
+      Future<http.Response> lookup(int seconds) => client
           .get(
             Uri.parse('$_baseUrl/auth/me'),
             headers: {
@@ -535,8 +549,21 @@ class AuthService {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 30));
+          .timeout(Duration(seconds: seconds));
 
+      http.Response? first;
+      try {
+        first = await lookup(30);
+      } on TimeoutException {
+        // Allow one more attempt without clearing the stored session.
+      }
+      if (first == null || const {502, 503, 504}.contains(first.statusCode)) {
+        await Future<void>.delayed(const Duration(seconds: 1));
+        if (await getToken() != token) return SessionValidation.unavailable;
+        first = await lookup(45);
+      }
+      final response = first;
+      if (await getToken() != token) return SessionValidation.unavailable;
       if (response.statusCode == 200) {
         final host = _decodeBody(response);
         if (host['id'] is! String ||

@@ -64,7 +64,10 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
     _load();
   }
 
+  int _loadVersion = 0;
   Future<void> _load({bool showSpinner = false}) async {
+    final version = ++_loadVersion;
+    bool staysFailed = false;
     final id = propertyText(_property['id']);
     if (id.isEmpty) {
       setState(() => _loading = false);
@@ -78,9 +81,10 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
       ApiService.fetchPropertyCalendar(id).catchError(
             (_) => <String, dynamic>{},
           ),
-      ApiService.fetchReservations(propertyId: id).catchError(
-            (_) => <dynamic>[],
-          ),
+      ApiService.fetchReservations(propertyId: id).catchError((_) {
+        staysFailed = true;
+        return <dynamic>[];
+      }),
       ApiService.fetchFinancialSummary(propertyId: id).catchError(
             (_) => <String, dynamic>{},
           ),
@@ -88,12 +92,20 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
             (_) => <dynamic>[],
           ),
     ]);
-    if (!mounted) return;
+    if (!mounted || version != _loadVersion) return;
     final refreshedProperty = propertyMap(results[0]);
     setState(() {
       if (refreshedProperty.isNotEmpty) _property = refreshedProperty;
       _calendar = propertyMap(results[1]);
-      _reservations = propertyActiveReservations(results[2]);
+      // A failed reservations call must not turn booked nights into vacancies.
+      if (staysFailed && _calendar['slots'] is! List) _calendar = {};
+      _reservations = staysFailed
+          ? [
+              for (final slot in propertyMapList(_calendar['slots']))
+                {...slot, 'id': slot['reservation_id'],
+                 'primary_guest': {'first_name': slot['guest_name']}},
+            ]
+          : propertyActiveReservations(results[2]);
       final summary = propertyMap(results[3]);
       _summary = summary.isEmpty ? null : summary;
       _inventory = propertyMapList(results[4]);
@@ -402,7 +414,7 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
       ),
       builder: (ctx) {
         final bottom = MediaQuery.viewPaddingOf(ctx).bottom;
-        return Padding(
+        return SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(20, 10, 20, 20 + bottom),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -486,7 +498,7 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
                   ),
                   subtitle: Text(
                     '${propertySourceLabel(stay['booking_source'])} · '
-                    '${propertyText(stay['reservation_status'])}',
+                    '${propertyText(stay['reservation_status']).replaceAll('_', ' ')}',
                     style: const TextStyle(fontSize: 11),
                   ),
                   trailing: Text(
@@ -528,7 +540,7 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
                     style: const TextStyle(fontSize: 11),
                   ),
                 ),
-              if (stays.isEmpty && blocks.isEmpty)
+              if (stays.isEmpty && blocks.isEmpty && !day.isBefore(propertyDay(DateTime.now())))
                 TextButton.icon(onPressed: () { Navigator.pop(ctx); _manageBlock(day); },
                   icon: const Icon(Icons.event_busy_outlined), label: const Text('Block dates')),
               const SizedBox(height: 8),
@@ -933,15 +945,15 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
           children: [
             _InfoPill(
               icon: Icons.bed_outlined,
-              label: '${_property['bedrooms'] ?? '—'} bedrooms',
+              label: propertyCount(_property['bedrooms'], 'bedroom'),
             ),
             _InfoPill(
               icon: Icons.bathtub_outlined,
-              label: '${_property['bathrooms'] ?? '—'} bathrooms',
+              label: propertyCount(_property['bathrooms'], 'bathroom'),
             ),
             _InfoPill(
               icon: Icons.people_outline,
-              label: '${_property['max_guests'] ?? '—'} guests',
+              label: propertyCount(_property['max_guests'], 'guest'),
             ),
             if (units > 0)
               _InfoPill(
@@ -1063,11 +1075,15 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 860
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final minWidth = 154 * scale.clamp(1.0, 2.0);
+        final columns =
+            constraints.maxWidth >= 860 &&
+                constraints.maxWidth >= 4 * minWidth + 30
             ? 4
-            : constraints.maxWidth >= 520
-                ? 2
-                : 2;
+            : constraints.maxWidth >= 2 * minWidth + 10
+            ? 2
+            : 1;
         const gap = 10.0;
         final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
         return Wrap(
@@ -1112,7 +1128,10 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
   }
 
   Future<void> _manageBlock(DateTime day, [Map? block]) async {
-    if (await manageHold(context, [_property], day, block: block) && mounted) {
+    if (await manageHold(context, [_property], day, block: block,
+      onSaved: (first, _) { if(mounted && block == null) _month = DateTime(first.year, first.month); },
+      onUncertain: () => _load(showSpinner: true),
+    ) && mounted) {
       await _load(showSpinner: true);
     }
   }
@@ -1943,64 +1962,46 @@ class _KpiTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: GinataColors.outlineVariantOf(context),
-        ),
-        boxShadow: const [GinataDesign.shadowSm],
+        border: Border.all(color: GinataColors.outlineVariantOf(context)),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(data.icon, size: 20, color: data.color),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    data.label,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: GinataColors.textMutedOf(context),
-                    ),
+              Icon(data.icon, size: 17, color: data.color),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  data.label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: GinataColors.textMutedOf(context),
                   ),
-                  Text(
-                    data.value,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: data.color,
-                    ),
-                  ),
-                  if (data.caption.isNotEmpty)
-                    Text(
-                      data.caption,
-                      style: TextStyle(
-                        fontSize: 9,
-                        color: GinataColors.textSecondaryOf(context),
-                      ),
-                    ),
-                ],
+                ),
               ),
             ],
           ),
-          const SizedBox(width: 12),
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: data.color.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(
-              data.icon,
-              size: 24,
+          const SizedBox(height: 8),
+          Text(
+            data.value,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
               color: data.color,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            data.caption,
+            style: TextStyle(
+              fontSize: 11,
+              color: GinataColors.textSecondaryOf(context),
             ),
           ),
         ],
@@ -2125,38 +2126,41 @@ class _StayRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: CircleAvatar(
-        backgroundColor: GinataColors.secondaryContainer,
-        child: Text(
-          propertyGuestName(stay).substring(0, 1).toUpperCase(),
-          style: const TextStyle(
-            fontWeight: FontWeight.w800,
-            color: GinataColors.onSecondaryContainer,
+    return Material(
+      type: MaterialType.transparency,
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: CircleAvatar(
+          backgroundColor: GinataColors.secondaryContainer,
+          child: Text(
+            propertyGuestName(stay).substring(0, 1).toUpperCase(),
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              color: GinataColors.onSecondaryContainer,
+            ),
           ),
         ),
-      ),
-      title: Text(
-        propertyGuestName(stay),
-        style: const TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
+        title: Text(
+          propertyGuestName(stay),
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
         ),
-      ),
-      subtitle: Text(
-        '${propertySourceLabel(stay['booking_source'])} · '
-        '${propertyText(stay['reservation_status'])}',
-        style: const TextStyle(fontSize: 11),
-      ),
-      trailing: Text(
-        GinataFormatters.formatKES(stay['total_amount']),
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
+        subtitle: Text(
+          '${propertySourceLabel(stay['booking_source'])} · '
+          '${propertyText(stay['reservation_status']).replaceAll('_', ' ')}',
+          style: const TextStyle(fontSize: 11),
         ),
+        trailing: Text(
+          GinataFormatters.formatKES(stay['total_amount']),
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        onTap: onTap,
       ),
-      onTap: onTap,
     );
   }
 }
@@ -2183,12 +2187,14 @@ class _InfoPill extends StatelessWidget {
         children: [
           Icon(icon, size: 12, color: GinataColors.secondary),
           const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.w700,
-              color: GinataColors.textSecondaryOf(context),
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+                color: GinataColors.textSecondaryOf(context),
+              ),
             ),
           ),
         ],

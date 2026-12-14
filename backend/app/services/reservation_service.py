@@ -8,7 +8,7 @@ from sqlalchemy import select, and_, or_
 
 from backend.app.models.models import (
     Reservation, Property, PropertyUnit, Guest, GuestFormSubmission,
-    Payment, Receipt, AuditLog
+    Invoice, Payment, Receipt, AuditLog
 )
 from backend.app.schemas.schemas import (
     ReservationCreate, ReservationUpdate, ConflictCheckResponse, ConflictDetail
@@ -21,6 +21,7 @@ from backend.app.services.notification_service import (
     notify_booking_created,
 )
 from backend.app.services.sequence_service import get_next_sequence_number
+from backend.app.services.inventory_lock import lock_property, lock_reservation
 
 def check_booking_conflicts(
     db: Session,
@@ -104,25 +105,21 @@ def get_or_create_guest(
     first_name: str,
     last_name: str,
     email: Optional[str] = None,
-    phone: Optional[str] = None
+    phone: Optional[str] = None,
+    *,
+    allow_reuse: bool = True,
 ) -> Guest:
-    """Finds existing guest by email or phone within organization, or creates new guest."""
+    """Only host-entered, fully matching contacts may reuse an existing record."""
+    email = email.strip().lower() if email else None
+    phone = phone.strip() if phone else None
     guest = None
-    if email:
-        guest = db.execute(
-            select(Guest).where(
-                Guest.organization_id == organization_id,
-                Guest.email == email
-            )
-        ).scalar_one_or_none()
-
-    if not guest and phone:
-        guest = db.execute(
-            select(Guest).where(
-                Guest.organization_id == organization_id,
-                Guest.phone == phone
-            )
-        ).scalar_one_or_none()
+    if allow_reuse and (email or phone):
+        # Shared phones and family inboxes are not unique guest identifiers.
+        guest = db.scalar(select(Guest).where(
+            Guest.organization_id == organization_id,
+            Guest.first_name == first_name.strip(), Guest.last_name == last_name.strip(),
+            Guest.email == email, Guest.phone == phone,
+        ).order_by(Guest.created_at, Guest.id).limit(1))
 
     if not guest:
         guest = Guest(
@@ -161,19 +158,18 @@ def create_manual_booking(
     db: Session,
     organization_id: str,
     booking_in: ReservationCreate,
-    actor_name: str = "Host"
+    actor_name: str = "Host",
+    *,
+    commit: bool = True,
+    audit_guest_name: bool = True,
+    reuse_guest: bool = True,
 ) -> Reservation:
     """
     Creates a manual reservation with full validation, capacity checks, conflict checking,
     decimal calculations, and automatic guest form token generation.
     """
     # 1. Validate property
-    prop = db.execute(
-        select(Property).where(
-            Property.id == booking_in.property_id,
-            Property.organization_id == organization_id
-        ).with_for_update()
-    ).scalar_one_or_none()
+    prop = lock_property(db, organization_id, booking_in.property_id)
     if not prop:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Property not found")
 
@@ -255,7 +251,8 @@ def create_manual_booking(
         first_name=booking_in.guest_first_name,
         last_name=booking_in.guest_last_name,
         email=booking_in.guest_email,
-        phone=booking_in.guest_phone
+        phone=booking_in.guest_phone,
+        allow_reuse=reuse_guest,
     )
 
     # 6. Create Reservation
@@ -376,13 +373,14 @@ def create_manual_booking(
     # 9. Log Audit Trail
     audit_details = {
         "property_id": reservation.property_id,
-        "guest_name": f"{guest.first_name} {guest.last_name}",
         "check_in": str(reservation.check_in_date),
         "check_out": str(reservation.check_out_date),
         "total_amount": str(reservation.total_amount),
         "currency": reservation.currency,
         "source": reservation.booking_source
     }
+    if audit_guest_name:
+        audit_details["guest_name"] = f"{guest.first_name} {guest.last_name}"
     if has_conflict:
         audit_details["conflict_overridden"] = True
         audit_details["override_reason"] = booking_in.conflict_override_reason
@@ -408,9 +406,39 @@ def create_manual_booking(
 
     sync_turnover(db, reservation)
     notify_booking_created(db, organization_id=organization_id, reservation=reservation)
-    db.commit()
-    db.refresh(reservation)
+    if commit:
+        db.commit()
+        db.refresh(reservation)
+    else:
+        db.flush()
     return reservation
+
+
+def _correct_guest(db, reservation, correction):
+    from backend.app.services.guest_form_service import get_or_generate_reservation_form_token
+
+    if reservation.primary_guest_id != correction.expected_guest_id:
+        raise HTTPException(409, "Guest details changed. Reopen the reservation.")
+    if reservation.reservation_status not in ("draft", "confirmed"):
+        raise HTTPException(409, "Only upcoming drafts or confirmed stays can change guest.")
+    if (reservation.amount_paid or db.scalar(select(Invoice.id).where(Invoice.reservation_id == reservation.id))
+            or db.scalar(select(Payment.id).where(Payment.reservation_id == reservation.id))):
+        raise HTTPException(409, "Guest changes require review after invoicing or payment.")
+    forms = db.scalars(select(GuestFormSubmission).where(
+        GuestFormSubmission.reservation_id == reservation.id,
+        GuestFormSubmission.organization_id == reservation.organization_id,
+    ).with_for_update()).all()
+    if any(form.submitted_at or form.form_status in ("completed", "needs_review") for form in forms):
+        raise HTTPException(409, "Guest registration has already been submitted.")
+    for form in forms:
+        form.token_revoked = True
+    reservation.primary_guest = get_or_create_guest(
+        db, reservation.organization_id, correction.first_name, correction.last_name,
+        correction.email, correction.phone, allow_reuse=False,
+    )
+    db.flush()
+    if reservation.reservation_status == "confirmed":
+        get_or_generate_reservation_form_token(db, reservation.organization_id, reservation.id, commit=False)
 
 
 def update_reservation(
@@ -421,19 +449,14 @@ def update_reservation(
     actor_name: str = "Host"
 ) -> Reservation:
     """Updates permitted details on a reservation with recalculations and conflict checks."""
-    reservation = db.execute(
-        select(Reservation).where(
-            Reservation.id == reservation_id,
-            Reservation.organization_id == organization_id
-        ).with_for_update()
-    ).scalar_one_or_none()
+    reservation = lock_reservation(db, organization_id, reservation_id)
     if not reservation:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reservation not found")
 
     new_check_in = update_in.check_in_date or reservation.check_in_date
     new_check_out = update_in.check_out_date or reservation.check_out_date
     new_unit_id = update_in.unit_id if update_in.unit_id is not None else reservation.unit_id
-    prop = db.scalar(select(Property).where(Property.id == reservation.property_id).with_for_update())
+    prop = db.get(Property, reservation.property_id)
     unit = None
     if new_unit_id:
         unit = db.scalar(
@@ -549,6 +572,9 @@ def update_reservation(
         reservation.agent_commission_amount = Decimal("0.00")
     reservation.net_host_amount = reservation.total_amount - reservation.agent_commission_amount
 
+    if update_in.guest_correction:
+        _correct_guest(db, reservation, update_in.guest_correction)
+
     log_audit_event(
         db=db,
         organization_id=organization_id,
@@ -556,7 +582,8 @@ def update_reservation(
         entity_id=reservation.id,
         action="updated_reservation",
         actor_name=actor_name,
-        details={"total_amount": str(reservation.total_amount), "balance_due": str(reservation.balance_due)}
+        details={"total_amount": str(reservation.total_amount), "balance_due": str(reservation.balance_due),
+                 "guest_corrected": update_in.guest_correction is not None}
     )
 
     sync_turnover(db, reservation)
@@ -579,12 +606,7 @@ def cancel_reservation(
     actor_name: str = "Host"
 ) -> Reservation:
     """Cancels a reservation and records in audit log."""
-    reservation = db.execute(
-        select(Reservation).where(
-            Reservation.id == reservation_id,
-            Reservation.organization_id == organization_id
-        ).with_for_update()
-    ).scalar_one_or_none()
+    reservation = lock_reservation(db, organization_id, reservation_id)
     if not reservation:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reservation not found")
 

@@ -3,6 +3,34 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ginata_app/widgets/ginata_nav_shell.dart';
 
 void main() {
+  testWidgets('five reachable destinations respect narrow phones and gesture insets', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final width in [320.0, 374.0, 390.0, 430.0, 560.0]) {
+      tester.view.physicalSize = Size(width, 734);
+      String? selected;
+      await tester.pumpWidget(MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(size: Size(width, 734), padding: const EdgeInsets.only(bottom: 24)),
+          child: GinataNavShell(
+            screens: const {}, onRouteChange: (s) => selected = s,
+            onMoreSelected: () => selected = 'more', child: const SizedBox(),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final nav = tester.getRect(find.byType(NavigationBar));
+      expect(nav.width, lessThanOrEqualTo(450));
+      expect(nav.bottom, lessThanOrEqualTo(710));
+      for (final (index, route) in ['/', '/properties', '/calendar', '/reservations', 'more'].indexed) {
+        await tester.tapAt(Offset(nav.left + (index + .5) * nav.width / 5, nav.center.dy));
+        await tester.pumpAndSettle();
+        expect(selected, route);
+      }
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('GinataNavShell renders Sidebar on desktop (>= 600px)', (
     WidgetTester tester,
   ) async {

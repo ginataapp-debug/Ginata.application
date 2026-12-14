@@ -2,6 +2,13 @@
 set -euo pipefail
 export CI=true
 
+# Isolate the GitHub-connected Pages preview even when the project build
+# command and variables are inherited from main.
+if [[ "${CF_PAGES_BRANCH:-}" == codex/staging-ui && "${1:-}" != --isolated ]]; then
+  export STAGING_WEB_ORIGIN="https://staging.ginata.co.ke"
+  exec bash "$(dirname "$0")/build_staging.sh"
+fi
+
 FLUTTER_VERSION="3.44.6"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OUTPUT_DIR="${REPO_ROOT}/frontend/build/cloudflare-pages"
@@ -36,12 +43,13 @@ cat > "$OUTPUT_DIR/_redirects" <<'EOF'
 EOF
 cp "${REPO_ROOT}/frontend/scripts/listing-edge.mjs" "$OUTPUT_DIR/_worker.js"
 cat > "$OUTPUT_DIR/_routes.json" <<'EOF'
-{"version":1,"include":["/", "/robots.txt", "/sitemap.xml", "/index.html", "/app", "/app/", "/app/index.html", "/admin", "/app/admin", "/app/admin/*", "/stay/*", "/stay-media/*", "/privacy", "/privacy.html", "/privacy/", "/account-deletion", "/account-deletion.html", "/account-deletion/", "/download", "/download.html", "/download/"],"exclude":[]}
+{"version":1,"include":["/", "/robots.txt", "/sitemap.xml", "/index.html", "/app", "/app/", "/app/index.html", "/admin", "/app/admin", "/app/admin/*", "/host/*", "/stay/*", "/stay-media/*", "/privacy", "/privacy.html", "/privacy/", "/account-deletion", "/account-deletion.html", "/account-deletion/", "/download", "/download.html", "/download/"],"exclude":[]}
 EOF
 cat > "$OUTPUT_DIR/_headers" <<'EOF'
 /app/*
   X-Robots-Tag: noindex, nofollow
 /app/
+  X-Robots-Tag: noindex, nofollow
   Cache-Control: no-cache, must-revalidate
 /app/index.html
   Cache-Control: no-cache, must-revalidate
@@ -57,7 +65,10 @@ flutter build web \
   --release \
   --no-web-resources-cdn \
   --base-href=/app/ \
-  --dart-define=API_URL=https://ginata-backend.onrender.com/api/v1
+  --dart-define=GINATA_WEB_ORIGIN="${GINATA_WEB_ORIGIN:-https://ginata.co.ke}" \
+  --dart-define=API_URL="${GINATA_API_ORIGIN:-https://ginata-backend.onrender.com}/api/v1" \
+  --dart-define=DIRECT_BOOKING="${DIRECT_BOOKING:-false}" \
+  --dart-define=STOREFRONT_SHARING="${STOREFRONT_SHARING:-false}"
 mkdir -p "${OUTPUT_DIR}/app"
 cp -R "${REPO_ROOT}/frontend/build/web/." "${OUTPUT_DIR}/app/"
 

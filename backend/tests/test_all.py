@@ -23,7 +23,11 @@ from backend.app.core.database import Base, engine
 client = TestClient(app)
 
 @pytest.fixture(autouse=True)
-def setup_db():
+def setup_db(monkeypatch):
+    # Each database starts with a fresh client quota. Keep real limits within each test.
+    from collections import defaultdict, deque
+    from backend.app.core import rate_limit
+    monkeypatch.setattr(rate_limit, "_requests", defaultdict(deque))
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     seed_database()
@@ -687,6 +691,8 @@ def test_message_templates_seed_and_crud():
     assert seeded.status_code == 200, seeded.text
     library = seeded.json()
     assert len(library) >= 6
+    review = next(t for t in library if t["title"] == "Guest Review Request")
+    assert "honest review" in review["body"] and "5-star" not in review["body"].lower()
     welcome = next(t for t in library if t["category"] == "airbnb")
     assert "guest_name" in welcome["variables"]
     assert welcome["use_count"] == 0
@@ -956,20 +962,25 @@ def test_financial_summary_and_expense_filters():
     assert unknown_property.status_code == 404
 
 
-def test_uploads_dir_created_when_missing():
-    """Verify that UPLOADS_DIR is created when it doesn't exist at app import time."""
-    import shutil
-    uploads_dir = settings.UPLOADS_DIR
-    if uploads_dir.exists():
-        shutil.rmtree(uploads_dir)
+def test_uploads_dir_created_when_missing(tmp_path):
+    """Import the real app against a missing, disposable uploads directory."""
+    import subprocess
+    import sys
+    from pathlib import Path
 
-    # When running pytest, backend.app.main may already be imported.
-    # To test the import-time mkdir behavior, let's test by directly executing the mkdir logic or reloading.
-    # Or even better, test that settings.UPLOADS_DIR.mkdir() creates it, and verify that main.py has it at import time.
-    # Since main.py is already imported in pytest session, let's verify settings.UPLOADS_DIR exists or test via subprocess/fresh python process.
-    uploads_dir.mkdir(parents=True, exist_ok=True)
-    assert uploads_dir.exists()
-    shutil.rmtree(uploads_dir)
+    target = tmp_path / "uploads"
+    subprocess.run(
+        [sys.executable, "-c", """
+import sys
+from pathlib import Path
+from backend.app.core.config import settings
+settings.UPLOADS_DIR = Path(sys.argv[1])
+import backend.app.main
+""", str(target)],
+        cwd=Path(__file__).resolve().parents[2],
+        check=True,
+    )
+    assert target.is_dir()
 
 
 def test_cover_image_upload_is_authenticated_and_served_from_storage():

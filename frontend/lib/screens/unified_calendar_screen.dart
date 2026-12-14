@@ -10,7 +10,11 @@ class UnifiedCalendarScreen extends StatefulWidget {
   final int refreshVersion;
   final VoidCallback onNewBooking;
 
-  const UnifiedCalendarScreen({super.key, required this.onNewBooking, this.refreshVersion = 0});
+  const UnifiedCalendarScreen({
+    super.key,
+    required this.onNewBooking,
+    this.refreshVersion = 0,
+  });
 
   @override
   State<UnifiedCalendarScreen> createState() => _UnifiedCalendarScreenState();
@@ -31,6 +35,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
   DateTime? _rangeCheckIn;
   DateTime? _rangeCheckOut;
   DateTime? _selectedDate;
+  bool _writing = false;
 
   @override
   void initState() {
@@ -49,6 +54,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
   bool _loadFailed = false;
 
   Future<void> _loadCalendar() async {
+    if (!mounted) return;
     final version = ++_loadVersion;
     setState(() => _isLoading = true);
     try {
@@ -61,6 +67,12 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
       final properties = {for (final p in results[0]) p['id']: p};
       setState(() {
         _properties = results[0];
+        if (!properties.containsKey(_selectedPropertyId)) {
+          if (_selectedPropertyId != 'all') _selectOnly(_today);
+          _selectedPropertyId = properties.length == 1
+              ? properties.keys.first.toString()
+              : 'all';
+        }
         _reservations = [
           ...results[1],
           for (final block in results[2])
@@ -89,18 +101,39 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
   }
 
   Future<void> _manageBlock([Map? block]) async {
-    if (await manageHold(context, _filteredProperties,
-        _rangeCheckIn ?? _selectedDate ?? _anchorDate,
-        end: _rangeCheckOut, block: block) && mounted) {
-      _rangeCheckIn = _rangeCheckOut = null;
-      await _loadCalendar();
+    if (_writing || _loadFailed || _isLoading) return;
+    setState(() => _writing = true);
+    bool stale = false;
+    try {
+      final candidates = block != null || _rangeCheckIn == null
+          ? _filteredProperties
+          : _openForHold;
+      final saved = await manageHold(
+        context,
+        candidates,
+        _first,
+        selected: _selectedPropertyId == 'all' ? null : _selectedPropertyId,
+        end: _rangeCheckOut,
+        block: block,
+        reviewSelection: _rangeCheckIn != null,
+        onSaved: (first, id) {
+          if (!mounted) return;
+          _selectedPropertyId = id;
+          _selectOnly(block == null ? first : _first);
+        },
+        onUncertain: () => stale = true,
+      );
+      if (mounted && (saved || stale)) await _loadCalendar();
+    } finally {
+      if (mounted) setState(() => _writing = false);
     }
   }
 
   List<dynamic> get _filteredReservations {
     return _reservations.where((r) {
       if (r['block'] != null) {
-        return _selectedPropertyId == 'all' || r['property_id'] == _selectedPropertyId;
+        return _selectedPropertyId == 'all' ||
+            r['property_id'] == _selectedPropertyId;
       }
       final status = '${r['reservation_status'] ?? 'confirmed'}';
       if (_selectedStatus == 'all') {
@@ -140,33 +173,16 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
     }
   }
 
-  dynamic _findReservationForDate(String propertyId, DateTime day) {
-    for (final r in _filteredReservations) {
-      if (r['property_id'].toString() == propertyId) {
-        if (_isDateInRange(day, r['check_in_date'], r['check_out_date'])) {
-          return r;
-        }
-      }
-    }
-    return null;
-  }
-
-  List<dynamic> _getBookingsOnDate(DateTime d) {
-    return _filteredReservations.where((r) {
-      return _isDateInRange(d, r['check_in_date'], r['check_out_date']);
-    }).toList();
-  }
-
   Color _getChannelColor(String source) {
     switch (source.toLowerCase()) {
       case 'blocked':
         return GinataColors.warningOchre;
       case 'airbnb':
-        return const Color(0xFFFF5A5F);
+        return const Color(0xFFB73247);
       case 'booking_com':
         return const Color(0xFF003580);
       case 'phone':
-        return const Color(0xFFD97706);
+        return const Color(0xFF985307);
       case 'walk_in':
         return const Color(0xFF7C3AED);
       case 'direct':
@@ -198,6 +214,24 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
     DateTime checkOut, {
     String? propertyId,
   }) async {
+    if (_selectedPropertyId == 'all' &&
+        propertyId == null &&
+        _properties.length > 1) {
+      propertyId = await showDialog<String>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: const Text('Book a home'),
+          children: [
+            for (final p in _bookableHomes)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(ctx, p['id'].toString()),
+                child: Text(p['name']),
+              ),
+          ],
+        ),
+      );
+      if (!mounted || propertyId == null) return;
+    }
     final targetPropId =
         propertyId ??
         (_selectedPropertyId != 'all'
@@ -216,17 +250,11 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
         },
       ),
     );
-    if (created == true) {
+    if (created == true && mounted) {
+      if (targetPropId != null) _selectedPropertyId = targetPropId;
+      _selectOnly(checkIn);
       _loadCalendar();
     }
-  }
-
-  void _openBookingForPropertyDate(String propertyId, DateTime date) async {
-    _openBookingForRange(
-      date,
-      date.add(const Duration(days: 2)),
-      propertyId: propertyId,
-    );
   }
 
   void _showBookingInspector(dynamic res) {
@@ -624,11 +652,23 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
                         ),
                       );
                       if (confirm == true) {
-                        await ApiService.cancelReservation(
-                          res['id'].toString(),
-                          reason: 'Cancelled from calendar',
-                        );
-                        _loadCalendar();
+                        try {
+                          await ApiService.cancelReservation(
+                            res['id'].toString(),
+                            reason: 'Cancelled from calendar',
+                          );
+                        } catch (_) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Could not verify cancellation. Check the refreshed calendar.',
+                                ),
+                              ),
+                            );
+                          }
+                        }
+                        await _loadCalendar();
                       }
                     },
                   ),
@@ -641,1309 +681,722 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: const Text(
-          'Calendar',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        actions: [
-          IconButton(tooltip: 'Block dates', icon: const Icon(Icons.event_busy_outlined),
-            onPressed: _isLoading || _loadFailed || _filteredProperties.isEmpty ? null : () => _manageBlock()),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: IconButton(
-              icon: Icon(
-                Icons.add_circle,
-                color: GinataColors.primaryOf(context),
-                size: 28,
-              ),
-              tooltip: 'New Booking',
-              onPressed: widget.onNewBooking,
-            ),
-          ),
-        ],
-      ),
-      body: _isLoading
-          ? Center(
-              child: CircularProgressIndicator(
-                color: GinataColors.primaryOf(context),
-              ),
-            )
-          : _loadFailed
-          ? Center(child: TextButton(onPressed: _loadCalendar, child: const Text('Could not load calendar. Retry')))
-          : Column(
-              children: [
-                // Clean Single Navigation & Header Card
-                _buildHeaderControlBar(),
+  DateTime get _today => DateUtils.dateOnly(DateTime.now());
+  DateTime get _first =>
+      DateUtils.dateOnly(_rangeCheckIn ?? _selectedDate ?? _anchorDate);
+  DateTime get _until => _rangeCheckOut ?? DateUtils.addDaysToDate(_first, 1);
+  ColorScheme get colors => Theme.of(context).colorScheme;
 
-                // Calendar Body (Month, Week, Day or Timeline)
-                Expanded(
-                  child: switch (_activeView) {
-                    'Month' => _buildMonthView(),
-                    'Week' => _buildTimelineView(dayCount: 7),
-                    'Day' => _buildTimelineView(dayCount: 1),
-                    _ => _buildTimelineView(),
-                  },
-                ),
-              ],
-            ),
-    );
+  void _selectOnly(DateTime day) {
+    _selectedDate = _anchorDate = DateUtils.dateOnly(day);
+    _rangeCheckIn = _rangeCheckOut = null;
   }
 
-  void _shiftCalendarAnchor(int direction) {
+  void _pick(DateTime day) {
     setState(() {
-      switch (_activeView) {
-        case 'Month':
-          _anchorDate = DateTime(
-            _anchorDate.year,
-            _anchorDate.month + direction,
-            1,
-          );
-        case 'Day':
-          _anchorDate = _anchorDate.add(Duration(days: direction));
-        default:
-          _anchorDate = _anchorDate.add(Duration(days: 7 * direction));
+      final start = _rangeCheckIn;
+      if (day.isBefore(_today)) {
+        _selectOnly(day);
+      } else if (start == null ||
+          _rangeCheckOut != null ||
+          day.isBefore(start)) {
+        _rangeCheckIn = _selectedDate = day;
+        _rangeCheckOut = null;
+      } else {
+        _rangeCheckOut = DateUtils.addDaysToDate(day, 1);
       }
     });
   }
 
-  Widget _buildHeaderControlBar() {
-    final DateTime weekStart = _anchorDate.subtract(
-      Duration(days: _anchorDate.weekday % 7),
-    );
-    final headerLabel = switch (_activeView) {
-      'Month' => DateFormat('MMMM yyyy').format(_anchorDate),
-      'Week' =>
-        '${DateFormat('d MMM').format(weekStart)} – '
-            '${DateFormat('d MMM yyyy').format(weekStart.add(const Duration(days: 6)))}',
-      'Day' => DateFormat('EEE, d MMM yyyy').format(_anchorDate),
-      _ => DateFormat('MMMM yyyy').format(_anchorDate),
+  void _shift(int step) {
+    final next = _activeView == 'Month'
+        ? DateTime(_anchorDate.year, _anchorDate.month + step)
+        : DateUtils.addDaysToDate(_anchorDate, step * _span);
+    setState(() {
+      if (_rangeCheckIn != null && _rangeCheckOut == null && step > 0) {
+        _anchorDate = next;
+      } else {
+        _selectOnly(next);
+      }
+    });
+  }
+
+  int get _span => switch (_activeView) {
+    'Day' => 1,
+    'Week' => 7,
+    _ => 14,
+  };
+
+  Future<void> _filters() async {
+    const sources = {
+      'all': 'All channels',
+      'airbnb': 'Airbnb',
+      'booking_com': 'Booking.com',
+      'direct': 'Direct',
+      'walk_in': 'Walk-in',
+      'phone': 'Phone',
     };
-
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: Column(
-        children: [
-          // Row 1: Date selector + Today button + View switcher
-          Row(
-            children: [
-              Expanded(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: Icon(
-                        Icons.chevron_left,
-                        size: 22,
-                        color: GinataColors.primaryOf(context),
-                      ),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      onPressed: () => _shiftCalendarAnchor(-1),
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        headerLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: GinataColors.primaryOf(context),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    IconButton(
-                      icon: Icon(
-                        Icons.chevron_right,
-                        size: 22,
-                        color: GinataColors.primaryOf(context),
-                      ),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      onPressed: () => _shiftCalendarAnchor(1),
-                    ),
-                    const SizedBox(width: 6),
-                    InkWell(
-                      onTap: () => setState(() {
-                        _anchorDate = DateTime.now();
-                        _selectedDate = DateTime.now();
-                      }),
-                      borderRadius: BorderRadius.circular(8),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: GinataColors.secondaryContainer.withValues(
-                            alpha: 0.4,
-                          ),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          'Today',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            color: GinataColors.primaryOf(context),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              PopupMenuButton<String>(
-                tooltip: 'Choose calendar view',
-                initialValue: _activeView,
-                onSelected: (value) => setState(() => _activeView = value),
-                itemBuilder: (context) => const [
-                  PopupMenuItem(value: 'Month', child: Text('Month view')),
-                  PopupMenuItem(value: 'Week', child: Text('Week view')),
-                  PopupMenuItem(value: 'Day', child: Text('Day view')),
-                  PopupMenuItem(
-                    value: 'Timeline',
-                    child: Text('14-day timeline'),
-                  ),
-                ],
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: GinataColors.surfaceContainerHighOf(context),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.calendar_view_month_outlined,
-                        size: 14,
-                        color: GinataColors.primaryOf(context),
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        _activeView,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: GinataColors.primaryOf(context),
-                        ),
-                      ),
-                      Icon(
-                        Icons.arrow_drop_down,
-                        size: 16,
-                        color: GinataColors.primaryOf(context),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+    const statuses = {
+      'all': 'Active stays',
+      'confirmed': 'Confirmed',
+      'checked_in': 'In house',
+      'checked_out': 'Checked out',
+      'cancelled': 'Cancelled',
+      'draft': 'Draft',
+    };
+    var source = _selectedChannel, status = _selectedStatus;
+    final apply = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, update) {
+          Widget field(
+            String title,
+            Map<String, String> items,
+            String value,
+            ValueChanged<String> change,
+          ) => DropdownButtonFormField<String>(
+            initialValue: value,
+            decoration: InputDecoration(labelText: title),
+            isExpanded: true,
+            items: [
+              for (final e in items.entries)
+                DropdownMenuItem(value: e.key, child: Text(e.value)),
             ],
-          ),
-          const SizedBox(height: 8),
-
-          // Row 2: Property Filter Dropdown & Channel Dropdown
-          Row(
-            children: [
-              Expanded(
-                child: Container(
-                  height: 36,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: BoxDecoration(
-                    color: GinataColors.surfaceSubduedOf(context),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: GinataColors.outlineVariantOf(
-                        context,
-                      ).withValues(alpha: 0.4),
-                    ),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: _selectedPropertyId,
-                      isDense: true,
-                      isExpanded: true,
-                      icon: const Icon(Icons.arrow_drop_down, size: 18),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: GinataColors.textPrimaryOf(context),
-                      ),
-                      items: [
-                        const DropdownMenuItem(
-                          value: 'all',
-                          child: Text(
-                            'All Properties',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        ..._properties.map(
-                          (p) => DropdownMenuItem(
-                            value: p['id'].toString(),
-                            child: Text(
-                              p['name'] ?? 'Property',
-                              style: const TextStyle(fontSize: 12),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ),
-                      ],
-                      onChanged: (val) =>
-                          setState(() => _selectedPropertyId = val ?? 'all'),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Container(
-                  height: 36,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: BoxDecoration(
-                    color: GinataColors.surfaceSubduedOf(context),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: GinataColors.outlineVariantOf(
-                        context,
-                      ).withValues(alpha: 0.4),
-                    ),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: _selectedChannel,
-                      isDense: true,
-                      isExpanded: true,
-                      icon: const Icon(Icons.filter_list, size: 16),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: GinataColors.textPrimaryOf(context),
-                      ),
-                      items: const [
-                        DropdownMenuItem(
-                          value: 'all',
-                          child: Text(
-                            'All Channels',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        DropdownMenuItem(
-                          value: 'direct',
-                          child: Text(
-                            'Direct (KES)',
-                            style: TextStyle(fontSize: 12),
-                          ),
-                        ),
-                        DropdownMenuItem(
-                          value: 'airbnb',
-                          child: Text('Airbnb', style: TextStyle(fontSize: 12)),
-                        ),
-                        DropdownMenuItem(
-                          value: 'booking_com',
-                          child: Text(
-                            'Booking.com',
-                            style: TextStyle(fontSize: 12),
-                          ),
-                        ),
-                        DropdownMenuItem(
-                          value: 'walk_in',
-                          child: Text(
-                            'Walk-in',
-                            style: TextStyle(fontSize: 12),
-                          ),
-                        ),
-                        DropdownMenuItem(
-                          value: 'phone',
-                          child: Text('Phone', style: TextStyle(fontSize: 12)),
-                        ),
-                      ],
-                      onChanged: (v) =>
-                          setState(() => _selectedChannel = v ?? 'all'),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-
-          // Row 3: Booking status filters
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final entry in const {
-                  'all': 'Active',
-                  'confirmed': 'Confirmed',
-                  'checked_in': 'In house',
-                  'checked_out': 'Checked out',
-                  'draft': 'Draft',
-                  'cancelled': 'Cancelled',
-                }.entries) ...[
-                  ChoiceChip(
-                    label: Text(
-                      entry.value,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: _selectedStatus == entry.key
-                            ? FontWeight.bold
-                            : FontWeight.w500,
-                        color: _selectedStatus == entry.key
-                            ? Colors.white
-                            : GinataColors.primary,
-                      ),
-                    ),
-                    selected: _selectedStatus == entry.key,
-                    selectedColor: GinataColors.primary,
-                    backgroundColor: GinataColors.surfaceSubduedOf(context),
-                    visualDensity: VisualDensity.compact,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    onSelected: (_) =>
-                        setState(() => _selectedStatus = entry.key),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 6),
-
-          // Row 4: Compact Channel Color Legend
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _buildLegendItem('Direct', GinataColors.primary),
-                const SizedBox(width: 12),
-                _buildLegendItem('Airbnb', const Color(0xFFFF5A5F)),
-                const SizedBox(width: 12),
-                _buildLegendItem('Booking.com', const Color(0xFF003580)),
-                const SizedBox(width: 12),
-                _buildLegendItem('Phone/Walk-in', const Color(0xFF7C3AED)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLegendItem(String label, Color color) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 7,
-          height: 7,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 4),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 10,
-            color: GinataColors.textSecondaryOf(context),
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ==========================================
-  // INTERACTIVE MONTH VIEW WITH RANGE SELECTION
-  // ==========================================
-  Widget _buildMonthView() {
-    final year = _anchorDate.year;
-    final month = _anchorDate.month;
-    final firstDayOfMonth = DateTime(year, month, 1);
-    final daysInMonth = DateTime(year, month + 1, 0).day;
-    final startWeekday = firstDayOfMonth.weekday % 7; // Sunday = 0
-
-    final desktop = MediaQuery.sizeOf(context).width >= 1060;
-    final calendar = Column(
-      children: [
-        // Weekday header with clear typography
-        Container(
-          color: Colors.white,
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
-            children: ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'].map((
-              w,
-            ) {
-              return Expanded(
-                child: Center(
-                  child: Text(
-                    w,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: GinataColors.secondaryOf(context),
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-        ),
-        const Divider(height: 1),
-
-        // Month Grid
-        Expanded(
-          flex: 5,
-          child: GridView.builder(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 7,
-              crossAxisSpacing: 6,
-              mainAxisSpacing: 6,
-              mainAxisExtent: desktop ? 66 : 58,
-            ),
-            itemCount: startWeekday + daysInMonth,
-            itemBuilder: (ctx, idx) {
-              if (idx < startWeekday) return const SizedBox();
-
-              final dayNum = idx - startWeekday + 1;
-              final curDate = DateTime(year, month, dayNum);
-              final isToday =
-                  curDate.day == DateTime.now().day &&
-                  curDate.month == DateTime.now().month &&
-                  curDate.year == DateTime.now().year;
-
-              final activeBookings = _getBookingsOnDate(curDate);
-              final hasBooking = activeBookings.isNotEmpty;
-
-              // Check if date is in selected check-in / check-out range
-              final isCheckIn =
-                  _rangeCheckIn != null &&
-                  _rangeCheckIn!.year == curDate.year &&
-                  _rangeCheckIn!.month == curDate.month &&
-                  _rangeCheckIn!.day == curDate.day;
-
-              final isCheckOut =
-                  _rangeCheckOut != null &&
-                  _rangeCheckOut!.year == curDate.year &&
-                  _rangeCheckOut!.month == curDate.month &&
-                  _rangeCheckOut!.day == curDate.day;
-
-              final isInRange =
-                  _rangeCheckIn != null &&
-                  _rangeCheckOut != null &&
-                  curDate.isAfter(_rangeCheckIn!) &&
-                  curDate.isBefore(_rangeCheckOut!);
-
-              final isSelectedSingle =
-                  _selectedDate != null &&
-                  _rangeCheckIn == null &&
-                  _selectedDate!.year == curDate.year &&
-                  _selectedDate!.month == curDate.month &&
-                  _selectedDate!.day == curDate.day;
-
-              Color cellBg = Colors.white;
-              Border? cellBorder;
-
-              if (isCheckIn || isCheckOut) {
-                cellBg = GinataColors.primary;
-              } else if (isInRange) {
-                cellBg = GinataColors.secondaryContainer.withValues(alpha: 0.5);
-              } else if (hasBooking) {
-                cellBg = Colors.white;
-                cellBorder = Border.all(
-                  color: _getChannelColor(
-                    activeBookings.first['booking_source'] ?? 'direct',
-                  ).withValues(alpha: 0.6),
-                  width: 1.2,
-                );
-              } else if (isToday) {
-                cellBg = GinataColors.secondaryContainer.withValues(alpha: 0.2);
-                cellBorder = Border.all(
-                  color: GinataColors.primaryOf(context),
-                  width: 1.5,
-                );
-              } else if (isSelectedSingle) {
-                cellBorder = Border.all(
-                  color: GinataColors.secondaryOf(context),
-                  width: 1.5,
-                );
-              } else {
-                cellBorder = Border.all(color: Colors.grey.shade200);
-              }
-
-              return Semantics(
-                label: DateFormat.yMMMMEEEEd().format(curDate),
-                selected: isCheckIn || isCheckOut || isInRange,
-                child: InkWell(
-                onTap: () {
-                  setState(() {
-                    if (_rangeCheckIn == null ||
-                        (_rangeCheckIn != null && _rangeCheckOut != null)) {
-                      // First tap: Select check-in date
-                      _rangeCheckIn = curDate;
-                      _rangeCheckOut = null;
-                      _selectedDate = curDate;
-                    } else if (_rangeCheckIn != null &&
-                        _rangeCheckOut == null) {
-                      // Second tap: Select check-out date
-                      if (curDate.isAfter(_rangeCheckIn!)) {
-                        _rangeCheckOut = curDate;
-                      } else {
-                        // If tapped earlier date, make it the new check-in
-                        _rangeCheckIn = curDate;
-                        _rangeCheckOut = null;
-                      }
-                      _selectedDate = curDate;
-                    }
-                  });
-                },
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: cellBg,
-                    borderRadius: BorderRadius.circular(10),
-                    border: cellBorder,
-                    boxShadow: hasBooking
-                        ? [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.04),
-                              blurRadius: 4,
-                              offset: const Offset(0, 1),
-                            ),
-                          ]
-                        : null,
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      // Day Number & Status Dot
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            dayNum.toString(),
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: isToday || isCheckIn || isCheckOut
-                                  ? FontWeight.bold
-                                  : FontWeight.w600,
-                              color: isCheckIn || isCheckOut
-                                  ? Colors.white
-                                  : (isToday
-                                        ? GinataColors.primary
-                                        : GinataColors.textPrimaryOf(context)),
-                            ),
-                          ),
-                          if (hasBooking && !isCheckIn && !isCheckOut)
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: BoxDecoration(
-                                color: _getChannelColor(
-                                  activeBookings.first['booking_source'] ??
-                                      'direct',
-                                ),
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                        ],
-                      ),
-
-                      // Range Marker or Booking Pill
-                      if (isCheckIn)
-                        const FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            'IN',
-                            style: TextStyle(
-                              fontSize: 8,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                        )
-                      else if (isCheckOut)
-                        const FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            'OUT',
-                            style: TextStyle(
-                              fontSize: 8,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                        )
-                      else if (hasBooking)
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 2,
-                            vertical: 1.5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _getChannelColor(
-                              activeBookings.first['booking_source'] ??
-                                  'direct',
-                            ),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              activeBookings.length > 1
-                                  ? '${activeBookings.length} entries'
-                                  : (activeBookings
-                                            .first['primary_guest']?['first_name'] ??
-                                        'Stay'),
-                              style: const TextStyle(
-                                fontSize: 8,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        )
-                      else
-                        const SizedBox(height: 6),
-                    ],
-                  ),
-                ),
-              ));
+            onChanged: (v) {
+              if (v != null) update(() => change(v));
             },
-          ),
-        ),
-
-      ],
+          );
+          return AlertDialog(
+            scrollable: true,
+            title: const Text('Filter stay details'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'The calendar always shows occupied nights and blocks.',
+                ),
+                const SizedBox(height: 16),
+                field('Channel', sources, source, (v) => source = v),
+                const SizedBox(height: 12),
+                field('Status', statuses, status, (v) => status = v),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  source = status = 'all';
+                  Navigator.pop(ctx, true);
+                },
+                child: const Text('Reset'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Apply'),
+              ),
+            ],
+          );
+        },
+      ),
     );
-    final inspector = SingleChildScrollView(child: _buildDateInspectorPanel());
-    if (desktop) {
-      return Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1100),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: calendar),
-            SizedBox(width: 318, child: inspector),
-          ]),
-        ),
-      );
+    if (apply == true && mounted) {
+      setState(() {
+        _selectedChannel = source;
+        _selectedStatus = status;
+      });
     }
-    return Column(children: [
-      Expanded(child: calendar),
-      ConstrainedBox(constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .28), child: inspector),
-    ]);
   }
 
-  // ==========================================
-  // DATE INSPECTOR & ACTIONS PANEL
-  // ==========================================
-  Widget _buildDateInspectorPanel() {
-    final hasRange = _rangeCheckIn != null && _rangeCheckOut != null;
-    final singleDate = _selectedDate ?? _rangeCheckIn ?? DateTime.now();
-
-    final bookingsOnSelected = _getBookingsOnDate(singleDate);
-    final rangeNights = hasRange
-        ? _rangeCheckOut!.difference(_rangeCheckIn!).inDays
-        : 0;
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-      decoration: BoxDecoration(
-        color: GinataColors.surfaceOf(context),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 10,
-            offset: const Offset(0, -3),
+  @override
+  Widget build(BuildContext context) {
+    final filtered = _selectedChannel != 'all' || _selectedStatus != 'all';
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Calendar'),
+        actions: [
+          IconButton(
+            tooltip: 'Filter stays',
+            onPressed: _filters,
+            icon: Badge(
+              isLabelVisible: filtered,
+              child: const Icon(Icons.tune),
+            ),
+          ),
+          IconButton(
+            tooltip: 'New Booking',
+            onPressed: _writing ? null : widget.onNewBooking,
+            icon: const Icon(Icons.add_circle_outline),
           ),
         ],
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Range Selected Banner OR Selected Date Header
-          if (hasRange) ...[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.date_range,
-                        size: 18,
-                        color: GinataColors.primaryOf(context),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          '${DateFormat('MMM d').format(_rangeCheckIn!)} → ${DateFormat('MMM d').format(_rangeCheckOut!)} ($rangeNights night${rangeNights > 1 ? "s" : ""})',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                            color: GinataColors.primaryOf(context),
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => setState(() {
-                    _rangeCheckIn = null;
-                    _rangeCheckOut = null;
-                  }),
-                  child: const Text(
-                    'Reset',
-                    style: TextStyle(fontSize: 12, color: Colors.grey),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: GinataColors.primary,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                icon: const Icon(Icons.add_circle_outline, size: 16),
-                label: Text(
-                  'Book Stay for $rangeNights Night${rangeNights > 1 ? "s" : ""}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                  ),
-                ),
-                onPressed: () =>
-                    _openBookingForRange(_rangeCheckIn!, _rangeCheckOut!),
+      body: _isLoading && (_properties.isEmpty || _loadFailed)
+          ? const Center(child: CircularProgressIndicator())
+          : _loadFailed
+          ? Center(
+              child: TextButton(
+                onPressed: _loadCalendar,
+                child: const Text('Could not load calendar. Retry'),
               ),
-            ),
-          ] else ...[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
+            )
+          : _properties.isEmpty
+          ? const Center(child: Text('Add a property to manage your calendar.'))
+          : SafeArea(
+              top: false,
+              child: RefreshIndicator(
+                onRefresh: _loadCalendar,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 32),
                   children: [
-                    Icon(
-                      Icons.event,
-                      size: 16,
-                      color: GinataColors.secondaryOf(context),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      DateFormat('EEE, MMM d, yyyy').format(singleDate),
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                        color: GinataColors.primaryOf(context),
-                      ),
-                    ),
-                  ],
-                ),
-                if (_rangeCheckIn != null && _rangeCheckOut == null)
-                  Text(
-                    'Tap checkout date',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontStyle: FontStyle.italic,
-                      color: GinataColors.secondaryOf(context),
-                    ),
-                  )
-                else
-                  Text(
-                    bookingsOnSelected.isNotEmpty
-                        ? '${bookingsOnSelected.length} ${bookingsOnSelected.length == 1 ? 'entry' : 'entries'}'
-                        : 'Available',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: bookingsOnSelected.isNotEmpty
-                          ? GinataColors.primary
-                          : GinataColors.secondary,
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-
-            // Stays on selected day
-            if (bookingsOnSelected.isNotEmpty) ...[
-              ...bookingsOnSelected.map((b) {
-                final guest = b['primary_guest'] ?? {};
-                final guestName =
-                    '${guest['first_name'] ?? ''} ${guest['last_name'] ?? ''}'
-                        .trim();
-                final prop = b['property'] ?? {};
-                final propName = prop['name'] ?? 'Estate';
-                final source = b['booking_source'] ?? 'direct';
-
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 6),
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: GinataColors.surfaceSubduedOf(context),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: _getChannelColor(source).withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 4,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: _getChannelColor(source),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1120),
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(
-                              guestName.isNotEmpty ? guestName : 'Valued Guest',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            Text(
-                              '$propName · ${_formatChannelLabel(source)}',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: GinataColors.textSecondaryOf(context),
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: GinataColors.primary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                        ),
-                        onPressed: () => _showBookingInspector(b),
-                        child: const Text(
-                          'View',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }),
-            ] else ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      icon: const Icon(Icons.add, size: 15),
-                      label: Text(
-                        'Book for ${DateFormat('MMM d').format(singleDate)}',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      onPressed: () => _openBookingForRange(
-                        singleDate,
-                        singleDate.add(const Duration(days: 2)),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ],
-        ],
-      ),
-    );
-  }
-
-  // ==========================================
-  // HORIZONTALLY SCROLLABLE TIMELINE VIEW
-  // ==========================================
-  Widget _buildTimelineView({int dayCount = 14}) {
-    final startDay = switch (dayCount) {
-      1 => _anchorDate,
-      7 => _anchorDate.subtract(Duration(days: _anchorDate.weekday % 7)),
-      _ => _anchorDate.subtract(const Duration(days: 2)),
-    };
-    final days = List.generate(
-      dayCount,
-      (i) => startDay.add(Duration(days: i)),
-    );
-
-    if (_filteredProperties.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.domain_disabled_outlined,
-                size: 48,
-                color: GinataColors.outlineVariantOf(context),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'No Estates in Calendar',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: GinataColors.primaryOf(context),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Add a property in Estates to view multi-day room availability.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: GinataColors.textSecondaryOf(context),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 90),
-      itemCount: _filteredProperties.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 14),
-      itemBuilder: (ctx, idx) {
-        final prop = _filteredProperties[idx];
-        final propId = prop['id'].toString();
-
-        return Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: GinataColors.surfaceOf(context),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: GinataColors.outlineVariantOf(
-                context,
-              ).withValues(alpha: 0.4),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.03),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Property Name & Quick Book Button
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: GinataColors.secondaryOf(context),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            prop['name'] ?? 'Estate',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: GinataColors.primaryOf(context),
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  InkWell(
-                    onTap: () => _openBookingForPropertyDate(propId, startDay),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: GinataColors.secondaryContainer.withValues(
-                          alpha: 0.5,
-                        ),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.add,
-                            size: 13,
-                            color: GinataColors.primaryOf(context),
-                          ),
-                          SizedBox(width: 2),
-                          Text(
-                            'Book',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: GinataColors.primaryOf(context),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              // Horizontally Scrollable day tape
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                child: Row(
-                  children: days.map((d) {
-                    final booking = _findReservationForDate(propId, d);
-                    final isToday =
-                        d.day == DateTime.now().day &&
-                        d.month == DateTime.now().month &&
-                        d.year == DateTime.now().year;
-
-                    return Container(
-                      width: 62,
-                      margin: const EdgeInsets.only(right: 6),
-                      child: Column(
-                        children: [
-                          // Day Header
-                          Container(
-                            padding: const EdgeInsets.symmetric(vertical: 4),
-                            decoration: BoxDecoration(
-                              color: isToday
-                                  ? GinataColors.primary
-                                  : GinataColors.surfaceSubduedOf(context),
-                              borderRadius: const BorderRadius.vertical(
-                                top: Radius.circular(8),
-                              ),
-                            ),
-                            alignment: Alignment.center,
-                            child: Column(
+                            Row(
                               children: [
-                                Text(
-                                  DateFormat('E').format(d).toUpperCase(),
-                                  style: TextStyle(
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.bold,
-                                    color: isToday
-                                        ? Colors.white70
-                                        : GinataColors.textSecondaryOf(context),
+                                Expanded(
+                                  child: DropdownButtonFormField<String>(
+                                    key: ValueKey(_selectedPropertyId),
+                                    initialValue: _selectedPropertyId,
+                                    isExpanded: true,
+                                    decoration: const InputDecoration(
+                                      prefixIcon: Icon(Icons.house_outlined),
+                                      contentPadding: EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 10,
+                                      ),
+                                    ),
+                                    items: [
+                                      if (_properties.length > 1)
+                                        const DropdownMenuItem(
+                                          value: 'all',
+                                          child: Text('All homes'),
+                                        ),
+                                      for (final p in _properties)
+                                        DropdownMenuItem(
+                                          value: p['id'].toString(),
+                                          child: Text(
+                                            p['name'],
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                    ],
+                                    onChanged: (id) {
+                                      if (id != null) {
+                                        setState(() {
+                                          _selectedPropertyId = id;
+                                          _selectOnly(_first);
+                                        });
+                                      }
+                                    },
                                   ),
                                 ),
-                                Text(
-                                  d.day.toString(),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: isToday
-                                        ? Colors.white
-                                        : GinataColors.textPrimaryOf(context),
+                                const SizedBox(width: 6),
+                                PopupMenuButton<String>(
+                                  tooltip: 'Change calendar view',
+                                  initialValue: _activeView,
+                                  onSelected: (view) => setState(() {
+                                    _activeView = view;
+                                    _selectOnly(_first);
+                                  }),
+                                  itemBuilder: (_) => [
+                                    for (final v in [
+                                      'Month',
+                                      'Week',
+                                      'Day',
+                                      'Timeline',
+                                    ])
+                                      PopupMenuItem(value: v, child: Text(v)),
+                                  ],
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 13,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: colors.surfaceContainerHighest,
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Text(_activeView),
+                                        const Icon(Icons.expand_more),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
-                          ),
-
-                          // Slot: Booked or Open
-                          if (booking != null) ...[
-                            Builder(
-                              builder: (context) {
-                                final guest = booking['primary_guest'] ?? {};
-                                final guestName = '${guest['first_name'] ?? ''}'
-                                    .trim();
-                                final source =
-                                    booking['booking_source'] ?? 'direct';
-                                final channelColor = _getChannelColor(source);
-                                final isCheckIn =
-                                    booking['check_in_date'] ==
-                                    DateFormat('yyyy-MM-dd').format(d);
-
-                                return InkWell(
-                                  onTap: () => _showBookingInspector(booking),
-                                  borderRadius: const BorderRadius.vertical(
-                                    bottom: Radius.circular(8),
+                            Row(
+                              children: [
+                                IconButton(
+                                  tooltip: 'Previous period',
+                                  icon: const Icon(Icons.chevron_left),
+                                  onPressed: () => _shift(-1),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    DateFormat(
+                                      _activeView == 'Month'
+                                          ? 'MMM yyyy'
+                                          : 'd MMM yyyy',
+                                    ).format(_anchorDate),
+                                    textAlign: TextAlign.center,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleMedium,
                                   ),
-                                  child: Container(
-                                    height: 52,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: channelColor.withValues(
-                                        alpha: 0.9,
-                                      ),
-                                      borderRadius: const BorderRadius.vertical(
-                                        bottom: Radius.circular(8),
-                                      ),
-                                    ),
-                                    child: Column(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.center,
-                                      children: [
-                                        FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          child: Text(
-                                            isCheckIn && booking['block'] == null
-                                                ? '▶ ARRIVAL'
-                                                : (guestName.isNotEmpty
-                                                      ? guestName
-                                                      : 'Booked'),
-                                            style: const TextStyle(
-                                              fontSize: 9,
-                                              fontWeight: FontWeight.bold,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 4,
-                                            vertical: 1,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: Colors.black.withValues(
-                                              alpha: 0.2,
-                                            ),
-                                            borderRadius: BorderRadius.circular(
-                                              4,
-                                            ),
-                                          ),
-                                          child: FittedBox(
-                                            fit: BoxFit.scaleDown,
-                                            child: Text(
-                                              _formatChannelLabel(
-                                                source,
-                                              ).toUpperCase(),
-                                              style: const TextStyle(
-                                                fontSize: 7.5,
-                                                fontWeight: FontWeight.bold,
-                                                color: Colors.white,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Next period',
+                                  icon: const Icon(Icons.chevron_right),
+                                  onPressed: () => _shift(1),
+                                ),
+                                TextButton(
+                                  onPressed: () =>
+                                      setState(() => _selectOnly(_today)),
+                                  child: const Text('Today'),
+                                ),
+                              ],
+                            ),
+                            LayoutBuilder(
+                              builder: (context, box) {
+                                final calendar = _activeView == 'Month'
+                                    ? _month()
+                                    : _board();
+                                final detail = _details();
+                                if (box.maxWidth >= 900) {
+                                  return Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(child: calendar),
+                                      const SizedBox(width: 18),
+                                      SizedBox(width: 332, child: detail),
+                                    ],
+                                  );
+                                }
+                                return Column(
+                                  children: [
+                                    calendar,
+                                    const SizedBox(height: 12),
+                                    detail,
+                                  ],
                                 );
                               },
                             ),
-                          ] else ...[
-                            InkWell(
-                              onTap: () =>
-                                  _openBookingForPropertyDate(propId, d),
-                              borderRadius: const BorderRadius.vertical(
-                                bottom: Radius.circular(8),
-                              ),
-                              child: Container(
-                                height: 52,
-                                decoration: BoxDecoration(
-                                  color: GinataColors.surfaceSubduedOf(context),
-                                  borderRadius: const BorderRadius.vertical(
-                                    bottom: Radius.circular(8),
-                                  ),
-                                  border: Border.all(
-                                    color: Colors.grey.shade200,
-                                  ),
-                                ),
-                                child: const Center(
-                                  child: Icon(
-                                    Icons.add,
-                                    size: 16,
-                                    color: Colors.grey,
-                                  ),
-                                ),
-                              ),
-                            ),
                           ],
-                        ],
+                        ),
                       ),
-                    );
-                  }).toList(),
+                    ),
+                  ],
                 ),
               ),
+            ),
+    );
+  }
+
+  List<dynamic> _busy(DateTime day, {String? home}) => _reservations
+      .where(
+        (r) =>
+            r['reservation_status'] != 'cancelled' &&
+            ((home ?? _selectedPropertyId) == 'all' ||
+                r['property_id'] == (home ?? _selectedPropertyId)) &&
+            _isDateInRange(day, r['check_in_date'], r['check_out_date']),
+      )
+      .toList();
+
+  Widget _cell(DateTime day, {String? home}) {
+    final entries = _busy(day, home: home);
+    final blocked = entries.any((r) => r['block'] != null);
+    final booked = entries.any((r) => r['block'] == null);
+    final selected = !day.isBefore(_first) && day.isBefore(_until);
+    final edge =
+        selected &&
+        (day == _first || day == DateUtils.addDaysToDate(_until, -1));
+    final full = entries.map((r) => r['property_id']).toSet().length;
+    final info = [
+      if (blocked) 'Blocked',
+      if (booked) 'Stay',
+      if (entries.isEmpty) 'Open',
+    ].join(', ');
+    final bg = edge
+        ? colors.primary
+        : selected
+        ? colors.primaryContainer
+        : blocked
+        ? Color.alphaBlend(colors.error.withValues(alpha: .14), colors.surface)
+        : booked
+        ? Color.alphaBlend(
+            colors.primary.withValues(alpha: .16),
+            colors.surface,
+          )
+        : colors.surface;
+    final fg = edge
+        ? colors.onPrimary
+        : selected
+        ? colors.onPrimaryContainer
+        : colors.onSurface;
+    return Semantics(
+      selected: selected,
+      button: true,
+      label:
+          '${DateFormat.yMMMMd().format(day)}, $info${full > 1 ? ', $full homes' : ''}',
+      child: Material(
+        color: bg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(13),
+          side: BorderSide(
+            width: day == _today ? 2 : 1,
+            color: day == _today ? colors.primary : colors.outlineVariant,
+          ),
+        ),
+        child: InkWell(
+          key: ValueKey(
+            'night-${home ?? 'month'}-${DateFormat('yyyy-MM-dd').format(day)}',
+          ),
+          borderRadius: BorderRadius.circular(13),
+          onTap: () {
+            if (home != null && _selectedPropertyId != home) {
+              setState(() {
+                _selectedPropertyId = home;
+                _rangeCheckIn = _rangeCheckOut = null;
+              });
+            }
+            _pick(day);
+          },
+          child: ExcludeSemantics(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  '${day.day}',
+                  style: TextStyle(
+                    color: fg,
+                    fontWeight: day == _today || selected
+                        ? FontWeight.w900
+                        : FontWeight.w500,
+                    decoration: blocked && home != null
+                        ? TextDecoration.lineThrough
+                        : null,
+                  ),
+                ),
+                SizedBox(
+                  height: 16,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (blocked) Icon(Icons.block, size: 13, color: fg),
+                      if (booked) Icon(Icons.bed, size: 14, color: fg),
+                      if (!blocked && !booked && day == _today)
+                        Icon(Icons.circle, size: 6, color: fg),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _legend() => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Wrap(
+      spacing: 12,
+      runSpacing: 4,
+      children: [
+        for (final item in [
+          (Icons.bed, 'Stay'),
+          (Icons.block, 'Block'),
+          (Icons.circle, 'Today'),
+        ])
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(item.$1, size: 14),
+              const SizedBox(width: 4),
+              Text(item.$2, style: Theme.of(context).textTheme.bodySmall),
             ],
           ),
-        );
-      },
+      ],
+    ),
+  );
+
+  Widget _month() {
+    final month = DateTime(_anchorDate.year, _anchorDate.month);
+    final offset = month.weekday - 1;
+    final count = DateUtils.getDaysInMonth(month.year, month.month);
+    return Column(
+      children: [
+        Row(
+          children: [
+            for (final day in ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'])
+              Expanded(
+                child: Center(
+                  child: Text(
+                    day,
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        for (var week = 0; week * 7 < count + offset; week++)
+          Row(
+            children: [
+              for (var i = 0; i < 7; i++)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(2),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: MediaQuery.sizeOf(context).width >= 900
+                            ? 68
+                            : 48,
+                      ),
+                      child:
+                          week * 7 + i < offset ||
+                              week * 7 + i >= count + offset
+                          ? null
+                          : _cell(
+                              DateTime(
+                                month.year,
+                                month.month,
+                                week * 7 + i - offset + 1,
+                              ),
+                            ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        _legend(),
+      ],
+    );
+  }
+
+  Widget _board() {
+    final days = List.generate(
+      _span,
+      (i) => DateUtils.addDaysToDate(DateUtils.dateOnly(_anchorDate), i),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text('Tap a night to focus on that home.'),
+        for (final p in _filteredProperties) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              p['name'],
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final day in days)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 5),
+                    child: SizedBox(
+                      width: 59,
+                      child: Column(
+                        children: [
+                          Text(DateFormat('E').format(day)),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 55),
+                            child: _cell(day, home: p['id']),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        _legend(),
+      ],
+    );
+  }
+
+  bool _overlaps(dynamic r) =>
+      DateTime.parse(r['check_in_date']).isBefore(_until) &&
+      DateTime.parse(r['check_out_date']).isAfter(_first);
+  // A hold closes all units. A stay may still leave other units available.
+  List<dynamic> get _bookableHomes {
+    final closed = _reservations
+        .where((r) => r['block'] != null && _overlaps(r))
+        .map((r) => r['property_id'])
+        .toSet();
+    return _filteredProperties.where((p) => !closed.contains(p['id'])).toList();
+  }
+
+  List<dynamic> get _openForHold {
+    final occupied = _reservations
+        .where((r) => r['reservation_status'] != 'cancelled' && _overlaps(r))
+        .map((r) => r['property_id'])
+        .toSet();
+    return _filteredProperties
+        .where((p) => !occupied.contains(p['id']))
+        .toList();
+  }
+
+  Widget _details() {
+    final last = DateUtils.addDaysToDate(_until, -1);
+    final nights = DateTime.utc(
+      _until.year,
+      _until.month,
+      _until.day,
+    ).difference(DateTime.utc(_first.year, _first.month, _first.day)).inDays;
+
+    final visible = _filteredReservations.where(_overlaps).toList();
+    final busy = _reservations
+        .where(
+          (r) =>
+              r['reservation_status'] != 'cancelled' &&
+              (_selectedPropertyId == 'all' ||
+                  r['property_id'] == _selectedPropertyId) &&
+              _overlaps(r),
+        )
+        .toList();
+    final excluded = busy.where((r) => !visible.contains(r)).length;
+    final openHomes = _openForHold;
+    final past = _first.isBefore(_today);
+    final fmt = DateFormat('d MMM');
+    final title = _first == last
+        ? DateFormat('EEE, d MMM').format(_first)
+        : '${fmt.format(_first)} – ${fmt.format(last)}';
+    return Card(
+      margin: EdgeInsets.zero,
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                if (_rangeCheckIn != null)
+                  TextButton(
+                    onPressed: () => setState(() => _selectOnly(_first)),
+                    child: const Text('Clear'),
+                  ),
+              ],
+            ),
+            if (!past)
+              Text(
+                _rangeCheckIn == null
+                    ? 'Tap the first and last nights, or block a single night.'
+                    : _rangeCheckOut == null
+                    ? 'Tap the last night to extend your selection.'
+                    : "$nights ${nights == 1 ? 'night' : 'nights'} · Checkout ${fmt.format(_until)}",
+              ),
+            if (past) const Text('New blocks must start today or later.'),
+            if (!past) ...[
+              if (_selectedPropertyId == 'all' && _rangeCheckIn != null)
+                Text(
+                  '${openHomes.length} of ${_properties.length} homes can be blocked.',
+                ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 5,
+                children: [
+                  FilledButton.icon(
+                    icon: const Icon(Icons.block, size: 18),
+                    label: const Text('Block nights'),
+                    onPressed:
+                        _writing || (_rangeCheckIn != null && openHomes.isEmpty)
+                        ? null
+                        : () => _manageBlock(),
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Book'),
+                    onPressed: _writing || _bookableHomes.isEmpty
+                        ? null
+                        : () => _openBookingForRange(_first, _until),
+                  ),
+                ],
+              ),
+              if (_writing) const Text('Updating calendar…'),
+              if (_rangeCheckIn != null && openHomes.isEmpty)
+                const Text(
+                  'A stay or block overlaps these nights. Choose a different range.',
+                ),
+            ],
+            if (excluded > 0)
+              Text(
+                '$excluded hidden by stay filters. Occupancy is still shown.',
+              ),
+            for (final r in visible) _event(r),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _event(dynamic r) {
+    final block = r['block'];
+    final guest = r['primary_guest'] ?? {};
+    final person = "${guest['first_name'] ?? ''} ${guest['last_name'] ?? ''}"
+        .trim();
+    final name =
+        r['property']?['name'] ??
+        _properties.firstWhere(
+          (p) => p['id'] == r['property_id'],
+          orElse: () => {'name': 'Property'},
+        )['name'];
+    final manual = block?['source'] == 'manual';
+    final start = DateTime.parse(r['check_in_date']);
+    final end = DateTime.parse(r['check_out_date']);
+    final fmt = DateFormat('d MMM');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Divider(),
+        Text(
+          block == null
+              ? (person.isEmpty ? 'Guest' : person)
+              : manual
+              ? 'Blocked'
+              : 'Channel block',
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        Text(
+          '$name · ${block != null ? (manual ? 'Manual' : block['source']) : _formatChannelLabel(r['booking_source'] ?? 'direct')}',
+        ),
+        Text(
+          '${fmt.format(start)} – ${fmt.format(block == null ? end : DateUtils.addDaysToDate(end, -1))}${block == null ? ' checkout' : ' inclusive'}',
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            icon: Icon(manual ? Icons.lock_open : Icons.visibility_outlined),
+            label: Text(manual ? 'Unblock' : 'View'),
+            onPressed: _writing || (manual && !end.isAfter(_today))
+                ? null
+                : () => _showBookingInspector(r),
+          ),
+        ),
+      ],
     );
   }
 }

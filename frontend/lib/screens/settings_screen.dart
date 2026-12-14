@@ -6,7 +6,6 @@ import '../services/auth_service.dart';
 import '../theme/ginata_theme.dart';
 import '../theme/theme_controller.dart';
 import '../widgets/profile_avatar_button.dart';
-import 'organization_settings_screen.dart';
 import 'reports_screen.dart';
 import 'team_workspace_screen.dart';
 import 'subscription_screen.dart';
@@ -29,7 +28,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String _phone = '';
   bool _loading = true;
 
-  static const _websiteUrl = 'https://ginata.co.ke/';
+  static const _websiteUrl = '${String.fromEnvironment('GINATA_WEB_ORIGIN', defaultValue: 'https://ginata.co.ke')}/';
   static const _supportEmail = 'ginata.app@gmail.com';
 
   @override
@@ -160,7 +159,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   tooltip: 'Edit profile',
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => const OrganizationSettingsScreen(),
+                      builder: (_) => const TemplateSettingsScreen(),
                     ),
                   ),
                   icon: Icon(Icons.edit_outlined, color: GinataColors.primary),
@@ -227,7 +226,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _settingsTile(
             context,
             icon: Icons.palette_outlined,
-            title: 'Host Profile & Brand Studio',
+            title: 'Profile & brand',
             subtitle: 'Business details, document designs and previews',
             screen: const TemplateSettingsScreen(),
           ),
@@ -244,13 +243,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: 'Team operations',
             subtitle: 'Assign properties, manage staff and track work',
             screen: const TeamWorkspaceScreen(),
-          ),
-          _settingsTile(
-            context,
-            icon: Icons.store_outlined,
-            title: 'Organisation & branding',
-            subtitle: 'Business details, logo, colours and account controls',
-            screen: const OrganizationSettingsScreen(),
           ),
           _settingsTile(
             context,

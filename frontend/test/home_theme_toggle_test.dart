@@ -55,6 +55,101 @@ void main() {
     await controller.setAppearance(GinataAppearance.classic);
   });
 
+  testWidgets(
+    'a completed stay stays in the schedule without counting as occupied',
+    (tester) async {
+      final original = ApiService.client;
+      addTearDown(() {
+        ApiService.client.close();
+        ApiService.client = original;
+        tester.view.reset();
+      });
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 734);
+      final today = DateTime.now();
+      ApiService.client = MockClient((r) async {
+        final body = switch (r.url.path) {
+          '/api/v1/reservations' => [
+            {
+              'primary_guest': {'first_name': 'Test', 'last_name': 'Guest'},
+              'reservation_status': 'checked_out',
+              'total_amount': 90000000,
+              'check_in_date': today.toIso8601String().split('T').first,
+              'check_out_date': today
+                  .add(const Duration(days: 1))
+                  .toIso8601String()
+                  .split('T')
+                  .first,
+            },
+          ],
+          '/api/v1/properties' => [
+            {'id': 'p', 'name': 'House'},
+          ],
+          _ => {},
+        };
+        return http.Response(jsonEncode(body), 200);
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildGinataTheme(),
+          home: HomeDashboardScreen(onNavigateTab: (_) {}),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('0%'), findsOneWidget);
+      expect(find.textContaining('0 active stays'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Checked out'),
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Checked out'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'a dismissed plan notice stays hidden until the billing period changes',
+    (tester) async {
+      var end = DateTime.now().add(const Duration(days: 4));
+      final previous = ApiService.client;
+      ApiService.client = MockClient((r) async {
+        final result = switch (r.url.pathSegments.last) {
+          'properties' || 'reservations' => [],
+          'subscription' => {
+            'plan': 'premium',
+            'status': 'active',
+            'current_period_end': end.toIso8601String(),
+          },
+          _ => {},
+        };
+        return http.Response(jsonEncode(result), 200);
+      });
+      addTearDown(() {
+        ApiService.client.close();
+        ApiService.client = previous;
+      });
+      Future<void> open() async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: HomeDashboardScreen(key: UniqueKey(), onNavigateTab: (_) {}),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await open();
+      final close = find.byTooltip('Dismiss plan reminder');
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+      expect(close, findsNothing);
+      await open();
+      expect(close, findsNothing);
+      end = end.add(const Duration(days: 1));
+      await open();
+      expect(close, findsOneWidget);
+    },
+  );
+
   testWidgets('dashboard avatar opens the picture editor', (tester) async {
     final apiClient = MockClient((request) async {
       switch (request.url.path) {

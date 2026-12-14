@@ -58,7 +58,7 @@ class ApiService {
     String? code;
     Map<String, dynamic>? details;
     try {
-      final detail = (jsonDecode(response.body) as Map)['detail'];
+      final detail = (jsonDecode(utf8.decode(response.bodyBytes)) as Map)['detail'];
       if (detail is String) message = detail;
       if (detail is Map) {
         details = Map<String, dynamic>.from(detail);
@@ -76,13 +76,21 @@ class ApiService {
     }
     throw ApiException(response.statusCode, message, code: code, details: details);
   }
-  static Future<http.Response> _response(String method, Uri uri, {Object? body}) async {
+  static Future<http.Response> _send(http.BaseRequest request) {
+    return client
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(const Duration(seconds: 60));
+  }
+
+  static Future<http.Response> _response(String method, Uri uri, {Object? body, String? idempotencyKey}) async {
     if (uri.origin != Uri.parse(baseUrl).origin) throw const ApiException(0, 'Untrusted download address');
     final http.Response response;
     try {
       final req = http.Request(method, uri)..headers.addAll(_headers)..followRedirects = false;
+      if (idempotencyKey != null) req.headers['Idempotency-Key'] = idempotencyKey;
       if (body != null) req.body = jsonEncode(body);
-      response = await http.Response.fromStream(await client.send(req)).timeout(const Duration(seconds: 60));
+      response = await _send(req);
     } on TimeoutException {
       throw const ApiException(0, 'The server took too long to respond. Refresh before retrying to avoid duplicate changes.');
     } on http.ClientException {
@@ -91,9 +99,9 @@ class ApiService {
     await _checkResponse(response);
     return response;
   }
-  static Future<dynamic> request(String method, String path, {Object? body, Map<String, String>? query}) async {
-    final response = await _response(method, Uri.parse('$baseUrl$path').replace(queryParameters: query), body: body);
-    return response.body.isEmpty ? null : jsonDecode(response.body);
+  static Future<dynamic> request(String method, String path, {Object? body, Map<String, String>? query, String? idempotencyKey}) async {
+    final response = await _response(method, Uri.parse('$baseUrl$path').replace(queryParameters: query), body: body, idempotencyKey: idempotencyKey);
+    return response.bodyBytes.isEmpty ? null : jsonDecode(utf8.decode(response.bodyBytes));
   }
   static Future<Map<String, dynamic>> _map(String method, String path, {Object? body, Map<String, String>? query}) async => Map<String, dynamic>.from(await request(method, path, body: body, query: query) as Map);
   static Future<List<dynamic>> _list(String path, {Map<String, String>? query}) async => await request('GET', path, query: query) as List<dynamic>;
@@ -129,11 +137,11 @@ class ApiService {
     if (authToken?.isNotEmpty == true) req.headers['Authorization'] = 'Bearer $authToken';
     req.files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
     final http.Response response;
-    try { response = await http.Response.fromStream(await client.send(req)).timeout(const Duration(seconds: 60)); }
+    try { response = await _send(req); }
     on TimeoutException { throw const ApiException(0, 'Image upload timed out. Refresh before retrying.'); }
     on http.ClientException { throw const ApiException(0, 'Image upload failed. Check your connection.'); }
     await _checkResponse(response);
-    return Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+    return Map<String, dynamic>.from(jsonDecode(utf8.decode(response.bodyBytes)) as Map);
   }
   static Future<String> uploadImage(List<int> bytes, String filename) async {
     final data = await upload('/uploads/image', bytes, filename);
