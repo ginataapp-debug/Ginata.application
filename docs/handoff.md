@@ -1,5 +1,7 @@
 # Ginata development handoff
 
+**Start with the [14 December release and domain checklist](domain-calendar-status.md).** It supersedes older branch and deployment instructions.
+
 ## 14 December 2026 · Production domain transition
 
 - The owner authorized a domain-only release. Private main 1e77301 deployed to ginata-backend as dep-dcft69d9el5s73as0mo0. POST preflight for /api/v1/auth/login allowed https://ginata.co.ke and the legacy https://ginata-application.pages.dev and denied https://staging.ginata.co.ke. The public Google authorization URL endpoint returned https://ginata.co.ke/app/ as redirect_to. This only tests URL creation.
