@@ -16,3 +16,16 @@ test("staging denies unknown origins, missing secrets and incorrect credentials"
   assert.equal(cleaned.headers.has("Authorization"), false);
   assert.equal(cleaned.url, request.url);
 });
+
+test("configuration problems remain locked with no credential in responses", async () => {
+  const origin = "https://staging.ginata.co.ke";
+  const req = new Request(origin + "/app/");
+  for (const password of ["", "short-test", "a".repeat(40) + " ", "a".repeat(129)]) {
+    const response = await stagingGate(req, {STAGING_PASSWORD: password}, origin);
+    assert.equal(response.status, 503);
+    assert.match(response.headers.get("Cache-Control"), /no-store/);
+    const text = await response.text();
+    assert.match(text, password ? /format is invalid/ : /setting is missing/);
+    if (password) assert.ok(!text.includes(password));
+  }
+});
