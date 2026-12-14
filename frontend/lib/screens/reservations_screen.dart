@@ -21,9 +21,17 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
   List<dynamic> _reservations = [];
   bool _isLoading = true;
   String _selectedFilter = 'all';
-  String _searchQuery = '';
+  final _search = TextEditingController();
+  String get _searchQuery => _search.text;
+  int _loadVersion = 0;
   DateTimeRange? _dateRange;
   String? _loadError;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -38,22 +46,21 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
   }
 
   Future<void> _loadReservations() async {
-    if (mounted) {
-      setState(() {
-        _isLoading = true;
-        _loadError = null;
-      });
-    }
+    if (!mounted) return;
+    final version = ++_loadVersion;
+    setState(() {
+      _isLoading = _reservations.isEmpty;
+      _loadError = null;
+    });
     try {
-      final status = _selectedFilter == 'all' ? null : _selectedFilter;
-      final res = await ApiService.fetchReservations(statusFilter: status);
-      if (!mounted) return;
+      final res = await ApiService.fetchReservations();
+      if (!mounted || version != _loadVersion) return;
       setState(() {
         _reservations = res;
         _isLoading = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || version != _loadVersion) return;
       setState(() {
         _loadError = error.toString();
         _isLoading = false;
@@ -65,6 +72,10 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
     final query = _searchQuery.trim().toLowerCase();
     return _reservations.where((reservation) {
       if (reservation is! Map) return false;
+      if (_selectedFilter != 'all' &&
+          reservation['reservation_status'] != _selectedFilter) {
+        return false;
+      }
       final guest = reservation['primary_guest'] is Map
           ? reservation['primary_guest'] as Map
           : const {};
@@ -142,6 +153,8 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final visible = _visibleReservations;
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Reservations'),
@@ -171,7 +184,7 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
       ),
       body: Column(
         children: [
-          if (directBooking)
+          if (directBooking && !typing)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
@@ -186,7 +199,7 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
               ),
             ),
           // Filter Chips
-          SingleChildScrollView(
+          if (!typing) SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
@@ -206,7 +219,8 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
               children: [
                 Expanded(
                   child: TextField(
-                    onChanged: (value) => setState(() => _searchQuery = value),
+                    controller: _search,
+                    onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
                       hintText: 'Search guest, property, or reference',
                       prefixIcon: const Icon(Icons.search, size: 20),
@@ -215,7 +229,7 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                           : IconButton(
                               tooltip: 'Clear search',
                               onPressed: () =>
-                                  setState(() => _searchQuery = ''),
+                                  setState(_search.clear),
                               icon: const Icon(Icons.close, size: 18),
                             ),
                       isDense: true,
@@ -248,13 +262,13 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
               ],
             ),
           ),
-          if (_dateRange != null || _searchQuery.trim().isNotEmpty)
+          if (!typing && (_dateRange != null || _searchQuery.trim().isNotEmpty))
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  '${_visibleReservations.length} matching stay${_visibleReservations.length == 1 ? '' : 's'}',
+                  '${visible.length} matching stay${visible.length == 1 ? '' : 's'}',
                   style: TextStyle(
                     fontSize: 11,
                     color: GinataColors.textSecondaryOf(context),
@@ -273,7 +287,7 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                     ),
                   )
                 : _loadError != null
-                ? Center(
+                ? Center(child: SingleChildScrollView(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -304,9 +318,9 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                         ),
                       ],
                     ),
-                  )
-                : _visibleReservations.isEmpty
-                ? Center(
+                  ))
+                : visible.isEmpty
+                ? Center(child: SingleChildScrollView(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -342,11 +356,10 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                           TextButton(
                             onPressed: () {
                               setState(() {
-                                _searchQuery = '';
+                                _search.clear();
                                 _dateRange = null;
                                 _selectedFilter = 'all';
                               });
-                              _loadReservations();
                             },
                             child: const Text('Clear filters'),
                           )
@@ -372,15 +385,15 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                           ),
                       ],
                     ),
-                  )
+                  ))
                 : RefreshIndicator(
                     onRefresh: _loadReservations,
                     color: GinataColors.primaryOf(context),
                     child: ListView.builder(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
-                      itemCount: _visibleReservations.length,
+                      itemCount: visible.length,
                       itemBuilder: (ctx, idx) =>
-                          _buildReservationCard(_visibleReservations[idx]),
+                          _buildReservationCard(visible[idx]),
                     ),
                   ),
           ),
@@ -408,7 +421,6 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
         shape: const StadiumBorder(),
         onSelected: (val) {
           setState(() => _selectedFilter = filterKey);
-          _loadReservations();
         },
       ),
     );

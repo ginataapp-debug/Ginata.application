@@ -128,9 +128,9 @@ void main() {
           .onChanged,
       isNull,
     );
-    await t.ensureVisible(find.text('Stay Dates & Range'));
+    await t.ensureVisible(find.text('Stay dates'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Stay Dates & Range'));
+    await t.tap(find.text('Stay dates'));
     await t.pumpAndSettle();
     expect(find.byType(DateRangePickerDialog), findsOneWidget);
     expect(t.takeException(), isNull);

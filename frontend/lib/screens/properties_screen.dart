@@ -27,6 +27,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
   List<Map<String, dynamic>> _reservations = [];
   List<Map<String, dynamic>> _blocks = [];
   bool _loading = true;
+  int _loadVersion = 0;
   String? _error;
   String _searchQuery = '';
   String _statusFilter = 'all';
@@ -53,6 +54,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
   }
 
   Future<void> _load() async {
+    final version = ++_loadVersion;
     if (mounted) {
       setState(() {
         _loading = _properties.isEmpty;
@@ -65,7 +67,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
         ApiService.fetchReservations(),
         ApiService.fetchExternalBlocks(),
       ]);
-      if (!mounted) return;
+      if (!mounted || version != _loadVersion) return;
       setState(() {
         _properties = propertyMapList(results[0]);
         _reservations = propertyActiveReservations(results[1]);
@@ -73,7 +75,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
         _loading = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || version != _loadVersion) return;
       setState(() {
         _error = 'Could not load your portfolio. Check your connection and '
             'try again.';
@@ -548,185 +550,71 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
 
     return Container(
       decoration: BoxDecoration(
-        gradient: GinataColors.portfolioGradient,
+        color: GinataColors.surfaceSubduedOf(context),
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: GinataColors.primary.withValues(alpha: 0.12),
         ),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          Positioned(
-            right: -50,
-            top: -70,
-            child: Container(
-              width: 210,
-              height: 210,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.32),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _properties.isEmpty ? 'Add your first home' : 'Your homes',
+              style: TextStyle(
+                fontSize: 21,
+                height: 1.15,
+                fontWeight: FontWeight.w900,
+                color: GinataColors.primaryOf(context),
               ),
             ),
-          ),
-          Positioned(
-            right: 70,
-            bottom: -85,
-            child: Container(
-              width: 180,
-              height: 180,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: GinataColors.secondary.withValues(alpha: 0.08),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(22),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(9),
-                      decoration: BoxDecoration(
-                        color: GinataColors.primary,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
-                        Icons.villa_outlined,
-                        color: Colors.white,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      'GINATA PORTFOLIO',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.6,
-                        color: GinataColors.primary.withValues(alpha: 0.7),
-                      ),
-                    ),
-                  ],
+                _PortfolioPill(
+                  icon: Icons.home_work_outlined,
+                  value: '${_properties.length}',
+                  label: _properties.length == 1 ? 'home' : 'homes',
                 ),
-                const SizedBox(height: 14),
-                Text(
-                  _properties.isEmpty
-                      ? 'Your first home starts here.'
-                      : 'Every home, every booking, one view.',
-                  style: const TextStyle(
-                    fontSize: 25,
-                    height: 1.15,
-                    fontWeight: FontWeight.w900,
-                    color: GinataColors.primary,
+                _PortfolioPill(
+                  icon: Icons.check_circle_outline,
+                  value: '$activeCount',
+                  label: 'active',
+                ),
+                _PortfolioPill(
+                  icon: Icons.event_available_outlined,
+                  value: '$_upcomingStays',
+                  label: 'stays · 30d',
+                ),
+                _PortfolioPill(
+                  icon: Icons.percent_rounded,
+                  value: '${occupancy.toStringAsFixed(0)}%',
+                  label: 'occupancy · 30d',
+                ),
+                if (maintenance > 0)
+                  _PortfolioPill(
+                    icon: Icons.handyman_outlined,
+                    value: '$maintenance',
+                    label: 'needs attention',
+                    accent: GinataColors.warningOchre,
                   ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Open a home to see its calendar, gallery, finances, '
-                  'inventory and guest stays — or add another property.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.45,
-                    color: GinataColors.textSecondaryOf(context),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _PortfolioPill(
-                      icon: Icons.home_work_outlined,
-                      value: '${_properties.length}',
-                      label: _properties.length == 1 ? 'home' : 'homes',
-                    ),
-                    _PortfolioPill(
-                      icon: Icons.check_circle_outline,
-                      value: '$activeCount',
-                      label: 'active',
-                    ),
-                    _PortfolioPill(
-                      icon: Icons.event_available_outlined,
-                      value: '$_upcomingStays',
-                      label: 'stays · 30d',
-                    ),
-                    _PortfolioPill(
-                      icon: Icons.percent_rounded,
-                      value: '${occupancy.toStringAsFixed(0)}%',
-                      label: 'occupancy · 30d',
-                    ),
-                    if (maintenance > 0)
-                      _PortfolioPill(
-                        icon: Icons.handyman_outlined,
-                        value: '$maintenance',
-                        label: 'needs attention',
-                        accent: GinataColors.warningOchre,
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: GinataColors.primary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 13,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: () => _openWizard(),
-                      icon: const Icon(Icons.add_home_work_outlined, size: 18),
-                      label: const Text(
-                        'Add property',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: GinataColors.primary,
-                        backgroundColor: Colors.white.withValues(alpha: 0.6),
-                        side: BorderSide(
-                          color: GinataColors.primary.withValues(alpha: 0.28),
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 13,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: widget.onNewBooking ??
-                          () {
-                            if (_properties.isEmpty) {
-                              _openWizard();
-                              return;
-                            }
-                            _bookProperty(_properties.first);
-                          },
-                      icon: const Icon(Icons.add_task, size: 18),
-                      label: const Text(
-                        'New booking',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ],
-                ),
               ],
             ),
-          ),
-        ],
+            if (_properties.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: widget.onNewBooking ?? () => _bookProperty(_properties.first),
+                icon: const Icon(Icons.add_task, size: 18),
+                label: const Text('New booking'),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -889,25 +777,24 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
   Widget _buildResultsHeader(BuildContext context) {
     final total = _properties.length;
     final shown = _filteredProperties.length;
-    return Row(
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      spacing: 12,
+      runSpacing: 4,
       children: [
-        Expanded(
-          child: Text(
-            shown == total ? '$total ${total == 1 ? 'home' : 'homes'}' : '$shown of $total homes',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: GinataColors.textSecondaryOf(context),
-            ),
-          ),
-        ),
         Text(
-          _viewMode == 'grid' ? 'Tap a home to open it' : 'Compact view',
+          shown == total ? '$total ${total == 1 ? 'home' : 'homes'}' : '$shown of $total homes',
           style: TextStyle(
-            fontSize: 11,
-            color: GinataColors.textMutedOf(context),
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: GinataColors.textSecondaryOf(context),
           ),
         ),
+        if (MediaQuery.sizeOf(context).width >= 360)
+          Text(
+            _viewMode == 'grid' ? 'Tap a home to open it' : 'Compact view',
+            style: TextStyle(fontSize: 11, color: GinataColors.textMutedOf(context)),
+          ),
       ],
     );
   }
@@ -1006,11 +893,11 @@ class _PortfolioPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = accent ?? GinataColors.primary;
+    final color = accent ?? GinataColors.primaryOf(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.66),
+        color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(11),
         border: Border.all(color: color.withValues(alpha: 0.14)),
       ),
@@ -1028,14 +915,14 @@ class _PortfolioPill extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 4),
-          Text(
+          Flexible(child: Text(
             label,
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
               color: GinataColors.textSecondaryOf(context),
             ),
-          ),
+          )),
         ],
       ),
     );

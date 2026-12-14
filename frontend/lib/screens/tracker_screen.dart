@@ -139,7 +139,7 @@ class _TrackerScreenState extends State<TrackerScreen> {
                   crossAxisCount: columns,
                   mainAxisSpacing: 10,
                   crossAxisSpacing: 10,
-                  childAspectRatio: columns == 4 ? 1.45 : 1.55,
+                  mainAxisExtent: 108 + MediaQuery.textScalerOf(context).scale(24),
                   children: [
                     _metric(Icons.login, 'Arrivals', '${arrivals.length}', GinataColors.primary),
                     _metric(Icons.hotel, 'Staying today', '${inHouse.length}', GinataColors.secondary),

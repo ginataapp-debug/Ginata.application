@@ -2,6 +2,32 @@
 
 **Hold release pending signed-in staging acceptance.** The browser challenge works. The local owner, guest and staff tests below used synthetic data. Nobody has verified the full journey on the hosted candidate. Production approval covered domain fixes only.
 
+## Mobile frontend review · 14 December 2026
+
+Branch `codex/premium-mobile-review` starts at `a41ece7`. This update is for review only. Keep the migration, booking mail, checkout and permission rollout below separate. No production change or hosted release.
+
+### Sample workspace
+
+The existing disposable staging owner now has Premium with renewal off. Five homes and 21 reservations include an arrival and a departure on 14 December. The fixture includes 20 invoices, 15 receipts, 12 expenses, eight inventory items, 13 tasks, four example conversations and two extra templates. No live payments or messages were sent. No overlapping stays or incorrect paid-plus-balance sums were found in this workspace. Never repeat the seed against it. The test host was manually verified earlier. Its example.com mailbox cannot receive mail. Use a dedicated staging inbox for testing real verification, password reset and staff invitations.
+
+The saved browser session returned 200 for properties, reservations, financial summary, payments, receipts, invoices, expenses, threads, inventory, subscription and tasks. This was before the new mobile build. The hosted daily task summary failed with HTTP 500 on populated stays. Render reported nested property, unit and guest validation failures in `today_operations`. A separate local API regression fix passed its focused check. It remains outside this frontend change and is undeployed. Recheck arrivals, departures, in-house guests, assignments and tenant isolation after the backend review.
+
+### Mobile changes and acceptance
+
+- Home shows the reporting period and today's scheduled stays in Classic. The smaller plan reminder opens billing and can be dismissed for the current billing period on that device. Projected revenue and verified collections may use different date bases. Removed the misleading percentage bar and kept both amounts visible.
+- Homes now has one add action and a compact overview. Listing status and cover placeholders scale on narrow phones. Finance uses aligned values and compact property links. Network errors offer retry. Independent finance requests start together.
+- Stay search clears the visible input. Status filtering uses the loaded list and avoids a new API request. Late responses cannot replace newer results on stays, properties or finances. Background dashboard and calendar refreshes keep existing content visible. Calendar retains pull-to-refresh.
+- Fixed overflow in seven places found by mobile tests including branding presets, booking status, landscape empty states and tracker metrics. The 40 layout cases cover 20 widgets in two fixture modes, each at 320×640 with 130% text, 390×844 and 740×360. These are initial layout checks with mocked responses. They do not exercise every interaction. Separate tests cover search, reminder dismissal, plan changes, calendar holds and booking capacity.
+- A Windows build produced the regular app ID despite staging defines. The Android build now selects the staging ID from the endpoint or callback as well as the Gradle flag and enforces the existing matching-origin checks. Always inspect the packaged application ID and callback before installation.
+
+### Verification and next actions
+
+Dart analysis of lib and test passed. The full run with DIRECT_BOOKING and STOREFRONT_SHARING enabled passed 154 tests. The 320-pixel property header needed an extra fix after removing the duplicate add button. Retain the narrow layout regression test. Flutter previews use synthetic data.
+
+The final staging debug APK has package `com.ginata.app.ginata_app.staging`, callback `com.ginata.app.staging://login-callback`, minimum API 24 and ARMv7, ARM64 and x86-64 libraries. SHA-256 `04aae4bfe178ccda645526a3c8d111c4a7689ae4b788bb8fd1cbc8bcc81d42a7`. Verified APK v2 signature and installed on a disposable API 33 emulator. Tested cold launch, sign-in page, reset dialog and account form with keyboard. No submissions or real mail. Staging debugging only. Do not publish this APK. Windows used D for the checkout, final Flutter packages, JDK, Gradle cache, emulator, temporary files and artifacts. Using the existing D read-only Gradle dependency cache and disabling WiFiPacketStream on the emulator resolved local build and boot stalls. Gradle still reports deprecations.
+
+Next, test the signed-in Android app with a separately provisioned synthetic login, perform physical phone and iPhone Safari checks, and profile startup and scrolling on release hardware. The saved browser session does not transfer to Android. Check the protected staging web origin before relying on the previous Pages shortcut. The remaining backend and release gates below still apply.
+
 ## Latest review · 14 December 2026 · 13:12 UTC
 
 Both repositories are on `codex/domain-calendar-review`. [API c408a64](https://github.com/xjijou/Ginata/commit/c408a64fc297aaf3c7e617c80b7ab8001b469702) and [app 6b4df1a](https://github.com/ginataapp-debug/Ginata.application/commit/6b4df1aab37376dca56e328ca1b8fffc1bda06d2) share backend tree `7ff05006546381f586b73a3262d3e08bc7357ae3`. This entry supersedes the earlier test counts, migration guidance and debug APK hash. The review branches contain code only. Neither hosted environment has received this update.

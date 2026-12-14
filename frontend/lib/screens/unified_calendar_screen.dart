@@ -814,11 +814,6 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
         title: const Text('Calendar'),
         actions: [
           IconButton(
-            tooltip: 'Refresh calendar',
-            onPressed: _isLoading || _writing ? null : _loadCalendar,
-            icon: const Icon(Icons.refresh),
-          ),
-          IconButton(
             tooltip: 'Filter stays',
             onPressed: _filters,
             icon: Badge(
@@ -833,7 +828,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
           ),
         ],
       ),
-      body: _isLoading
+      body: _isLoading && (_properties.isEmpty || _loadFailed)
           ? const Center(child: CircularProgressIndicator())
           : _loadFailed
           ? Center(

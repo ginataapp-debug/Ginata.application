@@ -1243,7 +1243,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(
+                      Flexible(child: Text(
                         name,
                         style: TextStyle(
                           fontSize: 11,
@@ -1252,7 +1252,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                               : FontWeight.normal,
                           color: GinataColors.textPrimaryOf(context),
                         ),
-                      ),
+                      )),
                     ],
                   ),
                 ),

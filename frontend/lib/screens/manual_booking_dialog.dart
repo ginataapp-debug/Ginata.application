@@ -536,7 +536,7 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                                   SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      'Please add a property in the Estates tab before confirming bookings.',
+                                      'Add a home in Homes before creating a booking.',
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
@@ -689,7 +689,7 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                                             SizedBox(width: 6),
                                             Flexible(
                                               child: Text(
-                                                'Stay Dates & Range',
+                                                'Stay dates',
                                                 style: TextStyle(
                                                   fontWeight: FontWeight.bold,
                                                   fontSize: 13,
@@ -1208,6 +1208,7 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                             Text('Status: ${_reservationStatus.replaceAll("_", " ")}')
                           else
                             DropdownButtonFormField<String>(
+                              isExpanded: true,
                               initialValue: _reservationStatus,
                               decoration: const InputDecoration(labelText: 'Reservation Status'),
                               items: const [

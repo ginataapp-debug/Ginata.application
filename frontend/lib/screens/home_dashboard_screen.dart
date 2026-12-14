@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../theme/ginata_theme.dart';
 import '../theme/theme_controller.dart';
 import '../widgets/profile_avatar_button.dart';
@@ -39,6 +40,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   Map<String, dynamic>? _subscription;
   int _propertyCount = 0;
   bool _isLoading = true;
+  bool _loadedOnce = false;
+  Future<void>? _refresh;
+  SharedPreferences? _prefs;
+  String? _hiddenReminder;
   bool _dashboardLoadFailed = false;
   bool? _isOnline;
   String _hostName = 'Host';
@@ -59,6 +64,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   }
 
   Future<void> _loadHostInfo() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() => _prefs = prefs);
     final name = await AuthService.getHostName();
     if (mounted && name.isNotEmpty) {
       setState(() {
@@ -68,9 +76,12 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     }
   }
 
-  Future<void> _loadDashboardData() async {
+  Future<void> _loadDashboardData() =>
+      _refresh ??= _readDashboard().whenComplete(() => _refresh = null);
+
+  Future<void> _readDashboard() async {
     setState(() {
-      _isLoading = true;
+      _isLoading = !_loadedOnce;
       _dashboardLoadFailed = false;
     });
     try {
@@ -89,6 +100,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         _featuredProperty = properties
             .where((property) => propertyGallery(property).isNotEmpty)
             .firstOrNull;
+        _loadedOnce = true;
         _isOnline = true;
         _subscription = Map<String, dynamic>.from(results[3] as Map);
       });
@@ -123,115 +135,70 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     final periodEnd = DateTime.tryParse('${sub['current_period_end'] ?? ''}');
     final now = DateTime.now();
 
-    String? headline;
-    String? detail;
-    String cta = 'View Plans';
-    Color accent = GinataColors.brassGold;
-
+    final String headline;
     if (status == 'trialing' && trialEnds != null && trialEnds.isAfter(now)) {
       final days = (sub['days_left_in_trial'] as num?)?.toInt() ??
-          trialEnds.difference(now).inDays.clamp(1, 7);
+          (trialEnds.difference(now).inMinutes / 1440).ceil().clamp(1, 7);
       headline = 'Pro trial · ${days == 1 ? '1 day' : '$days days'} left';
-      detail =
-          'Every Pro feature is unlocked until ${GinataFormatters.formatDate(trialEnds)}. '
-          'No automatic charge — your data stays safe when the trial ends.';
-      cta = 'Upgrade';
-    } else if (status == 'trialing') {
+    } else if (status == 'trialing' && trialEnds != null) {
       headline = 'Your Pro trial has ended';
-      detail =
-          'Your workspace has moved to Starter with all properties and records preserved. '
-          'Choose Pro or Premium to unlock more.';
-      cta = 'Choose a Plan';
-      accent = GinataColors.warningOchre;
     } else if ((plan == 'pro' || plan == 'premium') &&
-        periodEnd != null &&
-        periodEnd.difference(now).inDays <= 7) {
+        periodEnd != null && !periodEnd.isAfter(now.add(const Duration(days: 7)))) {
       headline = planReminderTitle(plan, periodEnd, now, sub['auto_renew'] == true);
-      detail =
-          'Manage M-Pesa renewal, update auto-renew or download past receipts.';
-      cta = 'Manage';
-      accent = !periodEnd.isAfter(now) ? GinataColors.warningOchre : GinataColors.brassGold;
     } else if (plan == 'starter' && sub['trial_used'] == true) {
-      headline = 'You are on the free Starter plan';
-      detail =
-          'Upgrade to Pro for Google Forms check-ins, advanced reports and up to 15 active properties.';
-      cta = 'See Plans';
-      accent = GinataColors.secondary;
+      headline = 'Starter plan · Compare plans';
+    } else {
+      return const SizedBox.shrink();
     }
 
-    if (headline == null) return const SizedBox.shrink();
-
-    return GestureDetector(
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const SubscriptionScreen()),
-      ),
-      child: Container(
-        margin: const EdgeInsets.only(top: 16),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: accent.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: accent.withValues(alpha: 0.45)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(9),
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: Icon(
-                status == 'trialing'
-                    ? Icons.hourglass_top_rounded
-                    : Icons.workspace_premium_outlined,
-                color: accent,
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    headline,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.bold,
-                      color: GinataColors.textPrimaryOf(context),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    detail!,
-                    style: TextStyle(
-                      fontSize: 11,
-                      height: 1.4,
-                      color: GinataColors.textSecondaryOf(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: accent,
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Text(
-                cta,
-                style: const TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
+    final prefs = _prefs;
+    final host = AuthService.tourProfile?.id;
+    final key = 'plan_notice.${prefs?.getString('host_org_id')}.$host';
+    final notice = '$status:$plan:$trialEnds:$periodEnd:${sub['auto_renew']}';
+    if (prefs == null || _hiddenReminder == notice || prefs.getString(key) == notice) {
+      return const SizedBox.shrink();
+    }
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Material(
+        color: colors.primaryContainer,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: Row(children: [
+          Expanded(
+            child: InkWell(
+              onTap: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const SubscriptionScreen()),
+                );
+                if (mounted) _loadDashboardData();
+              },
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 0, 8),
+                  child: Row(children: [
+                    Icon(Icons.notifications_none_rounded, size: 20, color: colors.onPrimaryContainer),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(headline, style: TextStyle(fontSize: 13,
+                      fontWeight: FontWeight.w600, color: colors.onPrimaryContainer))),
+                    Icon(Icons.chevron_right, size: 18, color: colors.onPrimaryContainer),
+                  ]),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+          IconButton(
+            tooltip: 'Dismiss plan reminder',
+            color: colors.onPrimaryContainer,
+            icon: const Icon(Icons.close, size: 18),
+            onPressed: () {
+              setState(() => _hiddenReminder = notice);
+              prefs.setString(key, notice);
+            },
+          ),
+        ]),
       ),
     );
   }
@@ -249,7 +216,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       barrierDismissible: false,
       builder: (_) => const ManualBookingDialog(),
     );
-    if (result == true) {
+    if (mounted && result == true) {
+      await _refresh;
+      if (!mounted) return;
       _loadDashboardData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -280,7 +249,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     final netProfit = double.tryParse(
         _financialSummary['net_operating_profit']?.toString() ?? '0') ?? 0.0;
 
-    final today = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+    final today = DateUtils.dateOnly(DateTime.now());
+    final start = _dateOnly(_financialSummary['start_date']);
+    final end = _dateOnly(_financialSummary['end_date']);
+    final period = start == null || end == null ? 'Last 30 days' :
+        '${DateFormat('d MMM').format(start)} – ${DateFormat('d MMM').format(end)}';
     final arrivalsToday = activeStays.where((r) {
       return _isSameDay(_dateOnly(r['check_in_date']), today);
     }).length;
@@ -305,8 +278,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     final todaysStays = scheduledStays.where((stay) {
       return _isSameDay(_dateOnly(stay['check_in_date']), today) ||
           _isSameDay(_dateOnly(stay['check_out_date']), today);
-    }).take(3);
+    }).take(3).toList();
 
+    final recent = _reservations.where((r) => !todaysStays.contains(r)).take(3).toList();
     final agenda = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -369,7 +343,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           ),
           const SizedBox(height: 2),
           Text(
-            'Projected Net Host Profit',
+            'Projected net profit · $period',
             style: TextStyle(
               color: const Color(0xFFC5E9D9), fontSize: 12,
               fontWeight: FontWeight.w500,
@@ -398,19 +372,6 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 _revenueMetric(entry.key, GinataFormatters.formatKES(entry.value)),
             ]);
           }),
-          if (gross > 0) ...[
-            const SizedBox(height: 14),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(3),
-              child: LinearProgressIndicator(
-                value: (gross > 0) ? (collected / gross).clamp(0.0, 1.0) : 0.0,
-                backgroundColor: Colors.white24,
-                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF92E4B7)),
-                semanticsLabel: 'Revenue collected',
-                minHeight: 9,
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -621,6 +582,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
 
             const SizedBox(height: 20),
 
+            if (appearance == GinataAppearance.classic && todaysStays.isNotEmpty) ...[
+              agenda,
+              const SizedBox(height: 12),
+            ],
             // Quick Actions
             Text(
               'QUICK ACTIONS',
@@ -649,6 +614,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             const SizedBox(height: 24),
 
             // Recent Stays
+            if (_isLoading || _reservations.isEmpty ||
+                recent.isNotEmpty)
             Wrap(
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -708,7 +675,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 ),
               )
             else
-              ..._reservations.take(3).map((res) => _buildScheduleCard(res)),
+              ...recent.map(_buildScheduleCard),
 
             const SizedBox(height: 20),
 
@@ -717,13 +684,12 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               GestureDetector(
                 onTap: () => widget.onNavigateTab(1),
                 child: Container(
-                  height: 120,
+                  constraints: const BoxConstraints(minHeight: 112),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(16),
                     gradient: GinataColors.portfolioGradient,
                   ),
                   child: Stack(
-                    fit: StackFit.expand,
                     children: [
                       Positioned(
                         right: -20, top: -20,
@@ -749,7 +715,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                                   const SizedBox(height: 4),
                                   Text(
                                     _propertyCount == 0
-                                        ? 'Add Your First Estate'
+                                        ? 'Add your first home'
                                         : '$_propertyCount ${_propertyCount == 1 ? "Property" : "Properties"} Managed',
                                     style: TextStyle(
                                       color: GinataColors.primary, fontSize: 16,
@@ -861,7 +827,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.12)),
@@ -886,7 +852,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   ),
                 ),
               ),
-              Icon(Icons.chevron_right, size: 18, color: GinataColors.textMutedOf(context)),
+
             ],
           ),
         ),
