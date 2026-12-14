@@ -1,5 +1,7 @@
 # Ginata development handoff
 
+**Current checkpoint** — [Ginata 1.0.0 release status and remaining acceptance checks](release-1.0.0.md). This supersedes the deployment and test status below.
+
 **Start with the [14 December developer handoff and remaining work](domain-calendar-status.md).** It supersedes older branch and deployment instructions.
 
 ## 14 December 2026 · Production domain transition

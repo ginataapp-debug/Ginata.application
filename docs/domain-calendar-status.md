@@ -1,5 +1,7 @@
 # Ginata developer handoff · 14 December 2026
 
+**Current checkpoint** — [Ginata 1.0.0 release status and remaining acceptance checks](release-1.0.0.md). This supersedes the deployment and test status below.
+
 **Start with a signed-in staging test.** The earlier missing-password error is resolved. The browser challenge works. Nobody has verified the full current flow from a staging host login through guest booking, staff turnover and checkout. Keep changes on the review branches until that passes. Production release approval so far covered domain fixes only.
 
 ## 1. Open the right code
