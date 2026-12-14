@@ -51,7 +51,7 @@ function browserResponse(response, status) {
 export default {
   fetch(request, env, context) {
     const incoming = new URL(request.url);
-    if (incoming.hostname === "ginata-application.pages.dev") {
+    if (["ginata-application.pages.dev", "www.ginata.co.ke"].includes(incoming.hostname)) {
       incoming.host = "ginata.co.ke";
       return Response.redirect(incoming.href, 302);
     }

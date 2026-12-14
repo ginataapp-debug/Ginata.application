@@ -65,11 +65,13 @@ test("web entry points redirect only the old host and preserve query parameters"
   const {readFile} = await import("node:fs/promises");
   const script = await readFile(new URL("./build_cloudflare.sh",import.meta.url),"utf8");
   const routes = JSON.parse(script.split("\n").find(line => line.startsWith('{"version":1'))).include;
-  for (const path of ["/", "/app/", "/app", "/admin", "/download", "/privacy", "/account-deletion"]) {
+  for (const path of ["/", "/app/", "/app", "/admin", "/download", "/privacy", "/account-deletion", "/robots.txt", "/sitemap.xml"]) {
     assert.ok(routes.includes(path));
     const suffix = path + "?mode=signup&source=test";
     const res = worker.fetch(new Request("https://ginata-application.pages.dev" + suffix), {}, {});
     assert.equal(res.status,302);
+    const www = worker.fetch(new Request("https://www.ginata.co.ke" + suffix), {}, {});
+    assert.equal(www.headers.get("Location"), "https://ginata.co.ke" + suffix);
     assert.equal(res.headers.get("Location"),"https://ginata.co.ke" + suffix);
     const env = {ASSETS:{fetch: () => new Response("app")}};
     assert.equal(worker.fetch(new Request("https://ginata.co.ke" + suffix), env, {}).status,200);
