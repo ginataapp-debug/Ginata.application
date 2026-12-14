@@ -19,7 +19,7 @@ class _WorkspaceTourState extends State<_WorkspaceTour> {
 
   static const _hostSteps = [
     (Icons.storefront_outlined, 'Make Ginata yours',
-      'Open More → Host Profile & Brand Studio. Add your logo in Brand, enter your contact details in Profile, then check a sample receipt in Preview. Tap Save.'),
+      'Open More → Profile & brand. Add your logo in Brand, enter your contact details in Profile, then check a sample receipt in Preview. Tap Save.'),
     (Icons.apartment_outlined, 'Add your first home',
       'In Estates, add a property, set its nightly rate and choose a cover photo. Open Share listing to copy the guest link.'),
     (Icons.event_busy_outlined, 'Protect unavailable nights',

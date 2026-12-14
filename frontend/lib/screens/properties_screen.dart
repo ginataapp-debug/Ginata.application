@@ -1784,12 +1784,12 @@ class _PropertyCardState extends State<_PropertyCard> {
                     if (property['bedrooms'] != null)
                     _CardSpec(
                       icon: Icons.bed_outlined,
-                      label: '${property['bedrooms']} ${property['bedrooms'] == 1 ? 'bedroom' : 'bedrooms'}',
+                      label: propertyCount(property['bedrooms'], 'bedroom'),
                     ),
                     if (property['bathrooms'] != null)
                     _CardSpec(
                       icon: Icons.bathtub_outlined,
-                      label: '${property['bathrooms']} ${property['bathrooms'] == 1 ? 'bath' : 'baths'}',
+                      label: propertyCount(property['bathrooms'], 'bathroom'),
                     ),
                     if (property['max_guests'] != null)
                     _CardSpec(

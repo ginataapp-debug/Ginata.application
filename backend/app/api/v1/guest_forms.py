@@ -3,6 +3,7 @@ from typing import List, Optional
 from datetime import timezone, datetime
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 from fastapi.responses import HTMLResponse
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
@@ -216,7 +217,10 @@ def google_forms_push(
 
 
 # 2. Public Endpoints for Guest Check-in Link
-GUEST_LINK_HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
+GUEST_LINK_HEADERS = {
+    "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
+    "X-Robots-Tag": "noindex, nofollow, noarchive", "X-Content-Type-Options": "nosniff",
+}
 
 
 @router.get("/public/forms/{token}", response_model=PublicGuestFormView)
@@ -239,13 +243,27 @@ def public_fill_form(token: str, db: Session = Depends(get_db)):
     if view.is_reviewed:
         return HTMLResponse("<h1>Your guest details have already been reviewed.</h1>", headers=GUEST_LINK_HEADERS)
     endpoint = json.dumps(f"/api/v1/public/forms/{token}/submit").replace("<", "\\u003c")
-    return HTMLResponse(f'''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ginata guest registration</title><style>body{{font:16px system-ui;background:#f7f4ed;color:#003329;margin:0;padding:24px}}main{{max-width:520px;margin:auto}}input,textarea,button{{box-sizing:border-box;width:100%;padding:14px;margin:8px 0 20px;border:1px solid #b1c4b9;border-radius:12px;font:inherit}}button{{background:#003329;color:white;cursor:pointer}}label{{display:block}}.hidden{{display:none}}</style><main><h1>Welcome to {escape(view.property_name)}</h1><p>{view.check_in_date} – {view.check_out_date}</p><form id="guest"><label>Full name<input name="guest_name" required maxlength="200" autocomplete="name" value="{escape(view.primary_guest_name, quote=True)}"></label><label>Email<input name="guest_email" type="email" autocomplete="email"></label><label>Phone<input name="guest_phone" type="tel" autocomplete="tel"></label><label>Estimated arrival<input name="eta" type="time"></label><label>Special requests<textarea name="special_requests" maxlength="2000"></textarea></label><label class="hidden">Leave blank<input name="honeypot" tabindex="-1" autocomplete="off"></label><button id="submit">Send guest details</button><p id="result" role="status"></p></form></main><script>const form=document.getElementById('guest');form.addEventListener('submit',async event=>{{event.preventDefault();const button=document.getElementById('submit'),result=document.getElementById('result');button.disabled=true;try{{const data=Object.fromEntries(new FormData(form));for(const key of Object.keys(data))if(!data[key])delete data[key];const response=await fetch({endpoint},{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify(data)}});if(!response.ok)throw new Error('Unable to submit. Check your details or contact your host.');result.textContent='Thank you. Your guest details have been sent to your host.';form.querySelectorAll('input,textarea').forEach(input=>input.disabled=true);}}catch(error){{result.textContent=error.message;button.disabled=false;}}}});</script></html>''', headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"})
+    return HTMLResponse(f'''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ginata guest registration</title><style>body{{font:16px system-ui;background:#f7f4ed;color:#003329;margin:0;padding:24px}}main{{max-width:520px;margin:auto}}input,textarea,button{{box-sizing:border-box;width:100%;padding:14px;margin:8px 0 20px;border:1px solid #b1c4b9;border-radius:12px;font:inherit}}button{{background:#003329;color:white;cursor:pointer}}label{{display:block}}.hidden{{display:none}}</style><main><h1>Welcome to {escape(view.property_name)}</h1><p>{view.check_in_date} – {view.check_out_date}</p><form id="guest"><label>Full name<input name="guest_name" required maxlength="200" autocomplete="name" value="{escape(view.primary_guest_name, quote=True)}"></label><label>Email<input name="guest_email" type="email" autocomplete="email"></label><label>Phone<input name="guest_phone" type="tel" autocomplete="tel"></label><label>Estimated arrival<input name="eta" type="time"></label><label>Special requests<textarea name="special_requests" maxlength="2000"></textarea></label><label class="hidden">Leave blank<input name="honeypot" tabindex="-1" autocomplete="off"></label><button id="submit">Send guest details</button><p id="result" role="status"></p></form></main><script>const form=document.getElementById('guest');form.addEventListener('submit',async event=>{{event.preventDefault();const button=document.getElementById('submit'),result=document.getElementById('result');button.disabled=true;try{{const data=Object.fromEntries(new FormData(form));for(const key of Object.keys(data))if(!data[key])delete data[key];const response=await fetch({endpoint},{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify(data)}});if(!response.ok)throw new Error('Unable to submit. Check your details or contact your host.');result.textContent='Thank you. Your guest details have been sent to your host.';form.querySelectorAll('input,textarea').forEach(input=>input.disabled=true);}}catch(error){{result.textContent=error.message;button.disabled=false;}}}});</script></html>''', headers=GUEST_LINK_HEADERS)
 
 
-@router.post("/public/forms/{token}/submit", response_model=GuestFormSubmissionResponse)
+class GuestSubmissionReceipt(BaseModel):
+    id: str
+    form_status: str
+    eta: Optional[str] = None
+    flight_number: Optional[str] = None
+
+
+@router.post("/public/forms/{token}/submit", response_model=GuestSubmissionReceipt)
 def public_submit_form(
     token: str,
     submit_in: PublicGuestFormSubmitRequest,
+    response: Response,
     db: Session = Depends(get_db)
 ):
-    return submit_public_guest_form(db, token, submit_in)
+    response.headers.update(GUEST_LINK_HEADERS)
+    submission = submit_public_guest_form(db, token, submit_in)
+    # Echo only details supplied with this submission, never stored identity or review fields.
+    return GuestSubmissionReceipt(
+        id=submission.id, form_status=submission.form_status,
+        eta=submit_in.eta, flight_number=submit_in.flight_number,
+    )

@@ -7,7 +7,9 @@ enum NavigationMode { mobile, desktop }
 
 NavigationMode _getNavigationMode(BuildContext context) {
   final width = MediaQuery.sizeOf(context).width;
-  return width >= 600 ? NavigationMode.desktop : NavigationMode.mobile;
+  return width >= 760 && MediaQuery.sizeOf(context).height >= 480
+      ? NavigationMode.desktop
+      : NavigationMode.mobile;
 }
 
 class GinataNavShell extends StatelessWidget {
@@ -60,12 +62,14 @@ class GinataNavShell extends StatelessWidget {
     } else {
       return Scaffold(
         body: child,
-        bottomNavigationBar: NavMobileBar(
-          currentRoute: currentRoute,
-          onRouteChanged: onRouteChange ?? (_) {},
-          onMoreSelected: onMoreSelected,
-          screens: screens,
-        ),
+        bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0
+            ? null
+            : NavMobileBar(
+                currentRoute: currentRoute,
+                onRouteChanged: onRouteChange ?? (_) {},
+                onMoreSelected: onMoreSelected,
+                screens: screens,
+              ),
       );
     }
   }
@@ -95,7 +99,7 @@ const List<NavItemData> kNavItems = [
   ),
   NavItemData(
     route: '/properties',
-    label: 'Estates',
+    label: 'Homes',
     icon: Icons.domain_outlined,
     iconActive: Icons.domain,
   ),
@@ -128,7 +132,7 @@ const List<NavItemData> kSidebarSecondaryNavItems = [
   ),
   NavItemData(
     route: '/templates',
-    label: 'Brand Studio',
+    label: 'Profile & brand',
     icon: Icons.text_snippet_outlined,
     iconActive: Icons.text_snippet,
   ),
@@ -172,7 +176,7 @@ class NavSidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 240,
+      width: MediaQuery.sizeOf(context).width < 960 ? 222 : 240,
       color: GinataColors.surfaceOf(context),
       child: Column(
         children: [
@@ -187,13 +191,19 @@ class NavSidebar extends StatelessWidget {
                   size: 28,
                 ),
                 const SizedBox(width: GinataDesign.spacingSm),
-                Text(
-                  'Ginata',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1.2,
-                    color: GinataColors.primaryOf(context),
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Ginata',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.2,
+                        color: GinataColors.primaryOf(context),
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -283,7 +293,7 @@ class NavSidebar extends StatelessWidget {
         : Colors.transparent;
 
     final fg = isSelected
-        ? GinataColors.onPrimaryOf(context)
+        ? GinataColors.onPrimaryContainerOf(context)
         : GinataColors.textPrimaryOf(context);
 
     return Material(
@@ -338,57 +348,100 @@ class NavMobileBar extends StatelessWidget {
 
     final scheme = Theme.of(context).colorScheme;
     final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero : const Duration(milliseconds: 300);
+        ? Duration.zero
+        : const Duration(milliseconds: 300);
     final selected = moreSelected ? primaryItems.length : currentIndex;
-    final items = [...primaryItems, const NavItemData(route: '/more', label: 'More',
-        icon: Icons.more_horiz, iconActive: Icons.more_horiz)];
+    final items = [
+      ...primaryItems,
+      const NavItemData(
+        route: '/more',
+        label: 'More',
+        icon: Icons.more_horiz,
+        iconActive: Icons.more_horiz,
+      ),
+    ];
+    final compact =
+        MediaQuery.sizeOf(context).height < 460 ||
+        MediaQuery.textScalerOf(context).scale(11) > 14;
+    final narrow = MediaQuery.sizeOf(context).width < 360;
     return SafeArea(
       top: false,
-      minimum: const EdgeInsets.fromLTRB(10, 4, 10, 10),
-      child: Material(
-        color: scheme.surface,
-        elevation: 8,
-        shadowColor: scheme.primary.withValues(alpha: .32),
-        borderRadius: BorderRadius.circular(36),
-        clipBehavior: Clip.antiAlias,
-        child: NavigationBarTheme(
-          data: NavigationBarThemeData(
-            labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
-              color: scheme.onSurface, fontSize: 11,
-              fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500)),
-            iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
-              color: states.contains(WidgetState.selected) ? scheme.onPrimary : scheme.onSurfaceVariant)),
-          ),
-          child: NavigationBar(
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            height: 72,
-            animationDuration: duration,
-            indicatorColor: scheme.primary,
-            selectedIndex: selected,
-            labelBehavior: MediaQuery.sizeOf(context).width < 350 || MediaQuery.textScalerOf(context).scale(11) > 14
-              ? NavigationDestinationLabelBehavior.onlyShowSelected
-              : NavigationDestinationLabelBehavior.alwaysShow,
-            onDestinationSelected: (i) {
-              if (i == primaryItems.length) {
-                onMoreSelected?.call();
-              } else {
-                onRouteChanged(items[i].route);
-              }
-            },
-            destinations: [
-              for (var i = 0; i < items.length; i++)
-                NavigationDestination(
-                  tooltip: items[i].label,
-                  label: items[i].label,
-                  icon: AnimatedScale(
-                    duration: duration,
-                    scale: selected == i ? 1.08 : .9,
-                    curve: Curves.easeOutBack,
-                    child: Icon(selected == i ? items[i].iconActive : items[i].icon),
+      minimum: EdgeInsets.fromLTRB(
+        narrow ? 5 : 12,
+        4,
+        narrow ? 5 : 12,
+        compact ? 4 : 10,
+      ),
+      child: Align(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 450),
+          child: Material(
+            color: scheme.surface,
+            elevation: 5,
+            shadowColor: scheme.primary.withValues(alpha: .32),
+            shape: RoundedRectangleBorder(
+              side: BorderSide(color: scheme.outlineVariant),
+              borderRadius: BorderRadius.circular(compact ? 26 : 32),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: NavigationBarTheme(
+              data: NavigationBarThemeData(
+                labelTextStyle: WidgetStateProperty.resolveWith(
+                  (states) => TextStyle(
+                    color: scheme.onSurface,
+                    fontSize: narrow ? 10 : 11,
+                    fontWeight: states.contains(WidgetState.selected)
+                        ? FontWeight.w700
+                        : FontWeight.w500,
                   ),
                 ),
-            ],
+                iconTheme: WidgetStateProperty.resolveWith(
+                  (states) => IconThemeData(
+                    color: states.contains(WidgetState.selected)
+                        ? scheme.onPrimary
+                        : scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              child: NavigationBar(
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                height: compact ? 54 : 68,
+                animationDuration: duration,
+                indicatorColor: Colors.transparent,
+                selectedIndex: selected,
+                labelBehavior: compact || MediaQuery.sizeOf(context).width < 310
+                    ? NavigationDestinationLabelBehavior.alwaysHide
+                    : NavigationDestinationLabelBehavior.alwaysShow,
+                onDestinationSelected: (i) {
+                  if (i == primaryItems.length) {
+                    onMoreSelected?.call();
+                  } else {
+                    onRouteChanged(items[i].route);
+                  }
+                },
+                destinations: [
+                  for (var i = 0; i < items.length; i++)
+                    NavigationDestination(
+                      tooltip: items[i].label,
+                      label: narrow && i == 2 ? "Dates" : items[i].label,
+                      icon: AnimatedScale(
+                        duration: duration,
+                        scale: selected == i ? 1.08 : .9,
+                        curve: Curves.easeOutBack,
+                        child: AnimatedContainer(
+                          duration: duration, width: 36, height: 30,
+                          decoration: BoxDecoration(
+                            color: selected == i ? scheme.primary : Colors.transparent,
+                            borderRadius: BorderRadius.circular(14)),
+                          child: Icon(selected == i ? items[i].iconActive : items[i].icon, size: 22),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

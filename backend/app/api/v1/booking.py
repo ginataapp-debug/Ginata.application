@@ -5,17 +5,17 @@ from threading import Lock
 from time import monotonic
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
-from sqlalchemy import select
+from sqlalchemy import select, tuple_
 from starlette.responses import JSONResponse
 
 from backend.app.api.deps import get_current_owner
 from backend.app.core.config import settings
 from backend.app.core.database import get_db
-from backend.app.models.booking import BookingQuote, BookingRequest, ListingSettings
+from backend.app.models.booking import BookingMailEvent, BookingQuote, BookingRequest, ListingSettings
 from backend.app.models.models import Property
 from backend.app.services.direct_booking import booking_enabled, decide_request, iso_utc, issue_quote, submit_request, utc_now
 from backend.app.services.inventory_lock import lock_property
@@ -176,7 +176,12 @@ def update_settings(property_id: str, change: BookingSettingsInput, db=Depends(g
 
 
 @router.get("/booking-requests")
-def inbox(status: Literal["pending", "accepted", "declined"] = "pending", db=Depends(get_db), host=Depends(get_current_owner)):
+def inbox(
+    status: Literal["pending", "accepted", "declined"] = "pending",
+    before: Annotated[str | None, Query(max_length=64)] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 100,
+    db=Depends(get_db), host=Depends(get_current_owner),
+):
     query = select(BookingRequest, BookingQuote, Property.name).select_from(BookingRequest).join(
         BookingQuote, BookingRequest.quote_id == BookingQuote.id,
     ).join(
@@ -184,15 +189,37 @@ def inbox(status: Literal["pending", "accepted", "declined"] = "pending", db=Dep
     ).where(
         BookingRequest.organization_id == host.organization_id, Property.organization_id == host.organization_id,
         BookingQuote.organization_id == host.organization_id, BookingQuote.property_id == Property.id,
-        BookingRequest.status == status, BookingRequest.expires_at > utc_now(),
-    ).order_by(BookingRequest.created_at.desc(), BookingRequest.id.desc()).limit(100)
+        BookingRequest.status == status,
+    )
+    if status == "pending":
+        query = query.where(BookingRequest.expires_at > utc_now())
+    if before is not None:
+        cursor = db.execute(select(BookingRequest.created_at, BookingRequest.id).where(
+            BookingRequest.organization_id == host.organization_id, BookingRequest.id == before,
+        )).first()
+        if cursor is None:
+            raise HTTPException(404, "Booking request not found")
+        query = query.where(tuple_(BookingRequest.created_at, BookingRequest.id) < tuple(cursor))
+    query = query.order_by(BookingRequest.created_at.desc(), BookingRequest.id.desc()).limit(limit)
+    page = db.execute(query).all()
+    history = {booking.id: [] for booking, _, _ in page}
+    if history:
+        events = select(BookingMailEvent).where(
+            BookingMailEvent.request_id.in_(history),
+        ).order_by(BookingMailEvent.kind)
+        for event in db.scalars(events):
+            history[event.request_id].append({
+                "kind": event.kind, "attempts": event.attempts,
+                "status": "provider_accepted" if event.status == "sent" else event.status,
+            })
     return [{
+        "mail_events": history[booking.id],
         "id": booking.id, "reference": booking.reference, "property_name": name,
         "name": booking.name, "email": booking.email, "phone": booking.phone,
         "check_in": quote.check_in, "check_out": quote.check_out, "guests": quote.guests,
         "total": f"{quote.total:.2f}", "currency": quote.currency,
         "status": booking.status, "expires_at": iso_utc(booking.expires_at),
-    } for booking, quote, name in db.execute(query)]
+    } for booking, quote, name in page]
 
 
 class DecisionInput(BaseModel):

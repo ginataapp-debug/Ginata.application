@@ -34,7 +34,7 @@ The combined API client retains the 60-second timeout across response headers an
 | Render guest requests | `DIRECT_BOOKING_ENABLED=false` initially. Set true in isolated staging and later for approved pilot intake. Require owner opt-in per property. |
 | Render booking mail | Start with `BOOKING_MAIL_ENABLED=false`. Select `BOOKING_EMAIL_PROVIDER=gmail` or `brevo`. Enable the worker only after reviewing pending events and testing recipients. |
 | Render Brevo | Server only `BREVO_API_KEY` and verified `BREVO_FROM_EMAIL`. Use the transactional HTTPS API. The implemented selection key is BOOKING_EMAIL_PROVIDER. Ignore older proposed TRANSACTIONAL_EMAIL_PROVIDER and BREVO_FROM_NAME variables. |
-| Pages build and Worker runtime | Set `GINATA_API_ORIGIN` to the correct HTTPS origin without /api/v1. Align `DIRECT_BOOKING` in both build and runtime. Set `STOREFRONT_SHARING` at build time. Rebuild after changing compile-time flags. |
+| Pages build and Worker runtime | Set `GINATA_API_ORIGIN` to the correct HTTPS origin without /api/v1. Align `DIRECT_BOOKING` in both build and runtime. Set `STOREFRONT_SHARING` on Render, in the Pages build and in the Worker runtime. It defaults off. Owners can still revoke links while paused. Rebuild after changing compile-time flags. |
 | Android | Compile API_URL with /api/v1 and matching DIRECT_BOOKING and STOREFRONT_SHARING flags. Keep test builds private. |
 
 ## 3. Prove the complete booking journey

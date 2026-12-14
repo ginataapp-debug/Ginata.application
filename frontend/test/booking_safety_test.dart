@@ -9,9 +9,11 @@ import 'package:http/testing.dart';
 void main() {
   int failures = 0;
   int writes = 0;
+  Map? patch;
   setUp(() {
     failures = 0;
     writes = 0;
+    patch = null;
     final previous = ApiService.client;
     ApiService.client = MockClient((r) async {
       if (r.url.path.endsWith('/properties')) {
@@ -33,6 +35,10 @@ void main() {
       }
       if (r.url.path.endsWith('/check-conflicts')) {
         return http.Response('{"has_conflict":false,"conflicts":[]}', 200);
+      }
+      if (r.method == 'PATCH') {
+        patch = jsonDecode(r.body);
+        return http.Response('{"primary_guest_id":"new"}', 200);
       }
       writes++;
       return http.Response('{}', 200);
@@ -70,6 +76,35 @@ void main() {
     expect(find.text('Confirm Booking'), findsNothing);
     expect(writes, 0);
   });
+  testWidgets(
+    'a correction sends a scoped guest change without moving the stay',
+    (t) async {
+      await open(
+        t,
+        data: {
+          'id': 'stay',
+          'property_id': 'p',
+          'reservation_status': 'confirmed',
+          'check_in_date': '2031-01-02',
+          'check_out_date': '2031-01-04',
+          'primary_guest_id': 'old',
+          'primary_guest': {'first_name': 'Sam', 'last_name': 'Test'},
+          'nightly_rate': 2000,
+        },
+      );
+      final first = find.byWidgetPredicate(
+        (w) => w is TextField && w.decoration?.labelText == 'First Name *',
+      );
+      await t.ensureVisible(first);
+      await t.enterText(first, 'Alex');
+      await t.pumpAndSettle();
+      await t.tap(find.text('Save Changes'));
+      await t.pumpAndSettle();
+      expect(patch?['guest_correction']?['first_name'], 'Alex');
+      expect(patch?['guest_correction']?['expected_guest_id'], 'old');
+      expect(patch!.containsKey('property_id'), isFalse);
+    },
+  );
   testWidgets('editing an older walk-in keeps unsupported fields read only', (
     t,
   ) async {

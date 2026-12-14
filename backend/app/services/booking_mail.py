@@ -1,4 +1,5 @@
 from datetime import timedelta
+from html import escape
 from email.message import EmailMessage
 from email.utils import formataddr
 import logging
@@ -22,6 +23,16 @@ _MESSAGES = {
 }
 
 
+def booking_html(subject, text):
+    paragraphs = "".join(f"<p>{escape(line)}</p>" for line in text.split("\n\n"))
+    return (
+        '<div style="background:#edf4ef;padding:20px;font:16px/1.6 Arial,sans-serif;color:#14382d">'
+        '<div style="max-width:560px;margin:auto;background:white;border-radius:16px;padding:24px">'
+        '<strong style="color:#126143">Ginata</strong>'
+        f'<h1 style="font-size:23px">{escape(subject)}</h1>{paragraphs}</div></div>'
+    )
+
+
 def send_booking_mail(recipient, subject, text, event_id):
     if settings.BOOKING_EMAIL_PROVIDER == "brevo":
         if not settings.BREVO_API_KEY or not settings.BREVO_FROM_EMAIL:
@@ -33,6 +44,7 @@ def send_booking_mail(recipient, subject, text, event_id):
                 json={
                     "sender": {"name": "Ginata", "email": settings.BREVO_FROM_EMAIL},
                     "to": [{"email": recipient}], "subject": subject, "textContent": text,
+                    "htmlContent": booking_html(subject, text),
                     "tags": [event_id],
                 },
                 timeout=10,
@@ -51,6 +63,7 @@ def send_booking_mail(recipient, subject, text, event_id):
     message["Subject"] = subject
     message["Message-ID"] = f"<{event_id}@ginata.co.ke>"
     message.set_content(text)
+    message.add_alternative(booking_html(subject, text), subtype="html")
     return gmail_delivery_result(message)
 
 

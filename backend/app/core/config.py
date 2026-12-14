@@ -131,6 +131,7 @@ class Settings(BaseModel):
     GMAIL_CLIENT_SECRET: str = os.getenv("GMAIL_CLIENT_SECRET", "").strip()
     GMAIL_REFRESH_TOKEN: str = os.getenv("GMAIL_REFRESH_TOKEN", "").strip()
     GMAIL_FROM_EMAIL: str = os.getenv("GMAIL_FROM_EMAIL", "").strip()
+    STOREFRONT_SHARING: bool = os.getenv("STOREFRONT_SHARING", "false").lower() == "true"
     DIRECT_BOOKING_ENABLED: bool = os.getenv("DIRECT_BOOKING_ENABLED", "false").lower() == "true"
     BOOKING_MAIL_ENABLED: bool = os.getenv("BOOKING_MAIL_ENABLED", "false").lower() == "true"
     BOOKING_EMAIL_PROVIDER: Literal["gmail", "brevo"] = Field(
@@ -175,6 +176,9 @@ class Settings(BaseModel):
     GOOGLE_OAUTH_STATE_SECRET: str = os.getenv("GOOGLE_OAUTH_STATE_SECRET", "")
     GOOGLE_OAUTH_STATE_TTL_MINUTES: int = Field(
         default=int(os.getenv("GOOGLE_OAUTH_STATE_TTL_MINUTES", "10")), validate_default=True, ge=1, le=30
+    )
+    CALENDAR_POLL_SECONDS: int | None = Field(
+        default=os.getenv("CALENDAR_POLL_SECONDS"), validate_default=True, ge=0, le=86400
     )
     GOOGLE_FORMS_POLL_SECONDS: int = Field(
         default=int(os.getenv("GOOGLE_FORMS_POLL_SECONDS", "60")), validate_default=True, ge=0, le=3600

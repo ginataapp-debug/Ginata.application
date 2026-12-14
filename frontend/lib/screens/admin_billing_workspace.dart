@@ -48,8 +48,9 @@ class _AdminBillingWorkspaceState extends State<AdminBillingWorkspace> {
     });
     try {
       final response = await ApiService.request('GET', _path);
-      if (mounted)
+      if (mounted) {
         setState(() => _data = Map<String, dynamic>.from(response as Map));
+      }
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {

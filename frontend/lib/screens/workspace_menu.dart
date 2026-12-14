@@ -14,8 +14,7 @@ enum Tool {
   ),
   invoices('Invoice Studio', Icons.receipt_long_outlined, 'Money'),
   reports('Financial Reports', Icons.insights_outlined, 'Money'),
-  brand('Host Profile & Brand Studio', Icons.palette_outlined, 'Workspace'),
-  organisation('Organisation & Branding', Icons.store_outlined, 'Workspace'),
+  brand('Profile & brand', Icons.palette_outlined, 'Workspace'),
   subscription(
     'Subscription & Billing',
     Icons.workspace_premium_outlined,
@@ -58,9 +57,9 @@ class _WorkspaceMenuState extends State<WorkspaceMenu> {
     final sections = <String, List<Tool>>{};
     for (final tool in Tool.values) {
       if (tool == Tool.admin && !widget.admin) continue;
-      if (tool == Tool.alerts && query.isEmpty) continue;
+      if (query.isEmpty && (tool == Tool.alerts || tool == Tool.settings)) continue;
       final keywords = switch (tool) {
-        Tool.brand => 'document styles logo profile',
+        Tool.brand => 'organisation organization branding business document styles logo profile',
         Tool.share => 'property properties listings whatsapp',
         Tool.tasks => 'cleaners staff maintenance',
         Tool.permissions => 'invite staff',
@@ -151,77 +150,57 @@ class _WorkspaceMenuState extends State<WorkspaceMenu> {
                 padding: EdgeInsets.all(20),
                 child: Text('No matching tools. Try another name.'),
               ),
-            for (final group in sections.entries) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
-                child: Text(
-                  group.key,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-              ),
-              if (group.key == 'Quick actions' &&
-                  MediaQuery.textScalerOf(context).scale(14) < 18 &&
-                  MediaQuery.sizeOf(context).width >= 350)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            if (query.isEmpty) ...[
+              const SizedBox(height: 12),
+              Row(children: [
+                for (final action in [Tool.share, Tool.tasks, Tool.messages])
+                  Expanded(child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: TextButton(
+                      style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2)),
+                      onPressed: () => select(action),
+                      child: Column(children: [
+                        Icon(action.icon),
+                        const SizedBox(height: 6),
+                        Text(action.title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
+                      ]),
+                    ),
+                  )),
+              ]),
+              const Divider(),
+              _item(Tool.brand, select),
+              for (final entry in const {
+                'Hosting': (Icons.home_work_outlined, 'Guests & team'),
+                'Money': (Icons.account_balance_wallet_outlined, 'Money & documents'),
+                'Workspace': (Icons.tune_rounded, 'Workspace & plan'),
+              }.entries)
+                ExpansionTile(
+                  tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+                  leading: Icon(entry.value.$1),
+                  title: Text(entry.value.$2),
                   children: [
-                    for (final tool in group.value)
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 3),
-                          child: FilledButton.tonal(
-                            style: FilledButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 5,
-                                vertical: 14,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(18),
-                              ),
-                            ),
-                            onPressed: () => select(tool),
-                            child: Column(
-                              children: [
-                                Icon(tool.icon),
-                                const SizedBox(height: 8),
-                                Text(
-                                  tool.title,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(fontSize: 13),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
+                    for (final tool in sections[entry.key] ?? <Tool>[])
+                      if (tool != Tool.brand) _item(tool, select),
                   ],
-                )
-              else
-                Material(
-                  borderRadius: BorderRadius.circular(20),
-                  clipBehavior: Clip.antiAlias,
-                  color: colors.surfaceContainerLow,
-                  child: Column(
-                    children: [
-                      for (final tool in group.value)
-                        ListTile(
-                          leading: Icon(
-                            tool.icon,
-                            color: tool == Tool.logout
-                                ? colors.error
-                                : colors.primary,
-                          ),
-                          title: Text(tool.title),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => select(tool),
-                        ),
-                    ],
-                  ),
                 ),
-            ],
+              _item(Tool.logout, select),
+            ] else
+              for (final group in sections.values)
+                for (final tool in group) _item(tool, select),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _item(Tool tool, void Function(Tool) select) {
+    final colors = Theme.of(context).colorScheme;
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+      leading: Icon(tool.icon, color: tool == Tool.logout ? colors.error : colors.primary),
+      title: Text(tool.title),
+      trailing: const Icon(Icons.chevron_right, size: 20),
+      onTap: () => select(tool),
     );
   }
 }

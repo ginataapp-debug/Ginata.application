@@ -55,6 +55,34 @@ void main() {
     await controller.setAppearance(GinataAppearance.classic);
   });
 
+  testWidgets('a completed stay stays in the schedule without counting as occupied', (tester) async {
+    final original = ApiService.client;
+    addTearDown(() {ApiService.client.close(); ApiService.client = original; tester.view.reset();});
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 734);
+    final today = DateTime.now();
+    ApiService.client = MockClient((r) async {
+      final body = switch(r.url.path) {
+        '/api/v1/reservations' => [{
+          'primary_guest': {'first_name':'Test', 'last_name':'Guest'},
+          'reservation_status':'checked_out', 'total_amount':90000000,
+          'check_in_date':today.toIso8601String().split('T').first,
+          'check_out_date':today.add(const Duration(days:1)).toIso8601String().split('T').first,
+        }],
+        '/api/v1/properties' => [{'id':'p','name':'House'}],
+        _ => {},
+      };
+      return http.Response(jsonEncode(body),200);
+    });
+    await tester.pumpWidget(MaterialApp(theme: buildGinataTheme(),home:HomeDashboardScreen(onNavigateTab:(_){})));
+    await tester.pumpAndSettle();
+    expect(find.text('0%'), findsOneWidget);
+    expect(find.textContaining('0 active stays'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Checked out'), 220, scrollable:find.byType(Scrollable).first);
+    expect(find.text('Checked out'),findsOneWidget);
+
+  });
+
   testWidgets('dashboard avatar opens the picture editor', (tester) async {
     final apiClient = MockClient((request) async {
       switch (request.url.path) {

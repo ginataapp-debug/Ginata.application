@@ -39,10 +39,10 @@ class AuthService {
     );
   }
   static const String androidGoogleRedirectUri =
-      'com.ginata.app://login-callback';
+      String.fromEnvironment('GINATA_ANDROID_CALLBACK', defaultValue: 'com.ginata.app://login-callback');
 
   static const productionGoogleRedirectUri =
-      'https://ginata-application.pages.dev/app/';
+      '${String.fromEnvironment('GINATA_WEB_ORIGIN', defaultValue: 'https://ginata-application.pages.dev')}/app/';
 
   static String googleWebRedirectUri(Uri currentUri) {
     if (currentUri.host == 'localhost' || currentUri.host == '127.0.0.1') {
@@ -298,7 +298,7 @@ class AuthService {
 
   static Map<String, dynamic> _decodeBody(http.Response response) {
     try {
-      final body = jsonDecode(response.body);
+      final body = jsonDecode(utf8.decode(response.bodyBytes));
       if (body is Map) return Map<String, dynamic>.from(body);
     } catch (_) {}
     return {};

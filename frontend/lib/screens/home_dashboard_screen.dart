@@ -264,11 +264,13 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final activeStays = _reservations.where((r) {
+    final scheduledStays = _reservations.where((r) {
       final status = (r['reservation_status'] ?? '').toString().toLowerCase();
       return status == 'confirmed' || status == 'checked_in' || status == 'checked_out';
     }).toList();
 
+    final activeStays = scheduledStays.where((stay) =>
+        stay['reservation_status'].toString().toLowerCase() != 'checked_out').toList();
     final pendingBal = double.tryParse(
         _financialSummary['pending_balance']?.toString() ?? '0') ?? 0.0;
     final gross = double.tryParse(
@@ -282,7 +284,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     final arrivalsToday = activeStays.where((r) {
       return _isSameDay(_dateOnly(r['check_in_date']), today);
     }).length;
-    final departuresToday = activeStays.where((r) {
+    final departuresToday = scheduledStays.where((r) {
       return _isSameDay(_dateOnly(r['check_out_date']), today);
     }).length;
     final occupiedStays = activeStays.where((r) {
@@ -299,9 +301,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         ? 0
         : ((occupiedStays / _propertyCount) * 100).clamp(0, 100).round();
 
-    final colors = Theme.of(context).colorScheme;
     final appearance = ThemeController.instance.appearance;
-    final todaysStays = activeStays.where((stay) {
+    final todaysStays = scheduledStays.where((stay) {
       return _isSameDay(_dateOnly(stay['check_in_date']), today) ||
           _isSameDay(_dateOnly(stay['check_out_date']), today);
     }).take(3);
@@ -329,12 +330,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       ],
     );
     final revenueCard = Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
-        gradient: LinearGradient(
-          colors: [colors.surfaceContainerHigh, colors.surfaceContainer],
-        ),
+        gradient: GinataColors.revenueGradient,
         boxShadow: [
           BoxShadow(
             color: GinataColors.primary.withValues(alpha: 0.15),
@@ -345,43 +344,25 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'REVENUE OVERVIEW',
-                style: TextStyle(
-                  color: colors.onSurfaceVariant, fontSize: 10,
-                  fontWeight: FontWeight.w700, letterSpacing: 1.2,
-                ),
-              ),
-              GestureDetector(
-                onTap: () => widget.onNavigateTab(4),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: colors.onSurface.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    'Details →',
-                    style: TextStyle(
-                      color: colors.onSurfaceVariant, fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
+          Row(children: [
+            const Expanded(child: Text('REVENUE OVERVIEW',
+              style: TextStyle(color: Color(0xFFC5E9D9), fontSize: 11,
+                letterSpacing: 1, fontWeight: FontWeight.w700))),
+            TextButton.icon(
+              onPressed: () => widget.onNavigateTab(4),
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              label: const Text('Details'),
+              icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+              iconAlignment: IconAlignment.end,
+            ),
+          ]),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
               GinataFormatters.formatKES(netProfit),
               style: TextStyle(
-                color: colors.onSurface, fontSize: 28,
+                color: Colors.white, fontSize: 28,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -390,29 +371,41 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           Text(
             'Projected Net Host Profit',
             style: TextStyle(
-              color: colors.onSurfaceVariant, fontSize: 12,
+              color: const Color(0xFFC5E9D9), fontSize: 12,
               fontWeight: FontWeight.w500,
             ),
           ),
           const SizedBox(height: 16),
-          // Gross | Collected | Pending
-          Row(
-            children: [
-              _revenueMetric('Gross', GinataFormatters.formatKES(gross)),
-              Container(width: 1, height: 28, color: colors.onSurfaceVariant, margin: const EdgeInsets.symmetric(horizontal: 12)),
-              _revenueMetric('Collected', GinataFormatters.formatKES(collected)),
-              Container(width: 1, height: 28, color: colors.onSurfaceVariant, margin: const EdgeInsets.symmetric(horizontal: 12)),
-              _revenueMetric('Pending', GinataFormatters.formatKES(pendingBal)),
-            ],
-          ),
+          LayoutBuilder(builder: (context, box) {
+            final amounts = {'Gross': gross, 'Collected': collected, 'Pending': pendingBal};
+            final stacked = box.maxWidth < 300 || MediaQuery.textScalerOf(context).scale(13) > 15 ||
+                amounts.values.any((v) => GinataFormatters.formatKES(v).length > 11);
+            if (stacked) {
+              return Column(children: [
+                for (final entry in amounts.entries)
+                  Padding(padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(children: [
+                      Text(entry.key, style: const TextStyle(color: Color(0xFFC5E9D9))),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(GinataFormatters.formatKES(entry.value),
+                        textAlign: TextAlign.right,
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600))),
+                    ])),
+              ]);
+            }
+            return Row(children: [
+              for (final entry in amounts.entries)
+                _revenueMetric(entry.key, GinataFormatters.formatKES(entry.value)),
+            ]);
+          }),
           if (gross > 0) ...[
             const SizedBox(height: 14),
             ClipRRect(
               borderRadius: BorderRadius.circular(3),
               child: LinearProgressIndicator(
                 value: (gross > 0) ? (collected / gross).clamp(0.0, 1.0) : 0.0,
-                backgroundColor: colors.surface,
-                valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
+                backgroundColor: Colors.white24,
+                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF92E4B7)),
                 semanticsLabel: 'Revenue collected',
                 minHeight: 9,
               ),
@@ -594,37 +587,27 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               ),
             const SizedBox(height: 16),
 
-            // Operational snapshot
-            Row(
-              children: [
-                Expanded(
-                  child: _quickStatCard(
-                    icon: Icons.donut_large_outlined,
-                    label: 'Occupancy',
-                    value: '$occupancy%',
-                    color: GinataColors.primaryOf(context),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _quickStatCard(
-                    icon: Icons.login_outlined,
-                    label: 'Arrivals',
-                    value: '$arrivalsToday',
-                    color: GinataColors.successSage,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _quickStatCard(
-                    icon: Icons.logout_outlined,
-                    label: 'Departures',
-                    value: '$departuresToday',
-                    color: GinataColors.warningOchre,
-                  ),
-                ),
-              ],
-            ),
+            LayoutBuilder(builder: (context, box) {
+              final compact = box.maxWidth < 300 || MediaQuery.textScalerOf(context).scale(12) > 15;
+              final stats = [
+                (Icons.donut_large_outlined, 'Occupancy', '$occupancy%', GinataColors.primaryOf(context)),
+                (Icons.login_outlined, 'Arrivals', '$arrivalsToday', GinataColors.successSage),
+                (Icons.logout_outlined, 'Departures', '$departuresToday', GinataColors.warningOchre),
+              ];
+              if (compact) {
+                return Card(child: Column(children: [
+                  for (final stat in stats)
+                    ListTile(leading: Icon(stat.$1, color: stat.$4),
+                      title: Text(stat.$2), trailing: Text(stat.$3)),
+                ]));
+              }
+              return Row(children: [
+                for (final stat in stats) ...[
+                  if (stat != stats.first) const SizedBox(width: 8),
+                  Expanded(child: _quickStatCard(icon: stat.$1, label: stat.$2, value: stat.$3, color: stat.$4)),
+                ],
+              ]);
+            }),
             const SizedBox(height: 8),
             Text(
               '${activeStays.length} active ${activeStays.length == 1 ? 'stay' : 'stays'} · '
@@ -666,8 +649,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             const SizedBox(height: 24),
 
             // Recent Stays
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
                   'Recent Stays',
@@ -834,11 +818,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: TextStyle(color: GinataColors.textMutedOf(context), fontSize: 10, fontWeight: FontWeight.w600)),
+          Text(label, style: TextStyle(color: const Color(0xFFC5E9D9), fontSize: 12, fontWeight: FontWeight.w600)),
           const SizedBox(height: 2),
           FittedBox(
             fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
-            child: Text(value, style: TextStyle(color: GinataColors.textPrimaryOf(context), fontSize: 13, fontWeight: FontWeight.w600)),
+            child: Text(value, style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -863,8 +847,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             child: Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: color)),
           ),
           const SizedBox(height: 2),
-          Text(label, style: TextStyle(fontSize: 10, color: GinataColors.textSecondaryOf(context), fontWeight: FontWeight.w500),
-            maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(label, style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context), fontWeight: FontWeight.w500)),
         ],
       ),
     );
@@ -916,7 +899,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     final guestName = '${guest['first_name'] ?? ''} ${guest['last_name'] ?? ''}'.trim();
     final prop = res['property'] ?? {};
     final propName = prop['name'] ?? 'Residence';
-    final source = (res['booking_source'] ?? 'direct').toString().toUpperCase();
+    final source = (res['booking_source'] ?? 'direct').toString().replaceAll('_', ' ').toUpperCase();
     final totalKes = GinataFormatters.formatKES(res['total_amount']);
     final status = (res['reservation_status'] ?? 'confirmed').toString().toLowerCase();
 
@@ -933,7 +916,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       statusLabel = 'Cancelled';
     } else {
       statusColor = GinataColors.warningOchre;
-      statusLabel = status[0].toUpperCase() + status.substring(1);
+      statusLabel = status.isEmpty ? 'Unknown' : status[0].toUpperCase() + status.substring(1).replaceAll('_', ' ');
     }
 
     return Container(
@@ -1029,39 +1012,33 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     ],
                   ),
                 ),
-                FittedBox(
+                const SizedBox(width: 6),
+                Flexible(child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(
-                    totalKes,
-                    style: TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context),
-                    ),
-                  ),
-                ),
+                  child: Text(totalKes, style: TextStyle(
+                    fontSize: 12, fontWeight: FontWeight.bold, color: GinataColors.primaryOf(context))),
+                )),
               ],
             ),
           ),
           const SizedBox(height: 10),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
+              Expanded(child: Wrap(
+                spacing: 10,
+                runSpacing: 6,
                 children: [
-                  Icon(Icons.login, size: 14, color: GinataColors.secondaryOf(context)),
-                  const SizedBox(width: 4),
-                  Text(
-                    '${res['check_in_date'] ?? ''}',
-                    style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context), fontWeight: FontWeight.w500),
-                  ),
-                  const SizedBox(width: 8),
-                  Icon(Icons.logout, size: 14, color: GinataColors.secondaryOf(context)),
-                  const SizedBox(width: 4),
-                  Text(
-                    '${res['check_out_date'] ?? ''}',
-                    style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context), fontWeight: FontWeight.w500),
-                  ),
+                  for (final field in ['check_in_date', 'check_out_date'])
+                    Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(field == 'check_in_date' ? Icons.login : Icons.logout,
+                          size: 14, color: GinataColors.secondaryOf(context)),
+                      const SizedBox(width: 4),
+                      Flexible(child: Text('${res[field] ?? ''}',
+                        style: TextStyle(fontSize: 11, color: GinataColors.textSecondaryOf(context),
+                          fontWeight: FontWeight.w500))),
+                    ]),
                 ],
-              ),
+              )),
               OutlinedButton(
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),

@@ -58,7 +58,7 @@ class ApiService {
     String? code;
     Map<String, dynamic>? details;
     try {
-      final detail = (jsonDecode(response.body) as Map)['detail'];
+      final detail = (jsonDecode(utf8.decode(response.bodyBytes)) as Map)['detail'];
       if (detail is String) message = detail;
       if (detail is Map) {
         details = Map<String, dynamic>.from(detail);
@@ -101,7 +101,7 @@ class ApiService {
   }
   static Future<dynamic> request(String method, String path, {Object? body, Map<String, String>? query, String? idempotencyKey}) async {
     final response = await _response(method, Uri.parse('$baseUrl$path').replace(queryParameters: query), body: body, idempotencyKey: idempotencyKey);
-    return response.body.isEmpty ? null : jsonDecode(response.body);
+    return response.bodyBytes.isEmpty ? null : jsonDecode(utf8.decode(response.bodyBytes));
   }
   static Future<Map<String, dynamic>> _map(String method, String path, {Object? body, Map<String, String>? query}) async => Map<String, dynamic>.from(await request(method, path, body: body, query: query) as Map);
   static Future<List<dynamic>> _list(String path, {Map<String, String>? query}) async => await request('GET', path, query: query) as List<dynamic>;
@@ -141,7 +141,7 @@ class ApiService {
     on TimeoutException { throw const ApiException(0, 'Image upload timed out. Refresh before retrying.'); }
     on http.ClientException { throw const ApiException(0, 'Image upload failed. Check your connection.'); }
     await _checkResponse(response);
-    return Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+    return Map<String, dynamic>.from(jsonDecode(utf8.decode(response.bodyBytes)) as Map);
   }
   static Future<String> uploadImage(List<int> bytes, String filename) async {
     final data = await upload('/uploads/image', bytes, filename);

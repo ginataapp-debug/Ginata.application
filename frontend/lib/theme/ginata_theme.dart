@@ -41,11 +41,11 @@ class GinataColors {
   static const Color onSecondaryContainer = Color(0xFF253B33);
 
   // Muted canvas and card surfaces
-  static const Color background = Color(0xFFE7E8DC);
-  static const Color surface = Color(0xFFEFF0E6);
+  static const Color background = Color(0xFFE3EAE5);
+  static const Color surface = Color(0xFFF0F2EE);
   static const Color surfaceSubdued = Color(0xFFDBE3D4);
-  static const Color surfaceContainer = Color(0xFFDAE0D3);
-  static const Color surfaceContainerLow = Color(0xFFE2E6D9);
+  static const Color surfaceContainer = Color(0xFFE0E9E3);
+  static const Color surfaceContainerLow = Color(0xFFE9EFE9);
   static const Color surfaceContainerHigh = Color(0xFFCDD7C9);
   static const Color outline = Color(0xFF7D8A7B);
   static const Color outlineVariant = Color(0xFFC7CDBF);
@@ -58,7 +58,7 @@ class GinataColors {
   // Semantic Accents
   static const Color warningOchre = Color(0xFF795424);
   static const Color warningContainer = Color(0xFFFEF0C7);
-  static const Color alertTerracotta = Color(0xFFD92D20);
+  static const Color alertTerracotta = Color(0xFFB52B20);
   static const Color errorContainer = Color(0xFFFEE4E2);
   static const Color brassGold = Color(0xFF795424);
   static const Color successSage = Color(0xFF395D42);
@@ -74,10 +74,9 @@ class GinataColors {
     0xFF0066FF,
   ); // Highlight on light
 
-  // Light-appropriate gradients for key components
-  // Revenue Overview Card gradient - soft sage to forest
+  // Keep white financial figures readable in every theme.
   static const Gradient revenueGradient = LinearGradient(
-    colors: [surfaceSubdued, surfaceContainer, surfaceContainerHigh],
+    colors: [Color(0xFF003329), Color(0xFF155541)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
@@ -218,8 +217,8 @@ ThemeData buildGinataTheme([
       GinataColors.outlineVariant,
     ),
     GinataAppearance.sage => (
-      const Color(0xFFE1EBE0),
-      const Color(0xFFF4F7F0),
+      const Color(0xFFEBF2EC),
+      const Color(0xFFFAFDFA),
       const Color(0xFFEBF2E7),
       const Color(0xFFE4EEE2),
       const Color(0xFFD3E3D4),
@@ -230,8 +229,8 @@ ThemeData buildGinataTheme([
       const Color(0xFFC4D6C7),
     ),
     GinataAppearance.boutique => (
-      const Color(0xFFF2EADD),
-      const Color(0xFFFCF8EE),
+      const Color(0xFFF6EFE6),
+      const Color(0xFFFFFCF6),
       const Color(0xFFF7EFE1),
       const Color(0xFFF1E7D6),
       const Color(0xFFE5D9C2),

@@ -1,5 +1,23 @@
 # Ginata development handoff
 
+## 14 December 2026 · Staging integration
+
+Read the [staging checkpoint](staging-handoff.md) first. The earlier database readiness blocker is resolved. Keep production unchanged. The owner bought ginata.co.ke and wants DNS work later. No domain, mail sender, production configuration or release changes were made during this checkpoint.
+
+Use ginata-staging-api for the browser preview. The separate ginata-staging-1214 service was used for an isolated booking rehearsal and is now suspended. Both services use the same staging database. Do not treat them as independent data stores. Do not enable outbound mail or repeat seed jobs.
+
+## Start here · staging only
+
+[Latest status, fixes, UI previews, Cloudflare and Brevo instructions](staging-handoff.md). Both staging branches are codex/staging-ui. Pages 59a3666 reaches Render 45a33ce. Configure staging Gmail before retrying signup. Keep production unchanged.
+
+## Release integration · 13 December 2026 · review only
+
+Start from codex/release-integration-1213 based on 5adcf51. Read the [release checkpoint](release-checkpoint-1213.md) and [full checklist](main-developer-release.md). Private [PR #3](https://github.com/xjijou/Ginata/pull/3) targets auto-deploying main. No promotion before approval. No production settings, database or release changes.
+
+- The combined backend and private dd44225 had identical tree 373201caae66afb4a778115a903077c8e075136b. Public #13 added an Android rehearsal note preserved below. Public 4fc7608 and private d8f6b33 share backend tree e8eb1b84feaafc4500cd992071177d57cfa50f6e.
+- Added owner inbox pages, historical decisions and provider status, branded booking mail, guest receipt privacy, server and edge storefront controls, sitemap and robots files. Live Pages served HTML at both crawler URLs.
+- STOREFRONT_SHARING must match on Render, Worker and client builds. Default off. Revocation remains available during a pause. Individual links are separate.
+
 ## Start here · Combined release candidate
 
 [Lead developer instructions, rollout and acceptance checklist](main-developer-release.md). The combined review includes the booking backend, calendar, sharing, Android form and timeout fixes. Earlier access and feature statuses below are historical. Production deployment remains unverified.
@@ -13,6 +31,7 @@ Frontend review [#13](https://github.com/ginataapp-debug/Ginata.application/pull
 - Two public requests were each submitted twice. The owner accepted one and declined one, yielding one reservation. Staff and viewer received 403 on the inbox, decisions, listing settings and admin dashboard. A second owner received 404 on both decisions. The booking mail worker generated six correctly addressed messages with the right references, one attempt each, through a captured Gmail API transport. This covers deduplication and routing. Real provider delivery and hosted staging remain open.
 - The emulator revealed that the paid-plan reminder promised renewal even when auto-renew was off. The review fix distinguishes expiry from renewal and shows the date instead of rounding the remaining days down. All 83 Flutter tests passed, including the reminder regression.
 - Android distribution has two signing histories. Version 1.0.3 build 5 was present on secondary profiles of a test phone with a different signer from the published 1.0.2 build 4. Restoring the installed package on the active profile worked without uninstalling anything. Check version code and certificate before updates. Preserve both keys and do not publish one as an in-place upgrade for both groups.
+- Private upgrade rehearsal on Android 13 reproduced both VERSION_DOWNGRADE and UPDATE_INCOMPATIBLE. Installed the phone's 1.0.3 build 5 package on emulator profiles 0 and 10 and upgraded in place to 1.0.4 build 6 with the matching older key. Both profiles remained installed and the offline cold launch reached sign-in. Signature, cleartext disabled and native libraries for ARMv7, ARM64 and x86-64 checked. This local candidate targets production HTTPS and was neither published nor installed on the phone. It cannot update the public 1.0.2 signer. SHA-256 697d9be4ea57a8f97da8e56600f50b1f4f6a751eb7a809a77bedd945da8a47c7.
 - Next, rehearse with an isolated managed staging instance and approved recipient mailbox. Recheck role grants and provider failure handling before any promotion. Keep production on the previous rollback points. Run flutter test --no-pub from frontend to repeat the client suite.
 
 ## Android emulator and backend deployment review · 13 December 2026

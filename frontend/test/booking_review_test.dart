@@ -27,8 +27,9 @@ void main() {
     final calls = <http.Request>[];
     ApiService.client = MockClient((request) async {
       calls.add(request);
-      if (calls.length == 1)
+      if (calls.length == 1) {
         throw http.ClientException('synthetic network failure');
+      }
       return http.Response('{"remaining_blocks":[]}', 200);
     });
     await tester.pumpWidget(

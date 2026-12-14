@@ -64,6 +64,13 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
   bool _overrideConflict = false;
   final _overrideReasonCtrl = TextEditingController();
   bool _isSaving = false;
+  bool get _canCorrectGuest =>
+      widget.initialData?['primary_guest_id'] != null &&
+      widget.initialData?['primary_guest'] is Map &&
+      ['draft', 'confirmed'].contains(widget.initialData?['reservation_status']) &&
+      (num.tryParse(widget.initialData?['amount_paid']?.toString() ?? '0') == 0) &&
+      !['completed', 'needs_review'].contains(widget.initialData?['guest_info_status']);
+
   bool get _editing => widget.initialData?['id'] != null;
   bool _loading = true;
   String? _loadError;
@@ -383,6 +390,17 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
       }
 
       if (widget.initialData != null && widget.initialData!['id'] != null) {
+        if (_canCorrectGuest) {
+          final guest = payload['primary_guest'] as Map;
+          final original = widget.initialData!['primary_guest'] as Map;
+          if (guest.keys.any((key) =>
+              (guest[key] ?? '') != (original[key] ?? '').toString().trim())) {
+            payload['guest_correction'] = {
+              ...guest,
+              'expected_guest_id': widget.initialData!['primary_guest_id'],
+            };
+          }
+        }
         for (final key in [
           'property_id',
           'primary_guest',
@@ -395,7 +413,12 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
         ]) {
           payload.remove(key);
         }
-        await ApiService.updateReservation(widget.initialData!['id'].toString(), payload);
+        final saved = await ApiService.updateReservation(widget.initialData!['id'].toString(), payload);
+        if (payload.containsKey('guest_correction') &&
+            (saved['primary_guest_id'] == null ||
+             saved['primary_guest_id'] == widget.initialData!['primary_guest_id'])) {
+          throw StateError('Guest correction was not confirmed. Reopen the reservation.');
+        }
       } else {
         await ApiService.createReservation(payload);
       }
@@ -563,31 +586,33 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                           _buildSectionTitle('2. Guest Details'),
                           const SizedBox(height: 8),
                           if (_editing)
-                            const Text('Guest details, property and reservation status are read-only here.'),
+                            Text(_canCorrectGuest
+                                ? 'Changing guest details replaces the check-in link. Share the new link after saving.'
+                                : 'Guest details are read-only for this stay.'),
                           TextFormField(
                             controller: _firstNameCtrl,
-                            readOnly: _editing,
+                            readOnly: _editing && !_canCorrectGuest,
                             decoration: const InputDecoration(labelText: 'First Name *', hintText: 'Amina'),
-                            validator: _editing ? null : (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                            validator: _editing && !_canCorrectGuest ? null : (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
                           ),
                           const SizedBox(height: 10),
                           TextFormField(
                             controller: _lastNameCtrl,
-                            readOnly: _editing,
+                            readOnly: _editing && !_canCorrectGuest,
                             decoration: const InputDecoration(labelText: 'Last Name *', hintText: 'Kariuki'),
                             validator: _editing ? null : (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
                           ),
                           const SizedBox(height: 10),
                           TextFormField(
                             controller: _phoneCtrl,
-                            readOnly: _editing,
+                            readOnly: _editing && !_canCorrectGuest,
                             keyboardType: TextInputType.phone,
                             decoration: const InputDecoration(labelText: 'Phone Number', hintText: '+254 700 000 000'),
                           ),
                           const SizedBox(height: 10),
                           TextFormField(
                             controller: _emailCtrl,
-                            readOnly: _editing,
+                            readOnly: _editing && !_canCorrectGuest,
                             keyboardType: TextInputType.emailAddress,
                             decoration: const InputDecoration(labelText: 'Email Address', hintText: 'guest@email.com'),
                           ),
