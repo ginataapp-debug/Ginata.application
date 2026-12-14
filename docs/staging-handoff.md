@@ -1,5 +1,7 @@
 # Ginata staging handoff · 13 December 2026
 
+**Latest on 14 December 2026** — [Signed-in Android results, staging deployments, remaining checks and release gates](domain-calendar-status.md). Render e602f07 and Cloudflare Pages 74cfcc4 are live on staging. Android Premium checks passed for the property layout. Signed-in browser and multi-user acceptance are still open. Production remains unchanged. This supersedes earlier deployment instructions below.
+
 **14 December update.** Preview password configuration resolved in 78453f7. Anonymous requests now trigger the staging sign-in prompt. Signed-in testing remains pending.
 
 **Start with the [14 December release and domain checklist](domain-calendar-status.md).** It supersedes older branch and deployment instructions.
