@@ -28,14 +28,13 @@ cp "${REPO_ROOT}/ginata property website/index.html" \
   "${REPO_ROOT}/ginata property website/script.js" \
   "${REPO_ROOT}/ginata property website/styles.css" "$OUTPUT_DIR/"
 cat > "$OUTPUT_DIR/_redirects" <<'EOF'
-https://ginata-application.pages.dev/* https://ginata.co.ke/:splat 302
 /admin /app/?console=admin 302
 /app/admin /app/index.html 200
 /app/admin/* /app/index.html 200
 EOF
 cp "${REPO_ROOT}/frontend/scripts/listing-edge.mjs" "$OUTPUT_DIR/_worker.js"
 cat > "$OUTPUT_DIR/_routes.json" <<'EOF'
-{"version":1,"include":["/stay/*","/stay-media/*"],"exclude":[]}
+{"version":1,"include":["/", "/index.html", "/app", "/app/", "/app/index.html", "/admin", "/app/admin", "/app/admin/*", "/stay/*", "/stay-media/*", "/privacy", "/privacy.html", "/privacy/", "/account-deletion", "/account-deletion.html", "/account-deletion/", "/download", "/download.html", "/download/"],"exclude":[]}
 EOF
 cat > "$OUTPUT_DIR/_headers" <<'EOF'
 /app/

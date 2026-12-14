@@ -59,3 +59,19 @@ test("old listing links keep path and dates on the Kenyan domain", async () => {
   assert.equal(response.headers.get("location"), "https://ginata.co.ke" + path);
   assert.equal(worker.fetch(new Request("https://ginata.co.ke" + path), {}, {waitUntil(){}}).status, 404);
 });
+
+test("web entry points redirect only the old host and preserve query parameters", async () => {
+  const worker = (await import("./listing-edge.mjs")).default;
+  const {readFile} = await import("node:fs/promises");
+  const script = await readFile(new URL("./build_cloudflare.sh",import.meta.url),"utf8");
+  const routes = JSON.parse(script.split("\n").find(line => line.startsWith('{"version":1'))).include;
+  for (const path of ["/", "/app/", "/app", "/admin", "/download", "/privacy", "/account-deletion"]) {
+    assert.ok(routes.includes(path));
+    const suffix = path + "?mode=signup&source=test";
+    const res = worker.fetch(new Request("https://ginata-application.pages.dev" + suffix), {}, {});
+    assert.equal(res.status,302);
+    assert.equal(res.headers.get("Location"),"https://ginata.co.ke" + suffix);
+    const env = {ASSETS:{fetch: () => new Response("app")}};
+    assert.equal(worker.fetch(new Request("https://ginata.co.ke" + suffix), env, {}).status,200);
+  }
+});
