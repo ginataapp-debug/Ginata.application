@@ -1,5 +1,7 @@
 # Ginata development handoff
 
+**Current checkpoint** — [Ginata 1.0.0 release status and remaining acceptance checks](release-1.0.0.md). This supersedes the deployment and test status below.
+
 **Latest on 14 December 2026** — [Signed-in Android results, staging deployments, remaining checks and release gates](domain-calendar-status.md). Render e602f07 and Cloudflare Pages 74cfcc4 are live on staging. Android Premium checks passed for the property layout. Signed-in browser and multi-user acceptance are still open. Production remains unchanged. This supersedes earlier deployment instructions below.
 
 **Start with the [14 December signed-in Android, Render staging and remaining work](domain-calendar-status.md).** It supersedes older branch and deployment instructions.

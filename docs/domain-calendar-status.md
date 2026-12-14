@@ -1,5 +1,7 @@
 # Ginata developer handoff · 14 December 2026
 
+**Current checkpoint** — [Ginata 1.0.0 release status and remaining acceptance checks](release-1.0.0.md). This supersedes the deployment and test status below.
+
 ## Signed-in Android and staging checkpoint · 14 December 2026
 
 Production is unchanged. Continue on D:/ginata-staff-web-release and D:/ginata-staff-backend-release. Both staging remotes use codex/staging-ui. Keep the staging web challenge, separate Android package and mail isolation in place.
