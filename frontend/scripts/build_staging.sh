@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Dedicated staging Pages project only. Refuse production or ambiguous origins.
+# Dedicated staging project or Ginata staging branch only. Refuse production or ambiguous origins.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export GINATA_API_ORIGIN=https://ginata-staging-api.onrender.com
 : "${STAGING_WEB_ORIGIN:?Set the dedicated staging Pages HTTPS origin without a trailing slash}"
 preview=https://codex-staging-ui.ginata-application.pages.dev
-if [[ "$STAGING_WEB_ORIGIN" == "$preview" ]]; then
+custom=https://staging.ginata.co.ke
+if [[ "$STAGING_WEB_ORIGIN" == "$preview" || "$STAGING_WEB_ORIGIN" == "$custom" ]]; then
   [[ "${CF_PAGES_BRANCH:-}" == codex/staging-ui ]]
   [[ "${CF_PAGES_URL:-}" =~ ^https://[a-z0-9-]+\.ginata-application\.pages\.dev$ ]]
   export DIRECT_BOOKING=true STOREFRONT_SHARING=true
@@ -13,7 +14,7 @@ elif [[ ! "$STAGING_WEB_ORIGIN" =~ ^https://[a-z0-9-]*staging[a-z0-9-]*\.pages\.
   echo 'Use an independent staging Pages project.' >&2
   exit 1
 fi
-if [[ "$STAGING_WEB_ORIGIN" != "$preview" && -n "${CF_PAGES_URL:-}" && "$CF_PAGES_URL" != "$STAGING_WEB_ORIGIN" && "$CF_PAGES_URL" != *".${STAGING_WEB_ORIGIN#https://}" ]]; then
+if [[ "$STAGING_WEB_ORIGIN" != "$preview" && "$STAGING_WEB_ORIGIN" != "$custom" && -n "${CF_PAGES_URL:-}" && "$CF_PAGES_URL" != "$STAGING_WEB_ORIGIN" && "$CF_PAGES_URL" != *".${STAGING_WEB_ORIGIN#https://}" ]]; then
   echo 'Wrong Pages project.' >&2
   exit 1
 fi
@@ -46,6 +47,9 @@ guard = f"""
     if (checked instanceof Response) return checked;
     request = checked;
 """
+if web == 'https://staging.ginata.co.ke':
+    # Gate every path, including the app shell. Keep preview bindings out of staging.
+    guard += "\n    env = {ASSETS: env.ASSETS, DIRECT_BOOKING: 'true', STOREFRONT_SHARING: 'true'};\n"
 if preview:
     # Public assets and signed guest routes. Host data requires API authentication.
     guard = f"""

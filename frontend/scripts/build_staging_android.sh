@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [[ "${STAGING_WEB_ORIGIN:-}" != https://codex-staging-ui.ginata-application.pages.dev && ! "${STAGING_WEB_ORIGIN:-}" =~ ^https://[a-z0-9-]*staging[a-z0-9-]*\.pages\.dev$ ]]; then
+if [[ "${STAGING_WEB_ORIGIN:-}" != https://staging.ginata.co.ke && "${STAGING_WEB_ORIGIN:-}" != https://codex-staging-ui.ginata-application.pages.dev && ! "${STAGING_WEB_ORIGIN:-}" =~ ^https://[a-z0-9-]*staging[a-z0-9-]*\.pages\.dev$ ]]; then
   echo 'Set the dedicated staging Pages origin.' >&2
   exit 1
 fi
