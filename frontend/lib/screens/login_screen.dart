@@ -389,11 +389,7 @@ class _LoginScreenState extends State<LoginScreen>
               ),
             ),
             const SizedBox(height: 16),
-            _confirmRow(
-              Icons.person_outline,
-              'Host',
-              name.isNotEmpty ? name : 'Host',
-            ),
+            if (name.isNotEmpty) _confirmRow(Icons.person_outline, 'Name', name),
             _confirmRow(Icons.email_outlined, 'Email', email),
             if (phone.isNotEmpty)
               _confirmRow(Icons.phone_outlined, 'Phone', phone),
