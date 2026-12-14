@@ -16,6 +16,13 @@ class ShareHomes extends StatefulWidget {
 
 class _ShareHomesState extends State<ShareHomes> {
   final chosen = <String>{};
+  String search = '';
+  Uri? storefront;
+  bool matches(dynamic h) =>
+      "${h['name']} ${h['city'] ?? ''}".toLowerCase().contains(search);
+  List<dynamic> get ordered => [
+    for (final id in chosen) homes.firstWhere((home) => home['id'] == id),
+  ];
   List<dynamic> homes = [];
   String? message, error;
   bool working = true;
@@ -45,7 +52,7 @@ class _ShareHomesState extends State<ShareHomes> {
   }
 
   Future<void> prepare() async {
-    final selected = homes.where((h) => chosen.contains(h['id'])).toList();
+    final selected = ordered;
     setState(() {
       working = true;
       error = null;
@@ -81,9 +88,7 @@ class _ShareHomesState extends State<ShareHomes> {
   }
 
   Future<void> createStorefront() async {
-    final selection = homes
-        .where((home) => chosen.contains(home['id']))
-        .toList();
+    final selection = ordered;
     final allow = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -120,10 +125,14 @@ class _ShareHomesState extends State<ShareHomes> {
         },
       );
       final url = Uri.parse(draft['url'] as String);
-      if (url.scheme != 'https' || !url.hasAuthority)
+      if (url.scheme != 'https' || !url.hasAuthority) {
         throw const FormatException();
+      }
       if (mounted) {
-        setState(() => message = 'Explore these homes for your stay.\n$url');
+        setState(() {
+          storefront = url;
+          message = 'Explore these homes for your stay.\n$url';
+        });
       }
     } catch (failure) {
       if (mounted) {
@@ -184,7 +193,7 @@ class _ShareHomesState extends State<ShareHomes> {
         builder: (ctx) => AlertDialog(
           title: const Text('Revoke this storefront link?'),
           content: const Text(
-            'Guests will no longer be able to open this storefront.',
+            'Guests will no longer be able to open this storefront. Individual listing links already shared will still work.',
           ),
           actions: [
             TextButton(
@@ -260,8 +269,10 @@ class _ShareHomesState extends State<ShareHomes> {
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 10),
-              const Text(
-                'Share one listing or send several links in one message. Only active homes are listed. Anyone with the links can open them.',
+              Text(
+                storefront != null
+                    ? 'Save the link now. For privacy it can only be shown once.'
+                    : 'Choose homes in guest viewing order. Tap a number to move a home to first. Anyone with the links can open them.',
               ),
               const SizedBox(height: 16),
               if (working) const Text('Preparing homes…'),
@@ -277,6 +288,25 @@ class _ShareHomesState extends State<ShareHomes> {
                     child: SelectableText(message!),
                   ),
                 ),
+                if (storefront != null)
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.open_in_new),
+                    label: const Text('Preview storefront'),
+                    onPressed: () async {
+                      try {
+                        if (await launchUrl(
+                          storefront!,
+                          mode: LaunchMode.externalApplication,
+                        ))
+                          return;
+                      } catch (_) {}
+                      if (mounted)
+                        setState(
+                          () => error =
+                              'Copy the link to open it in your browser.',
+                        );
+                    },
+                  ),
                 FilledButton.icon(
                   onPressed: () => send(true),
                   icon: const Icon(Icons.chat_outlined),
@@ -290,6 +320,8 @@ class _ShareHomesState extends State<ShareHomes> {
                 TextButton(
                   onPressed: () => setState(() {
                     message = null;
+                    storefront = null;
+                    search = '';
                     error = null;
                   }),
                   child: const Text('Edit selection'),
@@ -299,7 +331,16 @@ class _ShareHomesState extends State<ShareHomes> {
                   const Text('Add an active property to share its listing.'),
                 OutlinedButton(onPressed: load, child: const Text('Refresh')),
               ] else ...[
-                if (homes.length > 1)
+                if (homes.length > 4)
+                  TextField(
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.search),
+                      labelText: 'Search homes or cities',
+                    ),
+                    onChanged: (value) =>
+                        setState(() => search = value.trim().toLowerCase()),
+                  ),
+                if (homes.length > 1 && search.isEmpty)
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
@@ -321,9 +362,35 @@ class _ShareHomesState extends State<ShareHomes> {
                       ),
                     ),
                   ),
-                for (final h in homes)
+                if (search.isNotEmpty && !homes.any(matches))
+                  const Text(
+                    'No matching homes. Try a different name or city.',
+                  ),
+                for (final h in homes.where(matches))
                   Card(
+                    color: chosen.contains(h['id'])
+                        ? Theme.of(context).colorScheme.secondaryContainer
+                        : null,
                     child: CheckboxListTile(
+                      secondary: chosen.contains(h['id'])
+                          ? IconButton(
+                              tooltip: 'Move ${h['name']} to first',
+                              onPressed: working || chosen.first == h['id']
+                                  ? null
+                                  : () => setState(() {
+                                      final rest = chosen.toList();
+                                      chosen
+                                        ..clear()
+                                        ..add(h['id'])
+                                        ..addAll(rest);
+                                    }),
+                              icon: CircleAvatar(
+                                child: Text(
+                                  '${chosen.toList().indexOf(h['id']) + 1}',
+                                ),
+                              ),
+                            )
+                          : null,
                       title: Text(h['name']),
                       subtitle: h['city'] == null ? null : Text(h['city']),
                       value: chosen.contains(h['id']),
@@ -347,7 +414,11 @@ class _ShareHomesState extends State<ShareHomes> {
                         : 'Share listing',
                   ),
                 ),
-                if (storefrontSharing && chosen.length >= 2)
+                if (storefrontSharing && chosen.length > 50)
+                  const Text('Choose up to 50 homes for one storefront.'),
+                if (storefrontSharing &&
+                    chosen.length >= 2 &&
+                    chosen.length <= 50)
                   OutlinedButton(
                     onPressed: working ? null : createStorefront,
                     child: const Text('Create one storefront link'),

@@ -2,6 +2,13 @@
 set -euo pipefail
 export CI=true
 
+# Isolate the GitHub-connected Pages preview even when the project build
+# command and variables are inherited from main.
+if [[ "${CF_PAGES_BRANCH:-}" == codex/staging-ui && "${1:-}" != --isolated ]]; then
+  export STAGING_WEB_ORIGIN="${STAGING_WEB_ORIGIN:-https://codex-staging-ui.ginata-application.pages.dev}"
+  exec bash "$(dirname "$0")/build_staging.sh"
+fi
+
 FLUTTER_VERSION="3.44.6"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OUTPUT_DIR="${REPO_ROOT}/frontend/build/cloudflare-pages"
@@ -58,6 +65,7 @@ flutter build web \
   --release \
   --no-web-resources-cdn \
   --base-href=/app/ \
+  --dart-define=GINATA_WEB_ORIGIN="${GINATA_WEB_ORIGIN:-https://ginata-application.pages.dev}" \
   --dart-define=API_URL="${GINATA_API_ORIGIN:-https://ginata-backend.onrender.com}/api/v1" \
   --dart-define=DIRECT_BOOKING="${DIRECT_BOOKING:-false}" \
   --dart-define=STOREFRONT_SHARING="${STOREFRONT_SHARING:-false}"

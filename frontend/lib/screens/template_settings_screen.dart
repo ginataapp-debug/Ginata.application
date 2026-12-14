@@ -672,7 +672,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
           ),
           TextButton.icon(
             icon: const Icon(Icons.edit_outlined),
-            label: const Text('Manage workspace logo'),
+            label: const Text('Edit business identity'),
             onPressed: () async {
               await Navigator.of(context).push<void>(MaterialPageRoute(
                 builder: (_) => const OrganizationSettingsScreen(openBranding: true),
@@ -682,9 +682,11 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                 final org = await ApiService.fetchOrganization();
                 if (mounted) setState(() => _logoUrl = ApiService.mediaUrl(org?['logo_url']));
               } catch (_) {
-                if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Could not check for a new logo.')),
                 );
+                }
               }
             },
           ),

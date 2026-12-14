@@ -1,5 +1,15 @@
 # Ginata development handoff
 
+## 14 December 2026 · Staging integration
+
+Read the [staging checkpoint](staging-handoff.md) first. The earlier database readiness blocker is resolved. Keep production unchanged. The owner bought ginata.co.ke and wants DNS work later. No domain, mail sender, production configuration or release changes were made during this checkpoint.
+
+Use ginata-staging-api for the browser preview. The separate ginata-staging-1214 service was used for an isolated booking rehearsal and is now suspended. Both services use the same staging database. Do not treat them as independent data stores. Do not enable outbound mail or repeat seed jobs.
+
+## Start here · staging only
+
+[Latest status, fixes, UI previews, Cloudflare and Brevo instructions](staging-handoff.md). Both staging branches are codex/staging-ui. Resolve the Render database readiness check first. Keep production unchanged.
+
 ## Release integration · 13 December 2026 · review only
 
 Start from codex/release-integration-1213 based on 5adcf51. Read the [release checkpoint](release-checkpoint-1213.md) and [full checklist](main-developer-release.md). Private [PR #3](https://github.com/xjijou/Ginata/pull/3) targets auto-deploying main. No promotion before approval. No production settings, database or release changes.

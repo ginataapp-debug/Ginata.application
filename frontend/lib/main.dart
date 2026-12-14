@@ -417,7 +417,9 @@ class _MainNavigationShellState extends State<MainNavigationShell> with WidgetsB
     final profile = AuthService.tourProfile;
     final createdAt = profile?.createdAt;
     if (profile == null || profile.id.isEmpty || createdAt == null ||
-        DateTime.now().toUtc().difference(createdAt.toUtc()) > const Duration(days: 1)) return;
+        DateTime.now().toUtc().difference(createdAt.toUtc()) > const Duration(days: 1)) {
+      return;
+    }
     final prefs = await SharedPreferences.getInstance();
     final key = 'workspace_tour_seen_${profile.id}';
     if (!mounted || prefs.getBool(key) == true) return;

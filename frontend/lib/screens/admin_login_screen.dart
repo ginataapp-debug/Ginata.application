@@ -46,10 +46,11 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       final message = await widget.onGoogleSignIn?.call();
       if (mounted) setState(() => _error = message);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _error = 'Could not open Google sign-in. Please try again.',
         );
+      }
     } finally {
       if (mounted) setState(() => _googleLoading = false);
     }

@@ -20,8 +20,9 @@ void main() {
     tester,
   ) async {
     ApiService.client = MockClient((request) async {
-      if (request.url.queryParameters['status'] != 'accepted')
+      if (request.url.queryParameters['status'] != 'accepted') {
         return http.Response('[]', 200);
+      }
       return http.Response(
         jsonEncode([
           {

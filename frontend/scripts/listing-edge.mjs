@@ -117,7 +117,12 @@ async function storefront(request, apiOrigin, path) {
   if (!/^\/host\/[A-Za-z0-9_-]{43}$/.test(path)) return error(404);
   if (request.method !== "GET") return error(405);
   try {
-    const result = await fetch(new URL(path, apiOrigin), {
+    const upstream = new URL(path, apiOrigin);
+    const filters = new URL(request.url).searchParams;
+    for (const key of [...dates, "city", "budget"]) {
+      if (filters.has(key)) upstream.searchParams.set(key, filters.get(key));
+    }
+    const result = await fetch(upstream, {
       cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(25000),
     });
     if (result.status === 404) return error(404);

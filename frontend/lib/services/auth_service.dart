@@ -39,10 +39,10 @@ class AuthService {
     );
   }
   static const String androidGoogleRedirectUri =
-      'com.ginata.app://login-callback';
+      String.fromEnvironment('GINATA_ANDROID_CALLBACK', defaultValue: 'com.ginata.app://login-callback');
 
   static const productionGoogleRedirectUri =
-      'https://ginata-application.pages.dev/app/';
+      '${String.fromEnvironment('GINATA_WEB_ORIGIN', defaultValue: 'https://ginata-application.pages.dev')}/app/';
 
   static String googleWebRedirectUri(Uri currentUri) {
     if (currentUri.host == 'localhost' || currentUri.host == '127.0.0.1') {

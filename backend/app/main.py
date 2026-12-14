@@ -31,6 +31,10 @@ class _PrivateAccessPathFilter(logging.Filter):
         if isinstance(record.args, tuple) and len(record.args) == 5:
             client, method, path, version, status = record.args
             if isinstance(path, str):
+                # Query strings include feed credentials and OAuth codes.
+                path = path.partition("?")[0]
+                path = re.sub(r"(/(?:public/forms|public/documents|guest-forms/tokens)/)[^/]+",
+                              r"\1[redacted]", path)
                 path = re.sub(r"(/properties/[^/]+/listing/)[^/?]+(?:\?.*)?", r"\1[redacted]", path)
                 path = re.sub(r"(/(?:listing-collections/public|host)/)[^/?]+(?:\?.*)?", r"\1[redacted]", path)
                 record.args = (client, method, path, version, status)
@@ -173,19 +177,30 @@ async def _google_forms_poller():
             await asyncio.sleep(interval)
             try:
                 processed = await asyncio.to_thread(run_due_syncs, SessionLocal)
-                if _poller_status["cycles"] % 15 == 0:
-                    from backend.app.services.ical_service import run_due_calendar_syncs
-                    await asyncio.to_thread(run_due_calendar_syncs, SessionLocal)
                 _poller_status["last_cycle_ok"] = True
                 if processed:
                     logger.info("Google Forms sync cycle processed %s form(s)", processed)
-            except Exception:
+            except Exception as exc:
                 _poller_status["last_cycle_ok"] = False
-                logger.exception("Google Forms polling cycle failed")
+                logger.warning("Google Forms sync failed (%s)", type(exc).__name__)
             _poller_status["cycles"] += 1
             _poller_status["last_cycle_at"] = datetime.now(timezone.utc).isoformat()
     finally:
         _poller_status["running"] = False
+
+
+async def _calendar_poller(interval):
+    from backend.app.services.ical_service import run_due_calendar_syncs
+
+    # The service checks the 15-minute minimum age of each feed itself.
+    delay = min(60, interval)
+    while True:
+        await asyncio.sleep(delay)
+        delay = interval
+        try:
+            await asyncio.to_thread(run_due_calendar_syncs, SessionLocal)
+        except Exception as exc:
+            logger.warning("Calendar sync failed (%s)", type(exc).__name__)
 
 
 async def _staff_alert_poller():
@@ -196,8 +211,8 @@ async def _staff_alert_poller():
         await asyncio.sleep(60)
         try:
             await asyncio.to_thread(deliver_staff_alerts, SessionLocal)
-        except Exception:
-            logger.exception("Staff assignment email polling cycle failed")
+        except Exception as exc:
+            logger.warning("Staff assignment email polling failed (%s)", type(exc).__name__)
 
 
 async def _booking_mail_poller():
@@ -223,6 +238,11 @@ async def on_startup():
     settings.STATIC_DIR.mkdir(parents=True, exist_ok=True)
     if settings.GOOGLE_FORMS_POLL_SECONDS > 0:
         app.state.google_forms_poller = asyncio.create_task(_google_forms_poller())
+    interval = settings.CALENDAR_POLL_SECONDS
+    if interval is None:
+        interval = settings.GOOGLE_FORMS_POLL_SECONDS * 15
+    if interval:
+        app.state.calendar_poller = asyncio.create_task(_calendar_poller(interval))
     app.state.staff_alert_poller = asyncio.create_task(_staff_alert_poller())
     if settings.BOOKING_MAIL_ENABLED:
         app.state.booking_mail_poller = asyncio.create_task(_booking_mail_poller())
@@ -230,7 +250,7 @@ async def on_startup():
 
 @app.on_event("shutdown")
 async def on_shutdown():
-    for name in ("google_forms_poller", "staff_alert_poller", "booking_mail_poller"):
+    for name in ("google_forms_poller", "calendar_poller", "staff_alert_poller", "booking_mail_poller"):
         task = getattr(app.state, name, None)
         if task is not None:
             task.cancel()

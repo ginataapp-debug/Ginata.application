@@ -1,5 +1,6 @@
 import java.io.FileInputStream
 import java.util.Properties
+import java.util.Base64
 
 plugins {
     id("com.android.application")
@@ -11,6 +12,21 @@ val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
     FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+}
+
+val stagingBuild = providers.gradleProperty("ginataStaging").orNull == "true"
+if (stagingBuild) {
+    val defines = providers.gradleProperty("dart-defines").orNull.orEmpty()
+        .split(",").filter { it.isNotBlank() }
+        .map { String(Base64.getDecoder().decode(it), Charsets.UTF_8) }
+    fun onlyValue(key: String) = defines.filter { it.startsWith("$key=") }
+        .singleOrNull()?.substringAfter("=")
+    require(onlyValue("API_URL") == "https://ginata-staging-api.onrender.com/api/v1" &&
+        onlyValue("GINATA_ANDROID_CALLBACK") == "com.ginata.app.staging://login-callback" &&
+        Regex("https://(?:[a-z0-9-]*staging[a-z0-9-]*|codex-staging-ui[.]ginata-application)[.]pages[.]dev")
+            .matches(onlyValue("GINATA_WEB_ORIGIN").orEmpty())) {
+        "Staging requires explicit isolated endpoints. Run frontend/scripts/build_staging_android.sh."
+    }
 }
 
 android {
@@ -25,6 +41,9 @@ android {
 
     defaultConfig {
         applicationId = "com.ginata.app.ginata_app"
+        if (stagingBuild) applicationIdSuffix = ".staging"
+        manifestPlaceholders["ginataLabel"] = if (stagingBuild) "Ginata Staging" else "Ginata"
+        manifestPlaceholders["ginataLogin"] = if (stagingBuild) "com.ginata.app.staging" else "com.ginata.app"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

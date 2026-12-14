@@ -107,7 +107,7 @@ void main() {
 
     expect(find.text('Profile & brand'), findsOneWidget);
     expect(find.text('Add your business logo'), findsOneWidget);
-    expect(find.text('Manage workspace logo'), findsOneWidget);
+    expect(find.text('Edit business identity'), findsOneWidget);
     expect(find.text('Garden Estates'), findsWidgets);
 
     Future<void> scrollToVisible(Finder target) async {
@@ -138,6 +138,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
+    final businessName = find.byWidgetPredicate((widget) =>
+      widget is TextField && widget.decoration?.labelText == 'Business name *');
+    await scrollToVisible(businessName);
+    await tester.enterText(businessName, 'My guest house');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Preview'));
+    await tester.pumpAndSettle();
+    expect(find.text('My guest house'), findsWidgets);
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.enterText(businessName, 'Garden Estates');
     await scrollToVisible(find.text('Change password'));
     expect(find.text('Change password'), findsOneWidget);
     await tester.tap(find.text('Change password'));
@@ -193,14 +204,18 @@ void main() {
     await t.pumpWidget(MaterialApp(theme:buildGinataTheme(), home:const OrganizationSettingsScreen()));
     await t.pumpAndSettle();
     final save = find.text('Save business details');
-    await t.ensureVisible(save);
+    for (var attempt = 0; attempt < 10 && save.hitTestable().evaluate().isEmpty; attempt++) {
+      await t.drag(find.byType(ListView).first, const Offset(0, -200));
+      await t.pumpAndSettle();
+    }
+    expect(save.hitTestable(), findsOneWidget);
     await t.pumpAndSettle();
     await t.tap(save);
     await t.pumpAndSettle();
     expect(patch?['currency'], 'KES');
     expect(patch!.containsKey('name'), isFalse);
     expect(patch!.containsKey('email'), isFalse);
-    await t.tap(find.text('Logo'));
+    await t.tap(find.text('Identity'));
     await t.pumpAndSettle();
     expect(find.text('Brand colour'), findsOneWidget);
   });
