@@ -1,9 +1,16 @@
 // Included only in the isolated Pages bundle. Never forward the tester secret.
 export async function stagingGate(request, env, expectedOrigin) {
   const headers = {"Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow"};
-  if (new URL(request.url).origin !== expectedOrigin ||
-      !/^[!-~]{32,128}$/.test(env.STAGING_PASSWORD || "")) {
-    return new Response("Staging unavailable", {status: 503, headers});
+  const unavailable = message => new Response(message, {status: 503, headers});
+  if (new URL(request.url).origin !== expectedOrigin) {
+    return unavailable("Staging unavailable on this hostname.");
+  }
+  const password = env.STAGING_PASSWORD;
+  if (typeof password !== "string" || !password) {
+    return unavailable("Staging is locked. The Preview password setting is missing. Contact the site administrator.");
+  }
+  if (!/^[!-~]{32,128}$/.test(password)) {
+    return unavailable("Staging is locked. The Preview password format is invalid. Contact the site administrator.");
   }
   const digest = value => crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   const expected = new Uint8Array(await digest("Basic " + btoa("tester:" + env.STAGING_PASSWORD)));
