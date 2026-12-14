@@ -32,7 +32,11 @@ The combined branch reconciles 13 conflicting files. It preserves the production
 
 The deployed staging source passed 190 backend tests on disposable SQLite and PostgreSQL, 111 Flutter tests with both switches enabled and 10 website tests. The reconciled review branch passed 193 backend tests, 111 Flutter tests, 12 website tests, Flutter analysis and both web builds. The generated staging Worker gate passed simulated requests with and without a secret. Python reported deprecation warnings. These tests did not use production records, charge customers, log into real accounts or certify hardware. Keep the release on hold until the signed-in acceptance steps above are complete.
 
-## Latest staging diagnosis · 14 December
+## Preview password resolved · 14 December
+
+Cloudflare Pages deployment 78453f7 succeeded after the owner saved the Preview secret. The staging root, /app/, /deployment.json and sample guest routes returned 401 without credentials. The browser challenge is Ginata staging. The old preview alias redirects to https://staging.ginata.co.ke/app/ for /app/. Production /app/ returned 200. No password was collected or tested. Open the staging URL with username tester and the saved Preview password, then use a separate test account inside Ginata. The previous 503 diagnosis is historical.
+
+## Earlier staging diagnosis · 14 December
 
 Pages 0d1e632 and Render dep-dcftk0mgekts73ebmk70 are deployed. The former preview alias now redirects to the custom domain. Live GET /app/ and /deployment.json return 503 with a missing Preview password setting. The Worker recognizes the hostname. It did not receive a nonempty string in STAGING_PASSWORD. The owner sees an encrypted secret in the dashboard, but the text does not identify which environment. Keep DNS unchanged.
 
