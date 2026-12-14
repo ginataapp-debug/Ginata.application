@@ -1,5 +1,27 @@
 # Ginata development handoff
 
+## Backend access checkpoint · 13 December 2026
+
+The backend developer reports that Render is live on xjijou/Ginata commit `599407ed512c1f4bcaf0f6c29548eea2bbe769e6` and Supabase records `20261213104701_ginata_staff_workspace_and_generated_unit`. Only production resources were visible. Do not reapply the staff migration. This was a read-only check.
+
+The GitHub connector here lists only ginataapp-debug. The private commit cannot be read yet. For immediate local development use a separate review branch from Ginata.application commit `3092bf0` and follow [the backend checklist](calendar-sharing.md). Use disposable local databases and mock email. Keep private code, credentials and production data out of this repository. The prior handoff identifies a mirror. We verified only that the shared backend/app tree matches shared main at 2e3b9b5.
+
+After access is restored, compare `git rev-parse 599407ed512c1f4bcaf0f6c29548eea2bbe769e6:backend/app` in the private checkout to `0034bb095563b80df6aeecc5fdd572084a12a01d`. Compare migrations, dependencies and subsequent private main changes separately. Reconcile any differences before porting the reviewed changes to a private branch. Staging, new migrations and deployment remain pending.
+
+## Booking form audit · 13 December 2026
+
+[PR #12](https://github.com/ginataapp-debug/Ginata.application/pull/12) · review only, based on #11. No live writes or migrations. See [calendar and sharing instructions](calendar-sharing.md).
+
+- Follow-up fixes cover a failed properties load, a selected home or unit disappearing, invalid amounts and overnight dates, narrow-screen clipping, and required fields that could escape validation after scrolling. New booking and edit both keep the entire form mounted. Test older walk-in stays, retry and cancellation on a phone.
+- ReservationUpdate in the inspected repository omits property, guest and status changes. Existing bookings now show those fields read-only in the edit dialog. Keep using separate status actions. Backend team should compare the deployed private schema before offering any additional edits. Moving a booking needs a transactional capacity check and updates to related tasks, invoices and guest forms.
+- Two backend setup failures came from independent fixtures sharing login quotas. The test fixture now isolates rate-limit state between cases. The uploads directory test uses the real app import in a fresh process with a temporary path. Production settings and limits are unchanged.
+- Passed locally with 168 backend tests on temporary SQLite (3,255 warnings), 92 Flutter tests, 17 focused Flutter checks with DIRECT_BOOKING enabled, six Worker tests and the mocked Chromium guest flow at 320, 390 and 1280 pixels. Nine existing Dart informational findings, no analyzer warnings or errors. Marketing, download, privacy and account deletion pages had no horizontal overflow or local browser errors at widths 320, 390, 768 and 1280. The Pages release build passed with a placeholder API and direct booking off. Flutter mounted at `/app/` in local Chromium. External requests were blocked.
+- Before release verify real owner and staff sessions, simultaneous writes against staging PostgreSQL, Gmail delivery to controlled accounts and WhatsApp handoff on physical phones. This session could not read the private Render repository. Reconcile it with this branch before enabling direct booking. No evidence here of a production deployment.
+
+## Calendar and home sharing · 13 December 2026
+
+[Start here for screenshots, host steps, backend tasks and release checks](calendar-sharing.md). Branch `codex/calendar-sharing` builds on PR #11. Review only. Fixes inclusive block selection, conflict refresh and misleading availability after failed property reads. Adds searchable More and multi-home sharing via individual links. Partial release, one public collection URL and direct booking still need backend work. Keep Gmail HTTPS enabled. Leave direct booking disabled until staging passes.
+
 ## Direct booking pilot · 13 December 2026
 
 **Direct booking workstream** · [Shared instructions for both Codex accounts](direct-booking.md). Based on main 2e3b9b5. The request API is pending. See the release checkpoint below for existing live features.

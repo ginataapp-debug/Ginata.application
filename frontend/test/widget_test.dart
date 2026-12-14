@@ -424,5 +424,8 @@ void main() {
     expect(sample, contains('15,000'));
     expect(GinataFormatters.formatKES(1001.50), 'KES 1,001.50');
     expect(GinataFormatters.formatKES(500.75), 'KES 500.75');
+    for (final invalid in [double.nan, double.infinity, double.negativeInfinity, 1e308]) {
+      expect(GinataFormatters.formatKES(invalid), '—');
+    }
   });
 }

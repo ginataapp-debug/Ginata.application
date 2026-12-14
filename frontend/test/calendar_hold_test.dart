@@ -58,17 +58,20 @@ void main() {
       MaterialApp(home: UnifiedCalendarScreen(onNewBooking: () {})),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Block dates'));
+    await tester.ensureVisible(find.text('Block nights'));
+    await tester.tap(find.text('Block nights'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Review'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Block'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Block'));
     await tester.pumpAndSettle();
     expect(blocks, hasLength(1));
     expect(find.text('Blocked'), findsWidgets);
-    await tester.tap(find.text('View'));
+    await tester.ensureVisible(find.text('Unblock'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Unblock'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Unblock'));
     await tester.pumpAndSettle();
     expect(blocks, isEmpty);
     expect(find.text('Blocked'), findsNothing);
