@@ -24,12 +24,13 @@ console.log(await response.text());
 """, url, json.dumps(listing)], cwd=Path(__file__).parent, text=True)
 
 def run(browser, width):
+    searched=url+"?from=storefront&check_in=2027-01-12&check_out=2027-01-15&guests=3"
     page = browser.new_page(viewport={"width":width,"height":864})
     errors, attempts = [], []
     page.on("pageerror",lambda err: errors.append(str(err)))
     def route(r):
         req=r.request
-        if req.url==url:
+        if req.url in (url, searched):
             return r.fulfill(content_type="text/html; charset=utf-8",body=html)
         if req.url.startswith(("http://localhost/assets/","http://localhost/stay-media/")):
             return r.fulfill(path=site/"assets"/req.url.split("/")[-1])
@@ -46,15 +47,15 @@ def run(browser, width):
         r.abort()
     page.route("**/*",route)
     page.set_default_timeout(4500)
-    page.goto(url)
+    page.goto(searched)
     page.evaluate("document.fonts.ready")
     assert page.locator("#cover").evaluate("e=>e.naturalWidth>0")
     page.click("#next")
     assert page.inner_text("#position")=="2 / 2"
     page.click("#prev")
-    page.fill("#arrival","2027-01-12")
-    page.fill("#departure","2027-01-15")
-    page.fill("#guests","3")
+    assert page.input_value("#arrival")=="2027-01-12"
+    assert page.input_value("#departure")=="2027-01-15"
+    assert page.input_value("#guests")=="3"
     page.click("#check")
     page.get_by_text("availability changed",exact=False).wait_for()
     page.fill("#guests","2")
@@ -73,7 +74,7 @@ def run(browser, width):
     page.click("#submitRequest")
     page.get_by_text("Retry same request").click()
     page.get_by_text("GR-123456",exact=False).wait_for()
-    assert page.url==url and attempts[0]==attempts[1] and attempts[0]["idempotency_key"]
+    assert page.url==searched and attempts[0]==attempts[1] and attempts[0]["idempotency_key"]
     assert "not confirmed" in page.inner_text("#feedback")
     assert not errors, errors
     page.close()

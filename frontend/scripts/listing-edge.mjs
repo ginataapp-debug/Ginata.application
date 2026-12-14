@@ -156,7 +156,8 @@ export default {
     const route = path.match(/^\/stay\/([0-9a-f-]{36})\/([0-9a-f]{64})(?:\/(quote|requests))?$/);
     if (route && env.DIRECT_BOOKING === "true") {
       const action = route[3];
-      if (action || (request.method === "GET" && !Array.from(dates).some(key => new URL(request.url).searchParams.has(key)))) {
+      const params = incoming.searchParams;
+      if (action || (request.method === "GET" && (params.get("from") === "storefront" || !Array.from(dates).some(key => params.has(key))))) {
         const api = apiOrigin + `/api/v1/properties/${route[1]}/listing/${route[2]}`;
         const response = await booking(request, env, api, action || "details");
         if (response) return response;

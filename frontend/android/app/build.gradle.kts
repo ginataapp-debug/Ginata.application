@@ -23,8 +23,9 @@ if (stagingBuild) {
         .singleOrNull()?.substringAfter("=")
     require(onlyValue("API_URL") == "https://ginata-staging-api.onrender.com/api/v1" &&
         onlyValue("GINATA_ANDROID_CALLBACK") == "com.ginata.app.staging://login-callback" &&
-        Regex("https://(?:[a-z0-9-]*staging[a-z0-9-]*|codex-staging-ui[.]ginata-application)[.]pages[.]dev")
-            .matches(onlyValue("GINATA_WEB_ORIGIN").orEmpty())) {
+        (onlyValue("GINATA_WEB_ORIGIN") == "https://staging.ginata.co.ke" ||
+            Regex("https://(?:[a-z0-9-]*staging[a-z0-9-]*|codex-staging-ui[.]ginata-application)[.]pages[.]dev")
+                .matches(onlyValue("GINATA_WEB_ORIGIN").orEmpty()))) {
         "Staging requires explicit isolated endpoints. Run frontend/scripts/build_staging_android.sh."
     }
 }

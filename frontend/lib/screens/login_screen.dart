@@ -10,12 +10,14 @@ import '../services/oauth_callback_url.dart'
 class LoginScreen extends StatefulWidget {
   final VoidCallback onLoginSuccess;
   final String? googleAuthMessage;
+  final bool googleAvailable;
   final int initialMode;
 
   const LoginScreen({
     super.key,
     required this.onLoginSuccess,
     this.googleAuthMessage,
+    this.googleAvailable = true,
     this.initialMode = 0,
   });
 
@@ -1082,50 +1084,51 @@ class _LoginScreenState extends State<LoginScreen>
               ),
               const SizedBox(height: 20),
 
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 52),
-                child: OutlinedButton.icon(
-                  onPressed: _isLoading ? null : _handleGoogleSignIn,
-                  icon: Container(
-                    width: 26,
-                    height: 26,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: GinataColors.surfaceContainerHighOf(context),
-                      borderRadius: BorderRadius.circular(8),
+              if (widget.googleAvailable)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 52),
+                  child: OutlinedButton.icon(
+                    onPressed: _isLoading ? null : _handleGoogleSignIn,
+                    icon: Container(
+                      width: 26,
+                      height: 26,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: GinataColors.surfaceContainerHighOf(context),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text(
+                        'G',
+                        style: TextStyle(
+                          color: Color(0xFF4285F4),
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
-                    child: const Text(
-                      'G',
-                      style: TextStyle(
-                        color: Color(0xFF4285F4),
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
+                    label: const Text(
+                      'Continue with Google',
+                      textAlign: TextAlign.center,
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 14,
+                      ),
+                      foregroundColor: GinataColors.textPrimaryOf(context),
+                      side: BorderSide(
+                        color: GinataColors.outlineVariantOf(context),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
-                  label: const Text(
-                    'Continue with Google',
-                    textAlign: TextAlign.center,
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 14,
-                    ),
-                    foregroundColor: GinataColors.textPrimaryOf(context),
-                    side: BorderSide(
-                      color: GinataColors.outlineVariantOf(context),
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    textStyle: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
                 ),
-              ),
               if (widget.googleAuthMessage != null) ...[
                 const SizedBox(height: 10),
                 Text(
@@ -1137,37 +1140,39 @@ class _LoginScreenState extends State<LoginScreen>
                   ),
                 ),
               ],
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Expanded(
-                    child: Divider(
-                      color: GinataColors.outlineVariantOf(context),
+              if (widget.googleAvailable) ...[
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Divider(
+                        color: GinataColors.outlineVariantOf(context),
+                      ),
                     ),
-                  ),
-                  Flexible(
-                    flex: 4,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Text(
-                        'or continue with email',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: GinataColors.textSecondaryOf(context),
-                          fontSize: 12,
-                          height: 1.4,
+                    Flexible(
+                      flex: 4,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Text(
+                          'or continue with email',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: GinataColors.textSecondaryOf(context),
+                            fontSize: 12,
+                            height: 1.4,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  Expanded(
-                    child: Divider(
-                      color: GinataColors.outlineVariantOf(context),
+                    Expanded(
+                      child: Divider(
+                        color: GinataColors.outlineVariantOf(context),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
+                  ],
+                ),
+                const SizedBox(height: 18),
+              ],
             ],
             if (_authMode == 1) ...[
               // Full Name

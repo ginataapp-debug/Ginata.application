@@ -115,11 +115,18 @@ class _AppEntryPointState extends State<AppEntryPoint> {
   String? _googleAuthMessage;
   StreamSubscription<Uri>? _deepLinkSubscription;
   Uri? _lastGoogleCallback;
+  bool _googleAvailable =
+      ApiService.baseUrl != 'https://ginata-staging-api.onrender.com/api/v1';
 
   @override
   void initState() {
     super.initState();
     ApiService.onUnauthorized = _handleUnauthorized;
+    if (!_googleAvailable) {
+      AuthService.googleAvailable().then((enabled) {
+        if (mounted && enabled) setState(() => _googleAvailable = true);
+      });
+    }
     _initializeAuth();
   }
 
@@ -346,7 +353,7 @@ class _AppEntryPointState extends State<AppEntryPoint> {
       }
       return AdminLoginScreen(
         onLoginSuccess: _onLoginSuccess,
-        onGoogleSignIn: _startAdminGoogleSignIn,
+        onGoogleSignIn: _googleAvailable ? _startAdminGoogleSignIn : null,
         loginMessage:
             _googleAuthMessage ??
             _adminError ??
@@ -366,6 +373,7 @@ class _AppEntryPointState extends State<AppEntryPoint> {
             ? TeamWorkspaceScreen(onSignOut: _signOut)
             : const MainNavigationShell(),
       SessionValidation.invalid => LoginScreen(
+        googleAvailable: _googleAvailable,
         onLoginSuccess: _onLoginSuccess,
         googleAuthMessage: _googleAuthMessage,
         initialMode: wantsSignUp ? 1 : 0,

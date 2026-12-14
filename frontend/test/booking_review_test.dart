@@ -99,6 +99,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Select all'));
       await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Move Lake House to first'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Create one storefront link'));
       await tester.pumpAndSettle();
       expect(calls, isEmpty);
@@ -106,13 +108,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(calls.single.url.path, endsWith('/listing-collections'));
       expect(jsonDecode(calls.single.body), {
-        'property_ids': ['garden', 'lake'],
+        'property_ids': ['lake', 'garden'],
         'publish_selected': true,
       });
       expect(
         find.textContaining('https://preview.example/host/token'),
         findsOneWidget,
       );
+      expect(find.text('Preview storefront'), findsOneWidget);
     },
     skip: !storefrontSharing,
   );

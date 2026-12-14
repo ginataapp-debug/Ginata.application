@@ -12,6 +12,19 @@ enum SessionValidation { valid, invalid, unavailable }
 class AuthService {
   static String get _baseUrl => ApiService.baseUrl;
   static http.Client client = http.Client();
+  static Future<bool> googleAvailable() async {
+    try {
+      final response = await client
+          .get(Uri.parse('$_baseUrl/auth/config'))
+          .timeout(const Duration(seconds: 15));
+      return response.statusCode == 200 &&
+          jsonDecode(response.body)['google_sign_in_enabled'] == true;
+    } catch (_) {
+      // The optional provider must never block password login.
+      return false;
+    }
+  }
+
   static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
   static const String _defaultOrgId = 'org-ginata-prime';
 
@@ -159,7 +172,7 @@ class AuthService {
       return {
         'success': false,
         'message':
-            'Google returned to a different Ginata address. Please start sign-in again from the production website.',
+            'Google returned to a different Ginata address. Please restart sign-in from the original app or website.',
       };
     }
 

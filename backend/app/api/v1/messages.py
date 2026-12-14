@@ -91,12 +91,12 @@ DEFAULT_TEMPLATES: List[dict] = [
         ),
     },
     {
-        "title": "5-Star Review Request",
+        "title": "Guest Review Request",
         "category": "airbnb",
         "body": (
             "Hi {{guest_name}}, thank you so much for staying at {{property}} — it was a pleasure hosting you!\n\n"
-            "If you enjoyed your stay, a quick review really helps our small listing. "
-            "I've left you a 5-star review too. 🌟\n\n"
+            "Would you share an honest review of your stay? We'd love to hear what worked well "
+            "and what we could improve for future guests.\n\n"
             "You're always welcome back. Safe travels!\n\n— {{host_name}}"
         ),
     },
