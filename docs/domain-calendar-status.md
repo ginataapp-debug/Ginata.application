@@ -1,6 +1,31 @@
 # Ginata developer handoff · 14 December 2026
 
-**Hold release pending signed-in staging acceptance.** The browser challenge works. The local owner, guest and staff tests below used synthetic data. Nobody has verified the full journey on the hosted candidate. Production approval covered domain fixes only.
+## Signed-in Android and staging checkpoint · 14 December 2026
+
+Production is unchanged. Continue on D:/ginata-staff-web-release and D:/ginata-staff-backend-release. Both staging remotes use codex/staging-ui. Keep the staging web challenge, separate Android package and mail isolation in place.
+
+* Android 14 PHQ110, user 0, Ginata Staging. Signed in to the disposable Premium host. Home, five properties, calendar, 21 reservations and an accepted request loaded. Tamarind House opened. Reproduced four overflowing KPI cards on its property workspace. Local evidence in D:/ginata-followup-outputs/mobile-d/qa-detail.png. Keep fixture credentials and screenshots out of Git.
+* Backend e602f076bbca16c3c5250e74e9b6e708eeb86470 on xjijou/Ginata. Render deployment dep-dcg10h7b9u1s73d8ch3g on ginata-staging-api. Daily tasks returned 500 for nested ORM records. Fixed serialization and query scope, listing filtering and post-checkout access. 199 backend tests passed against disposable databases, 14 website and Worker tests passed.
+* Render reported live on the expected revision. Staging readiness and Premium login passed. Daily tasks now return HTTP 200 with one arrival, one departure, three in-house stays and one task. Unsigned access returned 401. The separate test session logged out successfully. One message request timed out during rollout. A repeat returned four threads. The signed-in probe also returned five homes, 21 reservations, 13 tasks, 15 receipts, 20 invoices and 12 expenses.
+* Fixed property summary cards by removing a duplicate icon, wrapping labels and selecting columns by available width and font scaling. Made property chips flexible, added a Material surface for stay taps and made stay and invoice labels readable. Added PropertyWorkspaceScreen to mobile layout coverage for empty and populated responses.
+* Physical phone walkthrough across this checkpoint included Home, Homes, Calendar, Stays, the accepted request, More, Share homes, Team operations, Members, Message templates and Team, Brand, Profile, Preview, Stay Tracker, Guest Check-ins, Finances, Invoice Studio, Receipts, Reports, monthly and annual Premium billing views, guide, Settings and Notifications. The host has Premium and an old trial notification. Google Forms shows disconnected. Members only listed the owner. No plan, theme, user, PDF or booking was changed during navigation. No external link sent.
+* Android staging builds use frontend/scripts/build_staging_android.sh settings with https://staging.ginata.co.ke and the isolated staging callback. On D use the existing debug signer, only :app:assembleDebug and one Gradle worker. Run Flutter tests separately with --concurrency=1. Running both in parallel exhausted memory. Never uninstall or clear other profiles.
+
+* Final Android result. The isolated debug APK D:/ginata-followup-outputs/mobile-d/Ginata-Workspace-Staging.apk installed in place with the same signer, SHA-256 D57058395D687918A0D813F31E277898A65E088680D50436E0C5BB5ADAC06B4E. Premium login persisted. Checked empty-name validation, prefilled edit, property search, four readable Tamarind House cards, calendar, stay rows, amenities, rules, inventory, calendar panel and invoice status. No property save or live sync attempted. See local qa-propertyfixed-s.png and qa-invoiceafter-s.png.
+* Flutter analysis clean. All 156 tests passed serially with DIRECT_BOOKING and STOREFRONT_SHARING enabled, including 320x640 at 130 percent text, 390x844 and 740x360 layout cases. Both backend trees match 93c577a3e38be9d439956a915055733574de3bc3.
+
+### Deployed staging versions and next checks
+
+Cloudflare Pages reported success for 74cfcc4f2858d404bc60a2496836509c0e2a71f5, build 159c38c2, after Render went live. Later documentation commits skip deployment. The review branch includes separate mail and schema work and must never be deployed wholesale as this staging build.
+
+1. Open [the protected app](https://staging.ginata.co.ke/app/). The branch alias redirected there. The build-specific hostname returned 503 with the expected hostname restriction. The custom domain challenged anonymous requests to /, /app/, /host/test, /stay/test and /deployment.json with HTTP 401. The browser challenge credential was unavailable here. Confirm the authenticated deployment marker and compare the web property view against the phone.
+2. Render readiness passed again. A staging login preflight timed out after 25 seconds once, then returned 200 with the correct origin. The production origin returned 400 on the staging service. Measure cold and warm response times before release. The local release web build passed and its compiled API endpoint was checked.
+3. The phone was returned to Home, online. Repeat a create, edit and reload with a disposable property and photo. Verify generated invoice and receipt files after restart. Use separate guest and staff fixtures to exercise permissions and assignment changes. Recheck the trial history message on Premium and cross-check occupancy across date ranges before comparing totals.
+4. To reproduce the client suite under frontend use flutter test --no-pub --concurrency=1 --dart-define=STOREFRONT_SHARING=true --dart-define=DIRECT_BOOKING=true followed by flutter analyze --no-pub. Keep browser credentials, test sessions, APK signing material and private links out of Git.
+
+### Release gates
+
+Keep production unchanged. The protected staging site is https://staging.ginata.co.ke/app/ and uses separate preview and host authentication. Retain the staging launcher, disabled outbound mail and existing Gmail setup. Stage guest_form_id only after verified restorable backup and approval. Repeat the full owner, guest and invited staff journey with real authorized inboxes, permissions, checkout automation and delivery checks. Verify Google authorization, external calendar imports, signed photo and PDF persistence, browser acceptance and iOS separately. Do not infer these outcomes from screen navigation. The older notes below describe previous revisions and open requirements.
 
 ## Mobile frontend review · 14 December 2026
 

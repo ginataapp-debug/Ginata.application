@@ -1591,7 +1591,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
-                (inv['status'] ?? 'draft').toString().toUpperCase(),
+                (inv['status'] ?? 'draft').toString().replaceAll('_', ' ').toUpperCase(),
                 style: TextStyle(
                   fontSize: 9,
                   fontWeight: FontWeight.bold,
@@ -2319,7 +2319,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    (inv['status'] ?? 'draft').toString().toUpperCase(),
+                    (inv['status'] ?? 'draft').toString().replaceAll('_', ' ').toUpperCase(),
                     style: TextStyle(
                       fontSize: 9,
                       fontWeight: FontWeight.bold,

@@ -1,3 +1,4 @@
+import 'package:ginata_app/screens/property_workspace_screen.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -35,6 +36,13 @@ void main() {
       LoginScreen(onLoginSuccess: () {}),
       PropertiesScreen(),
       PropertyWizardScreen(),
+      const PropertyWorkspaceScreen(
+        property: {
+          'id': 'test',
+          'name': 'Tamarind House',
+          'nightly_rate': 15500,
+        },
+      ),
       ReservationsScreen(onOpenNewBooking: () {}),
       UnifiedCalendarScreen(onNewBooking: () {}),
       FinancesScreen(),
