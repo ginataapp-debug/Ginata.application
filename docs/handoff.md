@@ -1,6 +1,6 @@
 # Ginata development handoff
 
-**Start with the [14 December release and domain checklist](domain-calendar-status.md).** It supersedes older branch and deployment instructions.
+**Start with the [14 December developer handoff and remaining work](domain-calendar-status.md).** It supersedes older branch and deployment instructions.
 
 ## 14 December 2026 · Staging integration
 
