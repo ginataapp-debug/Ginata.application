@@ -219,6 +219,10 @@ Review branch `codex/calendar-holds` starts at Pages baseline `de4c007`. This is
 - The prior backend test run had 140 passes and six failures caused by a hard-coded Windows path. In a temporary Linux-adapted copy, all 16 tests in the affected module passed. The path fix is still pending in the repo.
 - Cloudflare Pages serves the site and web app from this repo. The API is on Render and uses Supabase. Treat the Render deployment repository and database as separate ownership boundaries. Confirm the backend branch with its maintainer before proposing any release. The uploaded backend snapshot at `ed26438` matched this repo's backend and schema at the previous checkpoint. The live backend branch has not been compared.
 
+## Admin Console review
+
+See the [Admin Console rollout](ginata-admin-console-handoff.md) for the updated layout, subscription grant and cancellation behavior, staging checks, and backend-first deployment order. The billing endpoints require Super Admin access and use the existing schema. Organisation suspension now preserves each member’s access state, and legacy suspensions require a review before recovery. The Render maintainer should port the admin diff onto the current backend to preserve Gmail delivery and the signup cutoff.
+
 ## Open work in priority order
 
 | Priority | Work | First check or completion criterion |
