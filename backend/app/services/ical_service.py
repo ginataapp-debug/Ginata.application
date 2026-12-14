@@ -44,9 +44,9 @@ def download_feed(url):
     addresses = list(dict.fromkeys(info[4][0] for info in socket.getaddrinfo(parsed.hostname, 443, type=socket.SOCK_STREAM)))
     if not addresses or any(not ipaddress.ip_address(ip).is_global for ip in addresses):
         raise ValueError("Calendar host must resolve to a public address")
-    connection = http.client.HTTPSConnection(parsed.hostname, timeout=20, context=ssl.create_default_context())
+    connection = http.client.HTTPSConnection(parsed.hostname, timeout=10, context=ssl.create_default_context())
     try:
-        sock = socket.create_connection((addresses[0], 443), timeout=20)
+        sock = socket.create_connection((addresses[0], 443), timeout=8)
         try:
             connection.sock = connection._context.wrap_socket(sock, server_hostname=parsed.hostname)
         except Exception:
@@ -103,6 +103,10 @@ def sync_property(db, prop):
     property_id, org_id = prop.id, prop.organization_id
     snapshot = (prop.airbnb_ical_url, prop.booking_com_ical_url, prop.last_synced_at)
     result = {"success": True, "imported": 0, "updated": 0, "removed": 0, "errors": [], "last_synced_at": snapshot[2]}
+    # A slow calendar provider should not occupy a pooled database connection.
+    # Re-lock and compare the snapshot below before applying external changes.
+    if not (db.new or db.dirty or db.deleted):
+        db.rollback()
     feeds = {}
     for source, url in zip(("airbnb", "booking_com"), snapshot[:2]):
         try:

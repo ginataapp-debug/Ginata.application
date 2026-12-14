@@ -240,7 +240,7 @@ async def on_startup():
         app.state.google_forms_poller = asyncio.create_task(_google_forms_poller())
     interval = settings.CALENDAR_POLL_SECONDS
     if interval is None:
-        interval = settings.GOOGLE_FORMS_POLL_SECONDS * 15
+        interval = 900  # Calendar feeds run independently of Google Forms.
     if interval:
         app.state.calendar_poller = asyncio.create_task(_calendar_poller(interval))
     app.state.staff_alert_poller = asyncio.create_task(_staff_alert_poller())

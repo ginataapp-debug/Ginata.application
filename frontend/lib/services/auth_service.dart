@@ -540,7 +540,8 @@ class AuthService {
       return SessionValidation.invalid;
     }
     try {
-      final response = await client
+      // Retry only the read-only session lookup while a sleeping API starts.
+      Future<http.Response> lookup(int seconds) => client
           .get(
             Uri.parse('$_baseUrl/auth/me'),
             headers: {
@@ -548,8 +549,21 @@ class AuthService {
               'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 30));
+          .timeout(Duration(seconds: seconds));
 
+      http.Response? first;
+      try {
+        first = await lookup(30);
+      } on TimeoutException {
+        // Allow one more attempt without clearing the stored session.
+      }
+      if (first == null || const {502, 503, 504}.contains(first.statusCode)) {
+        await Future<void>.delayed(const Duration(seconds: 1));
+        if (await getToken() != token) return SessionValidation.unavailable;
+        first = await lookup(45);
+      }
+      final response = first;
+      if (await getToken() != token) return SessionValidation.unavailable;
       if (response.statusCode == 200) {
         final host = _decodeBody(response);
         if (host['id'] is! String ||

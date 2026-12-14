@@ -8,14 +8,20 @@ never show an M-Pesa or card checkout button.
 | Item | Value |
 | --- | --- |
 | App name | Ginata |
-| Application ID | `com.ginata.app.ginata_app` |
-| Version | `pubspec.yaml` → `version: 1.0.2+4` (name+build) |
+| Application ID | `ke.co.ginata.app` |
+| Version | `pubspec.yaml` → `version: 1.0.0+6` (name+build) |
 | Min SDK / target SDK | Flutter defaults (`flutter.minSdkVersion` / `flutter.targetSdkVersion`) |
 | Signing | `android/key.properties` + owner upload keystore |
 | API base URL | Build-time `--dart-define=API_URL=https://ginata-backend.onrender.com/api/v1` (default) |
-| Privacy policy URL | `https://ginata-application.pages.dev/privacy.html` |
-| Account deletion URL | `https://ginata-application.pages.dev/account-deletion.html` |
+| Privacy policy URL | `https://ginata.co.ke/privacy.html` |
+| Account deletion URL | `https://ginata.co.ke/account-deletion.html` |
 | Support email | `ginata.app@gmail.com` |
+
+### Fresh distribution line for 1.0.0
+
+The new app installs separately from earlier Ginata packages. Existing users should verify online data and sign into the new app before removing anything. Keep both historic signers separate. The current package uses build 6 and the release certificate SHA-256 fingerprint 1a69f57a9249c8812ea52aceba22ccc0a510cb091d357f00f02e6288ea19101e. Keep the new keystore and a recoverable password backup together under owner control outside Git. A Windows DPAPI file alone cannot recover a key on a different machine.
+
+Before publishing, test Google return handling with both packages installed. Both currently claim com.ginata.app://login-callback. Verify the new app is selected. Check direct bookings and storefront flags against the deployed schema. The 1.0.0 candidate has both off. Treat all old version links below as release history.
 
 ## 1. Prerequisites
 
@@ -60,7 +66,7 @@ Backend (from repo root, optional but recommended before a store build):
 
 Confirm:
 
-- [ ] `android/app/build.gradle.kts` still has `applicationId = "com.ginata.app.ginata_app"`.
+- [ ] `android/app/build.gradle.kts` uses `ke.co.ginata.app` for the new release and keeps the staging suffix on the legacy staging ID.
 - [ ] `AndroidManifest.xml` label is `Ginata`.
 - [ ] Launcher icon and splash use the Ginata brand mark (`res/mipmap-*`, `res/drawable-nodpi/brand_mark.png`, `res/drawable/launch_background.xml`).
 - [ ] `version:` in `pubspec.yaml` is bumped (`versionName`/`versionCode`).
@@ -147,8 +153,8 @@ add testers (owner + at least one staff account), and verify on a real Android d
 ## 6. Play Console setup
 
 1. **App content**
-   - Privacy policy: `https://ginata-application.pages.dev/privacy.html`
-   - Account deletion: `https://ginata-application.pages.dev/account-deletion.html`
+   - Privacy policy: `https://ginata.co.ke/privacy.html`
+   - Account deletion: `https://ginata.co.ke/account-deletion.html`
    - Data safety: complete using `docs/play-data-safety.md`.
    - Ads: No. App access: provide demo host credentials for review.
    - Content rating questionnaire; target audience 18+ (business tool).

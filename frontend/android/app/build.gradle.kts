@@ -48,8 +48,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.ginata.app.ginata_app"
-        if (stagingBuild) applicationIdSuffix = ".staging"
+        applicationId = if (stagingBuild) "com.ginata.app.ginata_app.staging" else "ke.co.ginata.app"
         manifestPlaceholders["ginataLabel"] = if (stagingBuild) "Ginata Staging" else "Ginata"
         manifestPlaceholders["ginataLogin"] = if (stagingBuild) "com.ginata.app.staging" else "com.ginata.app"
         minSdk = flutter.minSdkVersion

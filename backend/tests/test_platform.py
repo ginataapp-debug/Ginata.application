@@ -741,3 +741,20 @@ def test_host_calendar_blocks(platform_env):
     assert client.delete(remove, headers=owner).status_code == 200
     assert "SUMMARY:Unavailable" not in client.get(feed).text
     assert client.post(path + "/blocks", headers=owner, json={**dates, "end_date": "2031-02-04"}).status_code == 409
+
+def test_calendar_network_io_releases_database_connection(platform_env, monkeypatch):
+    from backend.app.services import ical_service
+
+    client, factory, _ = platform_env
+    owner = headers(signup(client).json()["token"])
+    prop = client.post("/api/v1/properties", headers=owner, json={"name": "Calendar fixture"}).json()
+    with factory() as db:
+        home = db.get(Property, prop["id"])
+        home.airbnb_ical_url = "https://www.airbnb.com/calendar/ical/test.ics"
+        db.commit()
+        def download(url):
+            assert not db.in_transaction()
+            return b"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n"
+
+        monkeypatch.setattr(ical_service, "download_feed", download)
+        assert ical_service.sync_property(db, home)["success"]

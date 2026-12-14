@@ -297,7 +297,8 @@ def list_staff(
     host: HostUser = Depends(get_current_host),
     db: Session = Depends(get_db),
 ):
-    """List active members and pending invitations for the organisation."""
+    """Only the owner may view member details and invitation history."""
+    _require_owner(host)
     org_id = host.organization_id
     members = db.execute(
         select(HostUser)

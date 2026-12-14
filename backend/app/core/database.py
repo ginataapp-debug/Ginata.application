@@ -16,9 +16,23 @@ if db_url.startswith("postgresql://") and not db_url.startswith("postgresql+"):
         except ImportError:
             pass
 
+def connection_options(url):
+    if url.startswith("sqlite"):
+        return {"connect_args": {"check_same_thread": False}}
+    if url.startswith(("postgresql:", "postgresql+psycopg:", "postgresql+psycopg2:")):
+        # Bound waits for a pool slot and new TLS connections after idle periods.
+        return {
+            "connect_args": {"connect_timeout": 8, "keepalives_idle": 30,
+                             "keepalives_interval": 10, "keepalives_count": 3},
+            "pool_timeout": 10,
+            "pool_recycle": 600,
+        }
+    return {}
+
+
 engine = create_engine(
     db_url,
-    connect_args={"check_same_thread": False} if db_url.startswith("sqlite") else {},
+    **connection_options(db_url),
     echo=False,
     pool_pre_ping=db_url.startswith("postgresql"),
     hide_parameters=True

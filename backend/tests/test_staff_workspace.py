@@ -178,6 +178,8 @@ def test_owner_and_staff_sign_in_separately_and_revocation_ends_staff_access(tea
     assert owner_login.json()["host"]["role"] == "owner"
     assert staff_login.json()["host"]["role"] == "staff"
     staff_session = headers(staff_login.json()["token"])
+    assert client.get("/api/v1/organization/staff", headers=staff_session).status_code == 403
+    assert client.get("/api/v1/organization/staff", headers=owner).status_code == 200
     owner_session = headers(owner_login.json()["token"])
     assert client.get("/api/v1/team/my-work", headers=staff_session).json()["properties"] == [{"id": prop, "name": "Villa"}]
     assert client.get("/api/v1/team/operations", headers=owner_session).status_code == 200

@@ -24,7 +24,7 @@ def test_private_access_log():
 def test_calendar_worker_without_google(monkeypatch):
     monkeypatch.setattr(main.settings, "SKIP_DATABASE_INITIALIZATION", True)
     monkeypatch.setattr(main.settings, "GOOGLE_FORMS_POLL_SECONDS", 0)
-    monkeypatch.setattr(main.settings, "CALENDAR_POLL_SECONDS", 900)
+    monkeypatch.setattr(main.settings, "CALENDAR_POLL_SECONDS", None)
     monkeypatch.setattr(main.settings, "BOOKING_MAIL_ENABLED", False)
 
     async def exercise():

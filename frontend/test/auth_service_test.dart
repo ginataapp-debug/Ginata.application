@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -83,6 +84,28 @@ void main() {
       (await SharedPreferences.getInstance()).getBool('is_logged_in'),
       isTrue,
     );
+  });
+
+  test('a sleeping server recovers once without replaying login', () async {
+    secureValues['auth_token'] = 'persisted-session';
+    final original = AuthService.client;
+    addTearDown(() => AuthService.client = original);
+    var calls = 0;
+    AuthService.client = MockClient((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/v1/auth/me');
+      if (++calls == 1) throw TimeoutException('cold start');
+      return _json({
+        'id': 'host-1',
+        'email': 'host@example.com',
+        'full_name': 'Test Host',
+        'organization_id': 'organization-1',
+        'is_active': true,
+        'is_verified': true,
+      });
+    });
+    expect(await AuthService.validateSession(), SessionValidation.valid);
+    expect(calls, 2);
   });
 
   test(
