@@ -1,42 +1,66 @@
-# Ginata domain and calendar release checklist · 14 December 2026
+# Ginata developer handoff · 14 December 2026
 
-Use this checklist before the historical handoffs. The calendar-sharing directory is a snapshot. Its calendar commit db30829 is in staging. Its only unmatched commit b1974b2 records an older access problem. GitHub access to both repositories now works.
+**Start with a signed-in staging test.** The earlier missing-password error is resolved. The browser challenge works. Nobody has verified the full current flow from a staging host login through guest booking, staff turnover and checkout. Keep changes on the review branches until that passes. Production release approval so far covered domain fixes only.
 
-## Where work lives
+## 1. Open the right code
 
-| Environment | Website | API | State |
-|---|---|---|---|
-| Production | [ginata.co.ke/app/](https://ginata.co.ke/app/) · main 3fe0f9d | xjijou/Ginata main 1e77301 | Production login domain, legacy redirects, staff workspace, admin and signed individual listings. No new booking migration this session. |
-| Staging | [staging.ginata.co.ke/app/](https://staging.ginata.co.ke/app/) · codex/staging-ui | ginata-staging-api cbd73a1 | Separate database, test data only. Production origin rejected. |
-| Review | [Public 5af5d8c](https://github.com/ginataapp-debug/Ginata.application/tree/5af5d8c) | [Private 414f415](https://github.com/xjijou/Ginata/tree/414f415) | Both use codex/domain-calendar-review. Backend trees matched at 81855647639a14486c002de14faa813f72699e87. No production rollout of combined features. |
+| Purpose | Web and Android · ginataapp-debug/Ginata.application | API · xjijou/Ginata |
+|---|---|---|
+| Develop and review | [codex/domain-calendar-review](https://github.com/ginataapp-debug/Ginata.application/tree/codex/domain-calendar-review) | [codex/domain-calendar-review](https://github.com/xjijou/Ginata/tree/codex/domain-calendar-review) |
+| Deploy to isolated test services | [codex/staging-ui](https://github.com/ginataapp-debug/Ginata.application/tree/codex/staging-ui) · Pages ginata-application | [codex/staging-ui](https://github.com/xjijou/Ginata/tree/codex/staging-ui) · Render ginata-staging-api |
+| Live customers | main · Pages app revision 3fe0f9d | main · Render ginata-backend 1e77301 |
 
-The combined branch reconciles 13 conflicting files. It preserves the production domain, Google callback, slash and query handling, staging guard, storefront routes and guest request switches. Review this pair together. Older PRs overlap. Never deploy staging_entry.py to production.
+The review backend trees matched at 81855647639a14486c002de14faa813f72699e87. Compare both checkouts with `git rev-parse HEAD:backend` after each backend change. Documentation commits may be newer than the deployed build. Both main branches can deploy automatically. Start on the review pair, never on an old calendar branch. Thirteen domain and calendar merge conflicts were reconciled. Historical PRs overlap. Do not merge them in sequence.
 
-## Domain actions
+- **Production** has the primary domain, old address redirects, individual property pages, existing staff and admin tools. [Host app](https://ginata.co.ke/app/) · [Admin](https://ginata.co.ke/admin).
+- **Staging** has the redesigned calendar and More menu, partial date releases, multi-home storefronts, guest requests and updated host screens. It uses a distinct database and runtime. The combined review build also contains production domain compatibility changes. It has not been promoted as a whole.
+- **Reference material** includes the [calendar scenarios](https://github.com/ginataapp-debug/Ginata.application/blob/codex/domain-calendar-review/docs/calendar-sharing.md), [booking contract](https://github.com/ginataapp-debug/Ginata.application/blob/codex/domain-calendar-review/docs/direct-booking.md), [release procedures](https://github.com/ginataapp-debug/Ginata.application/blob/codex/domain-calendar-review/docs/main-developer-release.md) and [product roadmap](https://github.com/ginataapp-debug/Ginata.application/blob/codex/domain-calendar-review/docs/ginata-product-roadmap.md). Older status notes are historical.
 
-- Cloudflare nameservers are active. The production root, app, admin entry, sitemap and crawler instructions respond. The Pages alias redirects app traffic. Public DNS returned NXDOMAIN for www. In Workers & Pages → ginata-application → Custom domains, add www.ginata.co.ke. Once active, test https://www.ginata.co.ke/app/?mode=signup for a redirect to https://ginata.co.ke/app/?mode=signup. Keep the existing apex and staging records. For a site-wide redirect including arbitrary files use a hostname-only Cloudflare Redirect Rule preserving path and query.
-- Submit https://ginata.co.ke/sitemap.xml to Search Console. Check that HTTPS is enforced and test an old property URL with dates. No separate app, API or admin hostname is required.
-- Staging uses the Preview secret STAGING_PASSWORD and browser username tester. Use a separate Ginata test login inside. Keep the browser password out of GitHub and chat. Review access to older preview URLs and restrict preview secrets to trusted branches. The browser password does not protect the direct API.
-- Render staging origin is https://staging.ginata.co.ke. Test browser preflight against /api/v1/auth/login with POST. Expect 200 for this origin and 400 for production. Keep the deployment on the existing staging service. Production and staging must never share credentials.
+## 2. First session on staging
 
-## Acceptance before promotion
+- [ ] **Owner and QA.** Open [staging](https://staging.ginata.co.ke/app/) in a private window. Use browser username `tester` and the Preview password from the owner via the company password manager. The browser prompt is separate from Ginata login. Use only synthetic accounts and test inboxes. Never copy production data, secrets, OTPs or private guest links into the handoff.
+- [ ] **Backend developer.** The staging API is ready but reports Google disabled. Independent staging Gmail configuration was missing at the last Render check. Use staging-only GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN and GMAIL_FROM_EMAIL in Render. Keep verification required. Verify controlled delivery, resend, expiration, password reset and staff invitation. If enabling Google, configure the staging Supabase project and allow https://staging.ginata.co.ke/app/ there only. Production Google is configured, but an actual sign-in after the domain change remains unverified.
+- [ ] **Release developer.** Port the reviewed changes to staging while preserving its dedicated role, origin and launcher. Deploy the staging API first and check /staging/ready. Then deploy the web staging branch. Keep Google and Gmail production settings unchanged. Never merge staging_entry.py into the production launcher. Recheck the API origin in the built app, the feature switches and the actual commit at /deployment.json after browser authentication.
+- [ ] **Cloudflare owner.** No further staging DNS edits are needed. Check Preview fail-closed settings and restrict historical previews to trusted testers. The domain password does not protect the direct API. Public DNS still returned NXDOMAIN for www.ginata.co.ke. Add www under ginata-application → Custom domains, then verify it forwards /app/?mode=signup to the apex with its query intact. Submit https://ginata.co.ke/sitemap.xml in Search Console. Keep the existing root and staging records.
 
-1. Use a controlled production account to test Google sign-in, logout, and a signed listing including a date query. URL generation and preflight alone do not establish a full login. Keep https://ginata.co.ke/app/ in the production Supabase redirect list.
-2. Staging reported Google login disabled and the staging Gmail keys were absent. Use independent test credentials in Render staging only. Configure the staging Supabase project with its own redirect URL if enabling Google. Keep verification required. Test actual signup, reset, invitation, resend, expired code, revocation and inbox delivery.
-3. On staging, use two owners, a manager, a cleaner and a viewer. Exercise manual blocking over a month boundary, partial release, imported holds, and concurrent approval. Confirm no overlap, cross-team access or duplicate reservation. Check a single listing and a revocable multi-home storefront, booking request, guest form, turnover, maintenance and readiness. Test administrator suspension, reactivation, disabled members and billing audit with disposable accounts. Never charge a live customer.
-4. Recheck all themes and text scaling, phone keyboards, Android hardware and iPhone Safari. Test receipts, exports, payment reconciliation, iCal, photo durability and restore procedures. Review privacy disclosures and Play Data Safety against the actual build before signing an APK.
-5. Remaining product work includes unit-level holds, transfers, guest review collection and moderation, expense attachments and reimbursements, delegated approvals, overdue reminders, delivery recovery and automatic guest communications. Treat roadmap proposals as separate work from live regressions.
-6. Before releasing the booking changes, confirm a restorable backup, compare migration history and review backend/migrations/20261213_booking_calendar_storefront.sql. Do not apply staging roles, test seeds or baseline scripts to production. After approval, deploy the private backend first with intake off. Verify login, staff and availability. Release matching web code and Worker, then enable only approved features. Pause intake first if rollback is needed. Preserve reservations and the audit trail.
+## 3. Acceptance checklist before a customer release
 
-## Test record
+Use two unrelated owners, two homes, a manager, cleaner, viewer, guest and separate Super Admin. Record build IDs, timestamp, role, expected and observed result for each failure.
 
-The deployed staging source passed 190 backend tests on disposable SQLite and PostgreSQL, 111 Flutter tests with both switches enabled and 10 website tests. The reconciled review branch passed 193 backend tests, 111 Flutter tests, 12 website tests, Flutter analysis and both web builds. The generated staging Worker gate passed simulated requests with and without a secret. Python reported deprecation warnings. These tests did not use production records, charge customers, log into real accounts or certify hardware. Keep the release on hold until the signed-in acceptance steps above are complete.
+- [ ] **Sharing and booking.** Publish one signed listing and one two-home storefront. Verify photos, guest limits, dates, price, filters, WhatsApp preview and revocation. Quote and request a stay. Verify owner inbox, decline, expiry, approval and duplicate submissions. Race two approvals and a manual block for the last unit. Expect one valid reservation, correct totals and no duplicate form or turnover.
+- [ ] **Calendar.** Test one night, month boundaries, 18–20 inclusive with the 21st free, full unblock, middle-night release and imported holds. Refresh web and phone. Confirm the guest page, iCal and host views agree even under filters.
+- [ ] **Guest and team.** Check a private form is created or reused, can be shared and submitted, and corrections stay with the right guest. Verify staff invite, separate phone login, assigned properties only, manager assignment, My work today, task replies and revocation. Test booking edits and cancellation, checkout, due time before next arrival, overdue alerts, readiness and maintenance escalation. Record missing behavior as development work.
+- [ ] **Admin and finance.** Verify tenant separation, plan limits, upgrades, cancellation, reactivation, session revocation and audit history. A disabled staff member must stay disabled. Reconcile collected and pending balances, expenses, refunds, invoices, receipts and exports. Use sandbox payment cases only. Check duplicate callbacks, failed payments and recovery after restart.
+- [ ] **Mobile and web.** Test 320-pixel phones, larger phones, tablet, desktop, iPhone Safari and Android hardware. Check broken property characters, counts, all themes, chart contrast, keyboard, safe areas, text scaling, focus, profile photos, Brand Studio, guest templates versus staff messages, refresh on resume and failed-network retries. Verify a real signed listing and production Google login with approved accounts.
+- [ ] **Distribution.** The latest published artifacts found were v1.0.2 ARM64 and universal APKs. They do not establish coverage of the new candidate. Validate privacy, deletion and Play Data Safety, signing continuity, install and upgrade on device, then publish approved artifacts following [Android release instructions](https://github.com/ginataapp-debug/Ginata.application/blob/codex/domain-calendar-review/docs/android-release.md).
 
-## Latest staging diagnosis · 14 December
+## 4. Product backlog beyond release verification
 
-Pages 0d1e632 and Render dep-dcftk0mgekts73ebmk70 are deployed. The former preview alias now redirects to the custom domain. Live GET /app/ and /deployment.json return 503 with a missing Preview password setting. The Worker recognizes the hostname. It did not receive a nonempty string in STAGING_PASSWORD. The owner sees an encrypted secret in the dashboard, but the text does not identify which environment. Keep DNS unchanged.
+These items still need implementation or evidence of completion. Check existing behavior first.
 
-1. In Workers & Pages → ginata-application → Settings, switch the environment selector to Preview. Confirm the encrypted STAGING_PASSWORD lives there. If it is missing add a fresh 40-character random alphanumeric value from a password manager. If present, re-save in Preview. Keep credentials outside tickets and chat.
-2. Under Runtime use Fail closed for Preview if separately configurable. If the switch applies to both environments, assess the production availability impact first or use a separate staging project. Use Cloudflare Access for the staging custom domain and older previews as appropriate. Never assume a preview toggle covers a custom domain.
-3. Redeploy codex/staging-ui after saving. Do not retry production. Verify GET /app/ on staging returns HTTP 401 plus WWW-Authenticate. The owner can then log in as tester using the saved value. Confirm the app renders with a synthetic staging account. A 503 is not a successful challenge. Do not turn off the guard.
-4. Public review head 21efc03 incorporates the diagnostic and passed 13 Node checks, including the new fail-closed test. The backend still matches private 414f415.
+1. One expiring review invitation per completed stay, rating and optional comment, duplicate prevention, host history, moderation and consent before public display.
+2. Host-controlled check-in delivery and cancellation, arrival, departure, balance, verified payment receipt and subscription reminders. Add delivery history, retry controls, duplicate protection and failure handling. Review queued test recipients before enabling any mail jobs.
+3. Manager delegation, approvals, staffing history, escalation for overdue tasks, browser notifications and clear exception ownership.
+4. Unit-specific holds and transfers with inventory locks, price and ledger checks. Validate Google Forms and iCal with isolated data.
+5. Property expense attachments, recurring costs, staff reimbursements and approvals, profitability reporting and export reconciliation. Validate subscription entitlements on the server.
+6. Finish device and accessibility polish, onboarding guidance, updated host and staff documentation and current marketing screenshots. The advertisement remains paused.
+
+## 5. Verification and release order
+
+From the web review checkout with dependencies installed, use Node 24 and the project Flutter SDK. Point GINATA_TEST_POSTGRES_URL only at disposable localhost PostgreSQL named ginata_test. Confirm the database tests run without skips.
+
+```sh
+node frontend/scripts/verify-domains.mjs
+node --test frontend/scripts/*.test.mjs
+python -m pytest -q backend/tests
+cd frontend
+flutter analyze
+flutter test --dart-define=DIRECT_BOOKING=true --dart-define=STOREFRONT_SHARING=true
+```
+
+The latest read-only check passed 15 assertions for routing, HTTPS responses, crawler files, the password challenge, API readiness and origin isolation. Earlier combined tests passed 193 backend, 111 Flutter and 13 Node checks. Both web builds compiled. Python emitted deprecation warnings. Signed-in live tests and device checks are separate.
+
+1. Resolve staging failures and document results. Obtain approval for the feature release. Verify backup restore in isolation and compare migration history. Review [the booking migration](https://github.com/xjijou/Ginata/blob/codex/domain-calendar-review/backend/migrations/20261213_booking_calendar_storefront.sql). Apply only missing approved additions. Do not rerun the staff migration or copy staging roles, baselines or test seeds.
+2. Release the private Render backend first with new intake and booking mail disabled. Verify health, login, staff and existing listings. Then publish matching Pages and Worker code. Coordinate DIRECT_BOOKING_ENABLED on Render with DIRECT_BOOKING in the app and Worker. Match STOREFRONT_SHARING across all three. Enable only an approved pilot after smoke tests.
+3. On regression, pause new intake, retain pending requests, roll the web and API back to compatible verified revisions, preserve reservations and audit history, then retest. Avoid destructive schema rollback.
+4. At session end update this file on GitHub with the branch, commit, deployment, test results, unresolved issues, next owner and next action. Append evidence without secrets. Keep the main handoff link stable.
