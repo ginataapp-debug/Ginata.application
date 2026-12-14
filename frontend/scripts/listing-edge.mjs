@@ -50,7 +50,12 @@ function browserResponse(response, status) {
 
 export default {
   fetch(request, env, context) {
-    const path = new URL(request.url).pathname;
+    const incoming = new URL(request.url);
+    if (incoming.hostname === "ginata-application.pages.dev") {
+      incoming.host = "ginata.co.ke";
+      return Response.redirect(incoming.href, 302);
+    }
+    const path = incoming.pathname;
     const listing = path.match(/^\/stay\/([0-9a-f-]{36})\/([0-9a-f]{64})$/);
     const photo = path.match(/^\/stay-media\/((?:[A-Za-z0-9-]{1,64}_)?[a-f0-9]{32}\.(?:jpg|png|webp|gif))$/);
     if (!path.startsWith("/stay/") && !path.startsWith("/stay-media/")) {

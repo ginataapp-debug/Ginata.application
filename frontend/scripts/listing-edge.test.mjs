@@ -50,3 +50,12 @@ test("cache only listing markup and photos, always fetch date queries", async ()
   assert.equal((await read(listing + "/missing", "/api/missing")).status, 404);
   assert.equal(responses.has(listing + "/missing"), false);
 });
+
+test("old listing links keep path and dates on the Kenyan domain", async () => {
+  const worker = (await import("./listing-edge.mjs")).default;
+  const path = "/stay/home/signed?check_in=2027-02-01&guests=2";
+  const response = worker.fetch(new Request("https://ginata-application.pages.dev" + path), {}, {});
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get("location"), "https://ginata.co.ke" + path);
+  assert.equal(worker.fetch(new Request("https://ginata.co.ke" + path), {}, {waitUntil(){}}).status, 404);
+});

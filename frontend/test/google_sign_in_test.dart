@@ -57,17 +57,17 @@ void main() {
   test('web redirect removes empty query and fragment delimiters', () {
     expect(
       AuthService.googleWebRedirectUri(
-        Uri.parse('https://ginata-application.pages.dev/'),
+        Uri.parse('https://ginata.co.ke/'),
       ),
-      'https://ginata-application.pages.dev/app/',
+      'https://ginata.co.ke/app/',
     );
     expect(
       AuthService.googleWebRedirectUri(
         Uri.parse(
-          'https://ginata-application.pages.dev/app/?mode=signup#section',
+          'https://ginata.co.ke/app/?mode=signup#section',
         ),
       ),
-      'https://ginata-application.pages.dev/app/',
+      'https://ginata.co.ke/app/',
     );
   });
 
@@ -77,7 +77,7 @@ void main() {
       for (final url in [
         'https://123159d9.ginata-application.pages.dev/?mode=signup',
         'https://latest.ginata-application.pages.dev/app/?code=old',
-        'https://ginata-application.pages.dev/app',
+        'https://ginata.co.ke/app',
       ]) {
         expect(
           AuthService.googleWebRedirectUri(Uri.parse(url)),

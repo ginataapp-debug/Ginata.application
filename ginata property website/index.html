@@ -5,8 +5,8 @@
   <meta charset="UTF-8">
   <meta name="referrer" content="no-referrer">
   <script>
-    if (location.hostname.endsWith('.ginata-application.pages.dev')) {
-      location.replace('https://ginata-application.pages.dev/' + location.search + location.hash);
+    if (location.hostname === 'ginata-application.pages.dev' || location.hostname.endsWith('.ginata-application.pages.dev')) {
+      location.replace('https://ginata.co.ke/' + location.search + location.hash);
     } else if (new URLSearchParams(location.search).has('code') || new URLSearchParams(location.search).has('error')) {
       location.replace('/app/' + location.search);
     }
@@ -16,6 +16,8 @@
   <meta name="description" content="Meet Ginata: a calmer way to manage your properties, bookings, guest messages, payments and invoices. Thoughtfully made for short-stay hosts.">
   <meta property="og:title" content="Ginata — Great stays. Calmer days.">
   <meta property="og:description" content="Your properties, bookings and finances. Beautifully brought together. Discover a more thoughtful way to host.">
+  <link rel="canonical" href="https://ginata.co.ke/">
+  <meta property="og:url" content="https://ginata.co.ke/">
   <meta property="og:type" content="website">
   <title>Ginata — Great stays. Calmer days.</title>
   <link rel="icon" type="image/webp" href="assets/ginata-tree.webp">
