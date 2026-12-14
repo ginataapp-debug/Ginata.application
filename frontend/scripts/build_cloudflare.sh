@@ -5,7 +5,7 @@ export CI=true
 # Isolate the GitHub-connected Pages preview even when the project build
 # command and variables are inherited from main.
 if [[ "${CF_PAGES_BRANCH:-}" == codex/staging-ui && "${1:-}" != --isolated ]]; then
-  export STAGING_WEB_ORIGIN="${STAGING_WEB_ORIGIN:-https://codex-staging-ui.ginata-application.pages.dev}"
+  export STAGING_WEB_ORIGIN="https://staging.ginata.co.ke"
   exec bash "$(dirname "$0")/build_staging.sh"
 fi
 

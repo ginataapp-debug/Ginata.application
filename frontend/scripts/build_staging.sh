@@ -48,15 +48,17 @@ guard = f"""
     request = checked;
 """
 if web == 'https://staging.ginata.co.ke':
-    # Gate every path, including the app shell. Keep preview bindings out of staging.
+    # Old bookmarks should move to the protected host without forwarding credentials.
+    guard = """
+    const legacy = new URL(request.url);
+    if (legacy.origin === 'https://codex-staging-ui.ginata-application.pages.dev' &&
+        ['GET', 'HEAD'].includes(request.method)) {
+      legacy.hostname = 'staging.ginata.co.ke';
+      return Response.redirect(legacy.href, 302);
+    }
+""" + guard
+if preview or web == 'https://staging.ginata.co.ke':
     guard += "\n    env = {ASSETS: env.ASSETS, DIRECT_BOOKING: 'true', STOREFRONT_SHARING: 'true'};\n"
-if preview:
-    # Public assets and signed guest routes. Host data requires API authentication.
-    guard = f"""
-    if (new URL(request.url).origin !== '{web}') return error(404);
-    if (env.STAGING_PASSWORD) {{ {guard} }}
-    env = {{ASSETS: env.ASSETS, DIRECT_BOOKING: 'true', STOREFRONT_SHARING: 'true'}};
-"""
 worker.write_text(gate + '\n' + source.replace(marker, marker + guard))
 (root / '_routes.json').write_text('{"version":1,"include":["/*"],"exclude":[]}')
 for page in [*root.glob('*.html'), root/'app/index.html']:

@@ -15,7 +15,12 @@ for (const path of ['/app/', '/stay/test', '/host/test', '/deployment.json']) {
   assert.equal((await worker.fetch(new Request(origin+path), env)).status, 401);
 }
 assert.equal((await worker.fetch(new Request(app, auth), env)).status, 200);
-for (const name of ['ginata.co.ke','app.ginata.co.ke','codex-staging-ui.ginata-application.pages.dev']) {
+for (const name of ['ginata.co.ke','app.ginata.co.ke']) {
   assert.equal((await worker.fetch(new Request('https://' + name + '/app/', auth), env)).status, 503);
 }
+const old = 'https://codex-staging-ui.ginata-application.pages.dev/app/?mode=signup';
+const redirect = await worker.fetch(new Request(old), env);
+assert.equal(redirect.status, 302);
+assert.equal(redirect.headers.get('location'), app+'?mode=signup');
+assert.equal((await worker.fetch(new Request(old,{method:'POST'}),env)).status,503);
 console.log('Custom domain staging gate passed');
