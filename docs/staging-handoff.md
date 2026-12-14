@@ -1,5 +1,7 @@
 # Ginata staging handoff · 13 December 2026
 
+**Start with the [14 December release and domain checklist](domain-calendar-status.md).** It supersedes older branch and deployment instructions.
+
 ## 14 December · DNS active and staging API deployed
 
 This entry supersedes the review-only status below. Cloudflare nameservers aurora and troy now answer. The apex already serves production revision 2e3b9b5. No production settings or code changed in this rollout. DNS checks found no staging, app, admin, api or www host and no apex MX or TXT or DMARC record. Brevo still listed no domains.
