@@ -43,7 +43,7 @@ cat > "$OUTPUT_DIR/_redirects" <<'EOF'
 EOF
 cp "${REPO_ROOT}/frontend/scripts/listing-edge.mjs" "$OUTPUT_DIR/_worker.js"
 cat > "$OUTPUT_DIR/_routes.json" <<'EOF'
-{"version":1,"include":["/stay/*","/stay-media/*","/host/*"],"exclude":[]}
+{"version":1,"include":["/", "/robots.txt", "/sitemap.xml", "/index.html", "/app", "/app/", "/app/index.html", "/admin", "/app/admin", "/app/admin/*", "/host/*", "/stay/*", "/stay-media/*", "/privacy", "/privacy.html", "/privacy/", "/account-deletion", "/account-deletion.html", "/account-deletion/", "/download", "/download.html", "/download/"],"exclude":[]}
 EOF
 cat > "$OUTPUT_DIR/_headers" <<'EOF'
 /app/*
@@ -65,7 +65,7 @@ flutter build web \
   --release \
   --no-web-resources-cdn \
   --base-href=/app/ \
-  --dart-define=GINATA_WEB_ORIGIN="${GINATA_WEB_ORIGIN:-https://ginata-application.pages.dev}" \
+  --dart-define=GINATA_WEB_ORIGIN="${GINATA_WEB_ORIGIN:-https://ginata.co.ke}" \
   --dart-define=API_URL="${GINATA_API_ORIGIN:-https://ginata-backend.onrender.com}/api/v1" \
   --dart-define=DIRECT_BOOKING="${DIRECT_BOOKING:-false}" \
   --dart-define=STOREFRONT_SHARING="${STOREFRONT_SHARING:-false}"

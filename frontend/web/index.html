@@ -3,11 +3,11 @@
 <head>
   <base href="$FLUTTER_BASE_HREF">
   <script>
-    if (location.hostname.endsWith('.ginata-application.pages.dev')) {
+    if (location.hostname === 'ginata-application.pages.dev' || location.hostname.endsWith('.ginata-application.pages.dev')) {
       if (location.pathname === '/admin' || location.pathname.endsWith('/admin')) {
-        location.replace('https://ginata-application.pages.dev/app/#/admin');
+        location.replace('https://ginata.co.ke/app/#/admin');
       } else {
-        location.replace('https://ginata-application.pages.dev/app/' + location.search + location.hash);
+        location.replace('https://ginata.co.ke/app/' + location.search + location.hash);
       }
     }
   </script>

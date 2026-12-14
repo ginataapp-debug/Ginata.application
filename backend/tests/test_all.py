@@ -691,6 +691,8 @@ def test_message_templates_seed_and_crud():
     assert seeded.status_code == 200, seeded.text
     library = seeded.json()
     assert len(library) >= 6
+    review = next(t for t in library if t["title"] == "Guest Review Request")
+    assert "honest review" in review["body"] and "5-star" not in review["body"].lower()
     welcome = next(t for t in library if t["category"] == "airbnb")
     assert "guest_name" in welcome["variables"]
     assert welcome["use_count"] == 0

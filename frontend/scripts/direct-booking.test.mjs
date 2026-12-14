@@ -23,6 +23,15 @@ test("listing HTML escapes public text, uses only approved keys and supports soc
   assert.doesNotMatch(html,/<script>alert|HIDDEN|@@/);
   assert.match(response.headers.get("Cache-Control"),/no-store/);
 });
+test("storefront dates keep booking enabled without forwarding search data to details", async()=>{
+  globalThis.fetch=async url=>{
+    assert.ok(String(url).endsWith("/details"));
+    return Response.json({name:"Villa",today:"2027-01-01",photos:[]});
+  };
+  const response=await run("?from=storefront&check_in=2027-01-12&check_out=2027-01-15&guests=3");
+  assert.equal(response.status,200);
+  assert.match(await response.text(),/Villa/);
+});
 test("legacy enquiries remain available with switch off or property disabled",async()=>{
   globalThis.caches={default:{match:async()=>null}};
   globalThis.fetch=async url=>String(url).endsWith("details")?new Response("",{status:404}):new Response("legacy");

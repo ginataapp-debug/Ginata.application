@@ -4,7 +4,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field, EmailStr
 from sqlalchemy import select, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from backend.app.api.deps import get_current_org_id, get_current_host
 from backend.app.api.v1.staff import assigned_tasks, require_worker
 from backend.app.api.v1.organization import _require_staff_plan
@@ -56,9 +56,28 @@ class TaskUpdate(BaseModel):
 @router.get("/tasks/today")
 def today_operations(db: Session = Depends(get_db), org_id: str = Depends(get_current_org_id)):
     today = date.today()
-    reservations = db.scalars(select(Reservation).where(Reservation.organization_id == org_id, Reservation.reservation_status.in_(["confirmed", "checked_in"]))).all()
+    reservations = db.scalars(
+        select(Reservation)
+        .where(
+            Reservation.organization_id == org_id,
+            or_(
+                Reservation.reservation_status == "checked_in",
+                (Reservation.reservation_status == "confirmed")
+                & (Reservation.check_in_date <= today)
+                & (Reservation.check_out_date >= today),
+            ),
+        )
+        .options(
+            joinedload(Reservation.property),
+            joinedload(Reservation.unit),
+            joinedload(Reservation.primary_guest),
+        )
+    ).all()
+
     def encode(items):
-        return [ReservationResponse.model_validate(item) for item in items]
+        # Nested property, unit and guest schemas also receive ORM objects.
+        return [ReservationResponse.model_validate(item, from_attributes=True) for item in items]
+
     tasks = db.scalars(select(OperationalTask).where(OperationalTask.organization_id == org_id, OperationalTask.status.not_in(("done", "cancelled")), or_(OperationalTask.due_date <= today, OperationalTask.due_date.is_(None))).order_by(OperationalTask.due_date, OperationalTask.created_at)).all()
     return {"date": today, "arrivals": encode([r for r in reservations if r.check_in_date == today]), "departures": encode([r for r in reservations if r.check_out_date == today]), "in_house": encode([r for r in reservations if r.reservation_status == "checked_in" or r.check_in_date <= today < r.check_out_date]), "tasks": [task_response(db, t) for t in tasks]}
 
@@ -168,6 +187,9 @@ def check_out(reservation_id: str, db: Session = Depends(get_db), org_id: str = 
     if res.reservation_status not in ("confirmed", "checked_in"):
         raise HTTPException(409, "Only a confirmed or checked-in reservation can be checked out")
     res.reservation_status, res.checked_out_at = "checked_out", datetime.now(timezone.utc).replace(tzinfo=None)
+    # Close public registration access without discarding the owner's submission history.
+    for form in res.guest_form_submissions:
+        form.token_revoked = True
     sync_turnover(db, res)
     log_audit_event(db, org_id, "reservation", res.id, "checked_out", "Host", {})
     db.commit()

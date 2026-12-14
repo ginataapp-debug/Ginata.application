@@ -131,6 +131,119 @@ def race(*calls):
         return [job.result(timeout=20) for job in jobs]
 
 
+def test_listing_gallery_only_reuses_owned_public_property_assets(api):
+    from backend.app.models.models import StorageAsset
+
+    c, factory = api
+    host, outsider = owner(c), owner(c, "elsewhere")
+    path = home(c, host)
+    foreign = home(c, outsider)
+    cover, second, private, unrelated, document = [letter * 32 + ".webp" for letter in "abcde"]
+    with factory.begin() as db:
+        prop = db.get(Property, path.split("/")[-1])
+        other = db.get(Property, foreign.split("/")[-1])
+        for key in (cover, second, private, unrelated, document):
+            db.add(StorageAsset(key=key, organization_id=(other if key == unrelated else prop).organization_id,
+                                is_public=key != private, asset_kind="receipt" if key == document else "property_image"))
+        prop.image_url = "/uploads/" + cover
+        prop.gallery_urls = ["/api/v1/media/" + key for key in (cover, second, private, unrelated, document)]
+        prop.house_rules = "Quiet <after> 10"
+        prop.amenities = ["Pool & garden"]
+    public = listing(c, host, path)
+    assert c.get(public + "/details").json()["photos"] == ["/stay-media/" + key for key in (cover, second)]
+    page = c.get(public)
+    assert page.status_code == 200 and "Quiet &lt;after&gt; 10" in page.text and "Pool &amp; garden" in page.text
+    assert all(key in page.text for key in (cover, second))
+    assert all(key not in page.text for key in (private, unrelated, document))
+
+
+def test_signed_booking_to_cleaner(api, monkeypatch):
+    from backend.app.api.v1 import finances, guest_forms, operations, organization, payments, staff
+    from backend.app.models.models import Subscription
+    from backend.tests.test_auth import PASSWORD
+    from backend.tests.test_staff_workspace import invite
+
+    c, factory = api
+    for module in (finances, guest_forms, operations, organization, payments, staff):
+        c.app.include_router(module.router, prefix="/api/v1")
+    monkeypatch.setattr(settings, "STOREFRONT_SHARING", True)
+
+    def login(email):
+        response = c.post("/api/v1/auth/login", json={"email": email, "password": PASSWORD})
+        assert response.status_code == 200
+        return headers(response.json()["token"])
+
+    owner(c)
+    with factory.begin() as db:
+        plan = db.scalars(select(Subscription)).one()
+        plan.plan, plan.status = "premium", "active"
+    host = login("owner-one@example.com")
+    path = home(c, host)
+    other = home(c, host, name="Lake House")
+    prop = path.split("/")[-1]
+    member, _ = invite(c, host, "cleaner@example.com")
+    cleaner = login("cleaner@example.com")
+    assert c.put("/api/v1/team/properties/" + prop, headers=host, json={
+        "staff_ids": [member], "default_cleaner_id": member,
+    }).status_code == 200
+    public = listing(c, host, path)
+    collection = c.post("/api/v1/listing-collections", headers=host, json={
+        "property_ids": [prop, other.split("/")[-1]], "publish_selected": True,
+    })
+    assert collection.status_code == 201
+    storefront = "/host/" + collection.json()["url"].split("/")[-1]
+    dates = stay_dates()
+    assert "Garden House" in c.get(storefront, params=dates).text
+    request_quote(c, public, dates=dates)
+    summary = "/api/v1/finances/summary"
+    period = {"property_id": prop, "start_date": (date.today() - timedelta(days=1)).isoformat(),
+              "end_date": dates["check_out"]}
+    assert c.get(summary, headers=cleaner, params=period).status_code == 403
+    assert c.get(summary, headers=host, params=period).json()["gross_booked_revenue"] == 0
+    inbox = "/api/v1/booking-requests"
+    assert c.get(inbox, headers=cleaner).status_code == 403
+    pending, = c.get(inbox, headers=host).json()
+    for _ in range(2):
+        assert c.post(inbox + "/" + pending["id"] + "/accept", headers=host, json={}).status_code == 200
+    filtered = c.get(storefront, params=dates).text
+    assert "Garden House" not in filtered and "Lake House" in filtered
+    assert f"?from=storefront&amp;check_in={dates['check_in']}&amp;check_out={dates['check_out']}&amp;guests=2" in filtered
+    with factory() as db:
+        reservation = "/api/v1/reservations/" + db.scalars(select(Reservation.id)).one()
+        token = db.scalars(select(GuestFormSubmission.token)).one()
+    assert c.post(reservation + "/guest-form", headers=host).json()["token"] == token
+    payment = c.post("/api/v1/payments", headers=host, json={
+        "reservation_id": reservation.split("/")[-1], "amount": "10000.00", "currency": "KES",
+        "payment_method": "cash", "is_verified": True, "transaction_reference": "LOCAL-SYNTHETIC",
+    })
+    assert payment.status_code == 201, payment.text
+    assert payment.json()["receipt"]["amount_received"] == "10000.00"
+    expense = c.post("/api/v1/finances/expenses", headers=host, json={
+        "property_id": prop, "title": "Linen", "category": "Cleaning", "amount": "500.25",
+    })
+    assert expense.status_code == 201, expense.text
+    amounts = c.get(summary, headers=host, params=period).json()
+    assert amounts["gross_booked_revenue"] == 27000 and amounts["collected_revenue"] == 10000
+    assert amounts["pending_balance"] == 17000 and amounts["verified_net_profit"] == 9499.75
+    submit = "/api/v1/public/forms/" + token + "/submit"
+    assert c.post(submit, json={"guest_name": "Sample Guest", "eta": "16:00"}).status_code == 200
+    assert c.get("/api/v1/guest-forms/submissions", headers=cleaner).status_code == 403
+    for action in ("check-in", "check-out"):
+        assert c.post(reservation + "/" + action, headers=host).status_code == 200
+    board = "/api/v1/team/my-work"
+    work = c.get(board, headers=cleaner).json()
+    assert work["properties"] == [{"id": prop, "name": "Garden House"}]
+    task, = work["tasks"]
+    assert token not in str(work) and "Sample Guest" not in str(work)
+    job = board + "/" + task["id"]
+    assert c.patch(job, headers=cleaner, json={"status": "in_progress"}).status_code == 200
+    for item in task["checklist"]:
+        assert c.patch(job, headers=cleaner, json={"check_item": item, "checked": True}).status_code == 200
+    assert c.patch(job, headers=cleaner, json={"status": "done"}).status_code == 200
+    assert c.delete("/api/v1/organization/staff/" + member, headers=host).status_code == 200
+    assert c.get(board, headers=cleaner).status_code == 401
+
+
 def test_partial_release_retries_ical_and_permissions(api):
     c, factory = api
     host, outsider = owner(c), owner(c, "other")
@@ -300,6 +413,17 @@ def test_storefront_order_token_digest_roles_and_revocation(api, monkeypatch):
     assert [item["name"] for item in results.json()["listings"]] == ["Lake House", "Garden House"]
     assert "Private address" not in results.text
     assert c.get("/host/" + token).status_code == 200
+    storefront = "/host/" + token
+    assert "No homes match" in c.get(storefront, params={"guests": 5}).text
+    assert "No homes match" in c.get(storefront, params={"budget": "2000"}).text
+    assert "No homes match" in c.get(storefront, params={"city": "Paris"}).text
+    assert "Choose both dates" in c.get(storefront, params={"check_in": "bad"}).text
+    assert "<script>" not in c.get(storefront, params={"city": "<script>"}).text
+    assert c.post(path_a + "/blocks", headers=host, json=calendar_dates()).status_code == 201
+    filtered = c.get(storefront, params={**stay_dates(), "city": "nAiRoBi", "budget": "8500"})
+    assert "Lake House" in filtered.text and "Garden House" not in filtered.text
+    assert "Private address" not in filtered.text and "no-store" in filtered.headers["cache-control"]
+    assert "KES 8,500.00" in filtered.text
     monkeypatch.setattr(settings, "STOREFRONT_SHARING", False)
     assert c.get(public).status_code == 404 and c.get("/host/" + token).status_code == 404
     assert c.post(endpoint, headers=host, json={"property_ids": ids, "publish_selected": True}).status_code == 404

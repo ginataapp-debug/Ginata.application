@@ -14,7 +14,9 @@ void main() {
     tester,
   ) async {
     final previousClient = ApiService.client;
+    var requests = 0;
     final client = MockClient((_) async {
+      requests++;
       return http.Response(
         jsonEncode([
           _reservation(
@@ -53,6 +55,20 @@ void main() {
 
     expect(find.text('Amina Kariuki'), findsOneWidget);
     expect(find.text('Brian Mwangi'), findsNothing);
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+      isEmpty,
+    );
+    expect(find.text('Brian Mwangi'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilterChip, 'Draft'));
+    await tester.pumpAndSettle();
+    expect(find.text('Brian Mwangi'), findsNothing);
+    await tester.tap(find.widgetWithText(FilterChip, 'All Stays'));
+    await tester.pumpAndSettle();
+    expect(find.text('Amina Kariuki'), findsOneWidget);
+    expect(requests, 1);
   });
 }
 

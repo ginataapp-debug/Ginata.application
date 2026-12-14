@@ -32,8 +32,8 @@ def get_or_generate_reservation_form_token(
     if not res:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reservation not found")
 
-    if res.reservation_status in ("draft", "cancelled"):
-        raise HTTPException(409, "Confirm the stay before sharing a form.")
+    if res.reservation_status not in ("confirmed", "checked_in"):
+        raise HTTPException(409, "Check-in forms are available only for confirmed or in-house stays.")
     submission = db.execute(
         select(GuestFormSubmission).where(
             GuestFormSubmission.reservation_id == reservation_id,
@@ -94,7 +94,7 @@ def revoke_form_token(
         entity_id=submission.id,
         action="revoked_token",
         actor_name=actor_name,
-        details={"token_prefix": token[:8]}
+        details={"reservation_id": submission.reservation_id}
     )
     db.commit()
     db.refresh(submission)
@@ -106,14 +106,13 @@ def get_public_form_view(db: Session, token: str) -> PublicGuestFormView:
     Publicly accessible endpoint view: returns safe reservation details without exposing internal IDs.
     Marks form status as 'opened' if it was 'unopened'.
     """
-    submission = db.execute(
-        select(GuestFormSubmission).where(GuestFormSubmission.token == token).with_for_update()
-    ).scalar_one_or_none()
+    res, submission = _lock_registration(db, GuestFormSubmission.token == token)
     if not submission:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invalid registration link")
 
-    is_expired = datetime.now(timezone.utc).replace(tzinfo=None) > submission.token_expires_at
-    if submission.token_revoked or is_expired:
+    is_expired = datetime.now(timezone.utc).replace(tzinfo=None) >= submission.token_expires_at
+    unavailable = submission.token_revoked or res.reservation_status not in ("confirmed", "checked_in")
+    if unavailable or is_expired:
         return PublicGuestFormView(
             token=token,
             reservation_id="",
@@ -126,10 +125,9 @@ def get_public_form_view(db: Session, token: str) -> PublicGuestFormView:
             form_status="expired" if is_expired else "revoked",
             token_expires_at=submission.token_expires_at,
             is_expired=is_expired,
-            is_revoked=submission.token_revoked
+            is_revoked=unavailable
         )
 
-    res = submission.reservation
     prop = res.property if res else None
 
     if submission.form_status == "unopened":
@@ -191,10 +189,10 @@ def submit_public_guest_form(
     if not submission:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invalid registration link")
 
-    if submission.token_revoked:
+    if submission.token_revoked or reservation.reservation_status not in ("confirmed", "checked_in"):
         raise HTTPException(status_code=status.HTTP_410_GONE, detail="This registration link has been revoked by the host")
 
-    if datetime.now(timezone.utc).replace(tzinfo=None) > submission.token_expires_at:
+    if datetime.now(timezone.utc).replace(tzinfo=None) >= submission.token_expires_at:
         raise HTTPException(status_code=status.HTTP_410_GONE, detail="This registration link has expired")
 
     if _review_finalized(submission):

@@ -45,6 +45,20 @@ el("rate").textContent=money(listing.nightly_rate);
 el("arrival").min=listing.today;
 el("departure").min=listing.today;
 el("guests").max=listing.max_guests || 1000;
+// A storefront search only pre-fills inputs. Always obtain a fresh server quote.
+const search=new URLSearchParams(location.search);
+if (search.get("from")==="storefront") {
+  const arrival=search.get("check_in"), departure=search.get("check_out"), guests=search.get("guests");
+  const validDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10)===value;
+  if (validDate(arrival) && validDate(departure) && arrival>=listing.today &&
+      departure>arrival && Date.parse(departure)-Date.parse(arrival)<=365*86400000 &&
+      /^[1-9]\d{0,3}$/.test(guests) && Number(guests)<=Number(el("guests").max)) {
+    el("arrival").value=arrival;
+    el("departure").value=departure;
+    el("guests").value=guests;
+  }
+}
 let quote, pending, busy=false;
 function resetQuote() {
   quote=null;
@@ -54,6 +68,7 @@ function resetQuote() {
 }
 el("dates").oninput=()=>{
   resetQuote();
+  el("departure").min=listing.today;
   if (el("arrival").value) {
     const next=new Date(el("arrival").value+"T00:00:00Z");
     next.setUTCDate(next.getUTCDate()+1);

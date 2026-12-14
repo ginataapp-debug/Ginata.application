@@ -55,8 +55,8 @@ def _public_photos(db, prop):
         except ValueError:
             continue
         same_api = (url.scheme, url.netloc) in (("", ""), (origin.scheme, origin.netloc))
-        if same_api and url.path.startswith(prefix):
-            key = url.path.removeprefix(prefix)
+        if same_api and url.path.startswith((prefix, "/uploads/")):
+            key = url.path.removeprefix(prefix) if url.path.startswith(prefix) else url.path.removeprefix("/uploads/")
             if re.fullmatch(MEDIA_KEY, key):
                 candidates[value] = key
         elif url.scheme == "https" and url.hostname and not url.path.startswith(("/uploads/", "/storage/", "/api/")):

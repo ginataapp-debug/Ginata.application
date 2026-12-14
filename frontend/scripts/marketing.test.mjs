@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import test from "node:test";
 
 const read = name => readFileSync(new URL("../../ginata property website/" + name, import.meta.url), "utf8");
-const origin = "https://ginata-application.pages.dev";
+const origin = "https://ginata.co.ke";
 
 test("Pages includes only public canonical marketing URLs in the sitemap", () => {
   const build = readFileSync(new URL("./build_cloudflare.sh", import.meta.url), "utf8");

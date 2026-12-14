@@ -96,3 +96,30 @@ test("storefront forwards only guest filters", async () => {
     {STOREFRONT_SHARING:"true", GINATA_API_ORIGIN:"https://example.com"});
   assert.deepEqual(forwarded, {guests:"2",city:"Lake",budget:"9000"});
 });
+
+test("old listing links keep path and dates on the Kenyan domain", async () => {
+  const worker = (await import("./listing-edge.mjs")).default;
+  const path = "/stay/home/signed?check_in=2027-02-01&guests=2";
+  const response = await worker.fetch(new Request("https://ginata-application.pages.dev" + path), {}, {});
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get("location"), "https://ginata.co.ke" + path);
+  assert.equal((await worker.fetch(new Request("https://ginata.co.ke" + path), {}, {waitUntil(){}})).status, 404);
+});
+
+test("web entry points redirect only the old host and preserve query parameters", async () => {
+  const worker = (await import("./listing-edge.mjs")).default;
+  const {readFile} = await import("node:fs/promises");
+  const script = await readFile(new URL("./build_cloudflare.sh",import.meta.url),"utf8");
+  const routes = JSON.parse(script.split("\n").find(line => line.startsWith('{"version":1'))).include;
+  for (const path of ["/", "/app/", "/app", "/admin", "/download", "/privacy", "/account-deletion", "/robots.txt", "/sitemap.xml"]) {
+    assert.ok(routes.includes(path));
+    const suffix = path + "?mode=signup&source=test";
+    const res = await worker.fetch(new Request("https://ginata-application.pages.dev" + suffix), {}, {});
+    assert.equal(res.status,302);
+    const www = await worker.fetch(new Request("https://www.ginata.co.ke" + suffix), {}, {});
+    assert.equal(www.headers.get("Location"), "https://ginata.co.ke" + suffix);
+    assert.equal(res.headers.get("Location"),"https://ginata.co.ke" + suffix);
+    const env = {ASSETS:{fetch: () => new Response("app")}};
+    assert.equal((await worker.fetch(new Request("https://ginata.co.ke" + suffix), env, {})).status,200);
+  }
+});

@@ -1,10 +1,12 @@
 import hashlib
 import re
 import secrets
+from datetime import date, datetime
+from decimal import Decimal
 from html import escape
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select
@@ -15,7 +17,8 @@ from backend.app.core.config import settings
 from backend.app.core.database import get_db
 from backend.app.models.booking import ListingCollection, ListingCollectionMember, ListingSettings
 from backend.app.models.models import Organization, Property
-from backend.app.services.direct_booking import utc_now
+from backend.app.services.direct_booking import utc_now, eligible_unit
+from backend.app.services.ical_service import PROPERTY_TIMEZONE
 from backend.app.services.inventory_lock import lock_property
 from backend.app.services.public_listing import listing_url, public_details, validate_publication
 
@@ -131,7 +134,7 @@ def revoke_collection(collection_id: str, db=Depends(get_db), host=Depends(get_c
     return {"revoked": True}
 
 
-def _storefront(db, token):
+def _storefront(db, token, *, city="", guests=1, budget=None, arrival=None, departure=None):
     require_storefront()
     if not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
         raise HTTPException(404, "Storefront not found")
@@ -156,9 +159,24 @@ def _storefront(db, token):
     listings = []
     for prop in properties:
         details = public_details(db, prop)
-        card = {key: details[key] for key in ("name", "location", "description", "photos", "max_guests")}
+        if city.strip().casefold() not in details["location"].casefold() or guests > details["max_guests"]:
+            continue
+        if budget is not None and prop.default_nightly_rate > budget:
+            continue
+        if arrival:
+            try:
+                eligible_unit(db, prop, arrival, departure, guests)
+            except HTTPException as exc:
+                if exc.status_code != 409:
+                    raise
+                continue
+        card = {key: details[key] for key in ("name", "location", "description", "photos", "max_guests",
+                                              "currency", "nightly_rate", "bedrooms", "bathrooms")}
         listings.append({**card, "url": listing_url(prop.id)})
-    return {"name": properties[0].organization.name, "listings": listings}
+    org = properties[0].organization
+    color = org.brand_color or ""
+    return {"name": org.name, "listings": listings,
+            "color": color if re.fullmatch("#[0-9a-fA-F]{6}", color) else "#12543e"}
 
 
 @router.get("/listing-collections/public/{token}")
@@ -167,22 +185,49 @@ def public_collection(token: str, db=Depends(get_db)):
 
 
 @web_router.get("/host/{token}", response_class=HTMLResponse)
-def storefront_page(token: str, db=Depends(get_db)):
-    data = _storefront(db, token)
+def storefront_page(token: str, city: str = Query("", max_length=80), guests: int = Query(1, ge=1, le=1000),
+                    budget: str = Query("", max_length=14), check_in: str = Query("", max_length=10),
+                    check_out: str = Query("", max_length=10), db=Depends(get_db)):
+    today = datetime.now(PROPERTY_TIMEZONE).date()
+    warning = ""
+    arrival = departure = maximum = None
+    try:
+        if check_in or check_out:
+            arrival, departure = date.fromisoformat(check_in), date.fromisoformat(check_out)
+            if arrival < today or not 1 <= (departure - arrival).days <= 365:
+                raise ValueError
+        if budget:
+            if not re.fullmatch(r"[0-9]{1,10}(?:\.[0-9]{1,2})?", budget):
+                raise ValueError
+            maximum = Decimal(budget)
+    except ValueError:
+        warning = "Choose both dates for a future stay of 1–365 nights and a valid nightly budget."
+        arrival = departure = None
+    data = _storefront(db, token, city=city, guests=guests, budget=maximum, arrival=arrival, departure=departure)
     title = escape(data["name"])
     cards = []
-    for item in data["listings"]:
+    for item in ([] if warning else data["listings"]):
         name, location = escape(item["name"]), escape(item["location"])
         description, url = escape(item["description"]), escape(item["url"], quote=True)
+        if arrival and departure:
+            url += f"?from=storefront&amp;check_in={arrival}&amp;check_out={departure}&amp;guests={guests}"
         image = ""
         if item["photos"]:
             source = escape(item["photos"][0], quote=True)
             image = f'<img src="{source}" alt="" loading="lazy" referrerpolicy="no-referrer">'
-        cards.append(f'<article>{image}<div><h2><a href="{url}">{name}</a></h2><p>{location}</p><p>{description}</p></div></article>')
+        if not image:
+            image = '<div class="placeholder" aria-hidden="true">⌂</div>'
+        rate = f'{escape(item["currency"])} {Decimal(item["nightly_rate"]):,.2f}'
+        cards.append(f'''<article>{image}<div><small>{location}</small><h2><a href="{url}">{name}</a></h2>
+          <p>Up to {item["max_guests"]} guests · {item["bedrooms"] or 0} bedrooms · {item["bathrooms"] or 0} baths</p>
+          <p>{description}</p><strong>{rate}</strong> / night</div></article>''')
+    empty = warning or "No homes match these filters. Try other dates or a wider budget."
+    content = "".join(cards) or f'<p role="status">{empty}</p>'
     return HTMLResponse(
         f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport"
         content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
-        <title>{title}</title><style>
+        <title>{title} · Find a stay</title><meta property="og:title" content="{title} · Find a stay">
+        <meta name="referrer" content="no-referrer"><style>
         *{{box-sizing:border-box}} body{{margin:0;background:#f4f5ef;color:#20332a;font:1rem/1.5 system-ui,sans-serif}}
         main{{max-width:70rem;margin:auto;padding:clamp(1rem,4vw,3rem)}}
         h1{{font:600 clamp(2rem,6vw,4rem)/1.05 Georgia,serif;margin:.5em 0}}
@@ -191,7 +236,23 @@ def storefront_page(token: str, db=Depends(get_db)):
         article div{{padding:1.25rem}} article h2{{font-size:1.25rem;margin:0}}
         article p{{overflow-wrap:anywhere}} img{{width:100%;aspect-ratio:3/2;object-fit:cover;display:block}}
         a{{color:#1b543c}} a:focus-visible{{outline:3px solid #896831;outline-offset:.25rem}}
-        </style></head><body><main><h1>{title}</h1><section aria-label="Homes">{"".join(cards)}</section></main></body></html>""",
+        main{{border-top:8px solid {data["color"]};overflow-wrap:anywhere}}
+        form{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.8rem;align-items:end}}
+        input,button{{font:inherit;padding:.65rem;border:1px solid #8b9b91;border-radius:.65rem;width:100%;min-width:0;background:white;color:inherit}}
+        button,.placeholder{{background:#114333;color:white}}button{{cursor:pointer}}
+        .placeholder{{font:4rem Georgia;text-align:center;padding:2rem}}
+        article{{position:relative}}h2 a:after{{content:"";position:absolute;inset:0}}
+        article:focus-within{{outline:3px solid #896831}}small{{color:#456551}}
+        </style></head><body><main><h1>{title}</h1>
+        <form method="get">
+        <label>Location<input name="city" maxlength="80" value="{escape(city)}" placeholder="All locations"></label>
+        <label>Arrival<input type="date" name="check_in" min="{today}" value="{escape(check_in)}"></label>
+        <label>Departure<input type="date" name="check_out" min="{today}" value="{escape(check_out)}"></label>
+        <label>Guests<input name="guests" type="number" min="1" max="1000" required value="{guests}"></label>
+        <label>Max per night<input name="budget" type="number" min="0" step="0.01" value="{escape(budget)}" placeholder="Any price"></label>
+        <button>Find homes</button></form>
+        <p><a href="?">Clear filters</a> · Nightly rates exclude fees and taxes. Confirm dates on the listing.</p>
+        <section aria-label="Homes">{content}</section></main></body></html>""",
         headers={**PRIVATE_HEADERS, "Content-Security-Policy": (
             "default-src 'none'; img-src 'self' https:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"
         )},

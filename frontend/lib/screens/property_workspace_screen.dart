@@ -1075,11 +1075,15 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 860
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final minWidth = 154 * scale.clamp(1.0, 2.0);
+        final columns =
+            constraints.maxWidth >= 860 &&
+                constraints.maxWidth >= 4 * minWidth + 30
             ? 4
-            : constraints.maxWidth >= 520
-                ? 2
-                : 2;
+            : constraints.maxWidth >= 2 * minWidth + 10
+            ? 2
+            : 1;
         const gap = 10.0;
         final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
         return Wrap(
@@ -1958,64 +1962,46 @@ class _KpiTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: GinataColors.outlineVariantOf(context),
-        ),
-        boxShadow: const [GinataDesign.shadowSm],
+        border: Border.all(color: GinataColors.outlineVariantOf(context)),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(data.icon, size: 20, color: data.color),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    data.label,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: GinataColors.textMutedOf(context),
-                    ),
+              Icon(data.icon, size: 17, color: data.color),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  data.label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: GinataColors.textMutedOf(context),
                   ),
-                  Text(
-                    data.value,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: data.color,
-                    ),
-                  ),
-                  if (data.caption.isNotEmpty)
-                    Text(
-                      data.caption,
-                      style: TextStyle(
-                        fontSize: 9,
-                        color: GinataColors.textSecondaryOf(context),
-                      ),
-                    ),
-                ],
+                ),
               ),
             ],
           ),
-          const SizedBox(width: 12),
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: data.color.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(
-              data.icon,
-              size: 24,
+          const SizedBox(height: 8),
+          Text(
+            data.value,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
               color: data.color,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            data.caption,
+            style: TextStyle(
+              fontSize: 11,
+              color: GinataColors.textSecondaryOf(context),
             ),
           ),
         ],
@@ -2140,38 +2126,41 @@ class _StayRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: CircleAvatar(
-        backgroundColor: GinataColors.secondaryContainer,
-        child: Text(
-          propertyGuestName(stay).substring(0, 1).toUpperCase(),
-          style: const TextStyle(
-            fontWeight: FontWeight.w800,
-            color: GinataColors.onSecondaryContainer,
+    return Material(
+      type: MaterialType.transparency,
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: CircleAvatar(
+          backgroundColor: GinataColors.secondaryContainer,
+          child: Text(
+            propertyGuestName(stay).substring(0, 1).toUpperCase(),
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              color: GinataColors.onSecondaryContainer,
+            ),
           ),
         ),
-      ),
-      title: Text(
-        propertyGuestName(stay),
-        style: const TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
+        title: Text(
+          propertyGuestName(stay),
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
         ),
-      ),
-      subtitle: Text(
-        '${propertySourceLabel(stay['booking_source'])} · '
-        '${propertyText(stay['reservation_status'])}',
-        style: const TextStyle(fontSize: 11),
-      ),
-      trailing: Text(
-        GinataFormatters.formatKES(stay['total_amount']),
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
+        subtitle: Text(
+          '${propertySourceLabel(stay['booking_source'])} · '
+          '${propertyText(stay['reservation_status']).replaceAll('_', ' ')}',
+          style: const TextStyle(fontSize: 11),
         ),
+        trailing: Text(
+          GinataFormatters.formatKES(stay['total_amount']),
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        onTap: onTap,
       ),
-      onTap: onTap,
     );
   }
 }
@@ -2198,12 +2187,14 @@ class _InfoPill extends StatelessWidget {
         children: [
           Icon(icon, size: 12, color: GinataColors.secondary),
           const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.w700,
-              color: GinataColors.textSecondaryOf(context),
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+                color: GinataColors.textSecondaryOf(context),
+              ),
             ),
           ),
         ],

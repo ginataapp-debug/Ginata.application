@@ -23,7 +23,7 @@ from backend.app.models.models import (
     Organization,
     StorageAsset,
 )
-from backend.app.services.public_listing import listing_url, signed_property
+from backend.app.services.public_listing import listing_url, signed_property, public_details
 from backend.app.services.inventory_lock import lock_property
 from backend.app.models.booking import CalendarBlockRelease
 from backend.app.services.ical_service import block_response, sync_property
@@ -152,7 +152,15 @@ def guest_listing(
     description = f"{place} · {nightly} per night"
     public_description = escape((prop.description or "").strip())
     about = f'<p class="description">{public_description}</p>' if public_description else ""
-    cover = prop.image_url or next(iter(_gallery(prop)), "")
+    details = public_details(db, prop)
+    photos = details["photos"]
+    cover = photos[0] if photos else ""
+    if cover.startswith("/stay-media/"):
+        cover = settings.PUBLIC_LISTING_BASE_URL + cover
+    gallery = "".join(f'<img loading="lazy" src="{escape(src)}" alt="Photo {i}" referrerpolicy="no-referrer">'
+                      for i, src in enumerate(photos[1:], 2))
+    amenities = escape(" · ".join(details["amenities"]))
+    rules = escape(details["house_rules"])
     cover_meta = cover_image = ""
     if cover.startswith(f"{settings.API_V1_STR}/media/") or cover.startswith("/uploads/"):
         cover = settings.PUBLIC_API_BASE_URL + cover
@@ -184,9 +192,11 @@ dt{{color:#3f6554;font-size:14px}}dd{{margin:4px 0 0;font-weight:650}}
 .description{{white-space:pre-line}}form{{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:16px}}
 label{{display:grid;gap:4px}}input,button{{font:inherit;padding:8px;border:1px solid #567362;border-radius:6px}}
 button{{background:#124638;color:white;cursor:pointer}}</style></head>
-<body><main>{cover_image}<article><h1>{title}</h1><p>{place}</p><dl>
+<body><main>{cover_image}<article><small>{escape(details["host_name"])}</small><h1>{title}</h1><p>{place}</p><dl>
 <div><dt>Nightly rate</dt><dd>{nightly}</dd></div><div><dt>Cleaning fee</dt><dd>{cleaning}</dd></div></dl>
-{about}<h2>Check availability</h2><form method="get">
+{about}<p>{amenities}</p><p class="description">{rules}</p>
+<div style="display:flex;overflow:auto;gap:8px">{gallery}</div>
+<h2>Check availability</h2><form method="get">
 <label>Check-in<input type="date" name="check_in" required value="{check_in or ''}"></label>
 <label>Check-out<input type="date" name="check_out" required value="{check_out or ''}"></label>
 <label>Guests<input type="number" name="guests" min="1" max="1000" required value="{guests or 1}"></label>

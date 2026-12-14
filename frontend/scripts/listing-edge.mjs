@@ -138,7 +138,12 @@ async function storefront(request, apiOrigin, path) {
 
 export default {
   async fetch(request, env, context) {
-    const path = new URL(request.url).pathname;
+    const incoming = new URL(request.url);
+    if (["ginata-application.pages.dev", "www.ginata.co.ke"].includes(incoming.hostname)) {
+      incoming.host = "ginata.co.ke";
+      return Response.redirect(incoming.href, 302);
+    }
+    const path = incoming.pathname;
     const apiOrigin = env.GINATA_API_ORIGIN || origin;
     if (path.startsWith("/host/")) {
       return env.STOREFRONT_SHARING === "true" ? storefront(request, apiOrigin, path) : error(404);
@@ -151,7 +156,8 @@ export default {
     const route = path.match(/^\/stay\/([0-9a-f-]{36})\/([0-9a-f]{64})(?:\/(quote|requests))?$/);
     if (route && env.DIRECT_BOOKING === "true") {
       const action = route[3];
-      if (action || (request.method === "GET" && !Array.from(dates).some(key => new URL(request.url).searchParams.has(key)))) {
+      const params = incoming.searchParams;
+      if (action || (request.method === "GET" && (params.get("from") === "storefront" || !Array.from(dates).some(key => params.has(key))))) {
         const api = apiOrigin + `/api/v1/properties/${route[1]}/listing/${route[2]}`;
         const response = await booking(request, env, api, action || "details");
         if (response) return response;
