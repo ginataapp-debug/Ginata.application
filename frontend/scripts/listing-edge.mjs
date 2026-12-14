@@ -138,7 +138,12 @@ async function storefront(request, apiOrigin, path) {
 
 export default {
   async fetch(request, env, context) {
-    const path = new URL(request.url).pathname;
+    const incoming = new URL(request.url);
+    if (["ginata-application.pages.dev", "www.ginata.co.ke"].includes(incoming.hostname)) {
+      incoming.host = "ginata.co.ke";
+      return Response.redirect(incoming.href, 302);
+    }
+    const path = incoming.pathname;
     const apiOrigin = env.GINATA_API_ORIGIN || origin;
     if (path.startsWith("/host/")) {
       return env.STOREFRONT_SHARING === "true" ? storefront(request, apiOrigin, path) : error(404);

@@ -42,7 +42,7 @@ class AuthService {
       String.fromEnvironment('GINATA_ANDROID_CALLBACK', defaultValue: 'com.ginata.app://login-callback');
 
   static const productionGoogleRedirectUri =
-      '${String.fromEnvironment('GINATA_WEB_ORIGIN', defaultValue: 'https://ginata-application.pages.dev')}/app/';
+      '${String.fromEnvironment('GINATA_WEB_ORIGIN', defaultValue: 'https://ginata.co.ke')}/app/';
 
   static String googleWebRedirectUri(Uri currentUri) {
     if (currentUri.host == 'localhost' || currentUri.host == '127.0.0.1') {

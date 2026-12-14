@@ -59,12 +59,20 @@ def _generate_secret_key() -> str:
     return key
 
 
+def _production_web() -> bool:
+    # Legacy Render deployments can omit ENVIRONMENT. Never infer from a request.
+    env = os.getenv("ENVIRONMENT", "").strip().lower()
+    if env:
+        return env == "production"
+    return os.getenv("RENDER_EXTERNAL_HOSTNAME") == "ginata-backend.onrender.com"
+
+
 def _get_default_cors_origins() -> str:
     """Get default CORS origins based on environment."""
     env = os.getenv("ENVIRONMENT", "development").lower()
-    if env == "production":
+    if _production_web():
         # Production: only specific domains
-        return "https://ginata-application.pages.dev,https://ginata-backend.onrender.com"
+        return "https://ginata-application.pages.dev,https://ginata-backend.onrender.com,https://ginata.co.ke"
     elif env == "staging":
         # Staging: limited local access for testing
         return "https://ginata-staging.pages.dev,https://localhost:3000"
@@ -76,7 +84,7 @@ def _get_default_cors_origins() -> str:
 def _get_default_cors_regex() -> str:
     """Get default CORS origin regex based on environment."""
     env = os.getenv("ENVIRONMENT", "development").lower()
-    if env == "production":
+    if _production_web():
         # Production: only ginata domains
         return r"^https://(ginata-application\.pages\.dev|ginata-backend\.onrender\.com)$"
     elif env == "staging":
@@ -100,6 +108,16 @@ def get_cors_regex() -> str:
     return _get_default_cors_regex()
 
 
+def _web_url(name: str, default: str) -> str:
+    url = os.getenv(name, default).rstrip("/")
+    if _production_web():
+        if url == "https://ginata-application.pages.dev" or (
+            name == "APP_URL" and url in ("", "http://localhost:8000")
+        ):
+            return "https://ginata.co.ke"
+    return url
+
+
 class Settings(BaseModel):
     model_config = {"validate_assignment": True}
 
@@ -112,8 +130,8 @@ class Settings(BaseModel):
     UPLOADS_DIR: Path = BASE_DIR / "storage" / "uploads"
     STATIC_DIR: Path = BASE_DIR / "app" / "static"
     DEFAULT_ORG_ID: str = "org-ginata-prime"
-    APP_URL: str = os.getenv("APP_URL", "http://localhost:8000")
-    PUBLIC_LISTING_BASE_URL: str = os.getenv("PUBLIC_LISTING_BASE_URL", "").rstrip("/")
+    APP_URL: str = Field(default_factory=lambda: _web_url("APP_URL", "http://localhost:8000"))
+    PUBLIC_LISTING_BASE_URL: str = Field(default_factory=lambda: _web_url("PUBLIC_LISTING_BASE_URL", ""))
     AUTH_SESSION_TTL_HOURS: int = Field(default=int(os.getenv("AUTH_SESSION_TTL_HOURS", "168")), validate_default=True, ge=1, le=8760)
     REQUIRE_EMAIL_VERIFICATION: bool = os.getenv("REQUIRE_EMAIL_VERIFICATION", "false").lower() == "true"
     SIGNUP_EMAIL_VERIFICATION_FROM: AwareDatetime | None = Field(
@@ -164,7 +182,7 @@ class Settings(BaseModel):
             "com.ginata.app://login-callback,https://ginata-application.pages.dev/,https://ginata-application.pages.dev/app/,http://localhost:3000/app/,http://127.0.0.1:3000/app/",
         ).split(",")
         if value.strip()
-    ])
+    ] + (["https://ginata.co.ke/app/"] if _production_web() else []))
     RATE_LIMIT_ENABLED: bool = os.getenv("RATE_LIMIT_ENABLED", "true").lower() == "true"
     TRIAL_DAYS: int = Field(default=int(os.getenv("TRIAL_DAYS", "7")), ge=1, le=90)
     GOOGLE_CLIENT_ID: str = os.getenv("GOOGLE_CLIENT_ID", "")

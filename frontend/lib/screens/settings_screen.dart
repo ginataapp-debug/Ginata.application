@@ -28,7 +28,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String _phone = '';
   bool _loading = true;
 
-  static const _websiteUrl = '${String.fromEnvironment('GINATA_WEB_ORIGIN', defaultValue: 'https://ginata-application.pages.dev')}/';
+  static const _websiteUrl = '${String.fromEnvironment('GINATA_WEB_ORIGIN', defaultValue: 'https://ginata.co.ke')}/';
   static const _supportEmail = 'ginata.app@gmail.com';
 
   @override

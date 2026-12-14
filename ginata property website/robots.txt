@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://ginata-application.pages.dev/sitemap.xml
+Sitemap: https://ginata.co.ke/sitemap.xml

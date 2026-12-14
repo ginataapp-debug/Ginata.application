@@ -63,7 +63,7 @@ worker.write_text(gate + '\n' + source.replace(marker, marker + guard))
 (root / '_routes.json').write_text('{"version":1,"include":["/*"],"exclude":[]}')
 for page in [*root.glob('*.html'), root/'app/index.html']:
     html = page.read_text().replace('.ginata-application.pages.dev', '.' + web.removeprefix('https://'))
-    html = html.replace('https://ginata-application.pages.dev', web)
+    html = html.replace('https://ginata-application.pages.dev', web).replace('https://ginata.co.ke', web)
     if page.name == 'download.html':
         html, count = re.subn(r'<a [^>]*id="apk-download"[^>]*>.*?</a>',
             '<span>Staging APK available only to testers</span>', html, flags=re.S)
@@ -76,7 +76,7 @@ with (root / '_headers').open('a') as f:
 assert api in (root / 'app/main.dart.js').read_text()
 for path in [worker, *root.glob('*.html'), root/'app/index.html', root/'app/main.dart.js']:
     source = path.read_text()
-    for forbidden in ('ginata-backend.onrender.com', 'https://ginata-application.pages.dev', 'releases/latest/download'):
+    for forbidden in ('ginata-backend.onrender.com', 'https://ginata.co.ke', 'https://ginata-application.pages.dev', 'releases/latest/download'):
         if forbidden in source:
             raise SystemExit(f'Unexpected production reference in {path.name}: {forbidden}')
 PY
