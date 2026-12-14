@@ -8,7 +8,7 @@ Use ginata-staging-api for the browser preview. The separate ginata-staging-1214
 
 ## Start here · staging only
 
-[Latest status, fixes, UI previews, Cloudflare and Brevo instructions](staging-handoff.md). Both staging branches are codex/staging-ui. Resolve the Render database readiness check first. Keep production unchanged.
+[Latest status, fixes, UI previews, Cloudflare and Brevo instructions](staging-handoff.md). Both staging branches are codex/staging-ui. Pages 59a3666 reaches Render 45a33ce. Configure staging Gmail before retrying signup. Keep production unchanged.
 
 ## Release integration · 13 December 2026 · review only
 

@@ -297,14 +297,16 @@ class _ShareHomesState extends State<ShareHomes> {
                         if (await launchUrl(
                           storefront!,
                           mode: LaunchMode.externalApplication,
-                        ))
+                        )) {
                           return;
+                        }
                       } catch (_) {}
-                      if (mounted)
+                      if (mounted) {
                         setState(
                           () => error =
                               'Copy the link to open it in your browser.',
                         );
+                      }
                     },
                   ),
                 FilledButton.icon(
