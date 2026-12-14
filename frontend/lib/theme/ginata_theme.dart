@@ -74,10 +74,9 @@ class GinataColors {
     0xFF0066FF,
   ); // Highlight on light
 
-  // Light-appropriate gradients for key components
-  // Revenue Overview Card gradient - soft sage to forest
+  // Keep white financial figures readable in every theme.
   static const Gradient revenueGradient = LinearGradient(
-    colors: [surfaceSubdued, surfaceContainer, surfaceContainerHigh],
+    colors: [Color(0xFF003329), Color(0xFF155541)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );

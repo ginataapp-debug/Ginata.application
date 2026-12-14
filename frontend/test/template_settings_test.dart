@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ginata_app/screens/template_settings_screen.dart';
+import 'package:ginata_app/screens/organization_settings_screen.dart';
 import 'package:ginata_app/services/auth_service.dart';
 import 'package:ginata_app/services/api_service.dart';
 import 'package:ginata_app/theme/ginata_theme.dart';
@@ -104,7 +105,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('Host Profile & Brand Studio'), findsOneWidget);
+    expect(find.text('Profile & brand'), findsOneWidget);
     expect(find.text('Add your business logo'), findsOneWidget);
     expect(find.text('Manage workspace logo'), findsOneWidget);
     expect(find.text('Garden Estates'), findsWidgets);
@@ -119,13 +120,25 @@ void main() {
       expect(target.hitTestable(), findsOneWidget);
     }
 
+    await tester.tap(find.text('Preview'));
+    await tester.pumpAndSettle();
+    for (final width in [320.0, 374.0, 390.0, 768.0, 1280.0]) {
+      tester.view.physicalSize = Size(width, 734);
+      await tester.pumpAndSettle();
+      expect(find.text('Preview invoice PDF'), findsOneWidget);
+      expect(find.text('Preview receipt PDF'), findsOneWidget);
+    }
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Brand'));
+    await tester.pumpAndSettle();
     final preset = find.text('Midnight & Brass');
     await scrollToVisible(preset);
     await tester.tap(preset);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
-    await scrollToVisible(find.text('ACCOUNT SECURITY'));
+    await scrollToVisible(find.text('Change password'));
     expect(find.text('Change password'), findsOneWidget);
     await tester.tap(find.text('Change password'));
     await tester.pumpAndSettle();
@@ -165,6 +178,31 @@ void main() {
     expect(savedTemplate['secondary_color'], '#B89758');
     expect(jsonDecode(organizationSave.body)['name'], 'Garden Estates');
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('business preferences do not overwrite the host profile', (t) async {
+    t.view.physicalSize = const Size(320, 734);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    Map? patch;
+    ApiService.client = MockClient((r) async {
+      if (r.method == 'PATCH') patch = jsonDecode(r.body);
+      if (r.url.path.endsWith('branding')) return _json({'entitlements': {}});
+      return _json({'name': 'Garden', 'email':'host@example.com', 'currency':'KES'});
+    });
+    await t.pumpWidget(MaterialApp(theme:buildGinataTheme(), home:const OrganizationSettingsScreen()));
+    await t.pumpAndSettle();
+    final save = find.text('Save business details');
+    await t.ensureVisible(save);
+    await t.pumpAndSettle();
+    await t.tap(save);
+    await t.pumpAndSettle();
+    expect(patch?['currency'], 'KES');
+    expect(patch!.containsKey('name'), isFalse);
+    expect(patch!.containsKey('email'), isFalse);
+    await t.tap(find.text('Logo'));
+    await t.pumpAndSettle();
+    expect(find.text('Brand colour'), findsOneWidget);
   });
 
   testWidgets('settings show a retry state instead of hiding backend errors', (tester) async {

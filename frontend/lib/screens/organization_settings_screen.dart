@@ -27,12 +27,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
 
   final _name = TextEditingController();
   final _ownerName = TextEditingController();
-  final _email = TextEditingController();
-  final _phone = TextEditingController();
   final _taxId = TextEditingController();
-  final _address = TextEditingController();
-  final _city = TextEditingController();
-  final _country = TextEditingController();
   final _description = TextEditingController();
   final _paymentDetails = TextEditingController();
   final _initials = TextEditingController();
@@ -54,12 +49,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
     for (final controller in [
       _name,
       _ownerName,
-      _email,
-      _phone,
       _taxId,
-      _address,
-      _city,
-      _country,
       _description,
       _paymentDetails,
       _initials,
@@ -85,12 +75,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
       if (!mounted) return;
       _name.text = '${org['name'] ?? ''}';
       _ownerName.text = '${org['owner_name'] ?? ''}';
-      _email.text = '${org['email'] ?? ''}';
-      _phone.text = '${org['phone'] ?? ''}';
       _taxId.text = '${org['tax_id'] ?? ''}';
-      _address.text = '${org['address'] ?? ''}';
-      _city.text = '${org['city'] ?? ''}';
-      _country.text = '${org['country'] ?? 'Kenya'}';
       _description.text = '${org['description'] ?? ''}';
       _paymentDetails.text = '${org['payment_details'] ?? ''}';
       _initials.text = '${branding['avatar_initials'] ?? ''}';
@@ -126,27 +111,17 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
 
   Future<void> _saveProfile() async {
     if (_saving) return;
-    if (_name.text.trim().isEmpty) {
-      _notice('Organisation name is required.', error: true);
-      return;
-    }
     setState(() => _saving = true);
     try {
       await ApiService.updateOrganization({
-        'name': _name.text.trim(),
         'owner_name': _ownerName.text.trim(),
-        'email': _email.text.trim(),
-        'phone': _phone.text.trim(),
         'tax_id': _taxId.text.trim(),
-        'address': _address.text.trim(),
-        'city': _city.text.trim(),
-        'country': _country.text.trim(),
         'currency': _currency,
         'description': _description.text.trim(),
         'payment_details': _paymentDetails.text.trim(),
       });
       if (!mounted) return;
-      _notice('Organisation details saved.');
+      _notice('Business preferences saved.');
     } catch (error) {
       _notice(error.toString().replaceAll('Exception: ', ''), error: true);
     } finally {
@@ -220,25 +195,18 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Organisation & Branding'),
+        title: const Text('Business & account'),
         bottom: TabBar(
           controller: _tabController,
           labelColor: GinataColors.primaryOf(context),
           unselectedLabelColor: GinataColors.textSecondaryOf(context),
           indicatorColor: GinataColors.primaryOf(context),
           tabs: const [
-            Tab(text: 'Profile'),
-            Tab(text: 'Branding'),
-            Tab(text: 'Account'),
+            Tab(text: 'Business'),
+            Tab(text: 'Logo'),
+            Tab(text: 'Privacy'),
           ],
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: _loading ? null : _load,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
       ),
       body: _loading
           ? Center(
@@ -277,10 +245,13 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
                 ),
               ),
             )
-          : TabBarView(
-              controller: _tabController,
-              children: [_profileTab(), _brandingTab(), _accountTab()],
-            ),
+          : Center(child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: TabBarView(
+                controller: _tabController,
+                children: [_profileTab(), _brandingTab(), _accountTab()],
+              ),
+            )),
     );
   }
 
@@ -289,36 +260,17 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
       children: [
         _sectionCard(
-          title: 'Business details',
+          title: 'Business preferences',
           subtitle:
               'These details appear on invoices, receipts and guest documents.',
           children: [
-            _field(_name, 'Organisation / business name *'),
+            _field(_ownerName, 'Owner or host name'),
             const SizedBox(height: 12),
-            _field(_ownerName, 'Owner / host name'),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(child: _field(_email, 'Email')),
-                const SizedBox(width: 12),
-                Expanded(child: _field(_phone, 'Phone')),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _field(_taxId, 'KRA PIN / tax ID'),
-            const SizedBox(height: 12),
-            _field(_address, 'Physical address'),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(child: _field(_city, 'City')),
-                const SizedBox(width: 12),
-                Expanded(child: _field(_country, 'Country')),
-              ],
-            ),
+            _field(_taxId, 'KRA PIN or tax ID'),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: _currency,
+              isExpanded: true,
               decoration: const InputDecoration(labelText: 'Currency'),
               items: const [
                 DropdownMenuItem(
@@ -372,7 +324,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
                     ),
                   )
                 : const Icon(Icons.save_outlined, size: 17),
-            label: Text(_saving ? 'Saving...' : 'Save organisation details'),
+            label: Text(_saving ? 'Saving...' : 'Save business details'),
           ),
         ),
       ],
@@ -655,7 +607,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
           children: [
             _sectionCard(
               title: 'Signed-in host',
-              subtitle: 'Your account is secured with an opaque session token.',
+              subtitle: 'Manage your sign-in and active devices.',
               children: [
                 Row(
                   children: [

@@ -10,6 +10,11 @@ import 'package:http/testing.dart';
 import 'package:intl/intl.dart';
 
 void main() {
+  test('UTF-8 property labels survive missing response charset', () async {
+    ApiService.client = MockClient((request) async => http.Response.bytes(
+      utf8.encode(jsonEncode([{'name': 'Riverside · Café — Nairobi 🏡'}])), 200));
+    expect((await ApiService.fetchProperties()).single['name'], 'Riverside · Café — Nairobi 🏡');
+  });
   const homes = [
     {'id': 'a', 'name': 'Garden Villa', 'status': 'active'},
     {'id': 'b', 'name': 'Coast House', 'status': 'active'},

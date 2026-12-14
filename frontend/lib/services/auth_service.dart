@@ -298,7 +298,7 @@ class AuthService {
 
   static Map<String, dynamic> _decodeBody(http.Response response) {
     try {
-      final body = jsonDecode(response.body);
+      final body = jsonDecode(utf8.decode(response.bodyBytes));
       if (body is Map) return Map<String, dynamic>.from(body);
     } catch (_) {}
     return {};

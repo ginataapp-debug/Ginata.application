@@ -128,7 +128,7 @@ const List<NavItemData> kSidebarSecondaryNavItems = [
   ),
   NavItemData(
     route: '/templates',
-    label: 'Brand Studio',
+    label: 'Profile & brand',
     icon: Icons.text_snippet_outlined,
     iconActive: Icons.text_snippet,
   ),
@@ -344,12 +344,14 @@ class NavMobileBar extends StatelessWidget {
         icon: Icons.more_horiz, iconActive: Icons.more_horiz)];
     return SafeArea(
       top: false,
-      minimum: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+      minimum: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+      child: Align(heightFactor: 1, child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 450),
       child: Material(
         color: scheme.surface,
         elevation: 8,
         shadowColor: scheme.primary.withValues(alpha: .32),
-        borderRadius: BorderRadius.circular(36),
+        borderRadius: BorderRadius.circular(24),
         clipBehavior: Clip.antiAlias,
         child: NavigationBarTheme(
           data: NavigationBarThemeData(
@@ -362,9 +364,9 @@ class NavMobileBar extends StatelessWidget {
           child: NavigationBar(
             backgroundColor: Colors.transparent,
             elevation: 0,
-            height: 72,
+            height: 68,
             animationDuration: duration,
-            indicatorColor: scheme.primary,
+            indicatorColor: Colors.transparent,
             selectedIndex: selected,
             labelBehavior: MediaQuery.sizeOf(context).width < 350 || MediaQuery.textScalerOf(context).scale(11) > 14
               ? NavigationDestinationLabelBehavior.onlyShowSelected
@@ -385,13 +387,21 @@ class NavMobileBar extends StatelessWidget {
                     duration: duration,
                     scale: selected == i ? 1.08 : .9,
                     curve: Curves.easeOutBack,
-                    child: Icon(selected == i ? items[i].iconActive : items[i].icon),
+                    child: AnimatedContainer(
+                      duration: duration,
+                      width: 36, height: 30,
+                      decoration: BoxDecoration(
+                        color: selected == i ? scheme.primary : Colors.transparent,
+                        borderRadius: BorderRadius.circular(14)),
+                      child: Icon(selected == i ? items[i].iconActive : items[i].icon, size: 22),
+                    ),
                   ),
                 ),
             ],
           ),
         ),
       ),
+      )),
     );
   }
 }
