@@ -1,5 +1,5 @@
 import io
-from datetime import date, datetime, timedelta
+from datetime import timezone, date, datetime, timedelta
 from decimal import Decimal
 import pypdf
 import docx
@@ -178,7 +178,7 @@ def setup_db(monkeypatch):
             transaction_reference="QKJ991209M",
             is_verified=True,
             verification_source="manual",
-            payment_date=datetime.utcnow()
+            payment_date=datetime.now(timezone.utc).replace(tzinfo=None)
         )
         db.add(pm)
         db.flush()

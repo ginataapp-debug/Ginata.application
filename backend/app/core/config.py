@@ -151,6 +151,7 @@ class Settings(BaseModel):
     GMAIL_FROM_EMAIL: str = os.getenv("GMAIL_FROM_EMAIL", "").strip()
     STOREFRONT_SHARING: bool = os.getenv("STOREFRONT_SHARING", "false").lower() == "true"
     DIRECT_BOOKING_ENABLED: bool = os.getenv("DIRECT_BOOKING_ENABLED", "false").lower() == "true"
+    BOOKING_FORM_ORIGIN: str = os.getenv("BOOKING_FORM_ORIGIN", "").rstrip("/")
     BOOKING_MAIL_ENABLED: bool = os.getenv("BOOKING_MAIL_ENABLED", "false").lower() == "true"
     BOOKING_EMAIL_PROVIDER: Literal["gmail", "brevo"] = Field(
         default=os.getenv("BOOKING_EMAIL_PROVIDER", "gmail").strip().lower(), validate_default=True,

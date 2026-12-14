@@ -17,7 +17,7 @@ from backend.app.core.config import settings
 from backend.app.core.database import get_db
 from backend.app.models.booking import BookingMailEvent, BookingQuote, BookingRequest, ListingSettings
 from backend.app.models.models import Property
-from backend.app.services.direct_booking import booking_enabled, decide_request, iso_utc, issue_quote, submit_request, utc_now
+from backend.app.services.direct_booking import booking_enabled, decide_request, form_delivery_enabled, iso_utc, issue_quote, submit_request, utc_now
 from backend.app.services.inventory_lock import lock_property
 from backend.app.services.public_listing import public_details, signed_property, validate_publication
 
@@ -214,6 +214,7 @@ def inbox(
             })
     return [{
         "mail_events": history[booking.id],
+        "can_email_check_in_form": booking.status == "pending" and form_delivery_enabled(),
         "id": booking.id, "reference": booking.reference, "property_name": name,
         "name": booking.name, "email": booking.email, "phone": booking.phone,
         "check_in": quote.check_in, "check_out": quote.check_out, "guests": quote.guests,
@@ -226,7 +227,11 @@ class DecisionInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-def _decide(request_id, db, host, decision):
+class ApprovalInput(DecisionInput):
+    include_check_in_form: bool = Field(default=False, strict=True)
+
+
+def _decide(request_id, db, host, decision, include_form=False):
     scope = (BookingRequest.id == request_id, BookingRequest.organization_id == host.organization_id)
     prop = lock_property(db, host.organization_id, select(BookingRequest.property_id).where(*scope).scalar_subquery())
     if prop is None:
@@ -234,12 +239,12 @@ def _decide(request_id, db, host, decision):
     booking = db.scalar(select(BookingRequest).where(*scope).with_for_update())
     if booking is None:
         raise HTTPException(404, "Booking request not found")
-    return decide_request(db, host, prop, booking, decision)
+    return decide_request(db, host, prop, booking, decision, include_form)
 
 
 @router.post("/booking-requests/{request_id}/accept")
-def accept(request_id: str, body: DecisionInput, db=Depends(get_db), host=Depends(get_current_owner)):
-    return _decide(request_id, db, host, "accepted")
+def accept(request_id: str, body: ApprovalInput, db=Depends(get_db), host=Depends(get_current_owner)):
+    return _decide(request_id, db, host, "accepted", body.include_check_in_form)
 
 
 @router.post("/booking-requests/{request_id}/decline")

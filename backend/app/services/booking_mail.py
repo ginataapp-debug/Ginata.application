@@ -9,8 +9,8 @@ from sqlalchemy import select, update
 
 from backend.app.core.config import settings
 from backend.app.models.booking import BookingMailEvent, BookingRequest
-from backend.app.models.models import HostUser, Organization
-from backend.app.services.direct_booking import utc_now
+from backend.app.models.models import GuestFormSubmission, HostUser, Organization, Reservation
+from backend.app.services.direct_booking import form_delivery_enabled, utc_now
 from backend.app.services.email_service import gmail_delivery_result, smtp_api_status
 
 logger = logging.getLogger("uvicorn.error")
@@ -24,7 +24,13 @@ _MESSAGES = {
 
 
 def booking_html(subject, text):
-    paragraphs = "".join(f"<p>{escape(line)}</p>" for line in text.split("\n\n"))
+    def paragraph(line):
+        if (form_delivery_enabled() and line.startswith(
+                f"{settings.BOOKING_FORM_ORIGIN}{settings.API_V1_STR}/public/forms/") and line.endswith("/fill")):
+            return f'<p><a href="{escape(line)}">Complete your private check-in form</a></p>'
+        return f"<p>{escape(line)}</p>"
+
+    paragraphs = "".join(paragraph(line) for line in text.split("\n\n"))
     return (
         '<div style="background:#edf4ef;padding:20px;font:16px/1.6 Arial,sans-serif;color:#14382d">'
         '<div style="max-width:560px;margin:auto;background:white;border-radius:16px;padding:24px">'
@@ -84,7 +90,7 @@ def deliver_booking_mail(factory, batch_size=20):
                 BookingMailEvent.id == due.scalar_subquery(), BookingMailEvent.status.in_(("queued", "retry")),
             ).values(
                 status="sending", attempts=BookingMailEvent.attempts + 1, next_attempt_at=now + timedelta(minutes=5),
-            ).returning(BookingMailEvent.id, BookingMailEvent.request_id, BookingMailEvent.kind, BookingMailEvent.attempts)).first()
+            ).returning(BookingMailEvent.id, BookingMailEvent.request_id, BookingMailEvent.kind, BookingMailEvent.attempts, BookingMailEvent.guest_form_id)).first()
             db.commit()
             if claimed is None:
                 return
@@ -104,9 +110,26 @@ def deliver_booking_mail(factory, batch_size=20):
                 booking.status != "pending" or booking.expires_at <= now
             )
             reference = booking.reference if booking else ""
+            link = None
+            if booking and claimed.kind == "guest_accepted":
+                stay = db.get(Reservation, booking.reservation_id) if booking.reservation_id else None
+                stale = (booking.status != "accepted" or not stay
+                         or stay.organization_id != booking.organization_id
+                         or stay.reservation_status != "confirmed"
+                         or (stay.primary_guest.email or "").lower() != booking.email.lower())
+                if not stale and claimed.guest_form_id and form_delivery_enabled():
+                    form = db.get(GuestFormSubmission, claimed.guest_form_id)
+                    if (form and form.organization_id == booking.organization_id
+                            and form.reservation_id == stay.id and form.guest_email == booking.email
+                            and not form.token_revoked and form.token_expires_at > utc_now()
+                            and form.form_status in ("unopened", "opened") and not form.submitted_at):
+                        link = f"{settings.BOOKING_FORM_ORIGIN}{settings.API_V1_STR}/public/forms/{form.token}/fill"
         result = "skipped"
         if recipient and not stale and not recipient.lower().endswith((".test", ".invalid", "@example.com", "@example.org", "@example.net")):
             subject, message = _MESSAGES[claimed.kind]
+            if link:
+                message = ("The host confirmed your stay. Complete your private check-in form before arrival. "
+                           "Please keep this link private.\n\n" + link)
             result = send_booking_mail(recipient, subject, f"{message}\n\nReference: {reference}", claimed.id)
         if result == "retry" and claimed.attempts >= 5:
             result = "failed"

@@ -137,7 +137,7 @@ void main() {
     }
     expect(tester.takeException(), isNull);
   });
-  for (final scenario in ['accept', 'decline', 'conflict']) {
+  for (final scenario in ['accept', 'decline', 'conflict', 'with form']) {
     testWidgets('owner confirms decision before $scenario and refreshes', (
       tester,
     ) async {
@@ -155,6 +155,7 @@ void main() {
                   : [
                       {
                         'id': 'sample',
+                        'can_email_check_in_form': scenario != 'conflict',
                         'name': 'Demo Guest',
                         'reference': 'GR-01',
                         'email': 'guest@example.com',
@@ -172,6 +173,9 @@ void main() {
           );
         }
         decisions++;
+        expect(jsonDecode(request.body), {
+          if (scenario == 'with form') 'include_check_in_form': true,
+        });
         expect(request.method, 'POST');
         expect(
           request.url.path,
@@ -197,6 +201,14 @@ void main() {
       expect(decisions, 0);
       await tester.tap(action);
       await tester.pumpAndSettle();
+      final option = find.text('Include private check-in form');
+      if (scenario == 'with form') {
+        await tester.ensureVisible(option);
+        await tester.tap(option);
+        await tester.pumpAndSettle();
+      } else if (scenario == 'conflict' || !approve) {
+        expect(option, findsNothing);
+      }
       await tester.tap(find.text(approve ? 'Confirm stay' : 'Decline request'));
       await tester.pumpAndSettle();
       expect(decisions, 1);

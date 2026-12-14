@@ -28,6 +28,7 @@ ADDITIONS = {
     "reservations": ["checked_in_at", "checked_out_at"],
     "operational_tasks": ["staff_id", "checklist"],
     "expenses": ["attachment_url"],
+    "booking_mail_events": ["guest_form_id"],
 }
 
 
@@ -43,6 +44,8 @@ def run_migrations(engine):
             for name in names:
                 if name not in existing:
                     definition = str(CreateColumn(table.c[name]).compile(dialect=conn.dialect))
+                    if table_name == "booking_mail_events" and name == "guest_form_id":
+                        definition += " REFERENCES guest_form_submissions(id) ON DELETE SET NULL"
                     conn.execute(text(f"ALTER TABLE {quote(table_name)} ADD COLUMN {definition}"))
             if table_name == "host_users":
                 conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_host_supabase_id ON host_users (supabase_user_id)"))

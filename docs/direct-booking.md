@@ -1,5 +1,13 @@
 # Ginata direct bookings · shared implementation contract v1
 
+## Review amendment · 14 December 2026
+
+The current review pair uses `codex/domain-calendar-review`. Treat the older branch directions below as history. The default approval request remains `{}`. A pending owner inbox row may now include `can_email_check_in_form`. Only when true, display an unchecked option to include the private check-in form in the guest confirmation. Check the recipient with the host before approval. Send `{"include_check_in_form":true}` to the accept route only when selected. Decline still accepts only an empty object.
+
+The initial successful decision binds the original submission ID to the unique confirmation job. Retrying an approval cannot add a form or change the recipient. A missing, replaced, expired, revoked or submitted form yields a reference-only confirmation. A cancelled stay, a stay no longer confirmed or a changed guest email suppresses the delayed confirmation. After checkout the guest page and submission route return HTTP 410. Historical submissions remain available for owner review. The owner inbox never supplies the token. Provider acceptance does not establish inbox delivery.
+
+Apply `backend/migrations/20261214_booking_form_delivery.sql` after the booking and guest form tables exist, before deploying the matching server. Keep booking mail disabled while reviewing queued recipients. For an approved staging mail test, set both `BOOKING_FORM_ORIGIN` and `PUBLIC_API_BASE_URL` to `https://ginata-staging-api.onrender.com` with `ENVIRONMENT=staging`. Verify isolated Gmail credentials and a controlled recipient before enabling booking mail. The feature also requires the configured provider's credentials. No setting change is required for password login or reset. Remove the form origin to stop including links. Pause booking mail to stop delivery, retaining the queue and nullable column for rollback.
+
 13 December 2026 · Review work only · [Web branch](https://github.com/ginataapp-debug/Ginata.application/tree/codex/direct-booking) · [Render source](https://github.com/xjijou/Ginata)
 
 ## Paste into the backend Codex account

@@ -1,11 +1,16 @@
 import uuid
-from datetime import datetime, date
+from datetime import datetime, date, timezone
 from decimal import Decimal
 from sqlalchemy import (
     Column, String, Integer, Numeric, Boolean, Date, DateTime, Text, ForeignKey, JSON, Index, UniqueConstraint, false
 )
 from sqlalchemy.orm import relationship
 from backend.app.core.database import Base
+
+def utc_timestamp() -> datetime:
+    """UTC without tzinfo for the existing timestamp-without-time-zone columns."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
 
 def generate_uuid() -> str:
     return str(uuid.uuid4())
@@ -33,8 +38,8 @@ class Organization(Base):
     suspended_at = Column(DateTime, nullable=True)
     suspended_reason = Column(Text, nullable=True)
     trial_used = Column(Boolean, default=False, nullable=False, server_default="0")
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
+    updated_at = Column(DateTime, default=utc_timestamp, onupdate=utc_timestamp, nullable=False)
 
     properties = relationship("Property", back_populates="organization", cascade="all, delete-orphan")
     reservations = relationship("Reservation", back_populates="organization", cascade="all, delete-orphan")
@@ -58,8 +63,8 @@ class HostUser(Base):
     is_verified = Column(Boolean, default=False, nullable=False)
     session_token = Column(String(255), nullable=True, index=True)
     last_login_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
+    updated_at = Column(DateTime, default=utc_timestamp, onupdate=utc_timestamp, nullable=False)
 
     supabase_user_id = Column(String(36), unique=True, nullable=True)
     google_email = Column(String(255), nullable=True)
@@ -101,7 +106,7 @@ class Subscription(Base):
     grace_period_ends_at = Column(DateTime, nullable=True)
     auto_renew = Column(Boolean, default=False, nullable=False, server_default="0")
     note = Column(Text, nullable=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=utc_timestamp)
 
 
 class OperationalTask(Base):
@@ -122,7 +127,7 @@ class OperationalTask(Base):
     checklist = Column(JSON, nullable=True)
     completed_at = Column(DateTime, nullable=True)
     source = Column(String(20), nullable=False, default="manual")
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=utc_timestamp)
 
 
 class TaskMessage(Base):
@@ -133,7 +138,7 @@ class TaskMessage(Base):
     staff_id = Column(String(36), ForeignKey("host_users.id", ondelete="CASCADE"), nullable=False)
     author_id = Column(String(36), ForeignKey("host_users.id", ondelete="CASCADE"), nullable=False)
     body = Column(String(2000), nullable=False)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=utc_timestamp)
 
 
 class StaffTaskAlert(Base):
@@ -145,7 +150,7 @@ class StaffTaskAlert(Base):
     status = Column(String(20), nullable=False, default="pending")
     attempts = Column(Integer, nullable=False, default=0)
     next_attempt_at = Column(DateTime, nullable=False, index=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=utc_timestamp)
 
 
 class StaffPropertyAssignment(Base):
@@ -178,7 +183,7 @@ class HostSession(Base):
     host_id = Column(String(36), ForeignKey("host_users.id", ondelete="CASCADE"), nullable=False, index=True)
     token_hash = Column(String(64), unique=True, nullable=False, index=True)
     expires_at = Column(DateTime, nullable=False, index=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
 
 
 class HostEmailVerification(Base):
@@ -189,7 +194,7 @@ class HostEmailVerification(Base):
     email = Column(String(255), nullable=False)
     code_hash = Column(String(255), nullable=False)
     expires_at = Column(DateTime, nullable=False, index=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
     consumed_at = Column(DateTime, nullable=True)
     attempts = Column(Integer, default=0, nullable=False)
 
@@ -202,7 +207,7 @@ class GoogleOAuthState(Base):
     nonce_hash = Column(String(64), unique=True, nullable=False, index=True)
     expires_at = Column(DateTime, nullable=False, index=True)
     consumed_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
 
 
 class GoogleOAuthCredential(Base):
@@ -215,8 +220,8 @@ class GoogleOAuthCredential(Base):
     encrypted_refresh_token = Column(Text, nullable=False)
     scopes = Column(JSON, nullable=False, default=list)
     last_refreshed_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
+    updated_at = Column(DateTime, default=utc_timestamp, onupdate=utc_timestamp, nullable=False)
 
 
 class Property(Base):
@@ -256,8 +261,8 @@ class Property(Base):
     ical_feed_token = Column(String(100), default=generate_uuid, nullable=False)
     last_synced_at = Column(DateTime, nullable=True)
 
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
+    updated_at = Column(DateTime, default=utc_timestamp, onupdate=utc_timestamp, nullable=False)
 
     organization = relationship("Organization", back_populates="properties")
     units = relationship("PropertyUnit", back_populates="property", cascade="all, delete-orphan")
@@ -281,7 +286,7 @@ class PropertyUnit(Base):
     bathrooms = Column(Integer, default=1, nullable=False)
     is_generated = Column(Boolean, default=False, server_default=false(), nullable=False)
     status = Column(String(50), default="active", nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
 
     property = relationship("Property", back_populates="units")
     reservations = relationship("Reservation", back_populates="unit")
@@ -300,8 +305,8 @@ class Guest(Base):
     notes = Column(Text, nullable=True)
     id_number_masked = Column(String(100), nullable=True)
     nationality = Column(String(100), nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
+    updated_at = Column(DateTime, default=utc_timestamp, onupdate=utc_timestamp, nullable=False)
 
     reservations = relationship("Reservation", back_populates="primary_guest")
 
@@ -357,8 +362,8 @@ class Reservation(Base):
     conflict_override_reason = Column(Text, nullable=True)
     conflict_overridden_by = Column(String(100), nullable=True)
 
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
+    updated_at = Column(DateTime, default=utc_timestamp, onupdate=utc_timestamp, nullable=False)
 
     organization = relationship("Organization", back_populates="reservations")
     property = relationship("Property", back_populates="reservations")
@@ -409,8 +414,8 @@ class GuestForm(Base):
     google_last_sync_at = Column(DateTime, nullable=True)
     google_last_error = Column(Text, nullable=True)
 
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
+    updated_at = Column(DateTime, default=utc_timestamp, onupdate=utc_timestamp, nullable=False)
 
 
 class GuestFormSubmission(Base):
@@ -443,8 +448,8 @@ class GuestFormSubmission(Base):
     reviewed_by = Column(String(100), nullable=True)
     reviewed_at = Column(DateTime, nullable=True)
 
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
+    updated_at = Column(DateTime, default=utc_timestamp, onupdate=utc_timestamp, nullable=False)
 
     reservation = relationship("Reservation", back_populates="guest_form_submissions")
 
@@ -464,8 +469,8 @@ class GoogleFormSyncState(Base):
     watch_expires_at = Column(DateTime, nullable=True)
     consecutive_failures = Column(Integer, default=0, nullable=False)
     next_attempt_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
+    updated_at = Column(DateTime, default=utc_timestamp, onupdate=utc_timestamp, nullable=False)
 
 
 class GoogleFormResponse(Base):
@@ -491,8 +496,8 @@ class GoogleFormResponse(Base):
     submitted_at = Column(DateTime, nullable=True)
     attempts = Column(Integer, default=0, nullable=False)
     last_error = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
+    updated_at = Column(DateTime, default=utc_timestamp, onupdate=utc_timestamp, nullable=False)
 
     __table_args__ = (
         UniqueConstraint("google_form_id", "google_response_id", name="uq_google_form_response"),
@@ -511,7 +516,7 @@ class HostNotification(Base):
     entity_id = Column(String(36), nullable=True)
     dedupe_key = Column(String(255), unique=True, nullable=True)
     read_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False, index=True)
 
 
 class Invoice(Base):
@@ -561,8 +566,8 @@ class Invoice(Base):
     version = Column(Integer, default=1, nullable=False)
     issued_at = Column(DateTime, nullable=True)
 
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
+    updated_at = Column(DateTime, default=utc_timestamp, onupdate=utc_timestamp, nullable=False)
 
     organization = relationship("Organization", back_populates="invoices")
     reservation = relationship("Reservation", back_populates="invoices")
@@ -606,9 +611,9 @@ class Payment(Base):
     transaction_reference = Column(String(100), nullable=True)  # M-Pesa receipt or transaction code
     is_verified = Column(Boolean, default=False, nullable=False)  # distinguish manually recorded vs verified
     verification_source = Column(String(50), default="manual", nullable=False)  # manual, mpesa_c2b, stripe
-    payment_date = Column(DateTime, default=datetime.utcnow, nullable=False)
+    payment_date = Column(DateTime, default=utc_timestamp, nullable=False)
     notes = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
 
     organization = relationship("Organization", back_populates="payments")
     reservation = relationship("Reservation", back_populates="payments")
@@ -643,7 +648,7 @@ class Receipt(Base):
     remaining_balance = Column(Numeric(12, 2), default=Decimal("0.00"), nullable=False)
     issued_to_name = Column(String(200), nullable=False)
     issued_by_name = Column(String(200), nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
 
     payment = relationship("Payment", back_populates="receipt")
 
@@ -662,7 +667,7 @@ class CreditNote(Base):
     reason = Column(Text, nullable=False)
     amount = Column(Numeric(12, 2), nullable=False)
     currency = Column(String(10), default="KES", nullable=False)
-    issued_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    issued_at = Column(DateTime, default=utc_timestamp, nullable=False)
 
     invoice = relationship("Invoice", back_populates="credit_notes")
 
@@ -688,8 +693,8 @@ class DocumentTemplate(Base):
     payment_instructions = Column(Text, nullable=True)
     tax_notes = Column(Text, nullable=True)
     is_default = Column(Boolean, default=True, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
+    updated_at = Column(DateTime, default=utc_timestamp, onupdate=utc_timestamp, nullable=False)
 
     organization = relationship("Organization", back_populates="document_templates")
 
@@ -711,7 +716,7 @@ class GeneratedDocument(Base):
     secure_token = Column(String(100), unique=True, nullable=False, index=True)
     token_expires_at = Column(DateTime, nullable=False)
     is_revoked = Column(Boolean, default=False, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
 
     reservation = relationship("Reservation", back_populates="generated_documents")
     delivery_attempts = relationship("DocumentDeliveryAttempt", back_populates="document", cascade="all, delete-orphan")
@@ -727,7 +732,7 @@ class DocumentDeliveryAttempt(Base):
     recipient = Column(String(255), nullable=False)
     status = Column(String(50), default="draft", nullable=False)  # draft, queued, sent, delivered, failed
     error_message = Column(Text, nullable=True)
-    attempted_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    attempted_at = Column(DateTime, default=utc_timestamp, nullable=False)
     delivered_at = Column(DateTime, nullable=True)
 
     document = relationship("GeneratedDocument", back_populates="delivery_attempts")
@@ -743,7 +748,7 @@ class AuditLog(Base):
     action = Column(String(100), nullable=False)  # created, confirmed, overridden_conflict, payment_recorded, issued, etc.
     actor_name = Column(String(100), default="Host", nullable=False)
     details = Column(JSON, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
 
 
 class OrgSequence(Base):
@@ -779,8 +784,8 @@ class Expense(Base):
     attachment_url = Column(String(500), nullable=True)
     notes = Column(Text, nullable=True)
 
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
+    updated_at = Column(DateTime, default=utc_timestamp, onupdate=utc_timestamp, nullable=False)
 
     property = relationship("Property", back_populates="expenses")
 
@@ -798,11 +803,11 @@ class PropertyInventoryItem(Base):
     condition = Column(String(50), default="good", nullable=False)  # new, good, fair, needs_replacement, damaged
     room_location = Column(String(100), nullable=True)  # Master Bedroom, Kitchen, Living Room, etc.
     replacement_cost_kes = Column(Numeric(12, 2), default=Decimal("0.00"), nullable=False)
-    last_inspected_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    last_inspected_at = Column(DateTime, default=utc_timestamp, nullable=False)
     notes = Column(Text, nullable=True)
 
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
+    updated_at = Column(DateTime, default=utc_timestamp, onupdate=utc_timestamp, nullable=False)
 
     property = relationship("Property", back_populates="inventory_items")
 
@@ -819,10 +824,10 @@ class MessageThread(Base):
     participant_name = Column(String(200), nullable=False)
     participant_contact = Column(String(200), nullable=True)  # phone or email or external ID
     status = Column(String(50), default="active", nullable=False)  # active, archived
-    last_message_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    last_message_at = Column(DateTime, default=utc_timestamp, nullable=False)
 
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
+    updated_at = Column(DateTime, default=utc_timestamp, onupdate=utc_timestamp, nullable=False)
 
     messages = relationship("Message", back_populates="thread", cascade="all, delete-orphan", order_by="Message.created_at.asc()")
 
@@ -836,7 +841,7 @@ class Message(Base):
     sender_name = Column(String(200), nullable=False)
     content = Column(Text, nullable=False)
     is_read = Column(Boolean, default=True, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
 
     thread = relationship("MessageThread", back_populates="messages")
 
@@ -855,8 +860,8 @@ class MessageTemplate(Base):
     variables = Column(JSON, nullable=True)  # list of {{placeholder}} keys used in body
     is_active = Column(Boolean, default=True, nullable=False)
     use_count = Column(Integer, default=0, nullable=False)  # times copied by the host
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
+    updated_at = Column(DateTime, default=utc_timestamp, onupdate=utc_timestamp, nullable=False)
 
 
 class SubscriptionPlanConfig(Base):
@@ -873,7 +878,7 @@ class SubscriptionPlanConfig(Base):
     features = Column(JSON, nullable=False, default=dict)
     is_available = Column(Boolean, default=True, nullable=False)
     sort_order = Column(Integer, default=0, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=utc_timestamp, onupdate=utc_timestamp, nullable=False)
 
 
 class SubscriptionPayment(Base):
@@ -900,8 +905,8 @@ class SubscriptionPayment(Base):
     activation_status = Column(String(30), default="pending", nullable=False)  # pending, activated, rejected, not_applicable
     failure_reason = Column(Text, nullable=True)
     raw_stk_response = Column(JSON, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False, index=True)
+    updated_at = Column(DateTime, default=utc_timestamp, onupdate=utc_timestamp, nullable=False)
 
 
 class PaymentCallbackLog(Base):
@@ -918,7 +923,7 @@ class PaymentCallbackLog(Base):
     amount = Column(Numeric(12, 2), nullable=True)
     payload = Column(JSON, nullable=False)
     processing_status = Column(String(30), nullable=False)  # processed, duplicate, rejected, unmatched
-    received_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    received_at = Column(DateTime, default=utc_timestamp, nullable=False)
 
 
 class ManualPaymentVerification(Base):
@@ -934,7 +939,7 @@ class ManualPaymentVerification(Base):
     amount = Column(Numeric(12, 2), nullable=False)
     decision = Column(String(30), nullable=False)  # approved, rejected, needs_info
     reason = Column(Text, nullable=False)
-    verified_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    verified_at = Column(DateTime, default=utc_timestamp, nullable=False)
 
 
 class StaffInvite(Base):
@@ -952,7 +957,7 @@ class StaffInvite(Base):
     status = Column(String(30), default="pending", nullable=False)  # pending, accepted, revoked, expired
     expires_at = Column(DateTime, nullable=False)
     accepted_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
 
 
 class SystemSetting(Base):
@@ -963,7 +968,7 @@ class SystemSetting(Base):
     value = Column(JSON, nullable=False)
     description = Column(Text, nullable=True)
     updated_by = Column(String(255), nullable=True)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=utc_timestamp, onupdate=utc_timestamp, nullable=False)
 
 
 class StorageAsset(Base):
@@ -975,4 +980,4 @@ class StorageAsset(Base):
     asset_kind = Column(String(30), default="property_image", nullable=False)
     size_bytes = Column(Integer, default=0, nullable=False)
     is_public = Column(Boolean, default=True, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)

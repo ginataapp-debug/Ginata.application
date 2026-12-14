@@ -234,14 +234,35 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
   }
 
   Future<void> decide(Map row, bool accept) async {
+    var includeForm = false;
     final action = accept ? 'Accept' : 'Decline';
     final yes = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         scrollable: true,
         title: Text('$action ${row['reference']}?'),
-        content: Text(
-          '${row['name']} · ${row['property_name']}\n${row['check_in']} – ${row['check_out']}\n${row['currency']} ${row['total']}\n\n${accept ? 'Availability will be checked again before confirming this stay.' : 'This will close the request without booking these dates.'}',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${row['name']} · ${row['property_name']}\n${row['check_in']} – ${row['check_out']}\n${row['currency']} ${row['total']}\n\n${accept ? 'Availability will be checked again before confirming this stay.' : 'This will close the request without booking these dates.'}',
+            ),
+            if (accept && row['can_email_check_in_form'] == true)
+              StatefulBuilder(
+                builder: (context, update) => CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: const Text('Include private check-in form'),
+                  subtitle: Text(
+                    "Check the guest address first. The confirmation will go to ${row['email']}.",
+                  ),
+                  value: includeForm,
+                  onChanged: (value) =>
+                      update(() => includeForm = value == true),
+                ),
+              ),
+          ],
         ),
         actions: [
           TextButton(
@@ -265,7 +286,7 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
       final result = await ApiService.request(
         'POST',
         '/booking-requests/${Uri.encodeComponent(row['id'])}/${action.toLowerCase()}',
-        body: {},
+        body: {if (includeForm) 'include_check_in_form': true},
       );
       if (result['status'] != (accept ? 'accepted' : 'declined')) {
         throw StateError('Unexpected response');

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import timezone, datetime
 
 import pytest
 from sqlalchemy import select
@@ -31,8 +31,8 @@ def _payment(factory, org_id, *, status="successful"):
             amount=1500,
             currency="KES",
             phone_number="254712345678",
-            mpesa_receipt_number=f"TEST{datetime.utcnow():%H%M%S%f}"[:20],
-            transaction_date=datetime.utcnow(),
+            mpesa_receipt_number=f"TEST{datetime.now(timezone.utc).replace(tzinfo=None):%H%M%S%f}"[:20],
+            transaction_date=datetime.now(timezone.utc).replace(tzinfo=None),
             status=status,
             callback_status="processed" if status == "successful" else "pending",
             subscription_activated=status == "successful",

@@ -1,10 +1,8 @@
-from datetime import datetime
-
 from sqlalchemy import Boolean, CheckConstraint, Column, Date, DateTime, ForeignKey, Index
 from sqlalchemy import Integer, JSON, Numeric, String, UniqueConstraint, false
 
 from backend.app.core.database import Base
-from backend.app.models.models import generate_uuid
+from backend.app.models.models import generate_uuid, utc_timestamp
 
 
 class CalendarBlockRelease(Base):
@@ -15,7 +13,7 @@ class CalendarBlockRelease(Base):
     block_id = Column(String(36), nullable=False, index=True)
     payload = Column(JSON, nullable=False)
     result = Column(JSON, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
 
 
 class ListingSettings(Base):
@@ -41,7 +39,7 @@ class BookingQuote(Base):
     cleaning_fee = Column(Numeric(12, 2), nullable=False)
     tax = Column(Numeric(16, 2), nullable=False)
     total = Column(Numeric(16, 2), nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
     expires_at = Column(DateTime, nullable=False)
 
     __table_args__ = (
@@ -65,7 +63,7 @@ class BookingRequest(Base):
     phone = Column(String(32), nullable=False)
     status = Column(String(12), nullable=False)
     expires_at = Column(DateTime, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
     decided_at = Column(DateTime)
     decided_by = Column(String(36), ForeignKey("host_users.id", ondelete="SET NULL"))
     reservation_id = Column(String(36), ForeignKey("reservations.id", ondelete="SET NULL"), unique=True)
@@ -83,9 +81,10 @@ class BookingMailEvent(Base):
     id = Column(String(36), primary_key=True, default=generate_uuid)
     request_id = Column(String(36), ForeignKey("booking_requests.id", ondelete="CASCADE"), nullable=False)
     kind = Column(String(24), nullable=False)
+    guest_form_id = Column(String(36), ForeignKey("guest_form_submissions.id", ondelete="SET NULL"))
     status = Column(String(12), default="queued", nullable=False)
     attempts = Column(Integer, default=0, nullable=False)
-    next_attempt_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    next_attempt_at = Column(DateTime, default=utc_timestamp, nullable=False)
 
     __table_args__ = (
         UniqueConstraint("request_id", "kind", name="uq_booking_mail_event"),
@@ -99,7 +98,7 @@ class ListingCollection(Base):
     id = Column(String(36), primary_key=True, default=generate_uuid)
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
     token_digest = Column(String(64), nullable=False, unique=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_timestamp, nullable=False)
     revoked_at = Column(DateTime)
 
 

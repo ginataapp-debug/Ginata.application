@@ -168,6 +168,9 @@ def check_out(reservation_id: str, db: Session = Depends(get_db), org_id: str = 
     if res.reservation_status not in ("confirmed", "checked_in"):
         raise HTTPException(409, "Only a confirmed or checked-in reservation can be checked out")
     res.reservation_status, res.checked_out_at = "checked_out", datetime.now(timezone.utc).replace(tzinfo=None)
+    # Close public registration access without discarding the owner's submission history.
+    for form in res.guest_form_submissions:
+        form.token_revoked = True
     sync_turnover(db, res)
     log_audit_event(db, org_id, "reservation", res.id, "checked_out", "Host", {})
     db.commit()

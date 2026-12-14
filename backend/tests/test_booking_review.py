@@ -230,6 +230,15 @@ def test_signed_booking_to_cleaner(api, monkeypatch):
     assert c.get("/api/v1/guest-forms/submissions", headers=cleaner).status_code == 403
     for action in ("check-in", "check-out"):
         assert c.post(reservation + "/" + action, headers=host).status_code == 200
+    assert c.post(reservation + "/guest-form", headers=host).status_code == 409
+    assert c.post(submit, json={"guest_name": "Late change"}).status_code == 410
+    closed = c.get("/api/v1/public/forms/" + token)
+    assert closed.json()["is_revoked"] and "Sample Guest" not in closed.text
+    assert c.get("/api/v1/public/forms/" + token + "/fill").status_code == 410
+    saved, = c.get("/api/v1/guest-forms/submissions", headers=host).json()
+    assert saved["guest_name"] == "Sample Guest" and saved["token_revoked"]
+    review = f"/api/v1/guest-form-submissions/{saved['id']}/review"
+    assert c.post(review, headers=host, json={"action": "complete"}).status_code == 200
     board = "/api/v1/team/my-work"
     work = c.get(board, headers=cleaner).json()
     assert work["properties"] == [{"id": prop, "name": "Garden House"}]
@@ -581,3 +590,72 @@ def test_shared_contact_does_not_attach_another_guests_record(api):
         assert db.get(Guest, previous_id).first_name == "Previous"
         form = db.scalar(select(GuestFormSubmission).where(GuestFormSubmission.reservation_id == stay.id))
         assert form.guest_name == "Sample Guest"
+
+
+def test_opt_in_private_check_in_mail(api, monkeypatch):
+    c, factory = api
+    host = owner(c)
+    inbox = "/api/v1/booking-requests"
+    from types import SimpleNamespace
+    monkeypatch.setattr(direct_booking, "os", SimpleNamespace(getenv=lambda name, default: "staging"))
+    monkeypatch.setattr(settings, "BOOKING_MAIL_ENABLED", True)
+    monkeypatch.setattr(settings, "BOOKING_EMAIL_PROVIDER", "gmail")
+    for key in ("GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN", "GMAIL_FROM_EMAIL"):
+        monkeypatch.setattr(settings, key, "")
+    origin = "https://ginata-staging-api.onrender.com"
+    monkeypatch.setattr(settings, "PUBLIC_API_BASE_URL", origin)
+    monkeypatch.setattr(settings, "BOOKING_FORM_ORIGIN", "https://ginata-backend.onrender.com")
+    sent = []
+
+    def capture(recipient, subject, message, event_id):
+        sent.append((recipient, message))
+        return "sent"
+
+    monkeypatch.setattr(booking_mail, "send_booking_mail", capture)
+    public = listing(c, host, home(c, host))
+    for i, case in enumerate(("send", "default", "revoked", "expired", "submitted", "cancelled", "changed")):
+        request_quote(c, public, dates=stay_dates(date.today() + timedelta(days=30 + i * 5)),
+                      key=f"test-case-{case}", email=f"Guest{i}@ginata.example")
+        row, = c.get(inbox, headers=host).json()
+        accept = inbox + "/" + row["id"] + "/accept"
+        opt_in = {"include_check_in_form": True}
+        if i == 0:
+            assert not row["can_email_check_in_form"]
+            assert c.post(accept, headers=host, json=opt_in).status_code == 409
+            monkeypatch.setattr(settings, "BOOKING_FORM_ORIGIN", origin)
+            assert not c.get(inbox, headers=host).json()[0]["can_email_check_in_form"]
+            for key in ("GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN", "GMAIL_FROM_EMAIL"):
+                monkeypatch.setattr(settings, key, "test-only")
+            assert c.get(inbox, headers=host).json()[0]["can_email_check_in_form"]
+        result = c.post(accept, headers=host, json={} if case == "default" else opt_in)
+        assert result.status_code == 200, result.text
+        # Retrying an approval cannot retroactively change the delivery choice.
+        assert c.post(accept, headers=host, json=opt_in).json() == result.json()
+        with factory.begin() as db:
+            stay = db.get(Reservation, result.json()["reservation_id"])
+            form, = stay.guest_form_submissions
+            token = form.token
+            if case == "revoked":
+                form.token_revoked = True
+            elif case == "expired":
+                form.token_expires_at = direct_booking.utc_now() - timedelta(days=1)
+            elif case == "submitted":
+                form.form_status = "submitted"
+            elif case == "cancelled":
+                stay.reservation_status = "cancelled"
+            elif case == "changed":
+                stay.primary_guest.email = "changed@ginata.example"
+        assert token not in c.get(inbox, params={"status": "accepted"}, headers=host).text
+        sent.clear()
+        booking_mail.deliver_booking_mail(factory)
+        booking_mail.deliver_booking_mail(factory)
+        if case in ("cancelled", "changed"):
+            assert not sent
+        else:
+            (recipient, message), = sent
+            assert recipient == row["email"] and row["reference"] in message
+            if case == "send":
+                assert f"{origin}/api/v1/public/forms/{token}/fill" in message
+                assert f'href="{origin}/api/v1/public/forms/{token}/fill"' in booking_mail.booking_html("Stay", message)
+            else:
+                assert "/public/forms/" not in message

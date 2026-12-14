@@ -1,12 +1,11 @@
 from datetime import datetime, date
 from decimal import Decimal
 from typing import Annotated, List, Literal, Optional, Any, Dict
-from pydantic import AfterValidator, BaseModel, EmailStr, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 # Base & Shared
 class OrmModel(BaseModel):
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # Organization
 class OrganizationBase(BaseModel):

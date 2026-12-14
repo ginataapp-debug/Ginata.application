@@ -1,3 +1,4 @@
+import os
 import secrets
 from datetime import datetime, time, timedelta, timezone
 from decimal import Decimal
@@ -5,6 +6,7 @@ from decimal import Decimal
 from fastapi import HTTPException
 from sqlalchemy import select
 
+from backend.app.core.config import settings
 from backend.app.models.booking import BookingMailEvent, BookingQuote, BookingRequest, ListingSettings
 from backend.app.models.models import GuestFormSubmission
 from backend.app.schemas.schemas import ReservationCreate
@@ -127,13 +129,30 @@ def submit_request(db, prop, contact):
     return result
 
 
-def decide_request(db, host, prop, booking, decision):
+def form_delivery_enabled():
+    # Explicitly opt in on the correct deployment. Never infer the origin from a request.
+    expected = {
+        "staging": "https://ginata-staging-api.onrender.com",
+        "production": "https://ginata-backend.onrender.com",
+    }.get(os.getenv("ENVIRONMENT", "").lower())
+    configured = (all((settings.BREVO_FROM_EMAIL, settings.BREVO_API_KEY))
+                  if settings.BOOKING_EMAIL_PROVIDER == "brevo" else
+                  all((settings.GMAIL_CLIENT_ID, settings.GMAIL_CLIENT_SECRET,
+                       settings.GMAIL_REFRESH_TOKEN, settings.GMAIL_FROM_EMAIL)))
+    return bool(settings.BOOKING_MAIL_ENABLED and configured and expected
+                and settings.BOOKING_FORM_ORIGIN == settings.PUBLIC_API_BASE_URL == expected)
+
+
+def decide_request(db, host, prop, booking, decision, include_form=False):
     if booking.status == decision:
         return decision_response(booking)
     now = utc_now()
     if booking.status != "pending" or booking.expires_at <= now:
         raise HTTPException(409, "Booking request is expired or already decided")
 
+    form_id = None
+    if include_form and (decision != "accepted" or not form_delivery_enabled()):
+        raise HTTPException(409, "Guest form email is unavailable")
     if decision == "accepted":
         if prop.status != "active":
             raise HTTPException(409, "The listing is no longer active")
@@ -165,13 +184,16 @@ def decide_request(db, host, prop, booking, decision):
         form = db.scalar(select(GuestFormSubmission).where(GuestFormSubmission.reservation_id == stay.id))
         form.guest_name, form.guest_email, form.guest_phone = booking.name, booking.email, booking.phone
         booking.reservation_id = stay.id
+        if include_form:
+            form_id = form.id
 
     booking.status, booking.decided_at, booking.decided_by = decision, now, host.id
     log_audit_event(
         db, host.organization_id, "booking_request", booking.id, decision,
-        actor_name=host.full_name[:100], details={"property_id": prop.id, "reservation_id": booking.reservation_id},
+        actor_name=host.full_name[:100], details={"property_id": prop.id, "reservation_id": booking.reservation_id,
+                                                  "include_check_in_form": include_form},
     )
-    db.add(BookingMailEvent(request_id=booking.id, kind=f"guest_{decision}"))
+    db.add(BookingMailEvent(request_id=booking.id, kind=f"guest_{decision}", guest_form_id=form_id))
     result = decision_response(booking)
     db.commit()
     return result

@@ -608,6 +608,8 @@ def test_property_calendar_tasks_guests_and_tenant_boundaries(platform_env, monk
     assert over_capacity_update.status_code == 400
     assert client.post(f"/api/v1/reservations/{res['id']}/check-in", headers=other).status_code == 404
     assert client.post(f"/api/v1/reservations/{res['id']}/check-in", headers=h).status_code == 200
+    form = client.post(f"/api/v1/reservations/{res['id']}/guest-form", headers=h).json()
+    assert client.get(f"/api/v1/public/forms/{form['token']}/fill").status_code == 200
     assert client.post(f"/api/v1/reservations/{res['id']}/check-out", headers=h).status_code == 200
     assert client.post(f"/api/v1/reservations/{res['id']}/check-out", headers=h).status_code == 409
     tasks = client.get("/api/v1/tasks", headers=h).json()
@@ -618,8 +620,8 @@ def test_property_calendar_tasks_guests_and_tenant_boundaries(platform_env, monk
     guests = client.get("/api/v1/guests", headers=h).json()
     assert len(guests) == 1
     assert client.get("/api/v1/guests/" + guests[0]["id"], headers=other).status_code == 404
-    form = client.post(f"/api/v1/reservations/{res['id']}/guest-form", headers=h).json()
-    assert client.get(f"/api/v1/public/forms/{form['token']}/fill").status_code == 200
+    assert client.get(f"/api/v1/public/forms/{form['token']}/fill").status_code == 410
+    assert client.post(f"/api/v1/reservations/{res['id']}/guest-form", headers=h).status_code == 409
 
 
 def test_initiate_stk_push_creates_subscription_payment(platform_env, monkeypatch):

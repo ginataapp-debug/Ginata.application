@@ -2,7 +2,7 @@ import asyncio
 import logging
 import os
 import re
-from contextlib import suppress
+from contextlib import asynccontextmanager, suppress
 from datetime import timezone, datetime, date, timedelta
 from decimal import Decimal
 import secrets
@@ -44,8 +44,17 @@ class _PrivateAccessPathFilter(logging.Filter):
 logging.getLogger("uvicorn.access").addFilter(_PrivateAccessPathFilter())
 
 
-# Initialize FastAPI App
+@asynccontextmanager
+async def lifespan(application: FastAPI):
+    try:
+        await on_startup()
+        yield
+    finally:
+        await on_shutdown()
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title=settings.PROJECT_NAME,
     version="1.0.0",
     description="Ginata Property Management Backend - Source of Truth for Confirmed Bookings, Invoices, and Guest Information"
@@ -226,7 +235,6 @@ async def _booking_mail_poller():
             logger.warning("Booking mail polling cycle failed (%s).", type(exc).__name__)
 
 
-@app.on_event("startup")
 async def on_startup():
     if settings.SKIP_DATABASE_INITIALIZATION:
         logger.info("Startup database initialization is disabled.")
@@ -248,7 +256,6 @@ async def on_startup():
         app.state.booking_mail_poller = asyncio.create_task(_booking_mail_poller())
 
 
-@app.on_event("shutdown")
 async def on_shutdown():
     for name in ("google_forms_poller", "calendar_poller", "staff_alert_poller", "booking_mail_poller"):
         task = getattr(app.state, name, None)
