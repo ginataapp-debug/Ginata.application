@@ -1,6 +1,43 @@
 # Ginata developer handoff · 14 December 2026
 
-**Start with a signed-in staging test.** The earlier missing-password error is resolved. The browser challenge works. Nobody has verified the full current flow from a staging host login through guest booking, staff turnover and checkout. Keep changes on the review branches until that passes. Production release approval so far covered domain fixes only.
+**Hold release pending signed-in staging acceptance.** The browser challenge works. The local owner, guest and staff tests below used synthetic data. Nobody has verified the full journey on the hosted candidate. Production approval covered domain fixes only.
+
+## Session evidence · 14 December 2026 UTC
+
+Both repositories use `codex/domain-calendar-review`. The private [API f36515f](https://github.com/xjijou/Ginata/commit/f36515f51abf137ca94497fe52718fd7203e87a2) and [app 4652d3a](https://github.com/ginataapp-debug/Ginata.application/commit/4652d3a0a2356c7dc6f77b76dbf94b19d9656487) have identical backend tree `232cfaf73b6d7550aaf1609df44e94882c5b79aa`. [ab9dcef](https://github.com/ginataapp-debug/Ginata.application/commit/ab9dcef4a45a2d6ba10a5858257aed66eb012cab) includes the API mirror, staging provider check, Android custom origin fix and guest search changes. The next commit removes an incorrect Host label observed on the staff sign-in dialog. No staging or production deployment, migration, customer update or Gmail configuration change was made.
+
+### Hosted checks
+
+- 15 read-only domain checks passed. Render reported staging revision `cbd73a1` and readiness HTTP 200. Cloudflare returned the expected HTTP 401 Basic challenge on the app, protected guest routes and deployment metadata. Staging web branch head was `7df56aa`. Its deployed build ID is unverified.
+- No Preview password or synthetic hosted login was available. Google sign-in reported disabled. The staging service's directly configured variable names lacked the four Gmail keys. Linked groups and inbox delivery remain unverified. The staging client now checks the provider configuration without delaying password login. Google stays hidden when disabled or unreachable. Existing production sign-in defaults are unchanged.
+- Read-only Supabase staging history shows the baseline, booking/calendar/storefront migration and two staging role migrations. Nine booking, calendar, collection and staff tables have RLS, 17 validated foreign keys and no direct CRUD grants to anon or authenticated. The generated unit flag exists. The booking migration committed twice on disposable local PostgreSQL. This does not establish production parity or prove a restore. No new migration is needed for this delta.
+
+### Local evidence and limits
+
+- Flutter passed 112 tests with both features enabled and 111 with one storefront test skipped under default flags. The analyzer reported no issues on a standalone rerun after a concurrent tool shutdown error.
+- Local Chromium loaded the compiled staging bundle with HTTP requests routed to an isolated SQLite API fixture. The desktop owner and 390-pixel cleaner both signed in and fetched their own session. The owner reached onboarding with dashboard data. The cleaner reached My work today with only Garden House assigned. The confirmation showed Name for both roles. The disabled Google option was hidden. The two-home storefront fit all four tested widths. These browser checks used a temporary harness. They did not exercise hosted auth, email verification, real devices or the complete journey through the UI.
+
+- Private backend suite passed 197 tests without skips, including the SQLite and PostgreSQL booking tests. Python reported 4,173 warnings. The new signed API scenario uses a synthetic premium organization with test verification settings. It signs in the owner and invited cleaner, publishes two homes, submits a guest request, retries approval, checks availability, reuses and submits one private form, records payment and expense, checks in and out, completes one cleaning checklist and revokes access. Pending requests contributed zero booked revenue. The approved KES 27,000 stay had KES 10,000 collected, KES 17,000 outstanding and KES 9,499.75 cash after a KES 500.25 expense.
+- Existing tests cover partial calendar releases, import conflicts, competing writes, tenant access, admin grants, cancellation, suspension, audit and expense export. The new gallery test excludes private, unrelated and non-property assets. The starter review message now asks for honest feedback without claiming the host already reviewed the guest. Existing saved templates are untouched. Expiring invitations, review submission, moderation and publication consent remain open.
+- Storefront filters cover location, budget, capacity and available dates. Selected dates and party size now reach the direct booking form, which still requires a fresh quote. All 14 Node tests passed. Local Chromium guest tests passed at 320, 390, 768 and 1280 pixels with simulated quote conflicts, lost responses and idempotent retries.
+
+- Staging web compiled and the generated Worker passed `node frontend/scripts/check-staging-domain.mjs`. The Android staging script previously allowed the custom origin but Gradle rejected it. Both now accept the exact staging domain. The debug build passed the package, callback and Android signature checks. SHA-256 `e26d5369209377e9ddf3e71141dca6eacef2ddf79e2a50d19592af0f1670b5ee`. No device, release certificate or upgrade verification. No APK was published.
+
+To reproduce the isolated builds locally from the app repository, use the staging environment below. The Pages URL is a synthetic build input. These commands do not deploy.
+
+```sh
+export STAGING_WEB_ORIGIN=https://staging.ginata.co.ke
+CF_PAGES_BRANCH=codex/staging-ui CF_PAGES_URL=https://abcd1234.ginata-application.pages.dev bash frontend/scripts/build_staging.sh
+node frontend/scripts/check-staging-domain.mjs
+CHROMIUM=/usr/bin/chromium python frontend/scripts/guest-flow.py
+bash frontend/scripts/build_staging_android.sh
+```
+
+### Next owners
+
+1. QA and the staging owner should provide the Preview password and a verified synthetic account through the company secret manager. Keep the browser challenge and email verification enabled. Validate the deployed baseline, then record build IDs and repeat section 3 on the approved staging candidate. Never put credentials in Git or chat.
+2. The release developer must obtain approval before deployment. Port the API changes first, preserving the staging launcher and roles. Verify readiness, auth, photos and booking settings. Only then port the app, verify the deployment metadata, test fresh and existing sessions and exercise the full two-owner and staff checklist. Keep main isolated.
+3. QA still needs inbox verification and reset, real calendar imports, live guest links and staff alerts, manager and viewer checks, admin and payment sandbox reconciliation, device installation and upgrade, Safari, and backup restore evidence. The product work in section 4 remains open. Keep Brevo deferred.
 
 ## 1. Open the right code
 
@@ -10,7 +47,7 @@
 | Deploy to isolated test services | [codex/staging-ui](https://github.com/ginataapp-debug/Ginata.application/tree/codex/staging-ui) · Pages ginata-application | [codex/staging-ui](https://github.com/xjijou/Ginata/tree/codex/staging-ui) · Render ginata-staging-api |
 | Live customers | main · Pages app revision 3fe0f9d | main · Render ginata-backend 1e77301 |
 
-The review backend trees matched at 81855647639a14486c002de14faa813f72699e87. Compare both checkouts with `git rev-parse HEAD:backend` after each backend change. Documentation commits may be newer than the deployed build. Both main branches can deploy automatically. Start on the review pair, never on an old calendar branch. Thirteen domain and calendar merge conflicts were reconciled. Historical PRs overlap. Do not merge them in sequence.
+Compare both checkouts with `git rev-parse HEAD:backend` after each backend change. Documentation commits may be newer than the deployed build. Both main branches can deploy automatically. Start on the review pair, never on an old calendar branch. Thirteen domain and calendar merge conflicts were reconciled. Historical PRs overlap. Do not merge them in sequence.
 
 - **Production** has the primary domain, old address redirects, individual property pages, existing staff and admin tools. [Host app](https://ginata.co.ke/app/) · [Admin](https://ginata.co.ke/admin).
 - **Staging** has the redesigned calendar and More menu, partial date releases, multi-home storefronts, guest requests and updated host screens. It uses a distinct database and runtime. The combined review build also contains production domain compatibility changes. It has not been promoted as a whole.
