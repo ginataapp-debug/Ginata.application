@@ -1,5 +1,14 @@
 # Ginata staging handoff · 13 December 2026
 
+## 14 December · DNS active and staging API deployed
+
+This entry supersedes the review-only status below. Cloudflare nameservers aurora and troy now answer. The apex already serves production revision 2e3b9b5. No production settings or code changed in this rollout. DNS checks found no staging, app, admin, api or www host and no apex MX or TXT or DMARC record. Brevo still listed no domains.
+
+- Render ginata-staging-api is live on cbd73a1 (dep-dcfsnh0473hc73doc1ig). Staging readiness returned 200. Preview login preflight returned 200. The custom origin is prepared but remains off until Pages routing is ready. Do not switch Render yet.
+- The web branch includes 9758c0d with the default preview origin preserved. Check /deployment.json after Pages builds. Configure the preview password and custom domain before activating the custom origin. Do not add a standalone CNAME to production. Keep using synthetic data.
+- Production issue for the release owner. OPTIONS /api/v1/auth/login with POST and content-type on ginata-backend.onrender.com returned 400 for https://ginata.co.ke and 200 for https://ginata-application.pages.dev. Use the existing Pages address for host login. Before advertising the new login, decide on one canonical app origin, explicitly allow it on the production API and OAuth redirects, build for it and retest login, reset and sharing. Do not use wildcard CORS.
+- Waiting on Cloudflare dashboard access for branch routing and preview secret, Brevo domain registration and independent staging Gmail credentials. No live mail sent. The Android build and signed-in end-to-end tests remain pending.
+
 ## 14 December · Custom staging domain prepared, awaiting DNS
 
 **Review only.** No provider settings, migrations or live deployments changed in this step. Review branch `codex/staging-domain-1214` in both repositories targets **codex/staging-ui only**. [Private API change](https://github.com/xjijou/Ginata/commit/cbd73a1774ce7afe63b58c88e5b3e14f4758ac09). The app build and API each support one selected staging origin. The new domain is opt-in. Never merge the staging launcher to main.
