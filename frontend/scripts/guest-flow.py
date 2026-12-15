@@ -52,6 +52,13 @@ def run(browser, width, outcome="pending"):
     page.goto(searched)
     page.evaluate("document.fonts.ready")
     assert page.locator("#cover").evaluate("e=>e.naturalWidth>0")
+    # Keep controls readable at the narrow date-pair and desktop breakpoints.
+    assert page.locator("#dates button").evaluate_all(
+        "buttons=>buttons.length > 0 && buttons.every(b=>b.getBoundingClientRect().height>=44)"
+    )
+    if width <= 390:
+        assert page.locator("h1").evaluate("e=>parseFloat(getComputedStyle(e).fontSize)<=30")
+        assert page.locator("#dates").bounding_box()["y"] < page.locator(".about").bounding_box()["y"]
     page.click("#next")
     assert page.inner_text("#position")=="2 / 2"
     page.click("#prev")
@@ -103,7 +110,7 @@ def run(browser, width, outcome="pending"):
 if __name__=="__main__":
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=os.getenv("CHROMIUM") or None)
-        for width in (320,390,768,1280):
+        for width in (320, 374, 375, 390, 768, 820, 821, 1280):
             run(browser,width)
         for outcome in ("expired","declined","accepted"):
             run(browser,390,outcome)
