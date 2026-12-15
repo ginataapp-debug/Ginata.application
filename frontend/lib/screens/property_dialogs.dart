@@ -686,7 +686,7 @@ class PropertyAvailabilityDialogState extends State<PropertyAvailabilityDialog> 
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('${upcoming.length}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Colors.white)),
+                          Text('${upcoming.length}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white)),
                           const Text('Upcoming / active stays', style: TextStyle(fontSize: 11, color: Colors.white70)),
                         ],
                       ),
@@ -943,7 +943,7 @@ class PropertyPerformanceDialogState extends State<PropertyPerformanceDialog> {
                                 children: [
                                   const Text('NET OPERATING PROFIT', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: Colors.white70)),
                                   const SizedBox(height: 6),
-                                  FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(GinataFormatters.formatKES(net), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: Colors.white))),
+                                  FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(GinataFormatters.formatKES(net), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Colors.white))),
                                   const SizedBox(height: 4),
                                   Text('Gross ${GinataFormatters.formatKES(gross)} − expenses ${GinataFormatters.formatKES(expenses)} − commissions ${GinataFormatters.formatKES(commissions)}', style: const TextStyle(fontSize: 10, color: Colors.white70)),
                                 ],

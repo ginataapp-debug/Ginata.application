@@ -106,7 +106,7 @@ class _WorkspaceMenuState extends State<WorkspaceMenu> {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 23,
+                            fontSize: 19,
                             fontWeight: FontWeight.bold,
                             color: colors.onPrimaryContainer,
                           ),

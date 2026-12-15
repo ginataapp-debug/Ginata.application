@@ -127,7 +127,7 @@ class _TrackerScreenState extends State<TrackerScreen> {
             const SizedBox(height: 4),
             Text(
               'Today at a glance',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: GinataColors.primaryOf(context)),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: GinataColors.primaryOf(context)),
             ),
             const SizedBox(height: 16),
             LayoutBuilder(

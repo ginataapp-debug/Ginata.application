@@ -251,6 +251,12 @@ ThemeData buildGinataTheme([
   final base = ThemeData.light(useMaterial3: true);
   return base.copyWith(
     textTheme: base.textTheme.copyWith(
+      headlineSmall: base.textTheme.headlineSmall?.copyWith(
+        fontSize: 20, height: 1.25, fontWeight: FontWeight.w600,
+      ),
+      titleLarge: base.textTheme.titleLarge?.copyWith(
+        fontSize: 18, height: 1.3, fontWeight: FontWeight.w600,
+      ),
       bodySmall: base.textTheme.bodySmall?.copyWith(
         color: appearance == GinataAppearance.classic
             ? GinataColors.textMuted

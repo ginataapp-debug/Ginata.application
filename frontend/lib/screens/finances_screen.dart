@@ -357,7 +357,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(money('net_operating_profit'),
-                        style: const TextStyle(color: Colors.white, fontSize: 27, fontWeight: FontWeight.bold)),
+                        style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
                   ),
                   const Text('Projected net profit', style: TextStyle(color: Colors.white, fontSize: 13)),
                 ],

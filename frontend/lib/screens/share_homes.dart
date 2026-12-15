@@ -438,19 +438,19 @@ class _ShareHomesState extends State<ShareHomes> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 660),
           child: ListView(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
             children: [
               Text(
                 message == null
-                    ? 'Which homes would you like to share?'
+                    ? 'Choose homes'
                     : 'Review your message',
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               Text(
                 storefront != null
                     ? 'Save the link now. For privacy it can only be shown once.'
-                    : 'Tap cards to select homes. Tap a number to show that home first.',
+                    : 'Tap a home to select it. Tap its number to move it first.',
               ),
               const SizedBox(height: 16),
               if (working) const Text('Preparing homes…'),

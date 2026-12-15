@@ -565,7 +565,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
             Text(
               _properties.isEmpty ? 'Add your first home' : 'Your homes',
               style: TextStyle(
-                fontSize: 21,
+                fontSize: 18,
                 height: 1.15,
                 fontWeight: FontWeight.w900,
                 color: GinataColors.primaryOf(context),

@@ -336,7 +336,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             child: Text(
               GinataFormatters.formatKES(netProfit),
               style: TextStyle(
-                color: Colors.white, fontSize: 28,
+                color: Colors.white, fontSize: 24,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -465,7 +465,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                         child: Text(
                           '${_getGreeting()}, $_hostName',
                           style: TextStyle(
-                            fontSize: 22, fontWeight: FontWeight.w700,
+                            fontSize: 19, fontWeight: FontWeight.w700,
                             fontFamily: appearance == GinataAppearance.boutique ? 'Ginata Serif' : null,
                             color: GinataColors.primaryOf(context),
                           ),

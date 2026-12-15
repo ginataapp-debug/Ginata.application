@@ -656,7 +656,7 @@ class _LoginScreenState extends State<LoginScreen>
                       textAlign: isWide ? TextAlign.start : TextAlign.center,
                       style: TextStyle(
                         color: GinataColors.primaryOf(context),
-                        fontSize: isWide ? 32 : (compact ? 26 : 28),
+                        fontSize: isWide ? 26 : (compact ? 21 : 23),
                         height: 1.15,
                         fontWeight: FontWeight.w700,
                         letterSpacing: -0.8,
@@ -951,7 +951,7 @@ class _LoginScreenState extends State<LoginScreen>
                       'A more\nthoughtful stay\nstarts here.',
                       style: TextStyle(
                         color: Color(0xFF003329),
-                        fontSize: 44,
+                        fontSize: 36,
                         height: 1.1,
                         fontWeight: FontWeight.w600,
                         letterSpacing: -1.5,

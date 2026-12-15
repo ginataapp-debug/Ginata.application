@@ -272,7 +272,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           'Ginata Super Admin',
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 24,
+            fontSize: 21,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.6,
             color: GinataColors.primaryOf(context),

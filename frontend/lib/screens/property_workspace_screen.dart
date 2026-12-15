@@ -889,7 +889,7 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
                   Text(
                     propertyText(_property['name']).ifEmpty('Untitled home'),
                     style: const TextStyle(
-                      fontSize: 24,
+                      fontSize: 20,
                       height: 1.15,
                       fontWeight: FontWeight.w900,
                       color: GinataColors.textPrimary,

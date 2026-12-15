@@ -167,7 +167,7 @@ class _PaymentModalState extends State<PaymentModal> {
                           FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
-                            child: Text(GinataFormatters.formatKES(_outstanding), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Colors.white)),
+                            child: Text(GinataFormatters.formatKES(_outstanding), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white)),
                           ),
                           if (widget.totalAmount > 0) ...[
                             const SizedBox(height: 8),
