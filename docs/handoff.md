@@ -1,5 +1,7 @@
 # Ginata development handoff
 
+**Latest checkpoint · 15 December 2026** · The host APK is now public. See the [release verification](production-rollout.md) and [standalone admin draft](../admin-app/README.md). The admin prototype is an offline design review only. The live Super Admin console and backend are unchanged.
+
 **Current rollout** · [Production deployment, database recovery, phone tests and next steps](production-rollout.md). Start with the latest guest link, Android and marketing kit checkpoint. Render and Cloudflare now have guest booking and portfolio sharing. Earlier pre-deployment notes below are historical.
 
 **Previous checkpoint · 15 December 2026** — [Ginata 1.0.0 release status and remaining acceptance checks](release-1.0.0.md). This supersedes the deployment and test status below. Backend candidate dc2d7e3 and the matching web draft include Share all active homes, the guarded guest request flow and staff invitation fixes. Live production remains unchanged.

@@ -2,7 +2,14 @@
 
 This checkpoint supersedes the pre-deployment blockers in production-audit.md, release-1.0.0.md and domain-calendar-status.md. Work only on D. Read the live revisions before continuing.
 
-## Latest checkpoint · Guest links, typography and marketing
+## Latest checkpoint · Public Android download and admin project
+
+- Production web revision b865ff6 pins the [Android download page](https://ginata.co.ke/download.html) to [1.0.0 build 6](https://github.com/ginataapp-debug/Ginata.application/releases/tag/android-v1.0.0-build.6). The GitHub release targets d51e344. The asset is the signed candidate described below. The public button was exercised in mobile Chromium and the 65,681,246 bytes matched SHA-256 2eceb8f033be5602541f039de681129a0e2e3a22c2052a4d49b9c92a6c47b756. APK v2 and v3 signatures, API 24 minimum and three supported ABIs were checked. The staging build strips the APK button and release link.
+- Android package ke.co.ginata.app installs separately from the original 1.0.2 and 1.0.3 previews. Keep old installations until login and data checks succeed. Preserve the signing key and increase the version code for future releases. The previous local-only candidate notes below are historical.
+- [Ginata Admin](../admin-app/README.md) is a separate responsive project on codex/admin-app-draft. Build with Python and review offline. The review bundle is D:/ginata-followup-outputs/Ginata-Admin.zip. All ten sections and the host drawer passed 13 viewport widths. Phone and desktop workflows, cancel, invalid changes, exports and audit rendering were checked in Chromium. No remote requests were observed. It is disconnected from production.
+- See the [integration plan](../admin-app/IMPLEMENTATION.md) for the required sign-in, authorization, staging, billing and audit work. No backend deployment, database change, new live admin account or production admin routing change was performed for this draft. Earlier outstanding live guest request and mail checks remain open.
+
+## Earlier checkpoint · Guest links, typography and marketing
 
 - Backend stays on Render ginata-backend at 305e7f8. No further schema or Gmail changes. Booking notification delivery remains off. This is separate from signup and password recovery.
 - Production 77cb40c was verified on the Android phone. Public guest view loaded three homes and three photos, preserved guest count and dates, and returned a live quote. A separate browser confirmed that legacy links with dates and no storefront marker now open request controls. The visitor sees name, email and phone fields only after a successful quote.
