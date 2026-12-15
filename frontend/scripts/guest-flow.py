@@ -25,6 +25,8 @@ console.log(await response.text());
 
 def run(browser, width, outcome="pending"):
     searched=url+"?from=storefront&check_in=2027-01-12&check_out=2027-01-15&guests=3"
+    if width==320:
+        searched=searched.replace("from=storefront&","")
     page = browser.new_page(viewport={"width":width,"height":864})
     errors, attempts = [], []
     page.on("pageerror",lambda err: errors.append(str(err)))

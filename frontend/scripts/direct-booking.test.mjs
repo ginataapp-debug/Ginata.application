@@ -28,6 +28,9 @@ test("storefront dates keep booking enabled without forwarding search data to de
     assert.ok(String(url).endsWith("/details"));
     return Response.json({name:"Villa",today:"2027-01-01",photos:[]});
   };
+  const legacy=await run("?check_in=2027-01-12&check_out=2027-01-15&guests=3");
+  assert.equal(legacy.status,200);
+  assert.match(await legacy.text(), /Villa/);
   const response=await run("?from=storefront&check_in=2027-01-12&check_out=2027-01-15&guests=3");
   assert.equal(response.status,200);
   assert.match(await response.text(),/Villa/);

@@ -44,9 +44,9 @@ el("share").onclick=async()=>{
 el("rate").textContent=money(listing.nightly_rate);
 el("arrival").min=listing.today;
 el("guests").max=listing.max_guests || 1000;
-// A storefront search only pre-fills inputs. Always obtain a fresh server quote.
+// Legacy availability links and storefront searches prefill only. Always request a fresh server quote.
 const search=new URLSearchParams(location.search);
-if (search.get("from")==="storefront") {
+if (search.has("check_in") && search.has("check_out")) {
   const arrival=search.get("check_in"), departure=search.get("check_out"), guests=search.get("guests");
   const validDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(value) &&
     Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10)===value;
