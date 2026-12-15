@@ -1,3 +1,4 @@
+import '../services/workspace_updates.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -132,7 +133,7 @@ class _ShareListingDialogState extends State<ShareListingDialog> {
           if (directBooking && enabled == null && !saving)
             TextButton(
               onPressed: settings,
-              child: const Text('Reload settings'),
+              child: const Text('Try again'),
             ),
           const SizedBox(height: 12),
           TextButton.icon(
@@ -172,7 +173,14 @@ class BookingRequestsScreen extends StatefulWidget {
   State<BookingRequestsScreen> createState() => _BookingRequestsScreenState();
 }
 
-class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
+class _BookingRequestsScreenState extends State<BookingRequestsScreen> with VisibleWorkspaceRead<BookingRequestsScreen> {
+  @override
+  Future<void> readVisibleData() async {
+    if (busy || (rows?.length ?? 0) > pageSize) return;
+    await _readRequests();
+  }
+
+
   static const pageSize = 20;
   String status = 'pending';
 
@@ -203,6 +211,20 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
   void initState() {
     super.initState();
     load();
+  }
+
+  Future<void> _readRequests() async {
+    final requested = status;
+    final previous = rows;
+    final data = await ApiService.request('GET', '/booking-requests', query: {
+      'status': requested, 'limit': '${pageSize + 1}',
+    }) as List<dynamic>;
+    if (!mounted || busy || status != requested || !identical(previous, rows)) return;
+    setState(() {
+      rows = data.take(pageSize).toList();
+      hasMore = data.length > pageSize;
+      if (previous == null) message = null;
+    });
   }
 
   Future<void> load([String? notice, bool append = false]) async {
@@ -320,13 +342,6 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('Booking requests'),
-      actions: [
-        IconButton(
-          onPressed: busy ? null : load,
-          icon: const Icon(Icons.refresh),
-          tooltip: 'Refresh requests',
-        ),
-      ],
     ),
     body: Center(
       child: ConstrainedBox(

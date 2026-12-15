@@ -1,3 +1,4 @@
+import '../services/workspace_updates.dart';
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
@@ -14,7 +15,14 @@ class ReportsScreen extends StatefulWidget {
   State<ReportsScreen> createState() => _ReportsScreenState();
 }
 
-class _ReportsScreenState extends State<ReportsScreen> {
+class _ReportsScreenState extends State<ReportsScreen> with VisibleWorkspaceRead<ReportsScreen> {
+  @override
+  Future<void> readVisibleData() async {
+    if (_loading || _exporting) return;
+    await _load(quiet: true);
+  }
+
+
   static const _periods = ['daily', 'weekly', 'monthly', 'annual', 'custom'];
 
   Map<String, dynamic>? _report;
@@ -30,11 +38,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
     _load();
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  Future<void> _load({bool quiet = false}) async {
+    if (!quiet) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final report = await ApiService.fetchFinancialReport(
         period: _period,
@@ -43,10 +53,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
       );
       if (!mounted) return;
       setState(() {
+        _error = null;
         _report = report;
         _loading = false;
       });
     } catch (error) {
+      if (quiet) return;
       if (!mounted) return;
       setState(() {
         _error = error.toString().replaceAll('Exception: ', '');
@@ -169,11 +181,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.download_outlined),
-          ),
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: _loading ? null : _load,
-            icon: const Icon(Icons.refresh),
           ),
         ],
       ),
@@ -320,7 +327,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           const SizedBox(height: 12),
           FilledButton.icon(
             onPressed: _load,
-            icon: const Icon(Icons.refresh, size: 16),
+            icon: const Icon(Icons.replay_rounded, size: 16),
             label: const Text('Try again'),
           ),
         ],

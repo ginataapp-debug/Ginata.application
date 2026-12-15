@@ -1,3 +1,4 @@
+import '../services/workspace_updates.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../services/api_service.dart';
@@ -46,7 +47,14 @@ class FinancesScreen extends StatefulWidget {
   State<FinancesScreen> createState() => _FinancesScreenState();
 }
 
-class _FinancesScreenState extends State<FinancesScreen> {
+class _FinancesScreenState extends State<FinancesScreen> with VisibleWorkspaceRead<FinancesScreen> {
+  @override
+  Future<void> readVisibleData() async {
+    if (_loading) return;
+    await _loadData();
+  }
+
+
   bool _loading = true;
   bool _loadFailed = false;
   int _request = 0;
@@ -235,7 +243,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
       body: _loadFailed
           ? Center(child: TextButton.icon(
               onPressed: () => _loadData(filterChanged: true),
-              icon: const Icon(Icons.refresh),
+              icon: const Icon(Icons.replay_rounded),
               label: const Text('Could not load finances. Retry'),
             ))
           : _loading
@@ -253,7 +261,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     // Top Overview Banner
                     if (_summary['is_cached'] == true) ...[
                       const Text(
-                        'Offline estimate from cached records. Reconnect and refresh for complete totals.',
+                        'Offline estimate from cached records. Totals update when you reconnect.',
                         style: TextStyle(
                           fontSize: 12,
                           color: GinataColors.warningOchre,
@@ -346,7 +354,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           DecoratedBox(
-            decoration: BoxDecoration(gradient: GinataColors.revenueGradient),
+            decoration: BoxDecoration(gradient: GinataFinish.of(context).banner),
             child: Padding(
               padding: const EdgeInsets.all(18),
               child: Column(

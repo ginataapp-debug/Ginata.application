@@ -446,8 +446,8 @@ class _AppearanceOption extends StatelessWidget {
     final colors = preview.colorScheme;
     final description = switch (option) {
       GinataAppearance.classic => 'Cream and forest green',
-      GinataAppearance.sage => 'Soft sage surfaces',
-      GinataAppearance.boutique => 'Warm sand and olive',
+      GinataAppearance.sage => 'Jade glass and rounded cards',
+      GinataAppearance.boutique => 'Plum, parchment and serif titles',
     };
     return Semantics(
       selected: selected,
@@ -494,7 +494,10 @@ class _AppearanceOption extends StatelessWidget {
               ],
             ),
           ),
-          title: Text(option.label),
+          title: Text(option.label, style: TextStyle(
+            color: colors.primary, fontFamily: preview.appBarTheme.titleTextStyle?.fontFamily,
+            fontWeight: FontWeight.w600,
+          )),
           subtitle: Text(description),
           trailing: Icon(
             selected ? Icons.check_circle : Icons.radio_button_unchecked,

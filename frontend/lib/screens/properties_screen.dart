@@ -1,3 +1,4 @@
+import '../services/workspace_updates.dart';
 import 'share_homes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -20,7 +21,14 @@ class PropertiesScreen extends StatefulWidget {
   State<PropertiesScreen> createState() => _PropertiesScreenState();
 }
 
-class _PropertiesScreenState extends State<PropertiesScreen> {
+class _PropertiesScreenState extends State<PropertiesScreen> with VisibleWorkspaceRead<PropertiesScreen> {
+  @override
+  Future<void> readVisibleData() async {
+    if (_loading) return;
+    await _load();
+  }
+
+
   final TextEditingController _searchCtrl = TextEditingController();
 
   List<Map<String, dynamic>> _properties = [];

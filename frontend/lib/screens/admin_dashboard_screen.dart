@@ -1,3 +1,4 @@
+import '../services/workspace_updates.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -30,7 +31,14 @@ class AdminDashboardScreen extends StatefulWidget {
   State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
 }
 
-class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
+class _AdminDashboardScreenState extends State<AdminDashboardScreen> with VisibleWorkspaceRead<AdminDashboardScreen> {
+  @override
+  Future<void> readVisibleData() async {
+    if (_loading || _refreshing) return;
+    await _readAdminSection();
+  }
+
+
   Map<String, dynamic>? _metrics;
   Map<String, dynamic>? _reports;
   Map<String, dynamic>? _revenue;
@@ -229,6 +237,37 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       );
   }
 
+  TabController? _tabs;
+
+  Future<void> _readAdminSection() async {
+    if (_error != null || _partialErrors.isNotEmpty) return _load();
+    final section = _tabs?.index ?? 0;
+    if (section == 1) return _reloadOrganizations();
+    if (section == 2) return _reloadUsers();
+    if (section == 3) return _reloadAdminProperties();
+    if (section == 4 || section == 5) return _reloadSubscriptions();
+    if (section == 10) return _reloadAuditLogs();
+    final data = await (switch (section) {
+      6 => ApiService.fetchAdminManualPayments(),
+      7 => ApiService.fetchAdminPlans(),
+      8 => ApiService.fetchAdminRevenue(),
+      9 => ApiService.fetchAdminReports(),
+      11 => ApiService.fetchAdminSettings(),
+      _ => ApiService.fetchAdminDashboard(),
+    });
+    if (!mounted || _refreshing || section != _tabs?.index) return;
+    setState(() {
+      switch (section) {
+        case 6: _manualPayments = data as List<dynamic>;
+        case 7: _plans = data as List<dynamic>;
+        case 8: _revenue = Map<String, dynamic>.from(data as Map);
+        case 9: _reports = Map<String, dynamic>.from(data as Map);
+        case 11: _settings = data as List<dynamic>;
+        default: _metrics = Map<String, dynamic>.from(data as Map);
+      }
+    });
+  }
+
   static const _sections = <(String, IconData)>[
     ('Overview', Icons.space_dashboard_outlined),
     ('Organisations', Icons.business_outlined),
@@ -252,6 +291,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       child: Builder(
         builder: (shellContext) {
           final tabs = DefaultTabController.of(shellContext);
+          _tabs = tabs;
           final content = _loading
               ? const Center(child: CircularProgressIndicator())
               : _error != null
@@ -288,11 +328,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               backgroundColor: Theme.of(context).colorScheme.surface,
               title: const Text('Ginata Super Admin'),
               actions: [
-                IconButton(
-                  tooltip: 'Refresh everything',
-                  onPressed: _loading || _refreshing ? null : _load,
-                  icon: const Icon(Icons.refresh),
-                ),
                 if (widget.onLogout != null)
                   IconButton(
                     tooltip: 'Sign out',
@@ -460,7 +495,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: _load,
-              icon: const Icon(Icons.refresh, size: 16),
+              icon: const Icon(Icons.replay_rounded, size: 16),
               label: const Text('Try again'),
             ),
           ],
@@ -788,11 +823,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 onPressed: _exportRevenue,
                 icon: const Icon(Icons.download_outlined, size: 16),
                 label: const Text('Export revenue CSV'),
-              ),
-              OutlinedButton.icon(
-                onPressed: _load,
-                icon: const Icon(Icons.refresh, size: 16),
-                label: const Text('Refresh metrics'),
               ),
             ],
           ),
@@ -1205,11 +1235,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           _sectionHeader(
             'Users & staff',
             'Every host account across the platform, including platform administrators.',
-            trailing: IconButton(
-              tooltip: 'Refresh users',
-              onPressed: _reloadUsers,
-              icon: const Icon(Icons.refresh, size: 20),
-            ),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -1410,11 +1435,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           _sectionHeader(
             'Platform properties',
             'Every property across organisations for support and oversight.',
-            trailing: IconButton(
-              tooltip: 'Refresh properties',
-              onPressed: _reloadAdminProperties,
-              icon: const Icon(Icons.refresh, size: 20),
-            ),
           ),
           const SizedBox(height: 12),
           LayoutBuilder(
@@ -1625,11 +1645,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           _sectionHeader(
             'Subscriptions',
             'Billing state for every organisation. Trial changes are audit-logged.',
-            trailing: IconButton(
-              tooltip: 'Refresh subscriptions',
-              onPressed: _reloadSubscriptions,
-              icon: const Icon(Icons.refresh, size: 20),
-            ),
           ),
           const SizedBox(height: 12),
           TextFormField(
@@ -1884,11 +1899,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           _sectionHeader(
             'Trial watchlist',
             'Organisations currently trialing. “Ending soon” means the trial ends within 3 days.',
-            trailing: IconButton(
-              tooltip: 'Refresh trials',
-              onPressed: _reloadSubscriptions,
-              icon: const Icon(Icons.refresh, size: 20),
-            ),
           ),
           const SizedBox(height: 12),
           LayoutBuilder(
@@ -2706,11 +2716,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             'Verified collections are money actually received. Projected MRR '
                 'is the expected monthly value of active paid subscriptions and is '
                 'not collected cash.',
-            trailing: IconButton(
-              tooltip: 'Refresh revenue',
-              onPressed: _load,
-              icon: const Icon(Icons.refresh, size: 20),
-            ),
           ),
           const SizedBox(height: 12),
           LayoutBuilder(
@@ -2928,11 +2933,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           _sectionHeader(
             'Audit history',
             'Recent platform changes and administrator actions, newest first.',
-            trailing: IconButton(
-              tooltip: 'Refresh audit history',
-              onPressed: _reloadAuditLogs,
-              icon: const Icon(Icons.refresh, size: 20),
-            ),
           ),
           const SizedBox(height: 12),
           TextField(

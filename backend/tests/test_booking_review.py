@@ -465,7 +465,7 @@ def test_brevo_statuses_and_booking_mail_outbox(api, monkeypatch):
         assert kwargs["headers"]["api-key"] == "test-only"
         return httpx.Response(429 if len(seen) == 1 else 201)
 
-    monkeypatch.setattr(booking_mail.httpx, "post", send)
+    monkeypatch.setattr(httpx, "post", send)
     booking_mail.deliver_booking_mail(factory)
     with factory.begin() as db:
         event = db.scalar(select(BookingMailEvent).where(BookingMailEvent.kind == "guest_pending"))
@@ -479,7 +479,7 @@ def test_brevo_statuses_and_booking_mail_outbox(api, monkeypatch):
     assert "<img" not in booking_mail.booking_html("Example", "<img>")
     with factory() as db:
         assert db.scalar(select(BookingMailEvent.status).where(BookingMailEvent.id == seen[0])) == "sent"
-    monkeypatch.setattr(booking_mail.httpx, "post", lambda *args, **kwargs: (_ for _ in ()).throw(httpx.ReadTimeout("ambiguous")))
+    monkeypatch.setattr(httpx, "post", lambda *args, **kwargs: (_ for _ in ()).throw(httpx.ReadTimeout("ambiguous")))
     assert booking_mail.send_booking_mail("visitor@ginata.example", "Subject", "Body", "event") == "uncertain"
 
 

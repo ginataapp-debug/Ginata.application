@@ -38,7 +38,7 @@ class HostNotification {
 }
 
 /// Polls the backend while the app is in the foreground and surfaces new host
-/// notifications; [guestDataVersion] bumps whenever guest data may have changed.
+/// notifications. The visible workspace responds to the incoming stream.
 class NotificationCenter extends ChangeNotifier with WidgetsBindingObserver {
   NotificationCenter._();
   static final NotificationCenter instance = NotificationCenter._();
@@ -50,23 +50,32 @@ class NotificationCenter extends ChangeNotifier with WidgetsBindingObserver {
 
   Timer? _timer;
   bool _running = false;
+  int _generation = 0;
+  bool _foreground = true;
+  final _marking = <String>{};
   bool _polling = false;
   bool _available = true;
   String? _latestId;
   bool _primed = false;
   int unreadCount = 0;
-  int guestDataVersion = 0;
   List<HostNotification> recent = const [];
 
   void start() {
     if (_running) return;
     _running = true;
+    _available = true;
+    _foreground = WidgetsBinding.instance.lifecycleState == null ||
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     WidgetsBinding.instance.addObserver(this);
     _schedule(immediate: true);
   }
 
   void stop() {
     _running = false;
+    _generation++;
+    _foreground = false;
+    _polling = false;
+    _marking.clear();
     _timer?.cancel();
     _timer = null;
     WidgetsBinding.instance.removeObserver(this);
@@ -80,9 +89,10 @@ class NotificationCenter extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (!_running) return;
-    if (state == AppLifecycleState.resumed) {
+    _foreground = state == AppLifecycleState.resumed;
+    if (_foreground) {
       _schedule(immediate: true);
-    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+    } else {
       _timer?.cancel();
       _timer = null;
     }
@@ -90,18 +100,23 @@ class NotificationCenter extends ChangeNotifier with WidgetsBindingObserver {
 
   void _schedule({bool immediate = false}) {
     _timer?.cancel();
-    if (!_running) return;
+    if (!_running || !_foreground || !_available) return;
+    final generation = _generation;
     _timer = Timer(immediate ? Duration.zero : pollInterval, () async {
       await refresh();
-      _schedule();
+      if (generation == _generation && _foreground) _schedule();
     });
   }
 
   Future<void> refresh() async {
-    if (_polling || !_available || ApiService.authToken == null) return;
+    if (_polling || !_available || !_foreground || ApiService.authToken == null) return;
+    final generation = _generation;
+    final token = ApiService.authToken;
+    bool current() => generation == _generation && _foreground && token == ApiService.authToken;
     _polling = true;
     try {
       final summary = await ApiService.fetchNotificationSummary();
+      if (!current()) return;
       final latestId = summary['latest_id']?.toString();
       final unread = (summary['unread_count'] as num?)?.toInt() ?? 0;
       final changed = latestId != _latestId;
@@ -109,15 +124,13 @@ class NotificationCenter extends ChangeNotifier with WidgetsBindingObserver {
         final list = (await ApiService.fetchNotifications(limit: 30))
             .map((e) => HostNotification.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList();
+        if (!current()) return;
         if (_primed && changed) {
           final knownIds = recent.map((n) => n.id).toSet();
           final fresh = list.where((n) => !n.isRead && !knownIds.contains(n.id)).toList().reversed;
-          var guestChanged = false;
           for (final n in fresh) {
             _incoming.add(n);
-            guestChanged = guestChanged || n.isGuestUpdate;
           }
-          if (guestChanged) guestDataVersion++;
         }
         recent = list;
         _latestId = latestId;
@@ -126,23 +139,24 @@ class NotificationCenter extends ChangeNotifier with WidgetsBindingObserver {
         notifyListeners();
       }
     } on ApiException catch (e) {
-      if (e.statusCode == 404) _available = false;
+      if (current() && e.statusCode == 404) _available = false;
     } catch (_) {
     } finally {
-      _polling = false;
+      if (generation == _generation) _polling = false;
     }
   }
 
-  void markGuestDataChanged() {
-    guestDataVersion++;
-    notifyListeners();
-  }
-
   Future<void> markRead(HostNotification n) async {
-    if (n.isRead) return;
+    if (n.isRead || !_marking.add(n.id)) return;
+    final generation = _generation;
     try {
       await ApiService.markNotificationRead(n.id);
-    } catch (_) {}
+    } catch (_) {
+      return;
+    } finally {
+      if (generation == _generation) _marking.remove(n.id);
+    }
+    if (generation != _generation || !recent.any((item) => item.id == n.id && !item.isRead)) return;
     recent = [
       for (final item in recent)
         item.id == n.id
@@ -163,9 +177,13 @@ class NotificationCenter extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> markAllRead() async {
+    final generation = _generation;
     try {
       await ApiService.markAllNotificationsRead();
-    } catch (_) {}
+    } catch (_) {
+      return;
+    }
+    if (generation != _generation) return;
     unreadCount = 0;
     _primed = false;
     await refresh();

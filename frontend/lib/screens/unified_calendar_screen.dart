@@ -1,3 +1,4 @@
+import '../services/workspace_updates.dart';
 import 'calendar_hold.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -20,7 +21,14 @@ class UnifiedCalendarScreen extends StatefulWidget {
   State<UnifiedCalendarScreen> createState() => _UnifiedCalendarScreenState();
 }
 
-class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
+class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> with VisibleWorkspaceRead<UnifiedCalendarScreen> {
+  @override
+  Future<void> readVisibleData() async {
+    if (_isLoading || _writing) return;
+    await _loadCalendar(quiet: true);
+  }
+
+
   List<dynamic> _properties = [];
   List<dynamic> _reservations = [];
   bool _isLoading = true;
@@ -53,10 +61,10 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
   int _loadVersion = 0;
   bool _loadFailed = false;
 
-  Future<void> _loadCalendar() async {
+  Future<void> _loadCalendar({bool quiet = false}) async {
     if (!mounted) return;
     final version = ++_loadVersion;
-    setState(() => _isLoading = true);
+    if (!quiet) setState(() => _isLoading = true);
     try {
       final results = await Future.wait([
         ApiService.fetchProperties(),
@@ -92,6 +100,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> {
         _isLoading = false;
       });
     } catch (_) {
+      if (quiet) return;
       if (!mounted || version != _loadVersion) return;
       setState(() {
         _loadFailed = true;

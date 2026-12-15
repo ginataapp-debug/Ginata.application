@@ -1,3 +1,4 @@
+import '../services/workspace_updates.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/ginata_theme.dart';
@@ -11,7 +12,14 @@ class DocumentArchiveScreen extends StatefulWidget {
   State<DocumentArchiveScreen> createState() => _DocumentArchiveScreenState();
 }
 
-class _DocumentArchiveScreenState extends State<DocumentArchiveScreen> {
+class _DocumentArchiveScreenState extends State<DocumentArchiveScreen> with VisibleWorkspaceRead<DocumentArchiveScreen> {
+  @override
+  Future<void> readVisibleData() async {
+    if (_isLoading) return;
+    await _loadDocs(quiet: true);
+  }
+
+
   List<dynamic> _documents = [];
   bool _isLoading = true;
 
@@ -21,8 +29,8 @@ class _DocumentArchiveScreenState extends State<DocumentArchiveScreen> {
     _loadDocs();
   }
 
-  Future<void> _loadDocs() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadDocs({bool quiet = false}) async {
+    if (!quiet) setState(() => _isLoading = true);
     final docs = await ApiService.fetchDocuments();
     if (!mounted) return;
     setState(() {
@@ -80,9 +88,6 @@ class _DocumentArchiveScreenState extends State<DocumentArchiveScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Document Archive'),
-        actions: [
-          IconButton(icon: const Icon(Icons.refresh), onPressed: _loadDocs),
-        ],
       ),
       body: _isLoading
           ? Center(

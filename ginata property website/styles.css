@@ -700,3 +700,26 @@ dialog h2{font-size:30px}
   color:var(--ink);
   font:400 clamp(15px,2vw,24px)/1.1 var(--serif);
 }
+
+/* Share the host appearance while keeping the default design intact. */
+:root[data-appearance="sage"] :is(h1,h2,h3) {
+  font-family: var(--sans);
+  font-weight: 600;
+  letter-spacing: -.045em;
+}
+:root[data-appearance="sage"] :is(.feature-card,.download-card,.account-card) {
+  background: rgb(241 250 247 / 83%);
+  border: 1px solid rgb(255 255 255 / 72%);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgb(0 71 63 / 7%);
+}
+:root[data-appearance="sage"] .button {border-radius: 28px}
+:root[data-appearance="boutique"] :is(.feature-card,.download-card,.account-card) {
+  border-radius: var(--radius);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 0 var(--surface-subdued);
+}
+:root[data-appearance="boutique"] :is(.button,.preview-tabs button) {border-radius: 7px}
+:root[data-appearance="boutique"] .button-dark:hover {background: #492032}
+:root:is([data-appearance="sage"],[data-appearance="boutique"]) .feature-card>p {color: var(--muted)}

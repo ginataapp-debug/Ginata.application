@@ -1,3 +1,4 @@
+import '../services/workspace_updates.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../theme/ginata_theme.dart';
@@ -13,7 +14,17 @@ class InvoiceStudioScreen extends StatefulWidget {
   State<InvoiceStudioScreen> createState() => _InvoiceStudioScreenState();
 }
 
-class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
+class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> with VisibleWorkspaceRead<InvoiceStudioScreen> {
+  @override
+  bool get readsOnTabChange => true;
+
+  @override
+  Future<void> readVisibleData() async {
+    if (_isLoading || _isIssuing || _isExporting) return;
+    await _loadData(quiet: true);
+  }
+
+
   // Tab switcher: 'invoices' or 'receipts'
   String _activeTab = 'invoices';
 
@@ -25,6 +36,8 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
   Map<String, dynamic>? _orgProfile;
 
   bool _isLoading = true;
+  bool _loadFailed = false;
+  int _loadVersion = 0;
   bool _isExporting = false;
   bool _isIssuing = false;
 
@@ -39,28 +52,42 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
     _loadData();
   }
 
-  Future<void> _loadData() async {
-    setState(() => _isLoading = true);
-    final invs = await ApiService.fetchInvoices();
-    final recs = await ApiService.fetchReceipts();
-    final org = await ApiService.fetchOrganization();
-    if (!mounted) return;
+  Future<void> _loadData({bool quiet = false}) async {
+    if (!quiet) setState(() => _isLoading = true);
+    final version = ++_loadVersion;
+    final List<dynamic> result;
+    try {
+      result = await Future.wait<dynamic>([
+        ApiService.fetchInvoices(),
+        ApiService.fetchReceipts(),
+        ApiService.fetchOrganization(),
+      ]);
+    } on Exception {
+      if (mounted && version == _loadVersion && !quiet) {
+        setState(() {
+          _isLoading = false;
+          _loadFailed = true;
+        });
+      }
+      return;
+    }
+    if (!mounted || version != _loadVersion) return;
+    Map<String, dynamic>? select(List<dynamic> items, Map<String, dynamic>? previous) {
+      if (items.isEmpty) return null;
+      if (quiet && previous != null) {
+        for (final item in items) {
+          if (item['id'] == previous['id']) return item as Map<String, dynamic>;
+        }
+      }
+      return items.first as Map<String, dynamic>;
+    }
     setState(() {
-      _orgProfile = org;
-      _invoices = invs;
-      if (invs.isNotEmpty) {
-        _selectedInvoice = invs.first as Map<String, dynamic>;
-      } else {
-        _selectedInvoice = null;
-      }
-
-      _receipts = recs;
-      if (recs.isNotEmpty) {
-        _selectedReceipt = recs.first as Map<String, dynamic>;
-      } else {
-        _selectedReceipt = null;
-      }
-
+      _loadFailed = false;
+      _orgProfile = result[2];
+      _invoices = result[0];
+      _receipts = result[1];
+      _selectedInvoice = select(_invoices, _selectedInvoice);
+      _selectedReceipt = select(_receipts, _selectedReceipt);
       _isLoading = false;
     });
   }
@@ -1352,6 +1379,23 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loadFailed && !_isLoading) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Invoices & Receipts')),
+        body: Center(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.all(24),
+            children: [
+              const Text('Could not load your documents. Check your connection.',
+                  textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              Center(child: FilledButton(onPressed: _loadData, child: const Text('Try again'))),
+            ],
+          ),
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(
         title: const FittedBox(
@@ -1363,11 +1407,6 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> {
           ),
         ),
         actions: [
-          IconButton(
-            icon: Icon(Icons.refresh, color: GinataColors.primaryOf(context)),
-            tooltip: 'Reload',
-            onPressed: _loadData,
-          ),
           IconButton(
             icon: Icon(
               Icons.note_add_outlined,

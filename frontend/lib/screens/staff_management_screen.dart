@@ -1,3 +1,4 @@
+import '../services/workspace_updates.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -21,7 +22,14 @@ class StaffManagementScreen extends StatefulWidget {
   State<StaffManagementScreen> createState() => _StaffManagementScreenState();
 }
 
-class _StaffManagementScreenState extends State<StaffManagementScreen> {
+class _StaffManagementScreenState extends State<StaffManagementScreen> with VisibleWorkspaceRead<StaffManagementScreen> {
+  @override
+  Future<void> readVisibleData() async {
+    if (_loading || _busy) return;
+    await _load(quiet: true);
+  }
+
+
   List<dynamic> _members = [];
   List<dynamic> _invites = [];
   bool _staffEntitled = true;
@@ -35,11 +43,13 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
     _load();
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  Future<void> _load({bool quiet = false}) async {
+    if (!quiet) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final data = await ApiService.fetchStaff();
       final entitlements = Map<String, dynamic>.from(
@@ -47,12 +57,14 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
       );
       if (!mounted) return;
       setState(() {
+        _error = null;
         _members = (data['members'] as List?) ?? const [];
         _invites = (data['invites'] as List?) ?? const [];
         _staffEntitled = entitlements['staff_accounts'] == true;
         _loading = false;
       });
     } catch (error) {
+      if (quiet) return;
       if (!mounted) return;
       setState(() {
         _error = error.toString().replaceAll('Exception: ', '');
@@ -232,13 +244,6 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Team members'),
-        actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: _loading ? null : _load,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
       ),
       floatingActionButton: _staffEntitled && !_loading
           ? FloatingActionButton.extended(
@@ -279,7 +284,7 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
                     const SizedBox(height: 14),
                     FilledButton.icon(
                       onPressed: _load,
-                      icon: const Icon(Icons.refresh, size: 16),
+                      icon: const Icon(Icons.replay_rounded, size: 16),
                       label: const Text('Try again'),
                     ),
                   ],

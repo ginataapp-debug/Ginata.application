@@ -87,6 +87,7 @@ def run(browser, width, outcome="pending"):
     page.click("#check")
     page.locator("#contact").wait_for()
     assert "27,000" in page.inner_text("#summary")
+    assert not page.is_visible("#check")
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     if os.getenv("CAPTURES"):
         page.screenshot(path=Path(os.environ["CAPTURES"])/f"stay-{width}.png",full_page=True)

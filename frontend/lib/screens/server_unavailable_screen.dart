@@ -80,7 +80,7 @@ class _ServerUnavailableScreenState extends State<ServerUnavailableScreen> {
                               height: 18,
                               child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                             )
-                          : const Icon(Icons.refresh),
+                          : const Icon(Icons.replay_rounded),
                       label: Text(_isChecking ? 'Checking connection...' : 'Try again'),
                     ),
                   ),

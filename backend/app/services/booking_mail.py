@@ -4,14 +4,13 @@ from email.message import EmailMessage
 from email.utils import formataddr
 import logging
 
-import httpx
 from sqlalchemy import select, update
 
 from backend.app.core.config import settings
 from backend.app.models.booking import BookingMailEvent, BookingRequest
 from backend.app.models.models import HostUser, Organization
 from backend.app.services.direct_booking import utc_now
-from backend.app.services.email_service import gmail_delivery_result, smtp_api_status
+from backend.app.services.email_service import brevo_delivery_result, gmail_delivery_result
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -35,25 +34,9 @@ def booking_html(subject, text):
 
 def send_booking_mail(recipient, subject, text, event_id):
     if settings.BOOKING_EMAIL_PROVIDER == "brevo":
-        if not settings.BREVO_API_KEY or not settings.BREVO_FROM_EMAIL:
-            return "failed"
-        try:
-            response = httpx.post(
-                "https://api.brevo.com/v3/smtp/email",
-                headers={"api-key": settings.BREVO_API_KEY},
-                json={
-                    "sender": {"name": "Ginata", "email": settings.BREVO_FROM_EMAIL},
-                    "to": [{"email": recipient}], "subject": subject, "textContent": text,
-                    "htmlContent": booking_html(subject, text),
-                    "tags": [event_id],
-                },
-                timeout=10,
-            )
-        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout):
-            return "retry"
-        except httpx.RequestError:
-            return "uncertain"
-        return smtp_api_status(response.status_code)
+        return brevo_delivery_result(
+            recipient, subject, text, booking_html(subject, text), event_id=event_id,
+        )
 
     if not all((settings.GMAIL_CLIENT_ID, settings.GMAIL_CLIENT_SECRET, settings.GMAIL_REFRESH_TOKEN, settings.GMAIL_FROM_EMAIL)):
         return "failed"

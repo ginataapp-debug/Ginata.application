@@ -1,3 +1,4 @@
+import '../services/workspace_updates.dart';
 import '../widgets/guest_checkin_share.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -8,7 +9,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../theme/ginata_theme.dart';
 import '../theme/ginata_ui.dart';
 import '../services/api_service.dart';
-import '../services/notification_center.dart';
 
 class GuestRecordFocus {
   final String entityType;
@@ -28,7 +28,17 @@ class GuestFormsScreen extends StatefulWidget {
 }
 
 class _GuestFormsScreenState extends State<GuestFormsScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, VisibleWorkspaceRead<GuestFormsScreen> {
+  @override
+  bool get readsOnTabChange => true;
+
+  @override
+  Future<void> readVisibleData() async {
+    if (_busy || _isLoading || _awaitingGoogle || _formCtrl.text.isNotEmpty) return;
+    await _loadData(silent: true);
+  }
+
+
   final TextEditingController _formCtrl = TextEditingController();
 
   bool _isLoading = true;
@@ -43,13 +53,11 @@ class _GuestFormsScreenState extends State<GuestFormsScreen>
   List<dynamic> _submissions = [];
   List<dynamic> _properties = [];
   String? _propertyId;
-  int _seenVersion = NotificationCenter.instance.guestDataVersion;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    NotificationCenter.instance.addListener(_onNotifications);
     GuestFormsScreen.focusRequest.addListener(_onFocusRequest);
     _loadData().then((_) => _onFocusRequest());
   }
@@ -57,7 +65,6 @@ class _GuestFormsScreenState extends State<GuestFormsScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    NotificationCenter.instance.removeListener(_onNotifications);
     GuestFormsScreen.focusRequest.removeListener(_onFocusRequest);
     _formCtrl.dispose();
     super.dispose();
@@ -67,14 +74,6 @@ class _GuestFormsScreenState extends State<GuestFormsScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && _awaitingGoogle) {
       _awaitingGoogle = false;
-      _loadData(silent: true);
-    }
-  }
-
-  void _onNotifications() {
-    final version = NotificationCenter.instance.guestDataVersion;
-    if (version != _seenVersion) {
-      _seenVersion = version;
       _loadData(silent: true);
     }
   }
@@ -256,7 +255,6 @@ class _GuestFormsScreenState extends State<GuestFormsScreen>
       _toast(
         '"${res['form_title'] ?? 'Google Form'}" linked. Existing responses imported.',
       );
-      NotificationCenter.instance.markGuestDataChanged();
       await _loadData(silent: true);
     });
   }
@@ -281,7 +279,6 @@ class _GuestFormsScreenState extends State<GuestFormsScreen>
       res['message']?.toString() ?? 'Sync complete.',
       error: res['status'] == 'failed' || res['status'] == 'reconnect_required',
     );
-    NotificationCenter.instance.markGuestDataChanged();
     await _loadData(silent: true);
   });
 
@@ -321,13 +318,6 @@ class _GuestFormsScreenState extends State<GuestFormsScreen>
           alignment: Alignment.centerLeft,
           child: Text('Guest Check-ins'),
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () => _loadData(),
-            tooltip: 'Refresh',
-          ),
-        ],
       ),
       body: _isLoading
           ? const GLoadingState(message: 'Loading guest check-ins…')
@@ -479,7 +469,7 @@ class _GuestFormsScreenState extends State<GuestFormsScreen>
               _awaitingGoogle = false;
               _loadData(silent: true);
             },
-            icon: const Icon(Icons.refresh, size: 16),
+            icon: const Icon(Icons.replay_rounded, size: 16),
             label: const Text("I've finished connecting"),
           ),
         ],
@@ -949,7 +939,6 @@ class _GuestFormsScreenState extends State<GuestFormsScreen>
         chosen['id'].toString(),
       );
       _toast('Check-in matched to the booking.');
-      NotificationCenter.instance.markGuestDataChanged();
       await _loadData(silent: true);
     });
   }

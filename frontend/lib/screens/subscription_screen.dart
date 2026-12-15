@@ -1,3 +1,4 @@
+import '../services/workspace_updates.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -17,7 +18,14 @@ class SubscriptionScreen extends StatefulWidget {
   State<SubscriptionScreen> createState() => _SubscriptionScreenState();
 }
 
-class _SubscriptionScreenState extends State<SubscriptionScreen> {
+class _SubscriptionScreenState extends State<SubscriptionScreen> with VisibleWorkspaceRead<SubscriptionScreen> {
+  @override
+  Future<void> readVisibleData() async {
+    if (_loading || _busy) return;
+    await _load(quiet: true);
+  }
+
+
   Map<String, dynamic>? _subscription;
   List<dynamic> _payments = [];
   bool _loading = true;
@@ -31,11 +39,13 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     _load();
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  Future<void> _load({bool quiet = false}) async {
+    if (!quiet) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final results = await Future.wait([
         ApiService.fetchSubscriptionDetails(),
@@ -43,11 +53,13 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       ]);
       if (!mounted) return;
       setState(() {
+        _error = null;
         _subscription = Map<String, dynamic>.from(results[0] as Map);
         _payments = results[1] as List<dynamic>;
         _loading = false;
       });
     } catch (error) {
+      if (quiet) return;
       if (!mounted) return;
       setState(() {
         _error = error.toString().replaceAll('Exception: ', '');
@@ -274,11 +286,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       appBar: AppBar(
         title: const Text('Subscription & Billing'),
         actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: _loading ? null : _load,
-            icon: const Icon(Icons.refresh),
-          ),
           const SizedBox(width: 4),
         ],
       ),
@@ -378,7 +385,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: _load,
-              icon: const Icon(Icons.refresh, size: 16),
+              icon: const Icon(Icons.replay_rounded, size: 16),
               label: const Text('Try again'),
             ),
           ],
@@ -770,7 +777,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             borderRadius: BorderRadius.circular(14),
           ),
           child: Text(
-            'Plans could not be loaded. Pull to refresh.',
+            'Plans are temporarily unavailable. We’ll check again automatically.',
             style: TextStyle(color: GinataColors.textSecondaryOf(context)),
           ),
         ),
