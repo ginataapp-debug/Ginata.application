@@ -62,6 +62,16 @@ def run(browser, width, outcome="pending"):
     assert page.input_value("#departure")==""
     page.fill("#arrival","2027-01-12")
     page.fill("#departure","2027-01-15")
+    assert not page.is_visible("#contact")
+    page.get_by_role("button",name="Add one guest").click()
+    assert page.input_value("#guests")=="4"
+    assert page.get_by_role("button",name="Add one guest").is_disabled()
+    page.get_by_role("button",name="Remove one guest").click()
+    page.get_by_role("button",name="Stay for 2 nights").click()
+    assert page.input_value("#departure")=="2027-01-14"
+    page.get_by_role("button",name="Stay for 3 nights").click()
+    assert page.input_value("#departure")=="2027-01-15"
+    assert page.locator(".stay-length").inner_text()=="3 nights · 3 guests"
     page.click("#check")
     page.get_by_text("availability changed",exact=False).wait_for()
     page.fill("#guests","2")

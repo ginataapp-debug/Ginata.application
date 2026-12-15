@@ -9,6 +9,8 @@
 @@COVER@@
 <link rel="stylesheet" href="/assets/stay.css">
 <script defer src="/assets/stay.js"></script>
+<link rel="stylesheet" href="/assets/stay-picker.css">
+<script defer src="/assets/stay-picker.js"></script>
 </head>
 <body data-listing="@@DATA@@">
 <header><b><img src="/assets/ginata-tree.webp" alt="">Ginata</b><button id="share">Share ↗</button></header>
@@ -33,10 +35,12 @@
 </form>
 <section id="summary" hidden><h2>Your stay</h2><dl></dl></section>
 <form id="contact" method="post" hidden>
-<label>Full name<input id="guest" required maxlength="120" autocomplete="name" pattern=".*\S.*"></label>
+<h2>How can the host reach you?</h2>
+<small>Your contact details are shared with the host when you send the request.</small>
+<label>Full name<input id="guest" required maxlength="100" autocomplete="name" pattern=".*\S.*"></label>
 <label>Email<input type="email" id="email" required maxlength="254" autocomplete="email"></label>
 <label>Phone<input type="tel" id="phone" required maxlength="25" minlength="7" autocomplete="tel"></label>
-<small>Your details go to the host to arrange this stay. <a href="/privacy.html">Privacy</a></small>
+<small><a href="/privacy.html">Privacy</a></small>
 <button class="cta" id="submitRequest">Request booking</button>
 </form>
 <p role="status" id="feedback" tabindex="-1"></p>

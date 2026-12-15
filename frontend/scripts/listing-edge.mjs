@@ -143,9 +143,11 @@ async function storefront(request, apiOrigin, path) {
     });
     if (result.status === 404) return error(404);
     if (!result.ok || !result.headers.get("Content-Type")?.startsWith("text/html")) return storefrontDelay();
-    return new Response(result.body, {headers: {
+    const markup = (await result.text()).replace("</head>",
+      '<link rel="stylesheet" href="/assets/stay-picker.css"><script defer src="/assets/stay-picker.js"></script></head>');
+    return new Response(markup, {headers: {
       ...privateHeaders, "Content-Type": "text/html; charset=utf-8",
-      "Content-Security-Policy": "default-src 'none'; img-src 'self' https:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+      "Content-Security-Policy": "default-src 'none'; img-src 'self' https:; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
     }});
   } catch {
     return storefrontDelay();

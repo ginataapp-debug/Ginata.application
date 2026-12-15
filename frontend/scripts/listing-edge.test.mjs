@@ -139,3 +139,14 @@ test("production storefront preserves the search on a temporary failure and resp
   assert.equal((await worker.fetch(request, {STOREFRONT_SHARING:"false"})).status,404);
   assert.equal(calls,1);
 });
+
+test("storefront loads the same accessible date and guest picker as single listings", async () => {
+  const worker = (await import("./listing-edge.mjs")).default;
+  globalThis.fetch = async () => new Response("<html><head></head><body>Homes</body></html>",{headers:{"Content-Type":"text/html"}});
+  const response = await worker.fetch(new Request("https://ginata.co.ke/host/"+"b".repeat(43)),{});
+  assert.equal(response.status,200);
+  assert.match(response.headers.get("Content-Security-Policy"),/script-src 'self'/);
+  const html=await response.text();
+  assert.match(html,/stay-picker\.css/);
+  assert.match(html,/stay-picker\.js/);
+});
