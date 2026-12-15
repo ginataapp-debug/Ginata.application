@@ -56,6 +56,12 @@ def run(browser, width):
     assert page.input_value("#arrival")=="2027-01-12"
     assert page.input_value("#departure")=="2027-01-15"
     assert page.input_value("#guests")=="3"
+    assert page.get_attribute("#departure","min")=="2027-01-13"
+    assert page.get_attribute("#departure","max")=="2028-01-12"
+    page.fill("#arrival","2027-01-15")
+    assert page.input_value("#departure")==""
+    page.fill("#arrival","2027-01-12")
+    page.fill("#departure","2027-01-15")
     page.click("#check")
     page.get_by_text("availability changed",exact=False).wait_for()
     page.fill("#guests","2")

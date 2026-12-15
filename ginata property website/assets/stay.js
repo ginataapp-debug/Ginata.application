@@ -43,7 +43,6 @@ el("share").onclick=async()=>{
 };
 el("rate").textContent=money(listing.nightly_rate);
 el("arrival").min=listing.today;
-el("departure").min=listing.today;
 el("guests").max=listing.max_guests || 1000;
 // A storefront search only pre-fills inputs. Always obtain a fresh server quote.
 const search=new URLSearchParams(location.search);
@@ -62,18 +61,26 @@ if (search.get("from")==="storefront") {
 let quote, pending, busy=false;
 function resetQuote() {
   quote=null;
+  el("submitRequest").textContent="Request booking";
   el("contact").hidden=el("summary").hidden=true;
   el("feedback").textContent="";
   el("check").textContent="Check dates & price";
 }
-el("dates").oninput=()=>{
-  resetQuote();
-  el("departure").min=listing.today;
-  if (el("arrival").value) {
-    const next=new Date(el("arrival").value+"T00:00:00Z");
-    next.setUTCDate(next.getUTCDate()+1);
-    el("departure").min=next.toISOString().slice(0,10);
+function updateStayBounds() {
+  const arrival=el("arrival").value;
+  const start=arrival && arrival>=listing.today ? arrival : listing.today;
+  const offset=days=>new Date(Date.parse(start)+days*86400000).toISOString().slice(0,10);
+  const departure=el("departure");
+  departure.min=offset(1);
+  departure.max=arrival ? offset(365) : "";
+  if(departure.value && (departure.value<departure.min || (departure.max && departure.value>departure.max))) {
+    departure.value="";
   }
+}
+updateStayBounds();
+el("dates").oninput=e=>{
+  resetQuote();
+  if(e.target===el("arrival")) updateStayBounds();
 };
 function controls(disabled) {
   for(const item of document.querySelectorAll("form input, form button")) item.disabled=disabled;

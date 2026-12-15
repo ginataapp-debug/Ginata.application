@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 from urllib.parse import urlsplit
 
 from sqlalchemy import select, or_
+from backend.app.core.config import settings
 from backend.app.models.models import ExternalCalendarBlock, Property
 from backend.app.services.inventory_lock import lock_property
 from backend.app.services.subscription_service import get_subscription, PLANS
@@ -95,7 +96,7 @@ def parse_feed(data):
 def block_response(block):
     return {
         **{name: getattr(block, name) for name in ("id", "property_id", "source", "start_date", "end_date", "summary")},
-        "can_release_partially": False,  # Requires the calendar release ledger and route.
+        "can_release_partially": settings.booking_schema_ready and block.source == "manual",
     }
 
 

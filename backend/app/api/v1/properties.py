@@ -1,11 +1,10 @@
-import hmac
 import re
 from datetime import date, datetime, timedelta, timezone
 from html import escape
 from itertools import count
 from typing import List, Optional
 from urllib.parse import urlsplit
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, UploadFile, status
 from fastapi.responses import HTMLResponse, Response
 from icalendar import Calendar, Event
 from pydantic import BaseModel
@@ -15,7 +14,8 @@ from sqlalchemy import select
 from backend.app.core.config import settings
 from backend.app.core.database import get_db
 from backend.app.api.deps import get_current_org_id, get_current_host
-from backend.app.services.reservation_service import booking_capacity, check_booking_conflicts
+from backend.app.services.reservation_service import check_booking_conflicts
+from backend.app.services.direct_booking import arrival_cutoff, eligible_unit, price, utc_now
 from backend.app.models.models import (
     Property,
     PropertyUnit,
@@ -24,6 +24,9 @@ from backend.app.models.models import (
     Organization,
     StorageAsset,
 )
+from backend.app.services.public_listing import listing_url, signed_property, public_details
+from backend.app.services.inventory_lock import lock_property
+from backend.app.models.booking import CalendarBlockRelease
 from backend.app.services.ical_service import block_response, sync_property
 from backend.app.services.storage_service import (
     MAX_IMAGE_BYTES,
@@ -106,20 +109,12 @@ def _gallery(prop: Property) -> List[str]:
     return list(prop.gallery_urls or [])
 
 
-def _listing_signature(property_id: str) -> str:
-    return hmac.digest(settings.SECRET_KEY.encode(), f"guest-listing:{property_id}".encode(), "sha256").hex()
-
-
 @router.get("/{property_id}/share-link")
 def share_listing(property_id: str, db: Session = Depends(get_db), org_id: str = Depends(get_current_org_id)):
     prop = db.scalar(select(Property).where(Property.id == property_id, Property.organization_id == org_id))
     if prop is None or prop.status != "active":
         raise HTTPException(404, "Active property not found")
-    signature = _listing_signature(prop.id)
-    if settings.PUBLIC_LISTING_BASE_URL:
-        return {"url": f"{settings.PUBLIC_LISTING_BASE_URL}/stay/{prop.id}/{signature}"}
-    return {"url": f"{settings.PUBLIC_API_BASE_URL}{settings.API_V1_STR}/properties/{prop.id}/listing/{signature}"}
-
+    return {"url": listing_url(prop.id)}
 
 @router.get("/{property_id}/listing/{signature}", response_class=HTMLResponse)
 def guest_listing(
@@ -130,31 +125,31 @@ def guest_listing(
     guests: Optional[int] = Query(default=None, ge=1, le=1000),
     db: Session = Depends(get_db),
 ):
-    if not re.fullmatch(r"[0-9a-f]{64}", signature) or not hmac.compare_digest(signature, _listing_signature(property_id)):
-        raise HTTPException(404, "Listing not found")
-    prop = db.get(Property, property_id)
-    if prop is None or prop.status != "active":
-        raise HTTPException(404, "Listing not found")
+    prop = signed_property(db, property_id, signature)
 
     availability_checked = any(value is not None for value in (check_in, check_out, guests))
     availability = ""
     if availability_checked:
         if check_in is None or check_out is None or guests is None or not timedelta(days=1) <= check_out - check_in <= timedelta(days=365):
             availability = "Choose a guest count and a stay between 1 and 365 nights."
+        elif arrival_cutoff(check_in) <= utc_now():
+            availability = "Choose a future arrival. Check-in closes at 3 pm Nairobi time."
         else:
-            active_units = [unit for unit in prop.units if unit.status == "active"]
-            candidates = active_units if prop.units else [None]
-            available = any(
-                ((capacity := booking_capacity(prop, unit)) is None or capacity >= guests)
-                and not check_booking_conflicts(
-                    db, prop.organization_id, prop.id, check_in, check_out, unit_id=unit.id if unit else None
+            nights = (check_out - check_in).days
+            try:
+                eligible_unit(db, prop, check_in, check_out, guests)
+                total = price(prop, nights)["total"]
+            except HTTPException as exc:
+                if exc.status_code != 409:
+                    raise
+                availability = escape(exc.detail) + "."
+            else:
+                duration = "1 night" if nights == 1 else f"{nights} nights"
+                availability = (
+                    f"These dates are currently available. Estimated total for {duration} "
+                    f"including cleaning and tax is {escape(prop.currency)} {total:,.2f}. "
+                    "Contact the host to book."
                 )
-                for unit in candidates
-            )
-            availability = (
-                "These dates are currently available. Contact the host to book."
-                if available else "These dates are unavailable for your group."
-            )
     location = ", ".join(filter(None, (prop.city, prop.country)))
     title, place = escape(prop.name), escape(location)
     nightly = escape(f"{prop.currency} {prop.default_nightly_rate:,.2f}")
@@ -162,7 +157,16 @@ def guest_listing(
     description = f"{place} · {nightly} per night"
     public_description = escape((prop.description or "").strip())
     about = f'<p class="description">{public_description}</p>' if public_description else ""
-    cover = prop.image_url or next(iter(_gallery(prop)), "")
+    details = public_details(db, prop)
+    today = date.fromisoformat(details["today"])
+    photos = details["photos"]
+    cover = photos[0] if photos else ""
+    if cover.startswith("/stay-media/"):
+        cover = settings.PUBLIC_LISTING_BASE_URL + cover
+    gallery = "".join(f'<img loading="lazy" src="{escape(src)}" alt="Photo {i}" referrerpolicy="no-referrer">'
+                      for i, src in enumerate(photos[1:], 2))
+    amenities = escape(" · ".join(details["amenities"]))
+    rules = escape(details["house_rules"])
     cover_meta = cover_image = ""
     if cover.startswith(f"{settings.API_V1_STR}/media/") or cover.startswith("/uploads/"):
         cover = settings.PUBLIC_API_BASE_URL + cover
@@ -192,14 +196,18 @@ h1{{font:600 clamp(30px,5vw,48px)/1.1 Georgia,serif;margin:0 0 8px}}p{{margin:0 
 dl{{display:flex;flex-wrap:wrap;gap:18px 44px;padding:20px 0;margin:20px 0;border-block:1px solid #dce5dc}}
 dt{{color:#3f6554;font-size:14px}}dd{{margin:4px 0 0;font-weight:650}}
 .description{{white-space:pre-line}}form{{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:16px}}
-label{{display:grid;gap:4px}}input,button{{font:inherit;padding:8px;border:1px solid #567362;border-radius:6px}}
-button{{background:#124638;color:white;cursor:pointer}}</style></head>
-<body><main>{cover_image}<article><h1>{title}</h1><p>{place}</p><dl>
+article{{overflow-wrap:anywhere}}label{{display:grid;gap:4px;flex:1 1 9rem;min-width:0}}
+[role=status]{{padding:16px;background:#124638;color:white;border-radius:12px}}
+input,button{{min-width:0;min-height:46px;font:inherit;padding:8px;border:1px solid #567362;border-radius:6px}}
+button{{flex:1 1 10rem;background:#124638;color:white;cursor:pointer}}</style></head>
+<body><main>{cover_image}<article><small>{escape(details["host_name"])}</small><h1>{title}</h1><p>{place}</p><dl>
 <div><dt>Nightly rate</dt><dd>{nightly}</dd></div><div><dt>Cleaning fee</dt><dd>{cleaning}</dd></div></dl>
-{about}<h2>Check availability</h2><form method="get">
-<label>Check-in<input type="date" name="check_in" required value="{check_in or ''}"></label>
-<label>Check-out<input type="date" name="check_out" required value="{check_out or ''}"></label>
-<label>Guests<input type="number" name="guests" min="1" max="1000" required value="{guests or 1}"></label>
+{about}<p>{amenities}</p><p class="description">{rules}</p>
+<div style="display:flex;overflow:auto;gap:8px">{gallery}</div>
+<h2>Check availability</h2><form method="get">
+<label>Check-in<input type="date" name="check_in" min="{today}" required value="{check_in or ''}"></label>
+<label>Check-out<input type="date" name="check_out" min="{today + timedelta(days=1)}" required value="{check_out or ''}"></label>
+<label>Guests<input type="number" name="guests" min="1" max="{details['max_guests'] or 1000}" required value="{guests or 1}"></label>
 <button type="submit">Check dates</button></form>
 {result}<p>Contact the host who shared this listing to book your stay.</p></article></main></body></html>''', headers=headers)
 
@@ -231,10 +239,7 @@ def calendar_owner(host=Depends(get_current_host)):
 @router.post("/{property_id}/blocks", status_code=201)
 def block_dates(property_id: str, dates: CalendarHold, db: Session = Depends(get_db),
                 org_id: str = Depends(calendar_owner)):
-    # Serialize with booking creation and date changes on PostgreSQL.
-    prop = db.scalar(select(Property).where(
-        Property.id == property_id, Property.organization_id == org_id
-    ).with_for_update())
+    prop = lock_property(db, org_id, property_id)
     if not prop:
         raise HTTPException(404, "Property not found")
     if check_booking_conflicts(db, org_id, property_id, dates.start_date, dates.end_date):
@@ -249,19 +254,88 @@ def block_dates(property_id: str, dates: CalendarHold, db: Session = Depends(get
     return block_response(block)
 
 
-@router.delete("/{property_id}/blocks/{block_id}")
-def unblock_dates(property_id: str, block_id: str, db: Session = Depends(get_db),
-                  org_id: str = Depends(calendar_owner)):
-    block = db.scalar(select(ExternalCalendarBlock).where(
+def _manual_block(db, org_id, property_id, block_id):
+    return db.scalar(select(ExternalCalendarBlock).where(
         ExternalCalendarBlock.id == block_id, ExternalCalendarBlock.source == "manual",
         ExternalCalendarBlock.organization_id == org_id,
         ExternalCalendarBlock.property_id == property_id,
     ).with_for_update())
-    if not block:
+
+
+@router.delete("/{property_id}/blocks/{block_id}")
+def unblock_dates(property_id: str, block_id: str, db: Session = Depends(get_db),
+                  org_id: str = Depends(calendar_owner)):
+    if lock_property(db, org_id, property_id) is None:
+        raise HTTPException(404, "Property not found")
+    block = _manual_block(db, org_id, property_id, block_id)
+    if block is None:
         raise HTTPException(404, "Host block not found")
     db.delete(block)
     db.commit()
     return {"removed": True}
+
+
+class CalendarRelease(CalendarHold):
+    expected_start_date: date
+    expected_end_date: date
+
+
+@router.post("/{property_id}/blocks/{block_id}/release")
+def release_dates(
+    property_id: str, block_id: str, dates: CalendarRelease,
+    idempotency_key: str = Header(min_length=1, max_length=128),
+    db: Session = Depends(get_db), org_id: str = Depends(calendar_owner),
+):
+    if lock_property(db, org_id, property_id) is None:
+        raise HTTPException(404, "Property not found")
+    if not settings.booking_schema_ready:
+        raise HTTPException(404, "Partial release unavailable")
+    payload = dates.model_dump(mode="json")
+    prior = db.get(CalendarBlockRelease, (property_id, idempotency_key))
+    if prior is not None:
+        if prior.block_id != block_id or prior.payload != payload:
+            raise HTTPException(409, "Idempotency key was used for a different release")
+        return prior.result
+
+    if not dates.expected_start_date <= dates.start_date < dates.end_date <= dates.expected_end_date:
+        raise HTTPException(422, "Release dates must fall within the original block")
+    block = _manual_block(db, org_id, property_id, block_id)
+    if block is None:
+        released = db.scalar(select(CalendarBlockRelease.block_id).where(
+            CalendarBlockRelease.property_id == property_id, CalendarBlockRelease.block_id == block_id
+        ).limit(1))
+        if released:
+            raise HTTPException(409, "Calendar block changed. Refresh and try again.")
+        raise HTTPException(404, "Host block not found")
+    if (block.start_date, block.end_date) != (dates.expected_start_date, dates.expected_end_date):
+        raise HTTPException(409, "Calendar block changed. Refresh and try again.")
+
+    remaining = []
+    if dates.start_date > block.start_date:
+        remaining.append(block)
+        if dates.end_date < block.end_date:
+            right = ExternalCalendarBlock(
+                organization_id=org_id, property_id=property_id, source="manual",
+                uid=secrets.token_hex(16), summary=block.summary,
+                start_date=dates.end_date, end_date=block.end_date,
+            )
+            db.add(right)
+            remaining.append(right)
+        block.end_date = dates.start_date
+    elif dates.end_date < block.end_date:
+        block.start_date = dates.end_date
+        remaining.append(block)
+    else:
+        db.delete(block)
+
+    db.flush()
+    result = {"remaining_blocks": [
+        {**block_response(item), "start_date": item.start_date.isoformat(), "end_date": item.end_date.isoformat()}
+        for item in remaining
+    ]}
+    db.add(CalendarBlockRelease(property_id=property_id, key=idempotency_key, block_id=block_id, payload=payload, result=result))
+    db.commit()
+    return result
 
 
 @router.get("/external-blocks")
@@ -372,9 +446,7 @@ def update_property(
 ):
     if prop_in.slug is not None or prop_in.status == "active":
         db.scalar(select(Organization).where(Organization.id == org_id).with_for_update())
-    prop = db.execute(
-        select(Property).where(Property.id == property_id, Property.organization_id == org_id).with_for_update()
-    ).scalar_one_or_none()
+    prop = lock_property(db, org_id, property_id)
     if not prop:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Property not found")
 
@@ -435,9 +507,7 @@ def delete_property(
     db: Session = Depends(get_db),
     org_id: str = Depends(get_current_org_id)
 ):
-    prop = db.execute(
-        select(Property).where(Property.id == property_id, Property.organization_id == org_id)
-    ).scalar_one_or_none()
+    prop = lock_property(db, org_id, property_id)
     if not prop:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Property not found")
 

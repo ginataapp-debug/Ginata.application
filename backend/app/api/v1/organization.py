@@ -1,3 +1,4 @@
+import html
 import re
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
@@ -353,18 +354,25 @@ def invite_staff_member(
     _require_staff_plan(db, host.organization_id)
     email = str(req.email).strip().lower()
 
+    # Serialize concurrent owner submissions before checking for a pending invite.
+    org = db.execute(
+        select(Organization).where(Organization.id == host.organization_id).with_for_update()
+    ).scalar_one()
     existing_user = db.execute(select(HostUser).where(HostUser.email == email)).scalar_one_or_none()
     if existing_user is not None:
         raise HTTPException(status_code=409, detail="A host account with this email already exists.")
-    pending = db.execute(
+    pending = db.scalars(
         select(StaffInvite).where(
             StaffInvite.organization_id == host.organization_id,
             StaffInvite.email == email,
             StaffInvite.status == "pending",
-        )
-    ).scalar_one_or_none()
-    if pending is not None:
-        raise HTTPException(status_code=409, detail="An invitation is already pending for this email address.")
+        ).with_for_update()
+    ).all()
+    now = _now()
+    for previous in pending:
+        if previous.expires_at > now:
+            raise HTTPException(status_code=409, detail="An invitation is already pending for this email address.")
+        previous.status = "expired"
 
     token = generate_auth_token()
     invite = StaffInvite(
@@ -382,18 +390,9 @@ def invite_staff_member(
     db.flush()
 
     invite_url = f"{settings.APP_URL.rstrip('/')}/app/?invite={token}"
-    org = _get_org(db, host.organization_id)
-    email_sent = send_email(
-        email,
-        f"You have been invited to {org.name} on Ginata",
-        "Join your team on Ginata",
-        (
-            f"<p>{host.full_name} invited you to manage {org.name} on Ginata as "
-            f"<strong>{req.role}</strong>.</p><p>This invitation expires in {INVITE_TTL_DAYS} days. "
-            "Create your account using this email address to accept.</p>"
-        ),
-        action_url=invite_url,
-    )
+    org_name = " ".join(org.name.splitlines())
+    inviter = host.full_name or "Your host"
+    response = _invite_response(invite, invite_url)
     log_audit_event(
         db=db,
         organization_id=host.organization_id,
@@ -404,8 +403,25 @@ def invite_staff_member(
         details={"email": email, "role": req.role, "permissions": req.permissions},
     )
     db.commit()
-    db.refresh(invite)
-    return _invite_response(invite, invite_url).model_copy(update={"email_sent": email_sent})
+    # Commit the invitation before delivery so the link works immediately and
+    # slow mail requests do not hold the organisation lock or database connection.
+    email_sent = send_email(
+        email,
+        f"You have been invited to {org_name} on Ginata",
+        "Join your team on Ginata",
+        (
+            f"<p>{html.escape(inviter)} invited you to manage {html.escape(org_name)} on Ginata as "
+            f"<strong>{req.role}</strong>.</p><p>This invitation expires in {INVITE_TTL_DAYS} days. "
+            "Create your account using this email address to accept.</p>"
+        ),
+        action_url=invite_url,
+        action_label="Accept invitation",
+        plain_text=(
+            f"{inviter} invited you to join {org_name} on Ginata as {req.role}.\n\n"
+            f"Accept within {INVITE_TTL_DAYS} days using the invited email address.\n{invite_url}"
+        ),
+    )
+    return response.model_copy(update={"email_sent": email_sent})
 
 
 @router.patch("/staff/{host_id}", response_model=StaffMemberResponse)
@@ -513,7 +529,7 @@ def revoke_staff_invite(
         select(StaffInvite).where(
             StaffInvite.id == invite_id,
             StaffInvite.organization_id == host.organization_id,
-        )
+        ).with_for_update()
     ).scalar_one_or_none()
     if invite is None:
         raise HTTPException(status_code=404, detail="Invitation not found")

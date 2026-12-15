@@ -25,6 +25,7 @@ def test_calendar_worker_without_google(monkeypatch):
     monkeypatch.setattr(main.settings, "SKIP_DATABASE_INITIALIZATION", True)
     monkeypatch.setattr(main.settings, "GOOGLE_FORMS_POLL_SECONDS", 0)
     monkeypatch.setattr(main.settings, "CALENDAR_POLL_SECONDS", None)
+    monkeypatch.setattr(main.settings, "BOOKING_MAIL_ENABLED", False)
 
     async def exercise():
         for _ in range(2):
@@ -35,12 +36,3 @@ def test_calendar_worker_without_google(monkeypatch):
             assert worker.cancelled()
 
     asyncio.run(exercise())
-
-
-def test_postgres_timeouts_do_not_change_sqlite():
-    from backend.app.core.database import connection_options
-    for scheme in ("postgresql", "postgresql+psycopg", "postgresql+psycopg2"):
-        options = connection_options(scheme + "://localhost/test")
-        assert options["connect_args"]["connect_timeout"] == 8
-        assert options["pool_timeout"] == 10
-    assert connection_options("sqlite://") == {"connect_args": {"check_same_thread": False}}

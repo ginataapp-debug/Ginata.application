@@ -1,13 +1,27 @@
-# Ginata 1.0.0 release handoff · 14 December 2026
+# Ginata 1.0.0 release handoff · 15 December 2026
 
 **Keep production on its existing revision until the open acceptance checks below pass.** The production test host was used for readback and sign-in. No production deployment, migration, user management, RLS, DNS or credential change was made. Leave the other developer's ginata-staging-1214 service alone.
+
+## 15 December checkpoint
+
+Work is on the two production candidate branches only. Live releases remain unchanged. Guest requests require host approval. No card or mobile money charge is initiated.
+
+- On one active property, open Share with guests and turn on Accept booking requests. Share the listing link. For several properties, Share homes supports a separate revocable storefront link. Never distribute a calendar feed as the guest link.
+- The guest sees the gallery and prices, checks dates and guest count, reviews the total and submits contact details. A reference identifies a pending request. Pending requests do not reserve inventory. The host uses Stays → Booking requests to accept or decline. Acceptance checks price and inventory again. Requests expire after 24 hours or at the 3 pm Nairobi arrival cutoff, whichever comes first.
+- Old databases still serve listings with availability checks and estimated totals, including cleaning and tax. Missing optional tables or columns disable the new routes, partial calendar release and mail poller. Automatic table initialization excludes the seven optional tables. Expired staff invitations can be replaced, concurrent changes lock the relevant records and the plain text invitation includes the acceptance link. The database commit precedes delivery.
+- The initial full backend run passed 201 tests. A subsequent run of 27 affected cases passed after the estimate changes and adding tests. PostgreSQL exercised the SQL migration in disposable schemas. All 14 Node checks passed. Playwright with simulated responses passed at 320, 390, 768 and 1280 px. A separate 375 px Chromium check with local API calls passed on SQLite and PostgreSQL, matching the guest reference to the owner inbox, accepting and rejecting another quote for those dates. This used local request interception, without live email or a deployed edge worker. Evidence is in D:/ginata-followup-outputs/mobile-d under prod-booking-ready.log, release-final-guest.log, guest-release.log, browser-e2e.log and test_release_browser.py. Local PostgreSQL stopped. The domain recheck passed 15 checks after an initial timeout.
+- The separate temporary ginata-staging-1214 service remains suspended. No service deletion. The unused ginata_stage role was disabled on staging after dependency checks. The active ginata_staging_app login remains enabled. No production role changes.
+
+### Activation after approval
+
+Keep DIRECT_BOOKING_ENABLED, STOREFRONT_SHARING and BOOKING_MAIL_ENABLED off on Render pending a verified backup and schema approval. Apply backend/migrations/20261213_booking_calendar_storefront.sql only after approval. Verify RLS, API role access, indexes and constraints. Enable the intended API flags and restart. Verify booking settings, private responses and owner approval before enabling matching DIRECT_BOOKING and STOREFRONT_SHARING client and edge flags. Check the authorized sender, queued messages and live delivery separately before enabling booking mail. Rebuild the client for the intended flags. Revert the flags first if a check fails and preserve request data.
 
 ## Revisions and release order
 
 | Target | Revision and evidence |
 | --- | --- |
-| Production Render | ginata-backend on xjijou/Ginata main, last checked at 1e77301. Automatic deployment is on. [Backend draft PR 4](https://github.com/xjijou/Ginata/pull/4) targets that branch at b16c1dc. |
-| Production client | [Client draft PR 15](https://github.com/ginataapp-debug/Ginata.application/pull/15) targets main. Runtime source 9466a29. Its backend tree equals b16c1dc. The website download still serves the earlier published release. |
+| Production Render | ginata-backend on xjijou/Ginata main, last checked at 1e77301. Automatic deployment is on. [Backend draft PR 4](https://github.com/xjijou/Ginata/pull/4) targets that branch at a5e0906. |
+| Production client | [Client draft PR 15](https://github.com/ginataapp-debug/Ginata.application/pull/15) targets main. The 15 December client candidate mirrors backend a5e0906. The previously built APK predates these web and backend changes. The website download still serves the earlier published release. |
 | Staging Render | ginata-staging-api, xjijou/Ginata codex/staging-ui at 2462966. First deployment dep-dcg25fs9v7es73atrco0. Configuration deployment dep-dcg286cipgvc739idqkg. Automatic deployment is off. |
 | Staging web | [Protected preview](https://staging.ginata.co.ke/app/) on ginataapp-debug/Ginata.application codex/staging-ui. Cloudflare Pages confirmed 0324fb6, build 7ce662bc. Later documentation updates skip builds. |
 

@@ -140,7 +140,7 @@ def host_signup(
             select(StaffInvite).where(
                 StaffInvite.token_hash == hash_auth_token(req.invite_token.strip()),
                 StaffInvite.status == "pending",
-            )
+            ).with_for_update()
         ).scalar_one_or_none()
         if invite is None:
             raise HTTPException(400, "This staff invitation is invalid or has already been used.")

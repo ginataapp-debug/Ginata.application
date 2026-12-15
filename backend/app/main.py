@@ -10,6 +10,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from sqlalchemy import inspect as inspect_database
+from backend.app.models import booking as booking_models
 from backend.app.core.config import settings
 from backend.app.core.database import engine, Base, SessionLocal
 from backend.app.models.models import (
@@ -21,6 +23,7 @@ from backend.app.api.v1 import (
     auth, properties, reservations, guest_forms, invoices, payments,
     documents, templates, audit, organization, finances, messages, uploads, google_oauth, notifications, account, subscription, operations, daraja, admin, staff
 )
+from backend.app.api.v1 import booking, listing_collections
 from backend.app.services.google_forms_sync_service import run_due_syncs
 
 logger = logging.getLogger("uvicorn.error")
@@ -76,6 +79,9 @@ app.include_router(operations.router, prefix=api_v1_prefix)
 app.include_router(staff.router, prefix=api_v1_prefix)
 app.include_router(organization.router, prefix=api_v1_prefix)
 app.include_router(properties.router, prefix=api_v1_prefix)
+app.include_router(booking.router, prefix=api_v1_prefix)
+app.include_router(listing_collections.router, prefix=api_v1_prefix)
+app.include_router(listing_collections.web_router)
 app.include_router(reservations.router, prefix=api_v1_prefix)
 app.include_router(google_oauth.router, prefix=api_v1_prefix)
 app.include_router(guest_forms.router, prefix=api_v1_prefix)
@@ -92,9 +98,37 @@ app.include_router(daraja.router, prefix=api_v1_prefix)
 app.include_router(admin.router, prefix=api_v1_prefix)
 
 
+BOOKING_TABLES = frozenset(
+    model.__table__ for model in (
+        booking_models.CalendarBlockRelease, booking_models.ListingSettings,
+        booking_models.BookingQuote, booking_models.BookingRequest,
+        booking_models.BookingMailEvent, booking_models.ListingCollection,
+        booking_models.ListingCollectionMember,
+    )
+)
+
+
+def booking_schema_available(bind):
+    if not (settings.DIRECT_BOOKING_ENABLED or settings.STOREFRONT_SHARING or settings.BOOKING_MAIL_ENABLED):
+        return False
+    try:
+        schema = inspect_database(bind)
+        for table in BOOKING_TABLES:
+            if not schema.has_table(table.name) or not set(table.columns.keys()).issubset(
+                column["name"] for column in schema.get_columns(table.name)
+            ):
+                logger.warning("Booking schema incomplete. Booking features disabled.")
+                return False
+        return True
+    except Exception as exc:
+        logger.warning("Booking schema check failed (%s). Booking features disabled.", type(exc).__name__)
+        return False
+
+
 def seed_database():
     """Initializes tables and sets up standard organization and document templates."""
-    Base.metadata.create_all(bind=engine)
+    # The optional booking tables require the reviewed SQL migration, including its permissions.
+    Base.metadata.create_all(bind=engine, tables=[t for t in Base.metadata.sorted_tables if t not in BOOKING_TABLES])
     from backend.app.core.migrations import run_migrations
     run_migrations(engine)
     db = SessionLocal()
@@ -211,12 +245,24 @@ async def _staff_alert_poller():
             logger.warning("Staff assignment email polling failed (%s)", type(exc).__name__)
 
 
+async def _booking_mail_poller():
+    from backend.app.services.booking_mail import deliver_booking_mail
+
+    while True:
+        await asyncio.sleep(30)
+        try:
+            await asyncio.to_thread(deliver_booking_mail, SessionLocal)
+        except Exception as exc:
+            logger.warning("Booking mail polling cycle failed (%s).", type(exc).__name__)
+
+
 @app.on_event("startup")
 async def on_startup():
     if settings.SKIP_DATABASE_INITIALIZATION:
         logger.info("Startup database initialization is disabled.")
     else:
         seed_database()
+    settings.booking_schema_ready = await asyncio.to_thread(booking_schema_available, engine)
     # Ensure required directories exist
     settings.DOCUMENTS_DIR.mkdir(parents=True, exist_ok=True)
     settings.UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
@@ -229,11 +275,13 @@ async def on_startup():
     if interval:
         app.state.calendar_poller = asyncio.create_task(_calendar_poller(interval))
     app.state.staff_alert_poller = asyncio.create_task(_staff_alert_poller())
+    if settings.booking_schema_ready and settings.BOOKING_MAIL_ENABLED:
+        app.state.booking_mail_poller = asyncio.create_task(_booking_mail_poller())
 
 
 @app.on_event("shutdown")
 async def on_shutdown():
-    for name in ("google_forms_poller", "calendar_poller", "staff_alert_poller"):
+    for name in ("google_forms_poller", "calendar_poller", "staff_alert_poller", "booking_mail_poller"):
         task = getattr(app.state, name, None)
         if task is not None:
             task.cancel()

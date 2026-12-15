@@ -1,6 +1,6 @@
 # Ginata development handoff
 
-**Current checkpoint** — [Ginata 1.0.0 release status and remaining acceptance checks](release-1.0.0.md). This supersedes the deployment and test status below.
+**Current checkpoint · 15 December 2026** — [Ginata 1.0.0 release status and remaining acceptance checks](release-1.0.0.md). This supersedes the deployment and test status below. Backend candidate a5e0906 and the matching web draft include the guarded guest request flow and staff invitation fixes. Live production remains unchanged.
 
 **Start with the [14 December developer handoff and remaining work](domain-calendar-status.md).** It supersedes older branch and deployment instructions.
 

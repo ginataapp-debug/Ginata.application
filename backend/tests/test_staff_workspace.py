@@ -299,3 +299,33 @@ def test_backfill_and_staff_alerts_are_scoped_and_retryable(team_env, platform_e
         assert client.patch(assignment, headers=owner, json={"staff_id": person}).status_code == 200
     staff_alert_service.deliver_staff_alerts(factory)
     assert len(attempted) == 3 and attempted[-1][0] == "colleague@example.com"
+
+
+def test_expired_invitation_can_be_replaced_safely(team_env, monkeypatch):
+    client, owner = team_env
+    sent = []
+    clock = organization._now()
+    monkeypatch.setattr(organization, "_now", lambda: clock)
+
+    def deliver(recipient, subject, title, body, **kwargs):
+        # An independent request can already see the committed invitation.
+        data = client.get("/api/v1/organization/staff", headers=owner).json()
+        assert any(i["email"] == recipient and i["status"] == "pending" for i in data["invites"])
+        assert all(not i.get("invite_url") for i in data["invites"])
+        assert kwargs["action_url"] in kwargs["plain_text"]
+        sent.append(kwargs["action_url"])
+        return len(sent) == 2
+
+    monkeypatch.setattr(organization, "send_email", deliver)
+    payload = {"email": "replacement@example.com", "full_name": "Test staff"}
+    path = "/api/v1/organization/staff/invite"
+    first = client.post(path, headers=owner, json=payload)
+    assert first.status_code == 201 and not first.json()["email_sent"]
+    assert client.post(path, headers=owner, json=payload).status_code == 409
+    clock += timedelta(days=organization.INVITE_TTL_DAYS)
+    second = client.post(path, headers=owner, json=payload)
+    assert second.status_code == 201 and second.json()["email_sent"]
+    assert len(sent) == 2 and sent[0] != sent[1]
+    for link, status in zip(sent, (400, 201)):
+        body = {**payload, "password": PASSWORD, "invite_token": parse_qs(urlsplit(link).query)["invite"][0]}
+        assert client.post("/api/v1/auth/signup", json=body).status_code == status
