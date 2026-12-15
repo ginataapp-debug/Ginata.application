@@ -400,14 +400,16 @@ class _ShareHomesState extends State<ShareHomes> {
                                 !await launchUrl(
                                   link,
                                   mode: LaunchMode.externalApplication,
-                                ))
+                                )) {
                               throw const FormatException();
+                            }
                           } catch (_) {
-                            if (mounted)
+                            if (mounted) {
                               setState(
                                 () => error =
                                     'Could not open the guest preview. Try again.',
                               );
+                            }
                           }
                         },
                   icon: const Icon(Icons.visibility_outlined, size: 18),

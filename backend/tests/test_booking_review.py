@@ -435,7 +435,7 @@ def test_storefront_order_token_digest_roles_and_revocation(api, monkeypatch):
     filtered = c.get(storefront, params={**stay_dates(), "city": "nAiRoBi", "budget": "8500"})
     assert "Lake House" in filtered.text and "Garden House" not in filtered.text
     assert "Private address" not in filtered.text and "no-store" in filtered.headers["cache-control"]
-    assert "KES 8,500.00" in filtered.text
+    assert "KES 8,500" in filtered.text and "1 home" in filtered.text
     monkeypatch.setattr(settings, "STOREFRONT_SHARING", False)
     assert c.get(public).status_code == 404 and c.get("/host/" + token).status_code == 404
     assert c.post(endpoint, headers=host, json={"property_ids": ids, "publish_selected": True}).status_code == 404

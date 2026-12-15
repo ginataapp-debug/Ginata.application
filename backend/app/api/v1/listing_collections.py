@@ -237,7 +237,7 @@ def storefront_page(token: str, city: str = Query("", max_length=80), guests: in
     cards = []
     for item in ([] if warning else data["listings"]):
         name, location = escape(item["name"]), escape(item["location"])
-        description, url = escape(item["description"]), escape(item["url"], quote=True)
+        url = escape(item["url"], quote=True)
         if arrival and departure:
             url += f"?from=storefront&amp;check_in={arrival}&amp;check_out={departure}&amp;guests={guests}"
         image = ""
@@ -252,9 +252,15 @@ def storefront_page(token: str, city: str = Query("", max_length=80), guests: in
         if not image:
             image = '<div class="placeholder" aria-hidden="true">⌂</div>'
         rate = f'{escape(item["currency"])} {Decimal(item["nightly_rate"]):,.2f}'
-        cards.append(f'''<article>{image}<div><small>{location}</small><h2><a href="{url}">{name}</a></h2>
-          <p>Up to {item["max_guests"]} guests · {item["bedrooms"] or 0} bedrooms · {item["bathrooms"] or 0} baths</p>
-          <p>{description}</p><strong>{rate}</strong> / night</div></article>''')
+        facts = []
+        for key, label in (("max_guests", "guest"), ("bedrooms", "bedroom"), ("bathrooms", "bath")):
+            number = item[key]
+            if number:
+                facts.append(f"{number} {label}{'' if number == 1 else 's'}")
+        cards.append(f"""<article>{image}<div class="info"><small>{location}</small>
+          <h2><a href="{url}">{name}</a></h2><p>{" · ".join(facts)}</p>
+          <footer><span><strong>{rate.removesuffix(".00")}</strong> / night</span>
+          <span class="arrow" aria-hidden="true">↗</span></footer></div></article>""")
     empty = warning or "No homes match these filters. Try other dates or a wider budget."
     content = "".join(cards) or f'<p role="status">{empty}</p>'
     return HTMLResponse(
@@ -262,22 +268,41 @@ def storefront_page(token: str, city: str = Query("", max_length=80), guests: in
         content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
         {cover_meta}<title>{title} · Find a stay</title><meta property="og:title" content="{title} · Find a stay">
         <meta name="referrer" content="no-referrer"><style>
-        *{{box-sizing:border-box}} body{{margin:0;background:#f4f5ef;color:#20332a;font:1rem/1.5 system-ui,sans-serif}}
-        main{{max-width:70rem;margin:auto;padding:clamp(1rem,4vw,3rem)}}
-        h1{{font:600 clamp(2rem,6vw,4rem)/1.05 Georgia,serif;margin:.5em 0}}
-        section{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1.25rem}}
-        article{{min-width:0;overflow:hidden;border-radius:.75rem;background:white;border:1px solid #dbe3d9}}
-        article div{{padding:1.25rem}} article h2{{font-size:1.25rem;margin:0}}
-        article p{{overflow-wrap:anywhere}} img{{width:100%;aspect-ratio:3/2;object-fit:cover;display:block}}
-        a{{color:#1b543c}} a:focus-visible{{outline:3px solid #896831;outline-offset:.25rem}}
-        main{{border-top:8px solid {data["color"]};overflow-wrap:anywhere}}
-        form{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.8rem;align-items:end}}
-        input,button{{font:inherit;padding:.65rem;border:1px solid #8b9b91;border-radius:.65rem;width:100%;min-width:0;background:white;color:inherit}}
-        button,.placeholder{{background:#114333;color:white}}button{{cursor:pointer}}
-        .placeholder{{font:4rem Georgia;text-align:center;padding:2rem}}
-        article{{position:relative}}h2 a:after{{content:"";position:absolute;inset:0}}
-        article:focus-within{{outline:3px solid #896831}}small{{color:#456551}}
-        </style></head><body><main><h1>{title}</h1>
+
+*{{box-sizing:border-box}}
+body{{margin:0;background:#f6f8f5;color:#143a30;font:16px/1.45 system-ui,sans-serif}}
+main{{max-width:1210px;margin:auto;padding:clamp(14px,4vw,46px);overflow-wrap:anywhere}}
+header{{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 18px;border-bottom:1px solid #d6e0da}}
+header b{{font:600 26px Georgia;color:#124939}}
+header span{{font-size:14px;text-align:right}}
+h1{{font:normal clamp(32px,4vw,52px)/1.1 Georgia;letter-spacing:-.035em;margin:30px 0 22px}}
+form{{background:#fff;padding:16px;border-radius:22px;border:1px solid #dde6df;display:grid;grid-template-columns:1.25fr 1fr 1fr .65fr .88fr 1fr;gap:10px;align-items:end;box-shadow:0 8px 28px #123d2b09}}
+label{{font-size:13px;font-weight:600;min-width:0}}
+input,button{{width:100%;min-width:0;background:#f5f8f5;color:inherit;min-height:47px;padding:8px;font:16px system-ui;border-radius:12px;border:1px solid #d5dfd7;margin-top:5px}}
+button,.placeholder{{background:#104838;color:white;font-weight:600;cursor:pointer}}
+input[type=date]{{appearance:none}}
+section{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}}
+article{{position:relative;overflow:hidden;border-radius:22px;background:white;box-shadow:0 4px 20px #0c42210c;border:1px solid #dde6df;display:flex;flex-direction:column}}
+article:hover,article:focus-within{{border-color:#146149;box-shadow:0 9px 28px #0c422119}}
+article img,.placeholder{{display:grid;place-content:center;width:100%;aspect-ratio:1.5;object-fit:cover;font-size:48px}}
+.info{{padding:19px;display:flex;flex-direction:column;flex:1}}
+small{{color:#496758;font-size:13px}}
+h2{{font:normal 26px/1.15 Georgia;letter-spacing:-.02em;margin:6px 0}}
+a{{color:inherit}}
+h2 a{{text-decoration:none}}
+h2 a:after{{content:"";position:absolute;inset:0}}
+p{{font-size:14px;color:#50665d;margin:2px 0 18px}}
+footer,.results{{display:flex;align-items:center;justify-content:space-between;gap:10px}}
+footer{{border-top:1px solid #e2eae5;padding-top:13px;margin-top:auto;font-size:14px}}
+strong{{font-size:18px}}
+.arrow{{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#e1f1e8;color:#104838;font-size:20px}}
+.results{{margin:26px 0 14px;font-size:14px}}
+main>p{{margin-top:22px}}
+[role=status]{{grid-column:1/-1}}
+@media(max-width:1040px){{form{{grid-template-columns:repeat(3,minmax(0,1fr))}}section{{grid-template-columns:repeat(2,minmax(0,1fr))}}}}
+@media(max-width:650px){{form{{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px}}section{{grid-template-columns:1fr}}h1{{margin:20px 0 15px}}header{{padding-bottom:12px}}input{{padding:6px}}label:first-child,button{{grid-column:1/-1}}.results{{margin-top:20px}}}}
+        </style></head><body><main><header><b>Ginata</b><span>Hosted by {title}</span></header>
+        <h1>Find your stay</h1>
         <form method="get">
         <label>Location<input name="city" maxlength="80" value="{escape(city)}" placeholder="All locations"></label>
         <label>Arrival<input type="date" name="check_in" min="{today}" value="{escape(check_in)}"></label>
@@ -285,8 +310,8 @@ def storefront_page(token: str, city: str = Query("", max_length=80), guests: in
         <label>Guests<input name="guests" type="number" min="1" max="1000" required value="{guests}"></label>
         <label>Max per night<input name="budget" type="number" min="0" step="0.01" value="{escape(budget)}" placeholder="Any price"></label>
         <button>Find homes</button></form>
-        <p><a href="?">Clear filters</a> · Nightly rates exclude fees and taxes. Confirm dates on the listing.</p>
-        <section aria-label="Homes">{content}</section></main></body></html>""",
+        <div class="results"><strong>{len(cards)} {"home" if len(cards)==1 else "homes"}</strong><a href="?">Clear filters</a></div>
+        <section aria-label="Homes">{content}</section><p>Nightly rates exclude fees and taxes. Choose a home to check your total.</p></main></body></html>""",
         headers={**PRIVATE_HEADERS, "Content-Security-Policy": (
             "default-src 'none'; img-src 'self' https:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"
         )},
