@@ -298,7 +298,7 @@ class NavSidebar extends StatelessWidget {
 
     return Material(
       color: bg,
-      borderRadius: BorderRadius.circular(GSpace.radiusMd),
+      borderRadius: BorderRadius.circular(GinataFinish.of(context).radius(GSpace.radiusMd)),
       child: Container(
         margin: const EdgeInsets.only(bottom: 4),
         child: ListTile(
@@ -377,12 +377,12 @@ class NavMobileBar extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 450),
           child: Material(
-            color: scheme.surface,
+            color: GinataFinish.of(context).panel(scheme.surface),
             elevation: 5,
             shadowColor: scheme.primary.withValues(alpha: .32),
             shape: RoundedRectangleBorder(
               side: BorderSide(color: scheme.outlineVariant),
-              borderRadius: BorderRadius.circular(compact ? 26 : 32),
+              borderRadius: BorderRadius.circular(GinataFinish.of(context).radius(compact ? 26 : 32)),
             ),
             clipBehavior: Clip.antiAlias,
             child: NavigationBarTheme(
@@ -434,7 +434,7 @@ class NavMobileBar extends StatelessWidget {
                           duration: duration, width: 36, height: 30,
                           decoration: BoxDecoration(
                             color: selected == i ? scheme.primary : Colors.transparent,
-                            borderRadius: BorderRadius.circular(14)),
+                            borderRadius: BorderRadius.circular(GinataFinish.of(context).radius(14))),
                           child: Icon(selected == i ? items[i].iconActive : items[i].icon, size: 22),
                         ),
                       ),

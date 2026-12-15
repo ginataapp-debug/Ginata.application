@@ -189,6 +189,49 @@ class GinataFormatters {
   }
 }
 
+/// Appearance details that are shared by Material and hand-built components.
+class GinataFinish extends ThemeExtension<GinataFinish> {
+  const GinataFinish(this.appearance);
+  final GinataAppearance appearance;
+
+  static GinataFinish of(BuildContext context) =>
+      Theme.of(context).extension<GinataFinish>() ??
+      const GinataFinish(GinataAppearance.classic);
+
+  bool get glass => appearance == GinataAppearance.sage;
+  bool get boutique => appearance == GinataAppearance.boutique;
+  String? get headingFont => boutique ? 'Ginata Serif' : null;
+
+  double radius(double original) => boutique
+      ? original * .48
+      : glass
+      ? original * 1.26
+      : original;
+
+  Color panel(Color surface) =>
+      glass ? surface.withValues(alpha: .81) : surface;
+
+  Gradient get banner => switch (appearance) {
+    GinataAppearance.classic => GinataColors.revenueGradient,
+    GinataAppearance.sage => const LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xFF003936), Color(0xFF006357)],
+    ),
+    GinataAppearance.boutique => const LinearGradient(
+      colors: [Color(0xFF401E30), Color(0xFF703148)],
+    ),
+  };
+
+  @override
+  GinataFinish copyWith({GinataAppearance? appearance}) =>
+      GinataFinish(appearance ?? this.appearance);
+
+  @override
+  GinataFinish lerp(GinataFinish? other, double t) =>
+      other == null || t < .5 ? this : other;
+}
+
 ThemeData buildGinataTheme([
   GinataAppearance appearance = GinataAppearance.classic,
 ]) {
@@ -217,30 +260,31 @@ ThemeData buildGinataTheme([
       GinataColors.outlineVariant,
     ),
     GinataAppearance.sage => (
-      const Color(0xFFEBF2EC),
-      const Color(0xFFFAFDFA),
-      const Color(0xFFEBF2E7),
-      const Color(0xFFE4EEE2),
-      const Color(0xFFD3E3D4),
-      const Color(0xFF194F3A),
-      const Color(0xFF365640),
-      const Color(0xFF1D3A30),
-      const Color(0xFF768C7B),
-      const Color(0xFFC4D6C7),
+      const Color(0xFFD4E9E3),
+      const Color(0xFFF1FAF7),
+      const Color(0xFFE3F4EE),
+      const Color(0xFFC8E8DD),
+      const Color(0xFFB5DBD0),
+      const Color(0xFF00564C),
+      const Color(0xFF22554E),
+      const Color(0xFF103933),
+      const Color(0xFF507E75),
+      const Color(0xFFA4CFC3),
     ),
     GinataAppearance.boutique => (
-      const Color(0xFFF6EFE6),
-      const Color(0xFFFFFCF6),
-      const Color(0xFFF7EFE1),
-      const Color(0xFFF1E7D6),
-      const Color(0xFFE5D9C2),
-      const Color(0xFF324B31),
-      const Color(0xFF464F35),
-      const Color(0xFF303C29),
-      const Color(0xFF8D826B),
-      const Color(0xFFD9CDB7),
+      const Color(0xFFF2E5D6),
+      const Color(0xFFFFF8EE),
+      const Color(0xFFF7ECDE),
+      const Color(0xFFF0DFCE),
+      const Color(0xFFE7CCB7),
+      const Color(0xFF682C43),
+      const Color(0xFF653E31),
+      const Color(0xFF39232B),
+      const Color(0xFF956C60),
+      const Color(0xFFD7BBA8),
     ),
   };
+  final finish = GinataFinish(appearance);
   final textSecondary = appearance == GinataAppearance.classic
       ? GinataColors.textSecondary
       : secondary;
@@ -249,13 +293,23 @@ ThemeData buildGinataTheme([
       : high;
 
   final base = ThemeData.light(useMaterial3: true);
+  final type = appearance == GinataAppearance.classic
+      ? base.textTheme
+      : base.textTheme.apply(bodyColor: text, displayColor: text);
   return base.copyWith(
-    textTheme: base.textTheme.copyWith(
-      headlineSmall: base.textTheme.headlineSmall?.copyWith(
-        fontSize: 20, height: 1.25, fontWeight: FontWeight.w600,
+    extensions: [finish],
+    textTheme: type.copyWith(
+      headlineSmall: type.headlineSmall?.copyWith(
+        fontFamily: finish.headingFont,
+        fontSize: 20,
+        height: 1.25,
+        fontWeight: FontWeight.w600,
       ),
-      titleLarge: base.textTheme.titleLarge?.copyWith(
-        fontSize: 18, height: 1.3, fontWeight: FontWeight.w600,
+      titleLarge: type.titleLarge?.copyWith(
+        fontFamily: finish.headingFont,
+        fontSize: 18,
+        height: 1.3,
+        fontWeight: FontWeight.w600,
       ),
       bodySmall: base.textTheme.bodySmall?.copyWith(
         color: appearance == GinataAppearance.classic
@@ -263,11 +317,20 @@ ThemeData buildGinataTheme([
             : textSecondary,
       ),
     ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: primary,
+      actionTextColor: Colors.white,
+      contentTextStyle: const TextStyle(fontSize: 13, color: Colors.white),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(finish.radius(15)),
+      ),
+    ),
     splashFactory: InkSparkle.splashFactory,
     canvasColor: canvas,
     scaffoldBackgroundColor: canvas,
     primaryColor: primary,
-    cardColor: surface,
+    cardColor: finish.panel(surface),
     dividerColor: divider,
     colorScheme: ColorScheme.light(
       primary: primary,
@@ -302,6 +365,7 @@ ThemeData buildGinataTheme([
       centerTitle: false,
       iconTheme: IconThemeData(color: text),
       titleTextStyle: TextStyle(
+        fontFamily: finish.headingFont,
         color: text,
         fontSize: 18,
         fontWeight: FontWeight.w700,
@@ -309,13 +373,28 @@ ThemeData buildGinataTheme([
       ),
     ),
     cardTheme: CardThemeData(
-      color: surface,
+      color: finish.panel(surface),
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: divider.withValues(alpha: 0.12), width: 1),
+        borderRadius: BorderRadius.circular(finish.radius(16)),
+        side: BorderSide(
+          color: finish.glass
+              ? Colors.white.withValues(alpha: .72)
+              : finish.boutique
+              ? divider
+              : divider.withValues(alpha: .12),
+        ),
       ),
     ),
+    filledButtonTheme: appearance == GinataAppearance.classic
+        ? base.filledButtonTheme
+        : FilledButtonThemeData(
+            style: FilledButton.styleFrom(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(finish.radius(16)),
+              ),
+            ),
+          ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: surface,
@@ -324,15 +403,15 @@ ThemeData buildGinataTheme([
         vertical: GinataDesign.spacingXs,
       ),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(finish.radius(12)),
         borderSide: BorderSide(color: outline),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(finish.radius(12)),
         borderSide: BorderSide(color: outline),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(finish.radius(12)),
         borderSide: BorderSide(color: primary, width: 1.5),
       ),
       hintStyle: TextStyle(color: textSecondary, fontSize: 13),
@@ -347,7 +426,9 @@ ThemeData buildGinataTheme([
         backgroundColor: primary,
         foregroundColor: Colors.white,
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(finish.radius(12)),
+        ),
         padding: EdgeInsets.symmetric(
           horizontal: GinataDesign.spacingLg,
           vertical: GinataDesign.spacingMd,
@@ -363,7 +444,9 @@ ThemeData buildGinataTheme([
       style: OutlinedButton.styleFrom(
         foregroundColor: primary,
         side: BorderSide(color: outline.withValues(alpha: 0.7), width: 1),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(finish.radius(12)),
+        ),
         padding: EdgeInsets.symmetric(
           horizontal: GinataDesign.spacingLg,
           vertical: GinataDesign.spacingMd,

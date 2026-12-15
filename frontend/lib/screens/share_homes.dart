@@ -1,3 +1,4 @@
+import '../services/workspace_updates.dart';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -17,7 +18,14 @@ class ShareHomes extends StatefulWidget {
   State<ShareHomes> createState() => _ShareHomesState();
 }
 
-class _ShareHomesState extends State<ShareHomes> {
+class _ShareHomesState extends State<ShareHomes> with VisibleWorkspaceRead<ShareHomes> {
+  @override
+  Future<void> readVisibleData() async {
+    if (working || message != null || chosen.isNotEmpty || widget.homes != null) return;
+    await _readChoices();
+  }
+
+
   final chosen = <String>{};
   String search = '';
   Uri? storefront;
@@ -33,6 +41,16 @@ class _ShareHomesState extends State<ShareHomes> {
   void initState() {
     super.initState();
     load();
+  }
+
+  Future<void> _readChoices() async {
+    final all = await ApiService.fetchProperties();
+    if (!mounted || working || chosen.isNotEmpty || message != null) return;
+    setState(() {
+      homes = all.where((h) => h['status'] == 'active' && h['id'] != null).toList();
+      if (homes.length == 1) chosen.add(homes.first['id']);
+      error = null;
+    });
   }
 
   Future<void> load() async {
@@ -462,7 +480,7 @@ class _ShareHomesState extends State<ShareHomes> {
               if (error != null && homes.isNotEmpty && message == null)
                 TextButton(
                   onPressed: working ? null : load,
-                  child: const Text('Reload active homes'),
+                  child: const Text('Try again'),
                 ),
               if (message != null) ...[
                 Card(
@@ -514,7 +532,7 @@ class _ShareHomesState extends State<ShareHomes> {
               ] else if (!working && homes.isEmpty) ...[
                 if (error == null)
                   const Text('Add an active property to share its listing.'),
-                OutlinedButton(onPressed: load, child: const Text('Refresh')),
+                if (error != null) OutlinedButton(onPressed: load, child: const Text('Try again')),
               ] else ...[
                 if (homes.length > 1 && search.isEmpty) ...[
                   FilledButton.icon(

@@ -1,3 +1,4 @@
+import '../services/workspace_updates.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -806,7 +807,14 @@ class PropertyPerformanceDialog extends StatefulWidget {
   State<PropertyPerformanceDialog> createState() => PropertyPerformanceDialogState();
 }
 
-class PropertyPerformanceDialogState extends State<PropertyPerformanceDialog> {
+class PropertyPerformanceDialogState extends State<PropertyPerformanceDialog> with VisibleWorkspaceRead<PropertyPerformanceDialog> {
+  @override
+  Future<void> readVisibleData() async {
+    if (_loading) return;
+    await _load(quiet: true);
+  }
+
+
   bool _loading = true;
   Map<String, dynamic> _summary = {};
   int _bookings = 0;
@@ -819,8 +827,8 @@ class PropertyPerformanceDialogState extends State<PropertyPerformanceDialog> {
     _load();
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
+  Future<void> _load({bool quiet = false}) async {
+    if (!quiet) setState(() => _loading = true);
     final propId = widget.property['id'].toString();
     try {
       final results = await Future.wait([
@@ -847,6 +855,7 @@ class PropertyPerformanceDialogState extends State<PropertyPerformanceDialog> {
         });
       }
     } catch (_) {
+      if (quiet) return;
       if (mounted) setState(() => _loading = false);
     }
   }
@@ -919,7 +928,6 @@ class PropertyPerformanceDialogState extends State<PropertyPerformanceDialog> {
                       ],
                     ),
                   ),
-                  IconButton(icon: const Icon(Icons.refresh, size: 20), onPressed: _load, tooltip: 'Refresh'),
                   IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
                 ],
               ),

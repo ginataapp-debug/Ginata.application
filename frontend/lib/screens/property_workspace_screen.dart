@@ -1,3 +1,4 @@
+import '../services/workspace_updates.dart';
 import 'calendar_hold.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -43,7 +44,14 @@ class PropertyWorkspaceScreen extends StatefulWidget {
       _PropertyWorkspaceScreenState();
 }
 
-class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
+class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> with VisibleWorkspaceRead<PropertyWorkspaceScreen> {
+  @override
+  Future<void> readVisibleData() async {
+    if (_loading || _refreshing) return;
+    await _load(showSpinner: false);
+  }
+
+
   late Map<String, dynamic> _property;
   Map<String, dynamic> _calendar = {};
   List<Map<String, dynamic>> _reservations = [];
@@ -619,11 +627,6 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> {
               ),
             )
           else
-            IconButton(
-              tooltip: 'Reload property',
-              onPressed: () => _load(showSpinner: true),
-              icon: Icon(Icons.refresh, color: GinataColors.primaryOf(context)),
-            ),
           IconButton(
             tooltip: 'Edit property',
             onPressed: _openWizard,

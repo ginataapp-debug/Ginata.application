@@ -360,7 +360,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
                     const SizedBox(height: 12),
                     FilledButton.icon(
                       onPressed: _load,
-                      icon: const Icon(Icons.refresh, size: 16),
+                      icon: const Icon(Icons.replay_rounded, size: 16),
                       label: const Text('Try again'),
                     ),
                   ],

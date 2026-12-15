@@ -64,7 +64,7 @@ function resetQuote() {
   el("submitRequest").textContent="Request booking";
   el("contact").hidden=el("summary").hidden=true;
   el("feedback").textContent="";
-  el("check").textContent="Check dates & price";
+  el("check").hidden=false;
 }
 function updateStayBounds() {
   const arrival=el("arrival").value;
@@ -119,7 +119,7 @@ function failed(e) {
 }
 el("dates").onsubmit=async e=>{
   e.preventDefault();
-  if(busy || pending) return;
+  if(busy || pending || quote) return;
   resetQuote();
   try {
     const data=await send("quote",{check_in:el("arrival").value,check_out:el("departure").value,guests:+el("guests").value});
@@ -137,7 +137,7 @@ el("dates").onsubmit=async e=>{
       dl.append(row);
     }
     quote=data;
-    el("check").textContent="Refresh price";
+    el("check").hidden=true;
     el("summary").hidden=el("contact").hidden=false;
     el("summary").scrollIntoView({block:"nearest"});
   } catch(e) { failed(e); }

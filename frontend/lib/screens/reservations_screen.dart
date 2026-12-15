@@ -1,3 +1,4 @@
+import '../services/workspace_updates.dart';
 import 'direct_booking.dart';
 import '../widgets/guest_checkin_share.dart';
 import 'package:flutter/material.dart';
@@ -17,7 +18,14 @@ class ReservationsScreen extends StatefulWidget {
   State<ReservationsScreen> createState() => _ReservationsScreenState();
 }
 
-class _ReservationsScreenState extends State<ReservationsScreen> {
+class _ReservationsScreenState extends State<ReservationsScreen> with VisibleWorkspaceRead<ReservationsScreen> {
+  @override
+  Future<void> readVisibleData() async {
+    if (_isLoading) return;
+    await _loadReservations();
+  }
+
+
   List<dynamic> _reservations = [];
   bool _isLoading = true;
   String _selectedFilter = 'all';
@@ -313,7 +321,7 @@ class _ReservationsScreenState extends State<ReservationsScreen> {
                         const SizedBox(height: 12),
                         OutlinedButton.icon(
                           onPressed: _loadReservations,
-                          icon: const Icon(Icons.refresh),
+                          icon: const Icon(Icons.replay_rounded),
                           label: const Text('Retry'),
                         ),
                       ],

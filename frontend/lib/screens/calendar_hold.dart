@@ -143,12 +143,12 @@ Future<bool> manageHold(
             builder: (ctx) => AlertDialog(
               title: const Text('Could not confirm the release'),
               content: const Text(
-                'Retry the same release or refresh the calendar.',
+                'Retry the same release or return to the calendar to check its status.',
               ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('Refresh calendar'),
+                  child: const Text('Back to calendar'),
                 ),
                 FilledButton(
                   onPressed: () => Navigator.pop(ctx, true),
@@ -198,7 +198,7 @@ Future<bool> manageHold(
           : error is ApiException && error.statusCode == 404 && remove
           ? 'This block is no longer available. Check the refreshed calendar.'
           : error is ApiException && [404, 405].contains(error.statusCode)
-          ? 'Calendar blocks are unavailable on this server. Refresh or check the backend version.'
+          ? 'Calendar blocks are unavailable on this server. Try again later.'
           : error.toString();
       ScaffoldMessenger.of(
         context,

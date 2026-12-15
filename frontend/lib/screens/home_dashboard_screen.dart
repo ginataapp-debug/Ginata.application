@@ -1,3 +1,4 @@
+import '../services/workspace_updates.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -34,7 +35,14 @@ class HomeDashboardScreen extends StatefulWidget {
   State<HomeDashboardScreen> createState() => _HomeDashboardScreenState();
 }
 
-class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
+class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleWorkspaceRead<HomeDashboardScreen> {
+  @override
+  Future<void> readVisibleData() async {
+    if (_isLoading) return;
+    await _loadDashboardData();
+  }
+
+
   List<dynamic> _reservations = [];
   Map<String, dynamic> _financialSummary = {};
   Map<String, dynamic>? _subscription;
@@ -306,11 +314,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     final revenueCard = Container(
       padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: GinataColors.revenueGradient,
+        borderRadius: BorderRadius.circular(GinataFinish.of(context).radius(20)),
+        gradient: GinataFinish.of(context).banner,
         boxShadow: [
           BoxShadow(
-            color: GinataColors.primary.withValues(alpha: 0.15),
+            color: GinataColors.primaryOf(context).withValues(alpha: 0.15),
             blurRadius: 20, offset: const Offset(0, 8),
           ),
         ],
@@ -402,6 +410,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 Text(
                   'Home',
                   style: TextStyle(
+                    fontFamily: GinataFinish.of(context).headingFont,
                     fontSize: 18, fontWeight: FontWeight.w700,
                     color: GinataColors.primaryOf(context),
                   ),
@@ -730,7 +739,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: GinataColors.primary.withValues(alpha: 0.15),
+                                color: GinataColors.primaryOf(context).withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Icon(Icons.arrow_forward, color: GinataColors.primary, size: 20),

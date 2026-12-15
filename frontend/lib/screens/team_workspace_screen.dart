@@ -38,7 +38,7 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
     _load();
     _refresh = Timer.periodic(const Duration(minutes: 1), (_) {
       if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
-          ModalRoute.of(context)?.isCurrent == true &&
+          ModalRoute.isCurrentOf(context) == true && TickerMode.valuesOf(context).enabled &&
           !_saving) {
         _load();
       }
@@ -47,7 +47,10 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && !_saving) _load();
+    if (state == AppLifecycleState.resumed && !_saving &&
+        ModalRoute.isCurrentOf(context) == true && TickerMode.valuesOf(context).enabled) {
+      _load();
+    }
   }
 
   @override
@@ -596,11 +599,6 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
               : 'My work today',
         ),
         actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: busy ? null : _load,
-            icon: const Icon(Icons.refresh),
-          ),
           if (!_owner)
             IconButton(
               tooltip: 'Quick start guide',
@@ -749,6 +747,7 @@ class _TaskThreadState extends State<_TaskThread> {
   Object? _error;
   bool _sending = false;
   Timer? _poll;
+  bool _checking = false;
   int _request = 0;
 
   String get _id => widget.task['id'].toString();
@@ -757,7 +756,13 @@ class _TaskThreadState extends State<_TaskThread> {
   void initState() {
     super.initState();
     _load();
-    _poll = Timer.periodic(const Duration(seconds: 15), (_) => _load());
+    _poll = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (!_sending && !_checking && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+          ModalRoute.isCurrentOf(context) == true && TickerMode.valuesOf(context).enabled) {
+        _checking = true;
+        _load().whenComplete(() => _checking = false);
+      }
+    });
   }
 
   @override

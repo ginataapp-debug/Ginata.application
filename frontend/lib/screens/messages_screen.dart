@@ -1,3 +1,4 @@
+import '../services/workspace_updates.dart';
 import 'team_workspace_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -105,7 +106,17 @@ String _humanizeVar(String key) {
   return words.map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1)).join(' ');
 }
 
-class _MessagesScreenState extends State<MessagesScreen> {
+class _MessagesScreenState extends State<MessagesScreen> with VisibleWorkspaceRead<MessagesScreen> {
+  @override
+  bool get readsOnTabChange => true;
+
+  @override
+  Future<void> readVisibleData() async {
+    if (_loading || _team) return;
+    await _load(quiet: true);
+  }
+
+
   bool _loading = true;
   bool _team = false;
   bool _loadFailed = false;
@@ -126,10 +137,10 @@ class _MessagesScreenState extends State<MessagesScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
+  Future<void> _load({bool quiet = false}) async {
+    if (!quiet) setState(() => _loading = true);
     try {
-      final list = await ApiService.fetchMessageTemplates();
+      final list = await ApiService.fetchMessageTemplates(seedIfEmpty: !quiet);
       if (mounted) {
         setState(() {
           _loadFailed = false;
@@ -138,6 +149,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
         });
       }
     } catch (_) {
+      if (quiet) return;
       if (mounted) setState(() { _loading = false; _loadFailed = true; });
     }
   }
@@ -271,7 +283,6 @@ class _MessagesScreenState extends State<MessagesScreen> {
         titleSpacing: 16,
         title: const Text('Messages'),
         actions: [
-          if (!_team) IconButton(onPressed: _load, tooltip: 'Refresh templates', icon: const Icon(Icons.refresh)),
           if (!_team) IconButton(onPressed: () => _openEditor(), tooltip: 'New template', icon: const Icon(Icons.add_circle_outline)),
         ],
       ),

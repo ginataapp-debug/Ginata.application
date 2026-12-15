@@ -92,7 +92,7 @@ class ApiService {
       if (body != null) req.body = jsonEncode(body);
       response = await _send(req);
     } on TimeoutException {
-      throw const ApiException(0, 'The server took too long to respond. Refresh before retrying to avoid duplicate changes.');
+      throw const ApiException(0, 'The server took too long to respond. Check whether the change was saved before trying again.');
     } on http.ClientException {
       throw const ApiException(0, 'Could not reach Ginata. Check your connection. No local-only changes were saved.');
     }
@@ -124,9 +124,9 @@ class ApiService {
   static Future<Map<String, dynamic>> createMessageThread(Map<String, dynamic> data) => _map('POST', '/messages/threads', body: data);
   static Future<List<dynamic>> fetchThreadMessages(String id) => _list('/messages/threads/$id/messages');
   static Future<Map<String, dynamic>> sendThreadMessage(String id, String content, {String senderType = 'host', String senderName = 'Host'}) => _map('POST', '/messages/threads/$id/messages', body: {'content': content, 'sender_type': senderType, 'sender_name': senderName});
-  static Future<List<dynamic>> fetchMessageTemplates() async {
+  static Future<List<dynamic>> fetchMessageTemplates({bool seedIfEmpty = true}) async {
     final list = await _list('/messages/templates');
-    return list.isEmpty ? await request('POST', '/messages/templates/seed') as List<dynamic> : list;
+    return list.isEmpty && seedIfEmpty ? await request('POST', '/messages/templates/seed') as List<dynamic> : list;
   }
   static Future<Map<String, dynamic>> createMessageTemplate(Map<String, dynamic> data) => _map('POST', '/messages/templates', body: data);
   static Future<Map<String, dynamic>> updateMessageTemplate(String id, Map<String, dynamic> data) => _map('PUT', '/messages/templates/$id', body: data);
@@ -138,7 +138,7 @@ class ApiService {
     req.files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
     final http.Response response;
     try { response = await _send(req); }
-    on TimeoutException { throw const ApiException(0, 'Image upload timed out. Refresh before retrying.'); }
+    on TimeoutException { throw const ApiException(0, 'Image upload timed out. Check for the photo before trying again.'); }
     on http.ClientException { throw const ApiException(0, 'Image upload failed. Check your connection.'); }
     await _checkResponse(response);
     return Map<String, dynamic>.from(jsonDecode(utf8.decode(response.bodyBytes)) as Map);

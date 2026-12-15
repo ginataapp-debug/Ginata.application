@@ -481,7 +481,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                     const SizedBox(height: 16),
                     ElevatedButton.icon(
                       onPressed: _loadProfileAndTemplate,
-                      icon: const Icon(Icons.refresh),
+                      icon: const Icon(Icons.replay_rounded),
                       label: const Text('Retry'),
                     ),
                   ],
@@ -546,7 +546,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        gradient: GinataColors.revenueGradient,
+        gradient: GinataFinish.of(context).banner,
       ),
       padding: const EdgeInsets.all(18),
       child: Row(children: [

@@ -1,3 +1,4 @@
+import '../services/workspace_updates.dart';
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
@@ -27,7 +28,14 @@ enum _BillingAction {
   final IconData icon;
 }
 
-class _AdminBillingWorkspaceState extends State<AdminBillingWorkspace> {
+class _AdminBillingWorkspaceState extends State<AdminBillingWorkspace> with VisibleWorkspaceRead<AdminBillingWorkspace> {
+  @override
+  Future<void> readVisibleData() async {
+    if (_busy) return;
+    await _load();
+  }
+
+
   Map<String, dynamic>? _data;
   String? _error;
   bool _busy = false;
@@ -123,13 +131,6 @@ class _AdminBillingWorkspaceState extends State<AdminBillingWorkspace> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Organisation billing'),
-        actions: [
-          IconButton(
-            onPressed: _busy ? null : _load,
-            tooltip: 'Refresh billing',
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
       ),
       body: Center(
         child: ConstrainedBox(
@@ -147,7 +148,7 @@ class _AdminBillingWorkspaceState extends State<AdminBillingWorkspace> {
                     title: Text(_error!),
                     trailing: TextButton(
                       onPressed: _busy ? null : _load,
-                      child: const Text('Refresh'),
+                      child: const Text('Try again'),
                     ),
                   ),
                 if (data != null) ...[

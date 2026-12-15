@@ -140,7 +140,7 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
     final match = props.firstWhere((p) => p['id']?.toString() == requested, orElse: () => null);
     if ((_editing || requested != null) &&
         (match == null || (unit != null && !(match['units'] as List? ?? []).any((u) => u['id']?.toString() == unit)))) {
-      setState(() => _loadError = 'This property or unit is no longer available. Close and refresh your calendar.');
+      setState(() => _loadError = 'This property or unit is no longer available. Close this window and check the calendar.');
       return;
     }
     setState(() {

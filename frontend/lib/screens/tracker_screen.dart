@@ -1,3 +1,4 @@
+import '../services/workspace_updates.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../services/api_service.dart';
@@ -14,7 +15,14 @@ class TrackerScreen extends StatefulWidget {
   State<TrackerScreen> createState() => _TrackerScreenState();
 }
 
-class _TrackerScreenState extends State<TrackerScreen> {
+class _TrackerScreenState extends State<TrackerScreen> with VisibleWorkspaceRead<TrackerScreen> {
+  @override
+  Future<void> readVisibleData() async {
+    if (_isLoading) return;
+    await _load(quiet: true);
+  }
+
+
   List<Map<String, dynamic>> _reservations = [];
   Map<String, dynamic> _properties = {};
   Map<String, dynamic> _summary = {};
@@ -33,8 +41,8 @@ class _TrackerScreenState extends State<TrackerScreen> {
     if (oldWidget.refreshVersion != widget.refreshVersion) _load();
   }
 
-  Future<void> _load() async {
-    setState(() => _isLoading = true);
+  Future<void> _load({bool quiet = false}) async {
+    if (!quiet) setState(() => _isLoading = true);
     final results = await Future.wait([
       ApiService.fetchReservations(),
       ApiService.fetchProperties(),

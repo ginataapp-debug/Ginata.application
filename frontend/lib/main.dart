@@ -14,6 +14,9 @@ import 'services/oauth_callback_url.dart'
     if (dart.library.js_interop) 'services/oauth_callback_url_web.dart';
 import 'services/api_service.dart';
 import 'services/notification_center.dart';
+import 'services/workspace_updates.dart';
+import 'widgets/ginata_notice.dart';
+import 'screens/direct_booking.dart';
 import 'widgets/ginata_nav_shell.dart';
 import 'screens/staff_management_screen.dart';
 import 'screens/admin_dashboard_screen.dart';
@@ -59,6 +62,7 @@ class GinataApp extends StatelessWidget {
       listenable: ThemeController.instance,
       builder: (context, _) => MaterialApp(
         title: 'Ginata',
+        builder: (_, child) => WorkspaceUpdates(child: child!),
         debugShowCheckedModeBanner: false,
         theme: buildGinataTheme(ThemeController.instance.appearance),
         routes: {
@@ -415,6 +419,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> with WidgetsB
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _dismissNotice();
     _notificationSub?.cancel();
     NotificationCenter.instance.removeListener(_onCenterChanged);
     NotificationCenter.instance.stop();
@@ -437,9 +442,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> with WidgetsB
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted) {
-      setState(() => _refreshVersions[_currentIndex]++);
-    }
+    if (state != AppLifecycleState.resumed) _dismissNotice();
   }
 
   Future<void> _loadSuperAdmin() async {
@@ -470,42 +473,35 @@ class _MainNavigationShellState extends State<MainNavigationShell> with WidgetsB
     if (mounted) setState(() {});
   }
 
+  OverlayEntry? _notice;
+  Timer? _hideNotice;
+
+  void _dismissNotice() {
+    _hideNotice?.cancel();
+    _notice?.remove();
+    _notice?.dispose();
+    _notice = null;
+  }
+
   void _onIncomingNotification(HostNotification n) {
-    if (!mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 8),
-        backgroundColor: GinataColors.primary,
-        content: Semantics(
-          liveRegion: true,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                n.title,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              if (n.body.isNotEmpty)
-                Text(
-                  n.body,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12),
-                ),
-            ],
-          ),
-        ),
-        action: SnackBarAction(
-          label: 'VIEW',
-          textColor: GinataColors.brassGold,
-          onPressed: () => _openNotification(n),
-        ),
+    if (!mounted || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    WorkspaceUpdates.signal();
+    if (ModalRoute.isCurrentOf(context) != true) return;
+    _dismissNotice();
+    _notice = OverlayEntry(
+      builder: (_) => GinataNotice(
+        notification: n,
+        onDismiss: _dismissNotice,
+        onOpen: () {
+          _dismissNotice();
+          if (mounted) _openNotification(n);
+        },
       ),
     );
+    Overlay.of(context).insert(_notice!);
+    if (!MediaQuery.accessibleNavigationOf(context)) {
+      _hideNotice = Timer(const Duration(seconds: 7), _dismissNotice);
+    }
   }
 
   void _openNotification(HostNotification n) {
@@ -519,10 +515,33 @@ class _MainNavigationShellState extends State<MainNavigationShell> with WidgetsB
       _onTabSelected(7);
     } else if (n.isGuestUpdate || type == 'guest_form') {
       _onTabSelected(7);
+    } else if (type == 'booking_request') {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BookingRequestsScreen()));
+    } else if (type == 'reservation') {
+      _onTabSelected(3);
+    } else if (type == 'subscription') {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SubscriptionScreen()));
+    } else if (type == 'payment') {
+      _onTabSelected(4);
+    } else if (type == 'property') {
+      _onTabSelected(1);
+    } else if (type == 'task' || type == 'operational_task' || type == 'message') {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TeamWorkspaceScreen()));
+    } else {
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          scrollable: true,
+          title: Text(n.title),
+          content: Text(n.body),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Done'))],
+        ),
+      );
     }
   }
 
   void _showNotifications() {
+    _dismissNotice();
     final center = NotificationCenter.instance;
     center.refresh();
     showModalBottomSheet(
@@ -793,7 +812,9 @@ class _MainNavigationShellState extends State<MainNavigationShell> with WidgetsB
         },
         child: IndexedStack(index: _currentIndex, children: [
           for (var index = 0; index < screens.length; index++)
-            _visitedTabs.contains(index) ? screens[index] : const SizedBox.shrink(),
+            _visitedTabs.contains(index)
+                ? TickerMode(enabled: index == _currentIndex, child: screens[index])
+                : const SizedBox.shrink(),
         ]),
       ),
     );

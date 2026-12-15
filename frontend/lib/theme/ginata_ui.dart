@@ -54,8 +54,8 @@ class GStatusChip extends StatelessWidget {
       GStatusTone.success => (GinataColors.successContainer, GinataColors.successSage),
       GStatusTone.warning => (GinataColors.warningContainer, GinataColors.warningOchre),
       GStatusTone.danger => (GinataColors.errorContainer, GinataColors.alertTerracotta),
-      GStatusTone.info => (GinataColors.secondaryContainer, GinataColors.primary),
-      GStatusTone.neutral => (GinataColors.surfaceSubdued, GinataColors.textSecondary),
+      GStatusTone.info => (Theme.of(context).colorScheme.secondaryContainer, GinataColors.primaryOf(context)),
+      GStatusTone.neutral => (GinataColors.surfaceSubduedOf(context), GinataColors.textSecondaryOf(context)),
     };
     return Semantics(
       label: 'Status: $label',
@@ -127,8 +127,8 @@ class GinataButton extends StatelessWidget {
         GStatusTone.success => (GinataColors.successContainer, GinataColors.successSage),
         GStatusTone.warning => (GinataColors.warningContainer, GinataColors.warningOchre),
         GStatusTone.danger => (GinataColors.errorContainer, GinataColors.alertTerracotta),
-        GStatusTone.info => (GinataColors.secondaryContainer, GinataColors.primary),
-        GStatusTone.neutral => (GinataColors.surfaceSubdued, GinataColors.textSecondary),
+        GStatusTone.info => (Theme.of(context).colorScheme.secondaryContainer, GinataColors.primaryOf(context)),
+        GStatusTone.neutral => (GinataColors.surfaceSubduedOf(context), GinataColors.textSecondaryOf(context)),
       };
       return bg;
     }
@@ -144,11 +144,11 @@ class GinataButton extends StatelessWidget {
 
     // Elevated button
     if (elevated) {
-      return GinataColors.primary;
+      return GinataColors.primaryOf(context);
     }
 
     // Default/transparent
-    return GinataColors.background;
+    return GinataColors.backgroundOf(context);
   }
 
   Color _getTextColor(BuildContext context) {
@@ -161,8 +161,8 @@ class GinataButton extends StatelessWidget {
         GStatusTone.success => (GinataColors.successContainer, GinataColors.successSage),
         GStatusTone.warning => (GinataColors.warningContainer, GinataColors.warningOchre),
         GStatusTone.danger => (GinataColors.errorContainer, GinataColors.alertTerracotta),
-        GStatusTone.info => (GinataColors.secondaryContainer, GinataColors.primary),
-        GStatusTone.neutral => (GinataColors.surfaceSubdued, GinataColors.textSecondary),
+        GStatusTone.info => (Theme.of(context).colorScheme.secondaryContainer, GinataColors.primaryOf(context)),
+        GStatusTone.neutral => (GinataColors.surfaceSubduedOf(context), GinataColors.textSecondaryOf(context)),
       };
       return fg;
     }
@@ -175,7 +175,7 @@ class GinataButton extends StatelessWidget {
       return Colors.white;
     }
 
-    return GinataColors.primary;
+    return GinataColors.primaryOf(context);
   }
 
   @override
@@ -276,7 +276,7 @@ class GinataInput extends StatelessWidget {
         validator: validator,
         keyboardType: keyboardType,
         obscureText: obscureText,
-        style: const TextStyle(color: GinataColors.textPrimary),
+        style: TextStyle(color: GinataColors.textPrimaryOf(context)),
         decoration: InputDecoration(
           labelText: label,
           hintText: hintText,
@@ -326,9 +326,9 @@ class GSectionCard extends StatelessWidget {
       margin: margin,
       padding: padding,
       decoration: BoxDecoration(
-        color: GinataColors.surface,
-        borderRadius: BorderRadius.circular(GSpace.radiusLg),
-        border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.12), width: 1),
+        color: GinataFinish.of(context).panel(Theme.of(context).colorScheme.surface),
+        borderRadius: BorderRadius.circular(GinataFinish.of(context).radius(GSpace.radiusLg)),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
         boxShadow: const [
           BoxShadow(
             color: Color(0x08000000),
