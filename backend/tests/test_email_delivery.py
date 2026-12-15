@@ -76,3 +76,44 @@ def test_gmail_delivers_verification_reset_and_html_messages(platform_env, monke
     assert email_service.send_email(EMAIL, "Invitation", "Join your team", "<p>Join Ginata</p>")
     assert "Join Ginata" in messages[-1].get_body(preferencelist=("html",)).get_content()
     smtp.send_message.assert_not_called()
+
+
+def test_brevo_opt_in_signup_reset_and_private_errors(platform_env, monkeypatch, caplog):
+    client, _, smtp = platform_env
+    monkeypatch.setattr(settings, "REQUIRE_EMAIL_VERIFICATION", True)
+    monkeypatch.setattr(settings, "EMAIL_PROVIDER", "brevo")
+    monkeypatch.setattr(settings, "BREVO_FROM_EMAIL", "")
+    monkeypatch.setattr(settings, "BREVO_API_KEY", "")
+    assert "BREVO_FROM_EMAIL" in email_service.email_configuration_problem()
+    assert "BREVO_API_KEY" in email_service.email_configuration_problem()
+    monkeypatch.setattr(settings, "BREVO_FROM_EMAIL", "updates@ginata.example")
+    monkeypatch.setattr(settings, "BREVO_API_KEY", "fixture-brevo-key")
+    payloads = []
+    status_code = 201
+
+    def mock_send(url, **kw):
+        assert url == "https://api.brevo.com/v3/smtp/email"
+        assert kw["headers"]["api-key"] == "fixture-brevo-key"
+        payload = kw["json"]
+        assert payload["sender"]["email"] == "updates@ginata.example"
+        assert payload["to"] == [{"email": EMAIL}]
+        payloads.append(payload)
+        return httpx.Response(status_code, json={"message": "private-rejection-body"})
+
+    monkeypatch.setattr(email_service.httpx, "post", mock_send)
+    assert signup(client).status_code == 201
+    code = re.search(r"code is (\d{6})", payloads[-1]["textContent"])[1]
+    assert client.post("/api/v1/auth/verification/verify", json={"email": EMAIL, "code": code}).status_code == 200
+    assert client.post("/api/v1/auth/password/forgot", json={"email": EMAIL}).status_code == 200
+    reset_code = re.search(r"code is (\d{6})", payloads[-1]["textContent"])[1]
+    assert client.post("/api/v1/auth/password/reset", json={
+        "email": EMAIL, "code": reset_code, "new_password": "a-new-test-password",
+    }).status_code == 200
+    assert client.post("/api/v1/auth/login", json={"email": EMAIL, "password": "a-new-test-password"}).status_code == 200
+    assert email_service.send_email(EMAIL, "Invitation", "Team", "<p>Welcome aboard</p>")
+    assert "Welcome aboard" in payloads[-1]["htmlContent"]
+    status_code = 401
+    caplog.clear()
+    assert not email_service.send_verification_email(EMAIL, code)
+    assert all(secret not in caplog.text for secret in (EMAIL, code, "fixture-brevo-key", "private-rejection-body"))
+    smtp.send_message.assert_not_called()

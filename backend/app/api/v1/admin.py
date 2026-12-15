@@ -4,7 +4,7 @@ import io
 from hashlib import sha256
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
-from typing import Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status, Header
 from fastapi.responses import Response
@@ -229,7 +229,7 @@ def bootstrap_super_admin(
         )
 
     # Check if already bootstrapped
-    existing = db.execute(select(HostUser).where(HostUser.is_super_admin.is_(True))).scalar_one_or_none()
+    existing = db.scalar(select(HostUser.id).where(HostUser.is_super_admin.is_(True)).limit(1))
     if existing:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -257,8 +257,7 @@ def bootstrap_super_admin(
 
     host.is_super_admin = True
     host.admin_role = "super_admin"
-    db.commit()
-    db.refresh(host)
+    db.flush()
 
     log_audit_event(
         db=db,
@@ -427,6 +426,11 @@ def admin_dashboard(
     )
 
 
+def _counts_by_org(model):
+    # Aggregate before joining so homes and members cannot multiply each other's counts.
+    return select(model.organization_id, func.count().label("total")).group_by(model.organization_id).subquery()
+
+
 @router.get("/organizations", response_model=list[AdminOrganization])
 def admin_organizations(
     admin: HostUser = Depends(get_current_super_admin),
@@ -434,7 +438,15 @@ def admin_organizations(
     search: Optional[str] = None,
 ):
     """List all organizations with subscription and property counts."""
-    query = select(Organization)
+    properties = _counts_by_org(Property)
+    members = _counts_by_org(HostUser)
+    query = (
+        select(Organization, Subscription, func.coalesce(properties.c.total, 0),
+               func.coalesce(members.c.total, 0))
+        .outerjoin(Subscription, Subscription.organization_id == Organization.id)
+        .outerjoin(properties, properties.c.organization_id == Organization.id)
+        .outerjoin(members, members.c.organization_id == Organization.id)
+    )
     if search:
         search_term = f"%{search}%"
         query = query.where(
@@ -444,18 +456,8 @@ def admin_organizations(
             )
         )
 
-    orgs = db.execute(query.order_by(Organization.created_at.desc())).scalars().all()
-
     result = []
-    for org in orgs:
-        prop_count = db.scalar(
-            select(func.count()).select_from(Property).where(Property.organization_id == org.id)
-        ) or 0
-        staff_count = db.scalar(
-            select(func.count()).select_from(HostUser).where(HostUser.organization_id == org.id)
-        ) or 0
-        sub = db.get(Subscription, org.id)
-
+    for org, sub, prop_count, staff_count in db.execute(query.order_by(Organization.created_at.desc(), Organization.id)):
         result.append(AdminOrganization(
             id=org.id,
             name=org.name,
@@ -522,16 +524,15 @@ def admin_users(
     org_id: Optional[str] = None,
 ):
     """List all users across all organizations, optionally filtered by org."""
-    query = select(HostUser)
+    query = select(HostUser, Organization.name).outerjoin(
+        Organization, Organization.id == HostUser.organization_id
+    )
     if org_id:
         query = query.where(HostUser.organization_id == org_id)
     query = query.order_by(HostUser.created_at.desc())
 
-    users = db.execute(query).scalars().all()
-
     result = []
-    for user in users:
-        org = db.get(Organization, user.organization_id)
+    for user, org_name in db.execute(query):
         result.append(AdminUser(
             id=user.id,
             email=user.email,
@@ -544,7 +545,7 @@ def admin_users(
             is_verified=user.is_verified,
             is_super_admin=user.is_super_admin,
             organization_id=user.organization_id,
-            organization_name=org.name if org else "",
+            organization_name=org_name or "",
             created_at=user.created_at,
             last_login_at=user.last_login_at,
         ))
@@ -558,26 +559,33 @@ def admin_subscriptions(
     db: Session = Depends(get_db),
     plan: Optional[str] = None,
     status: Optional[str] = None,
+    search: Annotated[Optional[str], Query(max_length=160)] = None,
+    limit: Annotated[Optional[int], Query(ge=1, le=250)] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
-    """List all subscriptions with optional filters."""
-    query = select(Subscription)
+    """Return the legacy full list unless the caller requests a page."""
+    properties = _counts_by_org(Property)
+    query = (
+        select(Subscription, Organization.name, func.coalesce(properties.c.total, 0))
+        .outerjoin(Organization, Organization.id == Subscription.organization_id)
+        .outerjoin(properties, properties.c.organization_id == Subscription.organization_id)
+    )
+    if search and search.strip():
+        query = query.where(Organization.name.icontains(search.strip(), autoescape=True))
     if plan:
         query = query.where(Subscription.plan == plan)
     if status:
         query = query.where(Subscription.status == status)
 
-    subs = db.execute(query.order_by(Subscription.created_at.desc())).scalars().all()
-
+    query = query.order_by(Subscription.created_at.desc(), Subscription.organization_id).offset(offset)
+    if limit is not None:
+        query = query.limit(limit)
     result = []
-    for sub in subs:
-        org = db.get(Organization, sub.organization_id)
-        prop_count = db.scalar(
-            select(func.count()).select_from(Property).where(Property.organization_id == sub.organization_id)
-        ) or 0
+    for sub, org_name, prop_count in db.execute(query):
         result.append(AdminSubscription(
             id=sub.organization_id,
             organization_id=sub.organization_id,
-            organization_name=org.name if org else "",
+            organization_name=org_name or "",
             plan=sub.plan,
             status=sub.status,
             trial_ends_at=sub.trial_ends_at,
@@ -598,7 +606,7 @@ def admin_update_subscription(
     db: Session = Depends(get_db),
 ):
     """Change an organization's subscription plan with confirmation."""
-    org = db.get(Organization, req.organization_id)
+    org = db.scalar(select(Organization).where(Organization.id == req.organization_id).with_for_update())
     if not org:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found")
 
@@ -609,7 +617,7 @@ def admin_update_subscription(
     if req.status not in allowed_statuses:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Invalid subscription status.")
 
-    sub = db.get(Subscription, req.organization_id)
+    sub = db.scalar(select(Subscription).where(Subscription.organization_id == req.organization_id).with_for_update())
     if not sub:
         sub = Subscription(
             organization_id=req.organization_id,
@@ -633,9 +641,7 @@ def admin_update_subscription(
         if req.status == "active" and sub.grace_period_ends_at is not None:
             sub.grace_period_ends_at = None
 
-    db.commit()
-    db.refresh(sub)
-
+    db.flush()
     log_audit_event(
         db=db,
         organization_id=sub.organization_id,
@@ -803,6 +809,21 @@ def admin_billing_action(
     return _billing_workspace(db, org, sub)
 
 
+def _payment_directory(*, fallback_owner=False):
+    payment = SubscriptionPayment
+    email = HostUser.email
+    if fallback_owner:
+        owner = (select(HostUser.email)
+                 .where(HostUser.organization_id == payment.organization_id, HostUser.role == "owner")
+                 .order_by(HostUser.created_at, HostUser.id)
+                 .limit(1).correlate(payment).scalar_subquery())
+        email = func.coalesce(email, owner)
+    return (select(payment, Organization.name, email)
+            .outerjoin(Organization, Organization.id == payment.organization_id)
+            .outerjoin(HostUser, (HostUser.id == payment.host_id) &
+                       (HostUser.organization_id == payment.organization_id)))
+
+
 @router.get("/payments", response_model=list[AdminPayment])
 def admin_payments(
     admin: HostUser = Depends(get_current_super_admin),
@@ -811,28 +832,20 @@ def admin_payments(
     org_id: Optional[str] = None,
 ):
     """List subscription payments with optional status and organisation filters."""
-    query = select(SubscriptionPayment)
+    query = _payment_directory(fallback_owner=True)
     if status:
         query = query.where(SubscriptionPayment.status == status)
     if org_id:
         query = query.where(SubscriptionPayment.organization_id == org_id)
 
-    payments = db.execute(query.order_by(SubscriptionPayment.created_at.desc())).scalars().all()
-
     result = []
-    for pay in payments:
-        org = db.get(Organization, pay.organization_id)
-        host = db.get(HostUser, pay.host_id) if pay.host_id else None
-        if host is None:
-            host = db.execute(
-                select(HostUser).where(HostUser.organization_id == pay.organization_id).limit(1)
-            ).scalar_one_or_none()
+    for pay, org_name, email in db.execute(query.order_by(SubscriptionPayment.created_at.desc(), SubscriptionPayment.id)):
         result.append(AdminPayment(
             id=pay.id,
             organization_id=pay.organization_id,
-            organization_name=org.name if org else "",
+            organization_name=org_name or "",
             host_id=pay.host_id,
-            host_email=host.email if host else "",
+            host_email=email or "",
             plan=pay.plan,
             billing_period=pay.billing_period,
             amount=float(pay.amount),
@@ -857,7 +870,7 @@ def admin_payments(
 def admin_audit_logs(
     admin: HostUser = Depends(get_current_super_admin),
     db: Session = Depends(get_db),
-    limit: int = 100,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
 ):
     """List recent audit history for Super Admin actions."""
     logs = db.execute(
@@ -893,6 +906,10 @@ def admin_organization_action(
     if not org:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found")
 
+    if req.organization_id != org_id:
+        raise HTTPException(422, "Workspace selection changed. Review the selected organisation.")
+    if len(req.reason.strip()) < 3 or len(req.reason) > 1000:
+        raise HTTPException(422, "Enter a reason of 3 to 1000 characters.")
     action = req.action.lower()
 
     if action == "suspend":
@@ -923,7 +940,7 @@ def admin_organization_action(
         org.suspended_at = None
         org.suspended_reason = None
     elif action == "extend_trial":
-        sub = db.get(Subscription, org_id)
+        sub = db.scalar(select(Subscription).where(Subscription.organization_id == org_id).with_for_update())
         if not sub or sub.status != "trialing":
             raise HTTPException(409, "Only an existing trial can be extended.")
         now = _now()
@@ -936,12 +953,13 @@ def admin_organization_action(
         org.trial_used = True
         notify_subscription_changed(db, organization_id=org_id, plan="pro", status="trialing")
     elif action == "revoke_trial":
-        sub = db.get(Subscription, org_id)
-        if sub is not None and sub.status == "trialing":
-            sub.trial_revoked_at = _now()
-            sub.plan = "starter"
-            sub.status = "active"
-            notify_subscription_changed(db, organization_id=org_id, plan="starter", status="active")
+        sub = db.scalar(select(Subscription).where(Subscription.organization_id == org_id).with_for_update())
+        if sub is None or sub.status != "trialing":
+            raise HTTPException(409, "This organisation is not on a trial.")
+        sub.trial_revoked_at = _now()
+        sub.plan = "starter"
+        sub.status = "active"
+        notify_subscription_changed(db, organization_id=org_id, plan="starter", status="active")
     elif action == "change_subscription":
         # Handled by PUT /subscriptions
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Use PUT /admin/subscriptions for subscription changes")
@@ -977,7 +995,9 @@ def admin_properties(
     search: Optional[str] = None,
 ):
     """List every property across organisations for support and oversight."""
-    query = select(Property)
+    query = select(Property, Organization.name).outerjoin(
+        Organization, Organization.id == Property.organization_id
+    )
     if org_id:
         query = query.where(Property.organization_id == org_id)
     if status_filter:
@@ -985,14 +1005,12 @@ def admin_properties(
     if search:
         term = f"%{search}%"
         query = query.where(or_(Property.name.ilike(term), Property.city.ilike(term)))
-    properties = db.execute(query.order_by(Property.created_at.desc())).scalars().all()
     result = []
-    for prop in properties:
-        org = db.get(Organization, prop.organization_id)
+    for prop, org_name in db.execute(query.order_by(Property.created_at.desc(), Property.id)):
         result.append({
             "id": prop.id,
             "organization_id": prop.organization_id,
-            "organization_name": org.name if org else "",
+            "organization_name": org_name or "",
             "name": prop.name,
             "city": prop.city,
             "country": prop.country,
@@ -1011,19 +1029,26 @@ def admin_properties(
 
 
 # --- Revenue reporting ---
-def _revenue_payments(db: Session, start: Optional[date], end: Optional[date]):
+def _revenue_payments(db: Session, start: Optional[date], end: Optional[date], *, include_org=False):
+    if start and end and start > end:
+        raise HTTPException(422, "The start date must not follow the end date.")
     query = select(SubscriptionPayment).where(SubscriptionPayment.status == "successful")
     if start:
         query = query.where(
             func.coalesce(SubscriptionPayment.transaction_date, SubscriptionPayment.created_at)
             >= datetime.combine(start, time.min)
         )
-    if end:
+    if end and end != date.max:
         query = query.where(
             func.coalesce(SubscriptionPayment.transaction_date, SubscriptionPayment.created_at)
             < datetime.combine(end + timedelta(days=1), time.min)
         )
-    return db.execute(query.order_by(SubscriptionPayment.created_at.asc())).scalars().all()
+    query = query.order_by(SubscriptionPayment.created_at.asc(), SubscriptionPayment.id)
+    if include_org:
+        return db.execute(query.add_columns(Organization.name).outerjoin(
+            Organization, Organization.id == SubscriptionPayment.organization_id
+        )).all()
+    return db.execute(query).scalars().all()
 
 
 @router.get("/revenue")
@@ -1068,6 +1093,11 @@ def admin_revenue(
     }
 
 
+def _csv_text(value: str | None) -> str:
+    text = value or ""
+    return "'" + text if text.lstrip().startswith(("=", "+", "-", "@")) else text
+
+
 @router.get("/revenue/export")
 def admin_revenue_export(
     admin: HostUser = Depends(get_current_super_admin),
@@ -1075,7 +1105,7 @@ def admin_revenue_export(
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
 ):
-    payments = _revenue_payments(db, start_date, end_date)
+    payments = _revenue_payments(db, start_date, end_date, include_org=True)
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(["Ginata Subscription Revenue"])
@@ -1086,18 +1116,17 @@ def admin_revenue_export(
         "Payment ID", "Date", "Organisation", "Plan", "Billing Period", "Amount (KES)",
         "Phone", "M-Pesa Receipt", "Provider", "Status",
     ])
-    for pay in payments:
-        org = db.get(Organization, pay.organization_id)
+    for pay, org_name in payments:
         effective = pay.transaction_date or pay.created_at
         writer.writerow([
             pay.id,
             effective.isoformat() if effective else "",
-            org.name if org else pay.organization_id,
+            _csv_text(org_name or pay.organization_id),
             pay.plan,
             pay.billing_period,
             f"{float(pay.amount or 0):.2f}",
-            pay.phone_number,
-            pay.mpesa_receipt_number or pay.submitted_receipt_reference or "",
+            _csv_text(pay.phone_number),
+            _csv_text(pay.mpesa_receipt_number or pay.submitted_receipt_reference),
             pay.provider,
             pay.status,
         ])
@@ -1379,21 +1408,18 @@ def admin_manual_payments(
     db: Session = Depends(get_db),
     status_filter: Optional[str] = Query(default=None, alias="status"),
 ):
-    query = select(SubscriptionPayment).where(SubscriptionPayment.provider == "mpesa_manual")
+    query = _payment_directory().where(SubscriptionPayment.provider == "mpesa_manual")
     if status_filter:
         query = query.where(SubscriptionPayment.status == status_filter)
     else:
         query = query.where(SubscriptionPayment.status.in_(("pending", "under_review")))
-    payments = db.execute(query.order_by(SubscriptionPayment.created_at.asc())).scalars().all()
     result = []
-    for pay in payments:
-        org = db.get(Organization, pay.organization_id)
-        host = db.get(HostUser, pay.host_id) if pay.host_id else None
+    for pay, org_name, email in db.execute(query.order_by(SubscriptionPayment.created_at.asc(), SubscriptionPayment.id)):
         result.append({
             "id": pay.id,
             "organization_id": pay.organization_id,
-            "organization_name": org.name if org else "",
-            "host_email": host.email if host else "",
+            "organization_name": org_name or "",
+            "host_email": email or "",
             "plan": pay.plan,
             "billing_period": pay.billing_period,
             "amount": float(pay.amount),
@@ -1448,10 +1474,10 @@ def admin_extend_trial(
     admin: HostUser = Depends(get_current_super_admin),
     db: Session = Depends(get_db),
 ):
-    org = db.get(Organization, org_id)
+    org = db.scalar(select(Organization).where(Organization.id == org_id).with_for_update())
     if org is None:
         raise HTTPException(status_code=404, detail="Organization not found")
-    sub = db.get(Subscription, org_id)
+    sub = db.scalar(select(Subscription).where(Subscription.organization_id == org_id).with_for_update())
     if not sub or sub.status != "trialing":
         raise HTTPException(409, "Only an existing trial can be extended.")
     now = _now()
@@ -1482,10 +1508,10 @@ def admin_revoke_trial(
     admin: HostUser = Depends(get_current_super_admin),
     db: Session = Depends(get_db),
 ):
-    org = db.get(Organization, org_id)
+    org = db.scalar(select(Organization).where(Organization.id == org_id).with_for_update())
     if org is None:
         raise HTTPException(status_code=404, detail="Organization not found")
-    sub = db.get(Subscription, org_id)
+    sub = db.scalar(select(Subscription).where(Subscription.organization_id == org_id).with_for_update())
     if sub is None or sub.status != "trialing":
         raise HTTPException(status_code=409, detail="This organisation is not on a trial.")
     sub.trial_revoked_at = _now()

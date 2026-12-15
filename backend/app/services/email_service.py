@@ -21,6 +21,11 @@ logger = logging.getLogger("uvicorn.error")
 
 
 def email_configuration_problem() -> str | None:
+    if settings.EMAIL_PROVIDER == "brevo":
+        missing = [k for k in ("BREVO_API_KEY", "BREVO_FROM_EMAIL") if not getattr(settings, k).strip()]
+        if missing:
+            return f"Email delivery is not configured. Set {', '.join(missing)}."
+        return None
     if settings.EMAIL_PROVIDER == "gmail":
         required = ("GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN", "GMAIL_FROM_EMAIL")
         missing = [name for name in required if not getattr(settings, name)]
@@ -41,6 +46,32 @@ def smtp_api_status(code: int) -> str:
         return "retry"
     # A server-side failure from a send endpoint can follow acceptance.
     return "uncertain" if code >= 500 or code == 408 else "failed"
+
+
+def brevo_delivery_result(recipient: str, subject: str, plain: str, markup: str | None = None,
+                          *, event_id: str | None = None) -> str:
+    """Use the configured transactional sender. Never replay an ambiguous submission."""
+    if not settings.BREVO_API_KEY.strip() or not settings.BREVO_FROM_EMAIL.strip():
+        return "failed"
+    payload = {
+        "sender": {"name": "Ginata", "email": settings.BREVO_FROM_EMAIL},
+        "to": [{"email": recipient}], "subject": subject, "textContent": plain,
+    }
+    if markup:
+        payload["htmlContent"] = markup
+    if event_id:
+        payload["tags"] = [event_id]
+    try:
+        response = httpx.post(
+            "https://api.brevo.com/v3/smtp/email",
+            headers={"api-key": settings.BREVO_API_KEY}, json=payload, timeout=10,
+        )
+    except httpx.RequestError as exc:
+        logger.warning("Brevo request failed (%s).", type(exc).__name__)
+        return "retry" if isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)) else "uncertain"
+    if not response.is_success:
+        logger.warning("Brevo email request returned HTTP %s.", response.status_code)
+    return smtp_api_status(response.status_code)
 
 
 def gmail_delivery_result(message: EmailMessage) -> str:
@@ -105,6 +136,9 @@ def _deliver_email(recipient: str, subject: str, plain: str, markup: str | None 
     if problem:
         logger.warning("%s", problem)
         return False
+
+    if settings.EMAIL_PROVIDER == "brevo":
+        return brevo_delivery_result(recipient, subject, plain, markup) == "sent"
 
     sender_name = (settings.SMTP_FROM_NAME or "").strip()
     message = EmailMessage()
@@ -188,7 +222,7 @@ def send_email(
         or lowered_host.endswith(".test")
         or ".example." in lowered_host
     ):
-        logger.info("Email delivery skipped for test recipient %s.", recipient)
+        logger.info("Email delivery skipped for a test recipient.")
         return False
     return _deliver_email(
         recipient, subject,

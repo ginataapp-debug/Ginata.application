@@ -142,7 +142,7 @@ class Settings(BaseModel):
     EMAIL_OTP_TTL_MINUTES: int = Field(default=int(os.getenv("EMAIL_OTP_TTL_MINUTES", "10")), validate_default=True, ge=1, le=60)
     EMAIL_OTP_MAX_ATTEMPTS: int = Field(default=int(os.getenv("EMAIL_OTP_MAX_ATTEMPTS", "5")), validate_default=True, ge=1, le=10)
     EMAIL_OTP_RESEND_SECONDS: int = Field(default=int(os.getenv("EMAIL_OTP_RESEND_SECONDS", "60")), validate_default=True, ge=1)
-    EMAIL_PROVIDER: Literal["smtp", "gmail"] = Field(
+    EMAIL_PROVIDER: Literal["smtp", "gmail", "brevo"] = Field(
         default=os.getenv("EMAIL_PROVIDER", "smtp").strip().lower(), validate_default=True,
     )
     GMAIL_CLIENT_ID: str = os.getenv("GMAIL_CLIENT_ID", "").strip()
