@@ -192,6 +192,7 @@ function table(page,rows){
 }
 let returnHost=null;
 function show(title,body,drawer=false){
+  dismissNotice();
   returnHost=null;
   panel.className=drawer?'drawer':'';
   panel.innerHTML=`<div class="boxhead"><h2 id="panelTitle">${esc(title)}</h2>${action('dismiss',icon('x')+'<span class="sr">Close</span>','close')}</div><div class="body">${body}</div>`;
@@ -260,6 +261,7 @@ function inbox(){
 }
 function gotoPage(page,filter='All'){
   if(!sections.includes(page))return;
+  dismissNotice();
   panel.close();
   Object.assign(state,{page,filter,q:'',limit:12});
   shell(true);
@@ -289,12 +291,29 @@ function find(){
   show('Search workspace','<input autofocus aria-label="Search all records" placeholder="Host, property, member or receipt" id="searchall"><div id="results"></div>');
   search('');
 }
+const notice = $('#notice');
 let timer;
-function notify(text){
+function dismissNotice(){
   clearTimeout(timer);
-  $('#notice').textContent=text;
-  timer=setTimeout(()=>$('#notice').textContent='',3500);
+  notice.hidden = true;
+  notice.querySelector('[role=status]').textContent = '';
 }
+function restartNoticeTimer(){
+  clearTimeout(timer);
+  if (!notice.hidden && !notice.matches(':hover,:focus-within')) {
+    timer = setTimeout(dismissNotice, 6500);
+  }
+}
+function notify(text){
+  notice.hidden = false;
+  notice.querySelector('[role=status]').textContent = text;
+  restartNoticeTimer();
+}
+notice.querySelector('button').addEventListener('click', dismissNotice);
+notice.addEventListener('pointerenter', () => clearTimeout(timer));
+notice.addEventListener('pointerleave', restartNoticeTimer);
+notice.addEventListener('focusin', () => clearTimeout(timer));
+notice.addEventListener('focusout', () => queueMicrotask(restartNoticeTimer));
 document.addEventListener('click',e=>{
   const button=e.target.closest('button[data-cmd]');
   if(!button)return;
@@ -354,6 +373,7 @@ document.addEventListener('change',e=>{
   if(el.id==='density'){state.compact=el.checked;$('#main').classList.toggle('compact',state.compact)}
 });
 document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!panel.open&&!notice.hidden)dismissNotice();
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!panel.open){e.preventDefault();find()}
 });
 shell();

@@ -1,6 +1,6 @@
 # Ginata Admin
 
-A separate responsive web app draft for Ginata platform administrators. Build date 15 December 2026. All hosts, prices, ledger entries and changes are fictional. The dashboard date is fixed for repeatable reviews. The existing production admin console remains unchanged.
+A separate responsive web app draft for Ginata platform administrators. Build date 15 December 2026. All hosts, prices, ledger entries and changes are fictional. The dashboard date is fixed for repeatable reviews. The production console runs separately. In this draft, floating confirmations use the Ginata tree and remain visible while hovered or focused. Dismiss them with the close button or Escape. The live console uses its own authenticated routes.
 
 ## Try it
 

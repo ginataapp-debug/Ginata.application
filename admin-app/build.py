@@ -30,7 +30,11 @@ def build(target):
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-{integrity}'; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Ginata Admin · Sample workspace</title><style>{css}</style></head>
 <body><a href="#main" class="skip">Skip to content</a><div id="app"></div>
-<dialog id="panel" aria-labelledby="panelTitle"></dialog><div id="notice" role="status"></div>
+<dialog id="panel" aria-labelledby="panelTitle"></dialog><div id="notice" hidden>
+<img src="{data('ginata-tree.webp', 'image/webp')}" alt="" width="36" height="36">
+<div><strong>Ginata Admin</strong><div role="status" aria-atomic="true"></div></div>
+<button type="button" aria-label="Dismiss notification">×</button>
+</div>
 <noscript>Open this offline draft in a browser with JavaScript enabled.</noscript>
 <script>{js}</script></body></html>""", encoding='utf8', newline='\n')
 

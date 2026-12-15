@@ -141,7 +141,15 @@ form textarea{padding:12px;min-height:94px;resize:vertical}
 .toggle{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:400;margin:12px 0}
 .toggle input{flex:none;width:19px;height:19px;accent-color:var(--green)}
 [role=alert]{color:#933d2e}
-#notice:not(:empty){position:fixed;bottom:24px;left:50%;transform:translateX(-50%);border-radius:14px;color:white;background:var(--forest);box-shadow:0 12px 30px #123a303a;padding:14px 20px;max-width:94vw;width:max-content}
+#notice:not([hidden]){position:fixed;z-index:5;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom));margin:auto;display:flex;align-items:center;gap:12px;width:max-content;max-width:min(440px,100vw - 24px);padding:10px 8px 10px 14px;color:#fff;background:var(--forest);border:1px solid #ffffff35;border-radius:19px;box-shadow:0 10px 32px #123a303a}
+#notice img{background:#e1f4e9;border-radius:12px;object-fit:contain;flex-shrink:0;padding:4px}
+#notice strong{font-size:12px;color:#bdeace;letter-spacing:.02em}
+#notice div{overflow-wrap:anywhere;min-width:0}
+#notice button{min-width:44px;font:24px/1 system-ui;border-radius:50%;margin-left:auto}
+@media(prefers-reduced-motion:no-preference){
+  #notice:not([hidden]){animation:riseNotice .22s ease-out}
+  @keyframes riseNotice{from{opacity:0;transform:translateY(8px)}}
+}
 @media(prefers-reduced-motion:no-preference){
   button{transition:background .16s,box-shadow .16s,transform .16s}
   .stat:hover{transform:translateY(-2px);box-shadow:0 8px 20px #2647380f}

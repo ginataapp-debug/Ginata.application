@@ -31,6 +31,9 @@ def run(browser, file):
         loc('[type=checkbox]').last.check()
         loc('form button.primary').click()
         assert not loc('dialog').is_visible()
+        assert 'Demo only' in loc('#notice [role=status]').inner_text()
+        loc('#notice button').click()
+        assert loc('#notice').is_hidden()
     def fits():
         return page.evaluate('document.documentElement.scrollWidth<=innerWidth && [...document.querySelectorAll("dialog[open]")].every(e=>e.scrollWidth<=e.clientWidth)')
     for width in WIDTHS:
@@ -42,6 +45,12 @@ def run(browser, file):
         click('host','main')
         assert fits(),('host drawer',width)
         page.keyboard.press('Escape')
+        page.evaluate("notify('Check the new workspace notification ' + 'X'.repeat(70))")
+        box = loc('#notice').bounding_box()
+        assert fits() and box and 0 <= box['x'] <= width - box['width']
+        assert loc('#notice').evaluate('e=>getComputedStyle(e).animationName') == 'none'
+        page.keyboard.press('Escape')
+        assert loc('#notice').is_hidden()
     print('All ten sections and the host drawer fit',len(WIDTHS),'widths',flush=True)
     for width in (390,1366):
         page.set_viewport_size(dict(width=width,height=844))
