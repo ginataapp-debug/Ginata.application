@@ -123,3 +123,19 @@ test("web entry points redirect only the old host and preserve query parameters"
     assert.equal((await worker.fetch(new Request("https://ginata.co.ke" + suffix), env, {})).status,200);
   }
 });
+
+test("production storefront preserves the search on a temporary failure and respects opt-out", async () => {
+  const worker = (await import("./listing-edge.mjs")).default;
+  const request = new Request("https://ginata.co.ke/host/" + "a".repeat(43) + "?city=Garden&guests=2");
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; throw new Error("timeout"); };
+  const result = await worker.fetch(request, {});
+  assert.equal(result.status,503);
+  assert.equal(result.headers.get("Retry-After"),"5");
+  assert.match(result.headers.get("Cache-Control"),/no-store/);
+  const html=await result.text();
+  assert.match(html, /href="">Try again/);
+  assert.ok(!html.includes("Garden"));
+  assert.equal((await worker.fetch(request, {STOREFRONT_SHARING:"false"})).status,404);
+  assert.equal(calls,1);
+});

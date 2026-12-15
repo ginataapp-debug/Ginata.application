@@ -113,6 +113,22 @@ async function booking(request, env, api, action) {
   } catch { return error(503); }
 }
 
+function storefrontDelay() {
+  // An empty href reloads the current GET, preserving dates without reflecting guest input.
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Loading homes · Ginata</title>
+    <style>body{background:#f6f8f5;color:#143a30;font:17px/1.55 system-ui;margin:0}
+    main{max-width:28rem;margin:15vh auto;padding:26px}h1{font:36px/1.1 Georgia}
+    a{display:inline-block;padding:12px 22px;border-radius:12px;background:#104838;color:white;text-decoration:none}</style>
+    </head><body><main><strong>Ginata</strong><h1>Homes are taking longer to load</h1>
+    <p>Please try again in a few seconds. Your search filters will stay in place.</p>
+    <a href="">Try again</a></main></body></html>`, {status:503,headers:{
+      ...privateHeaders,"Retry-After":"5","Content-Type":"text/html; charset=utf-8",
+      "Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"
+    }});
+}
+
 async function storefront(request, apiOrigin, path) {
   if (!/^\/host\/[A-Za-z0-9_-]{43}$/.test(path)) return error(404);
   if (request.method !== "GET") return error(405);
@@ -123,16 +139,16 @@ async function storefront(request, apiOrigin, path) {
       if (filters.has(key)) upstream.searchParams.set(key, filters.get(key));
     }
     const result = await fetch(upstream, {
-      cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(25000),
+      cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(55000),
     });
     if (result.status === 404) return error(404);
-    if (!result.ok || !result.headers.get("Content-Type")?.startsWith("text/html")) return error(503);
+    if (!result.ok || !result.headers.get("Content-Type")?.startsWith("text/html")) return storefrontDelay();
     return new Response(result.body, {headers: {
       ...privateHeaders, "Content-Type": "text/html; charset=utf-8",
       "Content-Security-Policy": "default-src 'none'; img-src 'self' https:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
     }});
   } catch {
-    return error(503);
+    return storefrontDelay();
   }
 }
 
