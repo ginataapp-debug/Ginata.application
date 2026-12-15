@@ -23,7 +23,7 @@ const response=await worker.fetch(new Request(process.argv[1]),env,{});
 console.log(await response.text());
 """, url, json.dumps(listing)], cwd=Path(__file__).parent, text=True)
 
-def run(browser, width):
+def run(browser, width, outcome="pending"):
     searched=url+"?from=storefront&check_in=2027-01-12&check_out=2027-01-15&guests=3"
     page = browser.new_page(viewport={"width":width,"height":864})
     errors, attempts = [], []
@@ -43,7 +43,7 @@ def run(browser, width):
             attempts.append(req.post_data_json)
             if len(attempts)==1:
                 return r.abort()
-            return r.fulfill(status=201,json={"reference":"GR-123456","status":"pending"})
+            return r.fulfill(status=201,json={"reference":"GR-123456","status":outcome})
         r.abort()
     page.route("**/*",route)
     page.set_default_timeout(4500)
@@ -81,7 +81,9 @@ def run(browser, width):
     page.get_by_text("Retry same request").click()
     page.get_by_text("GR-123456",exact=False).wait_for()
     assert page.url==searched and attempts[0]==attempts[1] and attempts[0]["idempotency_key"]
-    assert "not confirmed" in page.inner_text("#feedback")
+    expected={"pending":"Waiting for host approval","expired":"expired without approval",
+              "accepted":"host accepted","declined":"host declined"}
+    assert expected[outcome] in page.inner_text("#feedback")
     assert not errors, errors
     page.close()
     print(width,"passed")
@@ -91,4 +93,6 @@ if __name__=="__main__":
         browser=pw.chromium.launch(executable_path=os.getenv("CHROMIUM") or None)
         for width in (320,390,768,1280):
             run(browser,width)
+        for outcome in ("expired","declined","accepted"):
+            run(browser,390,outcome)
         browser.close()

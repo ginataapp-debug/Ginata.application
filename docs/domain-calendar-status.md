@@ -1,6 +1,8 @@
 # Ginata developer handoff · 14 December 2026
 
-**Current checkpoint · 15 December 2026** — [Ginata 1.0.0 release status and remaining acceptance checks](release-1.0.0.md). This supersedes the deployment and test status below. Backend candidate dc2d7e3 and the matching web draft include Share all active homes, the guarded guest request flow and staff invitation fixes. Live production remains unchanged.
+**Latest checkpoint** · [15 December production audit and owner actions](production-audit.md). Backend 8ddd589 supersedes the earlier candidate below. No production deployment.
+
+**Previous checkpoint · 15 December 2026** — [Ginata 1.0.0 release status and remaining acceptance checks](release-1.0.0.md). This supersedes the deployment and test status below. Backend candidate dc2d7e3 and the matching web draft include Share all active homes, the guarded guest request flow and staff invitation fixes. Live production remains unchanged.
 
 **Start with a signed-in staging test.** The earlier missing-password error is resolved. The browser challenge works. Nobody has verified the full current flow from a staging host login through guest booking, staff turnover and checkout. Keep changes on the review branches until that passes. Production release approval so far covered domain fixes only.
 

@@ -95,7 +95,10 @@ def submit_request(db, prop, contact):
     if prior is not None:
         if any(getattr(prior, key) != getattr(contact, key) for key in ("quote_id", "name", "email", "phone")):
             raise HTTPException(409, "Idempotency key was used for a different request")
-        return {"reference": prior.reference, "status": "pending"}
+        status = prior.status
+        if status == "pending" and prior.expires_at <= utc_now():
+            status = "expired"
+        return {"reference": prior.reference, "status": status}
     if not booking_enabled(db, prop.id):
         raise HTTPException(404, "Listing not found")
 

@@ -149,11 +149,17 @@ el("contact").onsubmit=async e=>{
     phone:el("phone").value.trim(),idempotency_key:crypto.randomUUID()};
   try {
     const receipt=await send("requests",pending);
-    if(!receipt.reference || receipt.status!=="pending") throw Error();
+    const outcomes = {
+      pending: "Waiting for host approval. Your stay is not confirmed yet.",
+      accepted: "The host accepted your request. Contact the host for next steps.",
+      declined: "The host declined this request. Your stay is not confirmed.",
+      expired: "This request expired without approval. Reopen the listing to check new dates."
+    };
+    if(!receipt.reference || !Object.hasOwn(outcomes,receipt.status)) throw Error();
     el("contact").reset();
     pending=quote=null;
     for(const id of ["contact","dates","terms","price"]) el(id).hidden=true;
-    el("feedback").textContent="Request received · "+receipt.reference+"\nWaiting for host approval. Your stay is not confirmed yet.";
+    el("feedback").textContent="Request received · "+receipt.reference+"\n"+outcomes[receipt.status];
     el("feedback").focus();
   } catch(e) { failed(e); }
 };

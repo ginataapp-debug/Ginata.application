@@ -662,3 +662,31 @@ def test_all_active_storefront_snapshot_above_selection_limit(api, monkeypatch):
     assert 'property="og:image" content="https://example.com/garden.jpg"' in page.text
     assert c.delete(endpoint + "/" + result.json()["id"], headers=host).status_code == 200
     assert c.get(public).status_code == 404
+
+
+def test_guest_retry_and_owner_history_reflect_current_state(api):
+    c, factory = api
+    host = owner(c)
+    public = listing(c, host, home(c, host))
+    inbox = "/api/v1/booking-requests"
+    for state in ("expired", "declined", "accepted"):
+        _, contact, receipt = request_quote(c, public, key=state)
+        row, = c.get(inbox, headers=host).json()
+        if state == "expired":
+            with factory.begin() as db:
+                db.get(BookingRequest, row["id"]).expires_at = direct_booking.utc_now() - timedelta(seconds=1)
+            assert c.post(f"{inbox}/{row['id']}/accept", headers=host, json={}).status_code == 409
+        else:
+            action = "accept" if state == "accepted" else "decline"
+            assert c.post(f"{inbox}/{row['id']}/{action}", headers=host, json={}).status_code == 200
+        assert c.get(inbox, headers=host).json() == []
+        archived, = c.get(inbox, headers=host, params={"status": state}).json()
+        assert archived["id"] == row["id"] and archived["status"] == state
+        replay = c.post(public + "/requests", json=contact)
+        assert replay.json() == {"reference": receipt["reference"], "status": state}
+    outsider = owner(c, "other")
+    assert c.get(inbox, headers=outsider, params={"status": "expired"}).json() == []
+    with factory() as db:
+        assert db.scalar(select(func.count(BookingRequest.id))) == 3
+        assert db.scalar(select(func.count(Reservation.id))) == 1
+        assert db.scalar(select(func.count(BookingMailEvent.id))) == 8

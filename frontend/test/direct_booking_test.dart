@@ -225,4 +225,32 @@ void main() {
       );
     });
   }
+
+  testWidgets('expired history shows deadline without decision buttons', (
+    tester,
+  ) async {
+    ApiService.client = MockClient((request) async {
+      if (request.url.queryParameters['status'] != 'expired') {
+        return http.Response('[]', 200);
+      }
+      return http.Response(
+        jsonEncode([
+          {
+            'reference': 'GR-EXPIRED',
+            'expires_at': '2026-12-15T12:00:00Z',
+            'property_name': 'Garden',
+          },
+        ]),
+        200,
+      );
+    });
+    await tester.pumpWidget(const MaterialApp(home: BookingRequestsScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Expired'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('GR-EXPIRED'), findsOneWidget);
+    expect(find.textContaining('Expired ·'), findsOneWidget);
+    expect(find.text('Accept'), findsNothing);
+    expect(find.text('Decline'), findsNothing);
+  });
 }

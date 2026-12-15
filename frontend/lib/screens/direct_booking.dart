@@ -323,7 +323,12 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
             Wrap(
               spacing: 8,
               children: [
-                for (final tab in ['pending', 'accepted', 'declined'])
+                for (final tab in [
+                  'pending',
+                  'accepted',
+                  'declined',
+                  'expired',
+                ])
                   ChoiceChip(
                     label: Text(tab[0].toUpperCase() + tab.substring(1)),
                     selected: status == tab,
@@ -363,6 +368,12 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
                       Text(
                         "${row['guests']} ${row['guests'] == 1 ? 'guest' : 'guests'} · ${row['currency']} ${row['total']}",
                       ),
+                      if (status == 'pending' || status == 'expired')
+                        if (DateTime.tryParse("${row['expires_at']}")
+                            case final DateTime deadline)
+                          Text(
+                            "${status == 'pending' ? 'Expires' : 'Expired'} · ${MaterialLocalizations.of(context).formatMediumDate(deadline.toLocal())} · ${TimeOfDay.fromDateTime(deadline.toLocal()).format(context)}",
+                          ),
                       const Divider(),
                       SelectableText(
                         "${row['name']}\n${row['phone']}\n${row['email']}",

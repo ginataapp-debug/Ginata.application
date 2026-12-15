@@ -1,5 +1,7 @@
 # Ginata 1.0.0 release handoff · 15 December 2026
 
+**Latest checkpoint** · [15 December production audit and owner actions](production-audit.md). Backend 8ddd589 supersedes the earlier candidate below. No production deployment.
+
 **Keep production on its existing revision until the open acceptance checks below pass.** The production test host was used for readback and sign-in. No production deployment, migration, user management, RLS, DNS or credential change was made. Leave the other developer's ginata-staging-1214 service alone.
 
 ## 15 December · Share all active homes

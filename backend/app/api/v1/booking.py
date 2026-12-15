@@ -179,7 +179,7 @@ def update_settings(property_id: str, change: BookingSettingsInput, db=Depends(g
 
 @router.get("/booking-requests")
 def inbox(
-    status: Literal["pending", "accepted", "declined"] = "pending",
+    status: Literal["pending", "accepted", "declined", "expired"] = "pending",
     before: Annotated[str | None, Query(max_length=64)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 100,
     db=Depends(get_db), host=Depends(get_current_owner),
@@ -191,10 +191,12 @@ def inbox(
     ).where(
         BookingRequest.organization_id == host.organization_id, Property.organization_id == host.organization_id,
         BookingQuote.organization_id == host.organization_id, BookingQuote.property_id == Property.id,
-        BookingRequest.status == status,
+        BookingRequest.status == ("pending" if status == "expired" else status),
     )
     if status == "pending":
         query = query.where(BookingRequest.expires_at > utc_now())
+    elif status == "expired":
+        query = query.where(BookingRequest.expires_at <= utc_now())
     if before is not None:
         cursor = db.execute(select(BookingRequest.created_at, BookingRequest.id).where(
             BookingRequest.organization_id == host.organization_id, BookingRequest.id == before,
@@ -220,7 +222,7 @@ def inbox(
         "name": booking.name, "email": booking.email, "phone": booking.phone,
         "check_in": quote.check_in, "check_out": quote.check_out, "guests": quote.guests,
         "total": f"{quote.total:.2f}", "currency": quote.currency,
-        "status": booking.status, "expires_at": iso_utc(booking.expires_at),
+        "status": status, "expires_at": iso_utc(booking.expires_at),
     } for booking, quote, name in page]
 
 
