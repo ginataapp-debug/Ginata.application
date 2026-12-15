@@ -2,7 +2,15 @@
 
 **Keep production on its existing revision until the open acceptance checks below pass.** The production test host was used for readback and sign-in. No production deployment, migration, user management, RLS, DNS or credential change was made. Leave the other developer's ginata-staging-1214 service alone.
 
-## 15 December checkpoint
+## 15 December · Share all active homes
+
+The owner can open More → Share homes → Share all active homes. For two or more homes, confirm the names to create one revocable storefront URL. Save it immediately. The backend retains only a digest of the URL token. A single home uses the existing individual share dialog. A custom selection supports up to 50 homes. The complete portfolio uses the reviewed set of active IDs without this limit. A changed set requires reloading and confirming. Links include only the confirmed snapshot. New homes are not added automatically. Existing booking settings are unchanged. With storefront sharing disabled, the shortcut prepares individual links in one message.
+
+Backend dc2d7e3 is mirrored in the web draft. The full backend run passed 205 tests. All 28 booking cases passed again with the final storefront metadata and cutoff checks. This includes 51 homes, workspace isolation, inactive exclusions, stale selections and revocation on SQLite and local PostgreSQL. Chromium checked the storefront on both databases at 320, 390, 768 and 1280 pixels. It verified location and availability filters, guest count and date links. The default Flutter suite passed 156 with two conditional skips. All eight targeted Flutter tests passed with both flags enabled. Dart analysis was clean. The release web build with both flags enabled is under D:/ginata-followup-outputs/mobile-d/portfolio-web. It is a client build only. Use the Pages build script to include the marketing site and worker. No new APK was signed. Evidence is under mobile-d/portfolio-*.log.
+
+All 15 live domain checks passed. Render ginata-backend still served 1e77301. Supabase production had zero of seven optional tables. The connected tools did not expose a verifiable restorable backup. No migration, production deployment, configuration or data change. The backup and live acceptance gates below remain open. Local test PostgreSQL stopped.
+
+## Earlier 15 December checkpoint
 
 Work is on the two production candidate branches only. Live releases remain unchanged. Guest requests require host approval. No card or mobile money charge is initiated.
 
@@ -20,8 +28,8 @@ Keep DIRECT_BOOKING_ENABLED, STOREFRONT_SHARING and BOOKING_MAIL_ENABLED off on 
 
 | Target | Revision and evidence |
 | --- | --- |
-| Production Render | ginata-backend on xjijou/Ginata main, last checked at 1e77301. Automatic deployment is on. [Backend draft PR 4](https://github.com/xjijou/Ginata/pull/4) targets that branch at a5e0906. |
-| Production client | [Client draft PR 15](https://github.com/ginataapp-debug/Ginata.application/pull/15) targets main. The 15 December client candidate mirrors backend a5e0906. The previously built APK predates these web and backend changes. The website download still serves the earlier published release. |
+| Production Render | ginata-backend on xjijou/Ginata main, last checked at 1e77301. Automatic deployment is on. [Backend draft PR 4](https://github.com/xjijou/Ginata/pull/4) targets that branch at dc2d7e3. |
+| Production client | [Client draft PR 15](https://github.com/ginataapp-debug/Ginata.application/pull/15) targets main. The 15 December client candidate mirrors backend dc2d7e3. The previously built APK predates these web and backend changes. The website download still serves the earlier published release. |
 | Staging Render | ginata-staging-api, xjijou/Ginata codex/staging-ui at 2462966. First deployment dep-dcg25fs9v7es73atrco0. Configuration deployment dep-dcg286cipgvc739idqkg. Automatic deployment is off. |
 | Staging web | [Protected preview](https://staging.ginata.co.ke/app/) on ginataapp-debug/Ginata.application codex/staging-ui. Cloudflare Pages confirmed 0324fb6, build 7ce662bc. Later documentation updates skip builds. |
 

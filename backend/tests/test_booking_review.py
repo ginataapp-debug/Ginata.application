@@ -622,3 +622,43 @@ def test_guest_estimate_uses_real_limits_and_dates(api):
     result = c.get(public, params=stay_dates())
     assert "3 nights" in result.text and "27,000.00" in result.text
     assert 'max="4"' in result.text and "no-store" in result.headers["Cache-Control"]
+
+
+def test_all_active_storefront_snapshot_above_selection_limit(api, monkeypatch):
+    monkeypatch.setattr(settings, "STOREFRONT_SHARING", True)
+    c, factory = api
+    host = owner(c)
+    other = owner(c, "other")
+    home(c, other, name="Other workspace")
+    first = home(c, host)
+    with factory.begin() as db:
+        prop = db.get(Property, first.split("/")[-1])
+        prop.image_url = "https://example.com/garden.jpg"
+        ids = [prop.id]
+        for index in range(51):
+            row = Property(id=str(uuid4()), organization_id=prop.organization_id,
+                           name=f"Villa {index:02}", city="Nairobi", max_guests=4,
+                           default_nightly_rate=8500, slug=f"villa-{index}",
+                           status="active" if index < 50 else "inactive")
+            db.add(row)
+            row_id = row.id
+            if index < 50:
+                ids.append(row.id)
+    endpoint = "/api/v1/listing-collections"
+    payload = {"all_active_digest": sha256("\n".join(sorted(ids)).encode()).hexdigest(), "publish_selected": True}
+    assert c.post(endpoint, headers=other, json=payload).status_code == 409
+    assert c.post(endpoint, headers=host, json={**payload, "property_ids": ids[:2]}).status_code == 422
+    result = c.post(endpoint, headers=host, json=payload)
+    assert result.status_code == 201, result.text
+    token = result.json()["url"].split("/")[-1]
+    with factory.begin() as db:
+        db.get(Property, row_id).status = "active"
+    assert c.post(endpoint, headers=host, json=payload).status_code == 409
+    public = endpoint + "/public/" + token
+    rows = c.get(public).json()["listings"]
+    assert [row["name"] for row in rows] == ["Garden House"] + [f"Villa {i:02}" for i in range(50)]
+    page = c.get("/host/" + token)
+    assert "Villa 49" in page.text
+    assert 'property="og:image" content="https://example.com/garden.jpg"' in page.text
+    assert c.delete(endpoint + "/" + result.json()["id"], headers=host).status_code == 200
+    assert c.get(public).status_code == 404

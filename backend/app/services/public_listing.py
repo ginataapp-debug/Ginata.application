@@ -79,13 +79,13 @@ def _public_photos(db, prop):
     return list(dict.fromkeys(result))
 
 
-def public_details(db, prop):
+def public_details(db, prop, *, include_photos=True):
     return {
         "name": prop.name,
         "location": ", ".join(filter(None, (prop.city, prop.country))),
         "host_name": prop.organization.name,
         "description": prop.description or "",
-        "photos": _public_photos(db, prop),
+        "photos": _public_photos(db, prop) if include_photos else [],
         "amenities": [item for item in (prop.amenities or []) if isinstance(item, str)],
         "house_rules": prop.house_rules or "",
         "cancellation_policy": "Contact your host for the cancellation policy.",
@@ -100,7 +100,7 @@ def public_details(db, prop):
 
 
 def validate_publication(db, prop):
-    public = public_details(db, prop)
+    public = public_details(db, prop, include_photos=False)
     if (
         prop.status != "active" or not prop.organization.is_active
         or not all(public[key].strip() for key in ("name", "host_name", "location"))

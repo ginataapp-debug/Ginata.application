@@ -9,7 +9,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.orm import selectinload
 
 from backend.app.api.deps import get_current_owner
 from backend.app.api.v1.booking import BookingSettingsInput, PRIVATE_HEADERS, PrivateBookingRoute
@@ -17,7 +18,7 @@ from backend.app.core.config import settings
 from backend.app.core.database import get_db
 from backend.app.models.booking import ListingCollection, ListingCollectionMember, ListingSettings
 from backend.app.models.models import Organization, Property
-from backend.app.services.direct_booking import utc_now, eligible_unit
+from backend.app.services.direct_booking import arrival_cutoff, utc_now, eligible_unit
 from backend.app.services.ical_service import PROPERTY_TIMEZONE
 from backend.app.services.inventory_lock import lock_property
 from backend.app.services.public_listing import listing_url, public_details, validate_publication
@@ -34,7 +35,8 @@ def require_storefront():
 
 class CollectionInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    property_ids: list[PropertyId] = Field(min_length=2, max_length=50)
+    property_ids: list[PropertyId] | None = Field(default=None, min_length=2, max_length=50)
+    all_active_digest: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     publish_selected: bool = Field(default=False, strict=True)
 
 
@@ -75,13 +77,37 @@ def set_publication(property_id: str, change: BookingSettingsInput, db=Depends(g
 @router.post("/listing-collections", status_code=201)
 def create_collection(data: CollectionInput, db=Depends(get_db), host=Depends(get_current_owner)):
     require_storefront()
-    if len(set(data.property_ids)) != len(data.property_ids):
-        raise HTTPException(422, "Choose each property once")
-    for property_id in sorted(data.property_ids):
-        prop = lock_property(db, host.organization_id, property_id)
-        if prop is None:
-            raise HTTPException(404, "Property not found")
-        record = db.get(ListingSettings, prop.id)
+    # For an entire portfolio the client sends a fingerprint of the reviewed IDs.
+    # Re-read under the owner's scope so a stale list cannot publish an unseen home.
+    ids = data.property_ids
+    scope = [Property.organization_id == host.organization_id]
+    if data.all_active_digest is not None:
+        if ids is not None or not data.publish_selected:
+            raise HTTPException(422, "Confirm publication of all active homes")
+        scope.append(Property.status == "active")
+    else:
+        if ids is None or len(set(ids)) != len(ids):
+            raise HTTPException(422, "Choose each property once")
+        scope.append(Property.id.in_(ids))
+    if db.get_bind().dialect.name == "sqlite":
+        db.execute(update(Property).where(*scope).values(updated_at=Property.updated_at))
+    properties = db.scalars(
+        select(Property).where(*scope).order_by(Property.id).with_for_update()
+        .options(selectinload(Property.units)).execution_options(populate_existing=True)
+    ).all()
+    if ids is None:
+        ids = [prop.id for prop in properties]
+        digest = hashlib.sha256("\n".join(ids).encode()).hexdigest()
+        if not ids or digest != data.all_active_digest:
+            raise HTTPException(409, "Your active homes changed. Reload and confirm the list again.")
+        ids = [prop.id for prop in sorted(properties, key=lambda item: item.name.casefold())]
+    elif len(properties) != len(ids):
+        raise HTTPException(404, "Property not found")
+    records = {row.property_id: row for row in db.scalars(
+        select(ListingSettings).where(ListingSettings.property_id.in_(ids))
+    )}
+    for prop in properties:
+        record = records.get(prop.id)
         if prop.status != "active" or (not data.publish_selected and not (record and record.storefront_published)):
             raise HTTPException(409, "Each property must be active and published for storefront sharing")
         validate_publication(db, prop)
@@ -97,7 +123,7 @@ def create_collection(data: CollectionInput, db=Depends(get_db), host=Depends(ge
     db.add(collection)
     db.flush()
     db.add_all(ListingCollectionMember(collection_id=collection.id, property_id=property_id, position=index)
-               for index, property_id in enumerate(data.property_ids))
+               for index, property_id in enumerate(ids))
     base = settings.PUBLIC_LISTING_BASE_URL or settings.PUBLIC_API_BASE_URL
     result = {"id": collection.id, "url": f"{base}/host/{token}"}
     db.commit()
@@ -108,7 +134,8 @@ def create_collection(data: CollectionInput, db=Depends(get_db), host=Depends(ge
 def list_collections(db=Depends(get_db), host=Depends(get_current_owner)):
     collections = db.scalars(select(ListingCollection).where(
         ListingCollection.organization_id == host.organization_id,
-    ).order_by(ListingCollection.created_at.desc()).limit(100)).all()
+        ListingCollection.revoked_at.is_(None),
+    ).order_by(ListingCollection.created_at.desc())).all()
     names = {item.id: [] for item in collections}
     query = select(ListingCollectionMember.collection_id, Property.name).join(Property).where(
         ListingCollectionMember.collection_id.in_(names), Property.organization_id == host.organization_id,
@@ -152,6 +179,7 @@ def _storefront(db, token, *, city="", guests=1, budget=None, arrival=None, depa
             Property.status == "active", ListingSettings.storefront_published.is_(True),
         )
         .order_by(ListingCollectionMember.position)
+        .options(selectinload(Property.units))
     )
     properties = db.scalars(query).all()
     if not properties:
@@ -194,7 +222,7 @@ def storefront_page(token: str, city: str = Query("", max_length=80), guests: in
     try:
         if check_in or check_out:
             arrival, departure = date.fromisoformat(check_in), date.fromisoformat(check_out)
-            if arrival < today or not 1 <= (departure - arrival).days <= 365:
+            if arrival < today or not 1 <= (departure - arrival).days <= 365 or arrival_cutoff(arrival) <= utc_now():
                 raise ValueError
         if budget:
             if not re.fullmatch(r"[0-9]{1,10}(?:\.[0-9]{1,2})?", budget):
@@ -205,6 +233,7 @@ def storefront_page(token: str, city: str = Query("", max_length=80), guests: in
         arrival = departure = None
     data = _storefront(db, token, city=city, guests=guests, budget=maximum, arrival=arrival, departure=departure)
     title = escape(data["name"])
+    cover_meta = ""
     cards = []
     for item in ([] if warning else data["listings"]):
         name, location = escape(item["name"]), escape(item["location"])
@@ -213,7 +242,12 @@ def storefront_page(token: str, city: str = Query("", max_length=80), guests: in
             url += f"?from=storefront&amp;check_in={arrival}&amp;check_out={departure}&amp;guests={guests}"
         image = ""
         if item["photos"]:
-            source = escape(item["photos"][0], quote=True)
+            photo = item["photos"][0]
+            source = escape(photo, quote=True)
+            if not cover_meta:
+                cover = settings.PUBLIC_LISTING_BASE_URL + photo if photo.startswith("/stay-media/") else photo
+                if cover.startswith("https://"):
+                    cover_meta = f'<meta property="og:image" content="{escape(cover, quote=True)}">'
             image = f'<img src="{source}" alt="" loading="lazy" referrerpolicy="no-referrer">'
         if not image:
             image = '<div class="placeholder" aria-hidden="true">⌂</div>'
@@ -226,7 +260,7 @@ def storefront_page(token: str, city: str = Query("", max_length=80), guests: in
     return HTMLResponse(
         f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport"
         content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
-        <title>{title} · Find a stay</title><meta property="og:title" content="{title} · Find a stay">
+        {cover_meta}<title>{title} · Find a stay</title><meta property="og:title" content="{title} · Find a stay">
         <meta name="referrer" content="no-referrer"><style>
         *{{box-sizing:border-box}} body{{margin:0;background:#f4f5ef;color:#20332a;font:1rem/1.5 system-ui,sans-serif}}
         main{{max-width:70rem;margin:auto;padding:clamp(1rem,4vw,3rem)}}

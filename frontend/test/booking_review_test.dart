@@ -101,6 +101,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Move Lake House to first'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Create one storefront link'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Create one storefront link'));
       await tester.pumpAndSettle();
       expect(calls, isEmpty);
@@ -116,6 +118,51 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Preview storefront'), findsOneWidget);
+    },
+    skip: !storefrontSharing,
+  );
+
+  testWidgets(
+    'share all confirms only active properties and sends one snapshot',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final calls = <http.Request>[];
+      ApiService.client = MockClient((request) async {
+        calls.add(request);
+        return http.Response(
+          '{"id":"storefront","url":"https://preview.example/host/token"}',
+          201,
+        );
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ShareHomes(
+            homes: [
+              ...homes.reversed,
+              {'id': 'secret', 'name': 'Private Villa', 'status': 'inactive'},
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final action in ['Cancel', 'Publish and create link']) {
+        await tester.tap(find.text('Share all 2 active homes'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Private Villa'), findsNothing);
+        expect(calls, isEmpty);
+        await tester.tap(find.text(action));
+        await tester.pumpAndSettle();
+      }
+      expect(jsonDecode(calls.single.body), {
+        'all_active_digest':
+            'a2cd76dc08572a75c2952097163e46861b548379442c2536e072f6d061c33281',
+        'publish_selected': true,
+      });
+      expect(find.text('Preview storefront'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     },
     skip: !storefrontSharing,
   );

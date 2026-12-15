@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -43,6 +46,7 @@ class _ShareHomesState extends State<ShareHomes> {
       homes = all
           .where((h) => h['status'] == 'active' && h['id'] != null)
           .toList();
+      chosen.clear();
       if (homes.length == 1) chosen.add(homes.first['id']);
     } catch (_) {
       error = 'Unable to load active homes.';
@@ -87,15 +91,22 @@ class _ShareHomesState extends State<ShareHomes> {
     }
   }
 
-  Future<void> createStorefront() async {
-    final selection = ordered;
+  Future<void> createStorefront({bool allActive = false}) async {
+    final selection = allActive ? List.of(homes) : ordered;
+    final ids = selection.map((home) => home['id'] as String).toList();
+    if (allActive) ids.sort();
     final allow = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         scrollable: true,
-        title: const Text('Publish homes to a storefront?'),
+        title: Text(
+          allActive
+              ? 'Share all ${ids.length} active homes?'
+              : 'Publish homes to a storefront?',
+        ),
         content: Text(
-          'Anyone with the storefront link can open the public listings for '
+          'Anyone with this link can view these listings. Future additions stay private. '
+          'Booking settings stay unchanged.\n\n'
           '${selection.map((home) => home['name']).join(', ')}.',
         ),
         actions: [
@@ -120,7 +131,12 @@ class _ShareHomesState extends State<ShareHomes> {
         'POST',
         '/listing-collections',
         body: {
-          'property_ids': selection.map((home) => home['id']).toList(),
+          if (allActive)
+            'all_active_digest': sha256
+                .convert(utf8.encode(ids.join('\n')))
+                .toString()
+          else
+            'property_ids': ids,
           'publish_selected': true,
         },
       );
@@ -281,6 +297,11 @@ class _ShareHomesState extends State<ShareHomes> {
                   error!,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
+              if (error != null && homes.isNotEmpty && message == null)
+                TextButton(
+                  onPressed: working ? null : load,
+                  child: const Text('Reload active homes'),
+                ),
               if (message != null) ...[
                 Card(
                   child: Padding(
@@ -333,6 +354,27 @@ class _ShareHomesState extends State<ShareHomes> {
                   const Text('Add an active property to share its listing.'),
                 OutlinedButton(onPressed: load, child: const Text('Refresh')),
               ] else ...[
+                if (homes.length > 1 && search.isEmpty) ...[
+                  FilledButton.icon(
+                    icon: const Icon(Icons.ios_share),
+                    label: Text('Share all ${homes.length} active homes'),
+                    onPressed: working
+                        ? null
+                        : () async {
+                            if (storefrontSharing) {
+                              await createStorefront(allActive: true);
+                            } else {
+                              setState(() {
+                                chosen
+                                  ..clear()
+                                  ..addAll(homes.map<String>((h) => h['id']));
+                              });
+                              await prepare();
+                            }
+                          },
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 if (homes.length > 4)
                   TextField(
                     decoration: const InputDecoration(
@@ -417,12 +459,14 @@ class _ShareHomesState extends State<ShareHomes> {
                   ),
                 ),
                 if (storefrontSharing && chosen.length > 50)
-                  const Text('Choose up to 50 homes for one storefront.'),
+                  const Text(
+                    'Use Share all for the full portfolio or choose up to 50 homes for a custom link.',
+                  ),
                 if (storefrontSharing &&
                     chosen.length >= 2 &&
                     chosen.length <= 50)
                   OutlinedButton(
-                    onPressed: working ? null : createStorefront,
+                    onPressed: working ? null : () => createStorefront(),
                     child: const Text('Create one storefront link'),
                   ),
                 if (storefrontSharing)

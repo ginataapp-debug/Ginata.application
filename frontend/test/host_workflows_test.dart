@@ -11,9 +11,20 @@ import 'package:intl/intl.dart';
 
 void main() {
   test('UTF-8 property labels survive missing response charset', () async {
-    ApiService.client = MockClient((request) async => http.Response.bytes(
-      utf8.encode(jsonEncode([{'name': 'Riverside · Café — Nairobi 🏡'}])), 200));
-    expect((await ApiService.fetchProperties()).single['name'], 'Riverside · Café — Nairobi 🏡');
+    ApiService.client = MockClient(
+      (request) async => http.Response.bytes(
+        utf8.encode(
+          jsonEncode([
+            {'name': 'Riverside · Café — Nairobi 🏡'},
+          ]),
+        ),
+        200,
+      ),
+    );
+    expect(
+      (await ApiService.fetchProperties()).single['name'],
+      'Riverside · Café — Nairobi 🏡',
+    );
   });
   const homes = [
     {'id': 'a', 'name': 'Garden Villa', 'status': 'active'},
@@ -169,6 +180,17 @@ void main() {
         width: 320,
       );
       expect(find.text('Secret'), findsNothing);
+      if (!storefrontSharing) {
+        await tap(t, find.text('Share all 2 active homes'));
+        final message = t
+            .widget<SelectableText>(find.byType(SelectableText))
+            .data!;
+        expect(message, contains('/stay/a/sample'));
+        expect(message, contains('/stay/b/sample'));
+        expect(message, isNot(contains('Secret')));
+        await tap(t, find.text('Edit selection'));
+        await tap(t, find.text('Clear all'));
+      }
       await tap(t, find.text('Select all'));
       await tap(t, find.text('Preview 2 links'));
       final text = t.widget<SelectableText>(find.byType(SelectableText)).data!;
