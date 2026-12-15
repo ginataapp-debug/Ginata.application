@@ -139,6 +139,11 @@ async function storefront(request, apiOrigin, path) {
 export default {
   async fetch(request, env, context) {
     const incoming = new URL(request.url);
+    if (incoming.hostname === "ginata.co.ke") {
+      env = {ASSETS:env.ASSETS, GINATA_API_ORIGIN:env.GINATA_API_ORIGIN,
+        DIRECT_BOOKING:env.DIRECT_BOOKING ?? "true",
+        STOREFRONT_SHARING:env.STOREFRONT_SHARING ?? "true"};
+    }
     if (["ginata-application.pages.dev", "www.ginata.co.ke"].includes(incoming.hostname)) {
       incoming.host = "ginata.co.ke";
       return Response.redirect(incoming.href, 302);

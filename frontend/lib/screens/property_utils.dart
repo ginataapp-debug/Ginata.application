@@ -55,6 +55,7 @@ Future<void> showPropertyShare(BuildContext context, Map<String, dynamic> proper
         id: propertyText(property['id']),
         name: propertyText(property['name']).ifEmpty('Guest listing'),
         url: url,
+        cover: propertyGallery(property).firstOrNull,
       ),
     );
   } catch (error) {

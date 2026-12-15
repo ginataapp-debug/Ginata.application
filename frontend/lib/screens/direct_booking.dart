@@ -12,8 +12,10 @@ class ShareListingDialog extends StatefulWidget {
     required this.id,
     required this.name,
     required this.url,
+    this.cover,
   });
   final String id, name, url;
+  final String? cover;
   @override
   State<ShareListingDialog> createState() => _ShareListingDialogState();
 }
@@ -94,6 +96,18 @@ class _ShareListingDialogState extends State<ShareListingDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (widget.cover != null)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Image.network(
+                widget.cover!,
+                height: 135,
+                fit: BoxFit.cover,
+                cacheWidth: 900,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            ),
+          const SizedBox(height: 8),
           Text(widget.name, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 10),
           const Text(
@@ -121,6 +135,11 @@ class _ShareListingDialogState extends State<ShareListingDialog> {
               child: const Text('Reload settings'),
             ),
           const SizedBox(height: 12),
+          TextButton.icon(
+            onPressed: () => share('open'),
+            icon: const Icon(Icons.open_in_new),
+            label: const Text('Preview listing'),
+          ),
           FilledButton.icon(
             onPressed: () => share('wa'),
             icon: const Icon(Icons.chat_outlined),
@@ -130,11 +149,6 @@ class _ShareListingDialogState extends State<ShareListingDialog> {
             onPressed: () => share('copy'),
             icon: const Icon(Icons.copy),
             label: const Text('Copy link'),
-          ),
-          TextButton.icon(
-            onPressed: () => share('open'),
-            icon: const Icon(Icons.open_in_new),
-            label: const Text('Preview listing'),
           ),
           SelectableText(
             widget.url,

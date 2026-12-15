@@ -268,6 +268,166 @@ class _ShareHomesState extends State<ShareHomes> {
     }
   }
 
+  Widget homeCard(dynamic raw) {
+    final home = Map<String, dynamic>.from(raw);
+    final id = home['id'] as String;
+    final name = propertyText(home['name']);
+    final images = propertyGallery(home);
+    final selected = chosen.contains(id);
+    final colors = Theme.of(context).colorScheme;
+    final details = [
+      if (propertyText(home['city']).isNotEmpty) propertyText(home['city']),
+      if (home['max_guests'] != null)
+        propertyCount(home['max_guests'], 'guest'),
+    ].join(' · ');
+    final fallback = ColoredBox(
+      color: colors.secondaryContainer,
+      child: Icon(
+        Icons.holiday_village_outlined,
+        color: colors.onSecondaryContainer,
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Material(
+        color: selected ? colors.secondaryContainer : colors.surface,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(
+            color: selected ? colors.primary : colors.outlineVariant,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: Column(
+          children: [
+            Semantics(
+              selected: selected,
+              button: true,
+              child: InkWell(
+                onTap: working
+                    ? null
+                    : () => setState(() {
+                        error = null;
+                        if (selected) {
+                          chosen.remove(id);
+                        } else {
+                          chosen.add(id);
+                        }
+                      }),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: SizedBox(
+                          width: 76,
+                          height: 80,
+                          child: images.isEmpty
+                              ? fallback
+                              : Image.network(
+                                  images.first,
+                                  fit: BoxFit.cover,
+                                  cacheWidth: 280,
+                                  errorBuilder: (_, _, _) => fallback,
+                                ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                            if (details.isNotEmpty) Text(details),
+                            if (home['default_nightly_rate'] != null)
+                              Text(
+                                "${home['currency'] ?? 'KES'} ${home['default_nightly_rate']} / night",
+                                style: Theme.of(context).textTheme.labelMedium,
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (selected)
+                        IconButton(
+                          tooltip: 'Move $name to first',
+                          onPressed: working || chosen.first == id
+                              ? null
+                              : () => setState(() {
+                                  final rest = chosen.toList();
+                                  chosen
+                                    ..clear()
+                                    ..add(id)
+                                    ..addAll(rest);
+                                }),
+                          icon: CircleAvatar(
+                            radius: 16,
+                            backgroundColor: colors.primary,
+                            foregroundColor: colors.onPrimary,
+                            child: Text('${chosen.toList().indexOf(id) + 1}'),
+                          ),
+                        )
+                      else
+                        Icon(
+                          Icons.radio_button_unchecked,
+                          color: colors.outline,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Divider(height: 1, color: colors.outlineVariant),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 6,
+              children: [
+                TextButton.icon(
+                  onPressed: working
+                      ? null
+                      : () async {
+                          try {
+                            final link = Uri.parse(
+                              await ApiService.propertyShareLink(id),
+                            );
+                            if (link.scheme != 'https' ||
+                                link.host.isEmpty ||
+                                !await launchUrl(
+                                  link,
+                                  mode: LaunchMode.externalApplication,
+                                ))
+                              throw const FormatException();
+                          } catch (_) {
+                            if (mounted)
+                              setState(
+                                () => error =
+                                    'Could not open the guest preview. Try again.',
+                              );
+                          }
+                        },
+                  icon: const Icon(Icons.visibility_outlined, size: 18),
+                  label: const Text('Guest view'),
+                ),
+                TextButton.icon(
+                  onPressed: working
+                      ? null
+                      : () => showPropertyShare(context, home),
+                  icon: const Icon(Icons.ios_share, size: 18),
+                  label: const Text('Share'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Share homes')),
@@ -288,7 +448,7 @@ class _ShareHomesState extends State<ShareHomes> {
               Text(
                 storefront != null
                     ? 'Save the link now. For privacy it can only be shown once.'
-                    : 'Choose homes in guest viewing order. Tap a number to move a home to first. Anyone with the links can open them.',
+                    : 'Tap cards to select homes. Tap a number to show that home first.',
               ),
               const SizedBox(height: 16),
               if (working) const Text('Preparing homes…'),
@@ -375,6 +535,14 @@ class _ShareHomesState extends State<ShareHomes> {
                   ),
                   const SizedBox(height: 8),
                 ],
+                if (storefrontSharing &&
+                    chosen.length >= 2 &&
+                    chosen.length <= 50)
+                  FilledButton.icon(
+                    onPressed: working ? null : () => createStorefront(),
+                    icon: const Icon(Icons.link),
+                    label: Text('Share ${chosen.length} selected homes'),
+                  ),
                 if (homes.length > 4)
                   TextField(
                     decoration: const InputDecoration(
@@ -410,46 +578,8 @@ class _ShareHomesState extends State<ShareHomes> {
                   const Text(
                     'No matching homes. Try a different name or city.',
                   ),
-                for (final h in homes.where(matches))
-                  Card(
-                    color: chosen.contains(h['id'])
-                        ? Theme.of(context).colorScheme.secondaryContainer
-                        : null,
-                    child: CheckboxListTile(
-                      secondary: chosen.contains(h['id'])
-                          ? IconButton(
-                              tooltip: 'Move ${h['name']} to first',
-                              onPressed: working || chosen.first == h['id']
-                                  ? null
-                                  : () => setState(() {
-                                      final rest = chosen.toList();
-                                      chosen
-                                        ..clear()
-                                        ..add(h['id'])
-                                        ..addAll(rest);
-                                    }),
-                              icon: CircleAvatar(
-                                child: Text(
-                                  '${chosen.toList().indexOf(h['id']) + 1}',
-                                ),
-                              ),
-                            )
-                          : null,
-                      title: Text(h['name']),
-                      subtitle: h['city'] == null ? null : Text(h['city']),
-                      value: chosen.contains(h['id']),
-                      onChanged: working
-                          ? null
-                          : (v) => setState(() {
-                              error = null;
-                              if (v == true) {
-                                chosen.add(h['id']);
-                              } else {
-                                chosen.remove(h['id']);
-                              }
-                            }),
-                    ),
-                  ),
+                for (final h in homes.where(matches)) homeCard(h),
+                const SizedBox(height: 12),
                 FilledButton(
                   onPressed: working || chosen.isEmpty ? null : prepare,
                   child: Text(
@@ -461,13 +591,6 @@ class _ShareHomesState extends State<ShareHomes> {
                 if (storefrontSharing && chosen.length > 50)
                   const Text(
                     'Use Share all for the full portfolio or choose up to 50 homes for a custom link.',
-                  ),
-                if (storefrontSharing &&
-                    chosen.length >= 2 &&
-                    chosen.length <= 50)
-                  OutlinedButton(
-                    onPressed: working ? null : () => createStorefront(),
-                    child: const Text('Create one storefront link'),
                   ),
                 if (storefrontSharing)
                   TextButton(

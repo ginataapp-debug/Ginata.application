@@ -9,6 +9,11 @@ if [[ "${CF_PAGES_BRANCH:-}" == codex/staging-ui && "${1:-}" != --isolated ]]; t
   exec bash "$(dirname "$0")/build_staging.sh"
 fi
 
+if [[ "${CF_PAGES_BRANCH:-}" == main ]]; then
+  export DIRECT_BOOKING="${DIRECT_BOOKING:-true}"
+  export STOREFRONT_SHARING="${STOREFRONT_SHARING:-true}"
+fi
+
 FLUTTER_VERSION="3.44.6"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OUTPUT_DIR="${REPO_ROOT}/frontend/build/cloudflare-pages"
