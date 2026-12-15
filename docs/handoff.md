@@ -1,6 +1,6 @@
 # Ginata development handoff
 
-**Latest checkpoint** · [15 December production audit and owner actions](production-audit.md). Backend 8ddd589 supersedes the earlier candidate below. No production deployment.
+**Latest checkpoint** · [15 December production audit and owner actions](production-audit.md). Backend 8ddd589 supersedes the earlier candidate below. No production deployment. All 207 backend tests passed. Physical Android sign-in, signed replacement and three live listing previews passed. See the production audit for the APK and limitations.
 
 **Previous checkpoint · 15 December 2026** — [Ginata 1.0.0 release status and remaining acceptance checks](release-1.0.0.md). This supersedes the deployment and test status below. Backend candidate dc2d7e3 and the matching web draft include Share all active homes, the guarded guest request flow and staff invitation fixes. Live production remains unchanged.
 

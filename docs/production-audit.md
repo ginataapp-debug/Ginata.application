@@ -2,6 +2,14 @@
 
 This is the latest checkpoint for both codex/production-1-0-0 branches. Continue from [the release checklist](release-1.0.0.md) after reviewing this page. No live release or migration took place during this audit.
 
+## Physical Android verification · 15 December
+
+The original signed production candidate installed in profile 0 on a PHQ110 running Android 14. The verified production test host signed in and reached Home. The rebuilt 1.0.0+6 universal APK matched the certificate and passed signature and alignment verification. The same-version replacement installed successfully without uninstalling and restored the host session after a cold launch. This does not demonstrate an upgrade from the legacy package. Both builds opened Properties, Calendar, Reservations and More. The new build showed Share all 3 active homes. The unsent message contained three distinct canonical listing URLs. Each responded with HTTP 200, availability and main image metadata, without a calendar feed link. No guest request, message or production data edit was submitted.
+
+Local file D:/ginata-followup-outputs/mobile-d/Ginata-1.0.0-audit-universal.apk. SHA-256 4FE56B96770F4A4BD51A35772FD7D584FC64BF68161FFAA5E26761554FE66D40. Build log audit-apk.log. Production-compatible flags remain off. Rebuild after schema and feature activation. This build previews individual links together. Single storefront and request approval remain tested locally only.
+
+Supabase production readback showed 12 media objects, zero public tables without RLS, zero booking tables, zero Forms sync states and zero imported Forms responses. This does not verify policy correctness or integration delivery. Render and Supabase access worked but neither provided restore evidence. No release, migration or credential change.
+
 ## Live evidence
 
 | Area | Observation | Required action |
@@ -28,6 +36,6 @@ This is the latest checkpoint for both codex/production-1-0-0 branches. Continue
 
 ## Scope and test evidence
 
-The inventory covered 203 tracked source and script files across 11 extensions, approximately 73,700 lines. Python parsing, JavaScript syntax, Dart analysis and targeted manual review have different coverage. The encoding scan flagged a deliberate test assertion. This was not an exhaustive manual review of every line. The previous complete backend suite had 205 passes. A workspace restart interrupted the latest full rerun. Repeat the full suite before merge. Logs are on D under ginata-followup-outputs/mobile-d/audit-*.log.
+The inventory covered 203 tracked source and script files across 11 extensions, approximately 73,700 lines. Python parsing, JavaScript syntax, Dart analysis and targeted manual review have different coverage. The encoding scan flagged a deliberate test assertion. This was not an exhaustive manual review of every line. The uninterrupted rerun passed all 207 backend tests, including SQLite and disposable PostgreSQL coverage. See final-207.log. Local PostgreSQL stopped.
 
-Backend 8ddd589 is mirrored in the web draft. The final booking module passed 30 tests across SQLite and PostgreSQL. Flutter passed 159 tests with both features enabled. Dart analysis was clean. Node passed 14 tests. Chromium passed seven simulated guest flows including expiry, decline and acceptance on retry. The release Flutter web build succeeded at D:/ginata-followup-outputs/mobile-d/audit-web2. The full Pages deployment and Android release remain pending. Local PostgreSQL stopped.
+Backend 8ddd589 is mirrored in the web draft. The final booking module passed 30 tests across SQLite and PostgreSQL. Flutter passed 159 tests with both features enabled. Dart analysis was clean. Node passed 14 tests. Chromium passed seven simulated guest flows including expiry, decline and acceptance on retry. The release Flutter web build succeeded at D:/ginata-followup-outputs/mobile-d/audit-web2. The full Pages deployment and public Android release remain pending. Local PostgreSQL stopped.
