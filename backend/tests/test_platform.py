@@ -649,6 +649,9 @@ def test_initiate_stk_push_creates_subscription_payment(platform_env, monkeypatc
     monkeypatch.setattr(settings, "DARAJA_SHORTCODE", "174379")
     monkeypatch.setattr(settings, "DARAJA_PASSKEY", "test-passkey")
     monkeypatch.setattr(settings, "DARAJA_ENVIRONMENT", "sandbox")
+    monkeypatch.setattr(settings, "DARAJA_CALLBACK_SECRET", "fixture-test")
+    monkeypatch.setattr(settings, "DARAJA_CALLBACK_URL", "https://relay.example.com/payment")
+    monkeypatch.setattr(settings, "DARAJA_TRANSACTION_TYPE", "CustomerPayBillOnline")
 
     from backend.app.services import daraja_service
 
@@ -669,11 +672,28 @@ def test_initiate_stk_push_creates_subscription_payment(platform_env, monkeypatc
     }
 
     async def mock_post(*args, **kwargs):
+        assert args[1].startswith("https://sandbox.safaricom.co.ke/")
+        assert kwargs["json"]["CallBackURL"] == settings.DARAJA_CALLBACK_URL
         return mock_response
 
     monkeypatch.setattr(httpx.AsyncClient, "post", mock_post)
 
     with factory() as db_session:
+        from fastapi import HTTPException
+        for key, bad in [
+            ("DARAJA_ENVIRONMENT", "sandox"),
+            ("DARAJA_CALLBACK_SECRET", " "),
+            ("DARAJA_CALLBACK_URL", ""),
+            ("DARAJA_CALLBACK_URL", "http://relay.example.com/test"),
+            ("DARAJA_TRANSACTION_TYPE", "unknown"),
+        ]:
+            with monkeypatch.context() as patch:
+                patch.setattr(settings, key, bad)
+                with pytest.raises(HTTPException) as exc:
+                    asyncio.run(initiate_stk_push(db_session, org_id, phone_number))
+                assert exc.value.status_code == 503
+                assert db_session.query(SubscriptionPayment).count() == 0
+
         result = asyncio.run(initiate_stk_push(
             db=db_session,
             organization_id=org_id,
