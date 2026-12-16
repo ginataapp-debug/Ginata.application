@@ -1,3 +1,5 @@
+import '../widgets/document_logo.dart';
+import 'organization_settings_screen.dart';
 import '../services/workspace_updates.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -1408,6 +1410,18 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> with VisibleW
         ),
         actions: [
           IconButton(
+            tooltip: 'Business logo',
+            icon: const Icon(Icons.add_photo_alternate_outlined),
+            onPressed: () async {
+              await Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => const OrganizationSettingsScreen(openBranding: true),
+                ),
+              );
+              if (mounted) await _loadData(quiet: true);
+            },
+          ),
+          IconButton(
             icon: Icon(
               Icons.note_add_outlined,
               color: GinataColors.primaryOf(context),
@@ -1540,21 +1554,12 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> with VisibleW
                 Widget previewPanel = Column(
                   children: [
                     if (!isWide)
-                      Container(
-                        color: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        child: Row(
-                          children: [
-                            TextButton.icon(
-                              icon: const Icon(Icons.arrow_back, size: 16),
-                              label: const Text('Back to Documents List'),
-                              onPressed: () =>
-                                  setState(() => _mobileView = 'list'),
-                            ),
-                          ],
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          icon: const Icon(Icons.arrow_back, size: 18),
+                          label: const Text('Documents'),
+                          onPressed: () => setState(() => _mobileView = 'list'),
                         ),
                       ),
                     Expanded(
@@ -2020,81 +2025,66 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> with VisibleW
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             // Header with Logo
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Image.asset(
-                                      'assets/images/brand_lockup.png',
-                                      height: 42,
-                                      errorBuilder:
-                                          (context, error, stackTrace) => Icon(
-                                            Icons.villa,
-                                            color: GinataColors.primaryOf(
-                                              context,
-                                            ),
-                                            size: 36,
-                                          ),
+                            DocumentHeading(
+                              identity: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  DocumentLogo(
+                                    logoUrl: _orgProfile?['logo_url']
+                                        ?.toString(),
+                                  ),
+                                  Text(
+                                    _orgProfile?['name']?.isNotEmpty == true
+                                        ? _orgProfile!['name']
+                                        : 'Ginata Host',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      color: GinataColors.primaryOf(context),
                                     ),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      _orgProfile?['name']?.isNotEmpty == true
-                                          ? _orgProfile!['name']
-                                          : 'Ginata Host',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.bold,
-                                        color: GinataColors.primaryOf(context),
+                                  ),
+                                  Text(
+                                    '${_orgProfile?['city'] ?? "Nairobi, Kenya"}${_orgProfile?["email"]?.isNotEmpty == true ? " • ${_orgProfile!["email"]}" : ""}',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: GinataColors.textSecondaryOf(
+                                        context,
                                       ),
                                     ),
-                                    Text(
-                                      '${_orgProfile?['city'] ?? "Nairobi, Kenya"}${_orgProfile?["email"]?.isNotEmpty == true ? " • ${_orgProfile!["email"]}" : ""}',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: GinataColors.textSecondaryOf(
-                                          context,
-                                        ),
+                                  ),
+                                ],
+                              ),
+                              details: Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    'PAYMENT RECEIPT',
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                      color: GinataColors.primaryOf(context),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Receipt No: ${rec['receipt_number']}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: GinataColors.secondaryOf(context),
+                                    ),
+                                  ),
+                                  Text(
+                                    'Date: ${rec['receipt_date']}',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: GinataColors.textSecondaryOf(
+                                        context,
                                       ),
                                     ),
-                                  ],
-                                ),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    Text(
-                                      'PAYMENT RECEIPT',
-                                      style: TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.bold,
-                                        color: GinataColors.primaryOf(context),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      'Receipt No: ${rec['receipt_number']}',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                        color: GinataColors.secondaryOf(
-                                          context,
-                                        ),
-                                      ),
-                                    ),
-                                    Text(
-                                      'Date: ${rec['receipt_date']}',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: GinataColors.textSecondaryOf(
-                                          context,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                  ),
+                                ],
+                              ),
                             ),
                             const SizedBox(height: 20),
                             Divider(
@@ -2258,117 +2248,100 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> with VisibleW
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Document Top Header with Logo (NO KRA PIN)
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Image.asset(
-                    'assets/images/brand_lockup.png',
-                    height: 40,
-                    errorBuilder: (context, error, stackTrace) => Icon(
-                      Icons.villa,
-                      color: GinataColors.primaryOf(context),
-                      size: 36,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    inv['supplier_name'] ??
-                        (_orgProfile?['name']?.isNotEmpty == true
-                            ? _orgProfile!['name']
-                            : 'Ginata Host'),
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: GinataColors.primaryOf(context),
-                    ),
-                  ),
-                  Text(
-                    inv['supplier_address'] ??
-                        (_orgProfile?['address']?.isNotEmpty == true
-                            ? _orgProfile!['address']
-                            : 'Nairobi, Kenya'),
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: GinataColors.textSecondaryOf(context),
-                    ),
-                  ),
-                  if ((inv['supplier_email'] ?? _orgProfile?['email']) !=
-                          null &&
-                      (inv['supplier_email'] ?? _orgProfile?['email'])
-                          .toString()
-                          .isNotEmpty)
-                    Text(
-                      inv['supplier_email'] ?? _orgProfile!['email'],
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: GinataColors.textSecondaryOf(context),
-                      ),
-                    ),
-                ],
+        DocumentHeading(
+          identity: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DocumentLogo(logoUrl: _orgProfile?['logo_url']?.toString()),
+              Text(
+                inv['supplier_name'] ??
+                    (_orgProfile?['name']?.isNotEmpty == true
+                        ? _orgProfile!['name']
+                        : 'Ginata Host'),
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: GinataColors.primaryOf(context),
+                ),
               ),
-            ),
-            const SizedBox(width: 16),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
+              Text(
+                inv['supplier_address'] ??
+                    (_orgProfile?['address']?.isNotEmpty == true
+                        ? _orgProfile!['address']
+                        : 'Nairobi, Kenya'),
+                style: TextStyle(
+                  fontSize: 11,
+                  color: GinataColors.textSecondaryOf(context),
+                ),
+              ),
+              if ((inv['supplier_email'] ?? _orgProfile?['email']) != null &&
+                  (inv['supplier_email'] ?? _orgProfile?['email'])
+                      .toString()
+                      .isNotEmpty)
                 Text(
-                  docTitle,
+                  inv['supplier_email'] ?? _orgProfile!['email'],
                   style: TextStyle(
-                    fontSize: 20,
+                    fontSize: 11,
+                    color: GinataColors.textSecondaryOf(context),
+                  ),
+                ),
+            ],
+          ),
+          details: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                docTitle,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: GinataColors.primaryOf(context),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Invoice No: ${inv['invoice_number']}',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: GinataColors.secondaryOf(context),
+                ),
+              ),
+              Text(
+                'Date: ${inv['issue_date']}',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: GinataColors.textSecondaryOf(context),
+                ),
+              ),
+              Text(
+                'Due: ${inv['due_date']}',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: GinataColors.textSecondaryOf(context),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: GinataColors.secondaryContainer,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  (inv['status'] ?? 'draft')
+                      .toString()
+                      .replaceAll('_', ' ')
+                      .toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 9,
                     fontWeight: FontWeight.bold,
                     color: GinataColors.primaryOf(context),
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'Invoice No: ${inv['invoice_number']}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: GinataColors.secondaryOf(context),
-                  ),
-                ),
-                Text(
-                  'Date: ${inv['issue_date']}',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: GinataColors.textSecondaryOf(context),
-                  ),
-                ),
-                Text(
-                  'Due: ${inv['due_date']}',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: GinataColors.textSecondaryOf(context),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: GinataColors.secondaryContainer,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    (inv['status'] ?? 'draft').toString().replaceAll('_', ' ').toUpperCase(),
-                    style: TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.bold,
-                      color: GinataColors.primaryOf(context),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 20),
         Divider(color: GinataColors.surfaceContainerHighOf(context)),
@@ -2685,16 +2658,20 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> with VisibleW
             ),
           ),
           const SizedBox(width: 8),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: isLarge ? 14 : 11,
-              fontWeight: isBold || isLarge
-                  ? FontWeight.bold
-                  : FontWeight.normal,
-              color: isLarge
-                  ? GinataColors.primary
-                  : GinataColors.textPrimaryOf(context),
+          Flexible(
+            flex: 2,
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                fontSize: isLarge ? 14 : 11,
+                fontWeight: isBold || isLarge
+                    ? FontWeight.bold
+                    : FontWeight.normal,
+                color: isLarge
+                    ? GinataColors.primary
+                    : GinataColors.textPrimaryOf(context),
+              ),
             ),
           ),
         ],

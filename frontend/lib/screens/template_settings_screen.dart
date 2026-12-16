@@ -1,5 +1,6 @@
 import '../widgets/profile_avatar_button.dart';
 import 'package:flutter/material.dart';
+import '../widgets/document_logo.dart';
 import '../theme/ginata_theme.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
@@ -879,6 +880,11 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          DocumentLogo(
+            logoUrl: _logoUrl,
+            height: 48,
+            centered: _layoutStyle == 'classic_monograph',
+          ),
           header,
           const SizedBox(height: 12),
           Row(

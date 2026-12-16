@@ -84,8 +84,8 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
                     ? _initialsView()
                     : Image.network(
                         logo,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => _initialsView(),
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined),
                       ),
               ),
               const SizedBox(width: 16),
@@ -276,7 +276,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
       setState(() {
         _branding = {...?_branding, 'logo_url': logo};
       });
-      _notice('Logo uploaded.');
+      _notice('Logo saved. Export a new copy to update an existing invoice or receipt.');
     } catch (error) {
       _notice(error.toString().replaceAll('Exception: ', ''), error: true);
     } finally {
@@ -473,7 +473,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
         const SizedBox(height: 6),
         Text(
           _canUploadLogo
-              ? 'Choose a square image for your invoices and receipts.'
+              ? 'Upload a PNG or JPEG up to 5 MB. Invoices and receipts keep your logo’s proportions.'
               : 'Your $planName plan uses initials. Logo uploads are available on Pro and Premium.',
         ),
         const SizedBox(height: 12),
@@ -494,7 +494,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
                 label: Text(
                   _uploadingLogo
                       ? 'Uploading...'
-                      : (_canUploadLogo ? 'Upload logo' : 'Logo (Pro)'),
+                      : (_canUploadLogo ? 'Upload logo' : 'Pro or Premium'),
                 ),
               ),
             ),
