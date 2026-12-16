@@ -1,5 +1,15 @@
 # Ginata production rollout · 16 December 2026
 
+## 16 December · Staff photo review in development
+
+[Build 11 PR](https://github.com/ginataapp-debug/Ginata.application/pull/21) at 5b47e00 is the last signed candidate. Verified Book plus View on an occupied day on PHQ110 and opened the booking inspector. Disposable guest registration passed and test dates were released. Worker account deactivated. The phone still uses the host session.
+
+The separate codex/task-evidence branches add task photo confirmation, conversation bubbles, full screen zoom and recent completed work. These features are not in build 11. The browser worker used the public app first, then the local candidate with the live API. Photo tests used simulated storage. Seven backend tests and 183 Flutter tests passed. Analysis clean.
+
+1. Review [API PR 9](https://github.com/xjijou/Ginata/pull/9) at 3bf4289. Back up before applying backend/migrations/20261216_task_photos.sql. Verify the private ginata-media bucket, service access and no anonymous read on task-evidence. Deploy backend first. Never use public property-images for evidence.
+2. Check staff and owner uploads on a disposable assignment. Verify cancellation, oversize images, unrelated users, reassignment, private downloads after restart and completed history. Check retention of evidence after task deletion. The UI displays recent completed assignments for active staff. Photos are optional and do not mark a task done.
+3. Merge the calendar PR before the stacked staff UI. Increment version code to 12 before packaging, rebuild web and sign with the existing key. Test on PHQ110 before publishing. Roll back clients first, then backend, leaving the additive column intact. No photo migration or deployment has run.
+
 ## 16 December 2026 · Build 11 candidate and live mail
 
 Production backend 01fe410, Render dep-dchancec6qcc73c3gr5g. Booking delivery is enabled on Brevo. Gmail handles everything else. Four templates arrived in Gmail, then a live test booking delivered guest and host notices and the approval. One older guest approval is held in booking_mail_events to avoid a retroactive send. Five stale events were skipped. Disable BOOKING_MAIL_ENABLED to stop booking delivery. Earlier notes below are historical.
