@@ -52,6 +52,17 @@ def send_booking_mail(recipient, subject, text, event_id):
 
 def deliver_booking_mail(factory, batch_size=20):
     """Claim durable jobs before delivery. Ambiguous sends require reconciliation."""
+    # Booking delivery has its own provider. Never consume queued events when
+    # the booking sender is incomplete, even if account email works.
+    if settings.BOOKING_EMAIL_PROVIDER == "brevo":
+        required = ("BREVO_API_KEY", "BREVO_FROM_EMAIL")
+    else:
+        required = ("GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN", "GMAIL_FROM_EMAIL")
+    missing = [name for name in required if not getattr(settings, name).strip()]
+    if missing:
+        logger.warning("Booking email paused. Missing configuration: %s", ", ".join(missing))
+        return
+
     for _ in range(batch_size):
         now = utc_now()
         with factory() as db:
@@ -94,7 +105,7 @@ def deliver_booking_mail(factory, batch_size=20):
                     stay is None or booking.status != "accepted"
                     or stay.organization_id != booking.organization_id
                     or stay.property_id != booking.property_id
-                    or stay.reservation_status == "cancelled"
+                    or stay.reservation_status in ("cancelled", "checked_out")
                 )
             reference = booking.reference if booking else ""
         result = "skipped"
