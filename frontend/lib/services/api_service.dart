@@ -191,7 +191,7 @@ class ApiService {
   static Future<Map<String, dynamic>> issueInvoice(String id) => _map('POST', '/invoices/$id/issue');
   static Future<Map<String, dynamic>> exportInvoice(String id, String format, {String? layoutStyle}) =>
       _map('POST', '/invoices/$id/export', body: {'format': format, 'layout_style': ?layoutStyle});
-  static Future<Map<String, dynamic>> sendInvoice(String id, String channel, String recipient, {String? message}) => _map('POST', '/invoices/$id/send', body: {'channel': channel, 'recipient': recipient, 'custom_message': message});
+  static Future<Map<String, dynamic>> sendInvoice(String id, String channel, String recipient, {String? message, String? layoutStyle}) => _map('POST', '/invoices/$id/send', body: {'channel': channel, 'recipient': recipient, 'custom_message': message, 'layout_style': ?layoutStyle});
   static Future<List<dynamic>> fetchPayments({String? reservationId}) => _list('/payments', query: {'reservation_id': ?reservationId});
   static Future<Map<String, dynamic>> recordPayment(Map<String, dynamic> data) => _map('POST', '/payments', body: data);
   static Future<List<dynamic>> fetchReceipts({String? reservationId}) => _list('/payments/receipts', query: {'reservation_id': ?reservationId});

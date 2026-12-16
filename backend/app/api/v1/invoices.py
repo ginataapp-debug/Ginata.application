@@ -100,7 +100,8 @@ def send_invoice_endpoint(
         db=db,
         organization_id=org_id,
         invoice_id=invoice_id,
-        file_format="pdf"
+        file_format="pdf",
+        layout_style=send_in.layout_style,
     )
 
     attempt = send_document(

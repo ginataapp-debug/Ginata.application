@@ -880,15 +880,45 @@ def test_invoice_and_receipt_pdf_exports_use_selected_layout():
     for path in (f"/api/v1/invoices/{invoice['id']}/export",
                  f"/api/v1/payments/receipts/{receipt['id']}/export"):
         page_contents = []
-        for style in ('classic_monograph', 'modern_corporate'):
+        for style in ('minimalist_luxury', 'classic_monograph', 'modern_corporate'):
             response = client.post(path, json={'format': 'pdf', 'layout_style': style})
             assert response.status_code == 200
             download = client.get(f"/api/v1/documents/{response.json()['id']}/download")
             assert download.status_code == 200
             page = pypdf.PdfReader(io.BytesIO(download.content)).pages[0]
             page_contents.append(page.get_contents().get_data())
-        assert page_contents[0] != page_contents[1]
+        assert len(set(page_contents)) == 3
         assert client.post(path, json={'layout_style': 'invalid'}).status_code == 422
+
+
+def test_invoice_guest_delivery_keeps_selected_design():
+    invoice = client.get('/api/v1/invoices').json()[0]
+    path = f"/api/v1/invoices/{invoice['id']}/send"
+    payload = {'channel': 'secure_link', 'recipient': 'fixture', 'layout_style': 'classic_monograph'}
+    response = client.post(path, json=payload)
+    assert response.status_code == 200
+    doc_id = response.json()['document_id']
+    pdf = client.get(f'/api/v1/documents/{doc_id}/download')
+    page = pypdf.PdfReader(io.BytesIO(pdf.content)).pages[0]
+    assert '/Times-Bold' in {f.get_object()['/BaseFont'] for f in page['/Resources']['/Font'].get_object().values()}
+    assert client.post(path, json={**payload, 'layout_style': 'unknown'}).status_code == 422
+
+
+def test_word_designs_and_workspace_default_are_distinct():
+    invoice = client.get('/api/v1/invoices').json()[0]
+    receipt = client.get('/api/v1/payments/receipts').json()[0]
+    before = client.get('/api/v1/templates').json()
+    for path in (f"/api/v1/invoices/{invoice['id']}/export",
+                 f"/api/v1/payments/receipts/{receipt['id']}/export"):
+        for style in ('minimalist_luxury', 'classic_monograph', 'modern_corporate'):
+            result = client.post(path, json={'format': 'docx', 'layout_style': style})
+            assert result.status_code == 200
+            data = client.get(f"/api/v1/documents/{result.json()['id']}/download")
+            word = docx.Document(io.BytesIO(data.content))
+            title = next(p for p in word.paragraphs if p.style.name == 'Heading 1')
+            assert ('w:shd' in title._p.xml) == (style == 'modern_corporate')
+            assert (title.alignment == 1) == (style == 'classic_monograph')
+    assert client.get('/api/v1/templates').json() == before
 
 
 def test_property_share_link_uses_main_photo_and_public_listing_fields():

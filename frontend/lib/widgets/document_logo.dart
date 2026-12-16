@@ -22,6 +22,7 @@ class DocumentLogo extends StatelessWidget {
     if (url.isEmpty) return const SizedBox.shrink();
     final alignment = centered ? Alignment.center : Alignment.centerLeft;
     return Align(
+      widthFactor: 1,
       alignment: alignment,
       child: Padding(
         padding: const EdgeInsets.only(bottom: 8),
@@ -58,9 +59,11 @@ class DocumentHeading extends StatelessWidget {
     super.key,
     required this.identity,
     required this.details,
+    this.centered = false,
   });
   final Widget identity;
   final Widget details;
+  final bool centered;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -68,13 +71,16 @@ class DocumentHeading extends StatelessWidget {
       final compact =
           constraints.maxWidth < 420 ||
           MediaQuery.textScalerOf(context).scale(14) > 18;
-      if (compact) {
+      if (compact || centered) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             identity,
             const SizedBox(height: 12),
-            Align(alignment: Alignment.centerRight, child: details),
+            Align(
+              alignment: centered ? Alignment.center : Alignment.centerRight,
+              child: details,
+            ),
           ],
         );
       }

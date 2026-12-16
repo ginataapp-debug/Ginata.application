@@ -666,6 +666,7 @@ class GeneratedDocumentResponse(OrmModel):
     created_at: datetime
 
 class DocumentSendRequest(BaseModel):
+    layout_style: Optional[Literal["minimalist_luxury", "classic_monograph", "modern_corporate"]] = None
     channel: str = Field(..., description="'email', 'whatsapp', or 'secure_link'")
     recipient: str = Field(..., description="Email address or WhatsApp phone number")
     custom_message: Optional[str] = None

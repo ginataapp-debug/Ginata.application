@@ -1,4 +1,6 @@
-import '../widgets/document_logo.dart';
+import '../widgets/document_paper.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'organization_settings_screen.dart';
 import '../services/workspace_updates.dart';
 import 'package:flutter/material.dart';
@@ -16,7 +18,8 @@ class InvoiceStudioScreen extends StatefulWidget {
   State<InvoiceStudioScreen> createState() => _InvoiceStudioScreenState();
 }
 
-class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> with VisibleWorkspaceRead<InvoiceStudioScreen> {
+class _InvoiceStudioScreenState extends State<InvoiceStudioScreen>
+    with VisibleWorkspaceRead<InvoiceStudioScreen> {
   @override
   bool get readsOnTabChange => true;
 
@@ -25,7 +28,6 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> with VisibleW
     if (_isLoading || _isIssuing || _isExporting) return;
     await _loadData(quiet: true);
   }
-
 
   // Tab switcher: 'invoices' or 'receipts'
   String _activeTab = 'invoices';
@@ -44,8 +46,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> with VisibleW
   bool _isIssuing = false;
 
   // Selected template layout style
-  String _invoiceLayout = '';
-  String _receiptLayout = '';
+  Map<String, dynamic> _template = {};
   String _mobileView = 'list'; // 'list' or 'preview'
 
   @override
@@ -63,6 +64,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> with VisibleW
         ApiService.fetchInvoices(),
         ApiService.fetchReceipts(),
         ApiService.fetchOrganization(),
+        ApiService.fetchTemplates(),
       ]);
     } on Exception {
       if (mounted && version == _loadVersion && !quiet) {
@@ -74,18 +76,29 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> with VisibleW
       return;
     }
     if (!mounted || version != _loadVersion) return;
-    Map<String, dynamic>? select(List<dynamic> items, Map<String, dynamic>? previous) {
+    Map<String, dynamic>? select(
+      List<dynamic> items,
+      Map<String, dynamic>? previous,
+    ) {
       if (items.isEmpty) return null;
-      if (quiet && previous != null) {
+      if (previous != null) {
         for (final item in items) {
           if (item['id'] == previous['id']) return item as Map<String, dynamic>;
         }
       }
       return items.first as Map<String, dynamic>;
     }
+
     setState(() {
       _loadFailed = false;
       _orgProfile = result[2];
+      final templates = (result[3] as List).whereType<Map<String, dynamic>>();
+      _template = templates.isEmpty
+          ? {}
+          : templates.firstWhere(
+              (t) => t['is_default'] == true,
+              orElse: () => templates.first,
+            );
       _invoices = result[0];
       _receipts = result[1];
       _selectedInvoice = select(_invoices, _selectedInvoice);
@@ -94,27 +107,31 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> with VisibleW
     });
   }
 
-  void _exportInvoiceDoc(String format) async {
-    if (_selectedInvoice == null) return;
+  Future<void> _export(String format) async {
+    final record = _document;
+    if (record == null || _busy) return;
+    final receipt = _receipt;
+    final style = _effective;
     setState(() => _isExporting = true);
-
     try {
-      final doc = await ApiService.exportInvoice(
-        _selectedInvoice!['id'],
-        format,
-        layoutStyle: format == 'pdf' && _invoiceLayout.isNotEmpty ? _invoiceLayout : null,
-      );
-      final token = doc['secure_token']?.toString();
-      final fileName = (doc['file_name'] ?? 'invoice.$format').toString();
-      final apiPath = token != null && token.isNotEmpty
-          ? '/public/documents/$token/download'
-          : '/documents/${doc['id']}/download';
+      final doc = receipt
+          ? await ApiService.exportReceipt(
+              record['id'],
+              format: format,
+              layoutStyle: style,
+            )
+          : await ApiService.exportInvoice(
+              record['id'],
+              format,
+              layoutStyle: format == 'csv' ? null : style,
+            );
       if (!mounted) return;
-      setState(() => _isExporting = false);
+      final fileName = doc['file_name']?.toString() ?? 'document.$format';
+      final apiPath = '/documents/${doc["id"]}/download';
       if (format == 'pdf') {
         await openPdfViewer(
           context,
-          title: 'Invoice',
+          title: documentLayouts[style]!,
           fileName: fileName,
           apiPath: apiPath,
         );
@@ -125,67 +142,20 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> with VisibleW
             context,
             bytes: bytes,
             fileName: fileName,
-            mimeType: format == 'csv' ? 'text/csv' : 'application/octet-stream',
+            mimeType: format == 'csv'
+                ? 'text/csv'
+                : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
           );
         }
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _isExporting = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Export error: $e'),
-            backgroundColor: GinataColors.alertTerracotta,
-          ),
-        );
-      }
-    }
-  }
-
-  Future<void> _exportReceiptDoc({String format = 'pdf'}) async {
-    if (_selectedReceipt == null) return;
-    setState(() => _isExporting = true);
-
-    try {
-      final doc = await ApiService.exportReceipt(
-        _selectedReceipt!['id'].toString(),
-        format: format,
-        layoutStyle: format == 'pdf' && _receiptLayout.isNotEmpty ? _receiptLayout : null,
-      );
-      final token = doc['secure_token']?.toString();
-      final fileName = (doc['file_name'] ?? 'receipt.$format').toString();
-      final apiPath = token != null && token.isNotEmpty
-          ? '/public/documents/$token/download'
-          : '/documents/${doc['id']}/download';
-      if (!mounted) return;
-      setState(() => _isExporting = false);
-      if (format == 'pdf') {
-        await openPdfViewer(
+        ScaffoldMessenger.of(
           context,
-          title: 'Receipt',
-          fileName: fileName,
-          apiPath: apiPath,
-        );
-      } else {
-        final bytes = await ApiService.downloadBytes(apiPath);
-        if (!mounted) return;
-        await saveDocumentToDevice(
-          context,
-          bytes: bytes,
-          fileName: fileName,
-          mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        );
+        ).showSnackBar(SnackBar(content: Text('Could not export. $e')));
       }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _isExporting = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Export error: $e'),
-            backgroundColor: GinataColors.alertTerracotta,
-          ),
-        );
-      }
+    } finally {
+      if (mounted) setState(() => _isExporting = false);
     }
   }
 
@@ -195,8 +165,9 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> with VisibleW
 
     try {
       final updated = await ApiService.issueInvoice(_selectedInvoice!['id']);
+      if (!mounted) return;
       setState(() => _selectedInvoice = updated);
-      _loadData();
+      _loadData(quiet: true);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -670,7 +641,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> with VisibleW
                                 payload,
                               );
                               setState(() => _selectedInvoice = updated);
-                              _loadData();
+                              _loadData(quiet: true);
                               if (mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
@@ -927,7 +898,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> with VisibleW
                               payload,
                             );
                             setState(() => _selectedReceipt = updated);
-                            _loadData();
+                            _loadData(quiet: true);
                             if (mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
@@ -959,179 +930,95 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> with VisibleW
     );
   }
 
-  void _openSendDialog() {
-    if (_selectedInvoice == null) return;
-    final guestEmail =
-        _selectedInvoice!['billing_email'] ?? 'guest@example.com';
-    final guestPhone = _selectedInvoice!['billing_phone'] ?? '+254 700 000 000';
-
-    final emailCtrl = TextEditingController(text: guestEmail);
-    final phoneCtrl = TextEditingController(text: guestPhone);
-    String channel = 'email';
-    bool sending = false;
-    Map<String, dynamic>? deliveryResult;
-
-    showDialog(
+  Future<void> _openSendDialog() async {
+    final invoice = _selectedInvoice;
+    if (invoice == null || _busy) return;
+    final style = _effective;
+    var email = (invoice['billing_email'] ?? '').toString();
+    final form = GlobalKey<FormState>();
+    final channel = await showDialog<String>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (dialogCtx, setDialogState) {
-          if (deliveryResult != null) {
-            return AlertDialog(
-              title: const Text('Delivery Attempt Recorded'),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        deliveryResult!['status'] == 'sent' ||
-                                deliveryResult!['status'] == 'delivered'
-                            ? Icons.check_circle
-                            : Icons.error,
-                        color:
-                            deliveryResult!['status'] == 'sent' ||
-                                deliveryResult!['status'] == 'delivered'
-                            ? GinataColors.secondary
-                            : GinataColors.alertTerracotta,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Status: ${deliveryResult!['status'].toString().toUpperCase()}',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text('Recipient: ${deliveryResult!['recipient']}'),
-                  Text('Channel: ${deliveryResult!['channel']}'),
-                  if (deliveryResult!['error_message'] != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      'Error: ${deliveryResult!['error_message']}',
-                      style: const TextStyle(
-                        color: GinataColors.alertTerracotta,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogCtx),
-                  child: const Text('Done'),
-                ),
-              ],
-            );
-          }
-
-          return AlertDialog(
-            title: const Text('Send Invoice to Guest'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Choose verified delivery channel:',
-                  style: TextStyle(fontSize: 12),
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  initialValue: channel,
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'email',
-                      child: Text('Email with PDF Attachment'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'whatsapp',
-                      child: Text('WhatsApp Business Invite'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'secure_link',
-                      child: Text('Generate Secure Download Link'),
-                    ),
-                  ],
-                  onChanged: (v) =>
-                      setDialogState(() => channel = v ?? 'email'),
-                ),
-                const SizedBox(height: 12),
-                if (channel == 'email')
-                  TextFormField(
-                    controller: emailCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Guest Email Address *',
-                    ),
-                  ),
-                if (channel == 'whatsapp')
-                  TextFormField(
-                    controller: phoneCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Guest WhatsApp Number *',
-                    ),
-                  ),
-                if (channel == 'secure_link')
-                  Text(
-                    'Generates an unguessable 14-day download URL without sensitive record IDs.',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: GinataColors.textSecondaryOf(context),
-                    ),
-                  ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogCtx),
-                child: const Text('Cancel'),
-              ),
-              ElevatedButton.icon(
-                icon: sending
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2,
-                        ),
-                      )
-                    : const Icon(Icons.send, size: 16),
-                label: Text(sending ? 'Sending...' : 'Send Now'),
-                onPressed: sending
+      builder: (ctx) => AlertDialog(
+        scrollable: true,
+        title: const Text('Send invoice'),
+        content: Form(
+          key: form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('${invoice["invoice_number"]} · ${documentLayouts[style]}'),
+              const SizedBox(height: 16),
+              TextFormField(
+                initialValue: email,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: 'Guest email'),
+                onChanged: (value) => email = value.trim(),
+                validator: (value) =>
+                    RegExp(
+                      r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                    ).hasMatch(value?.trim() ?? '')
                     ? null
-                    : () async {
-                        setDialogState(() => sending = true);
-                        try {
-                          final recipient = channel == 'email'
-                              ? emailCtrl.text.trim()
-                              : channel == 'whatsapp'
-                              ? phoneCtrl.text.trim()
-                              : 'secure_guest_link';
-
-                          final res = await ApiService.sendInvoice(
-                            _selectedInvoice!['id'],
-                            channel,
-                            recipient,
-                          );
-                          setDialogState(() {
-                            deliveryResult = res;
-                            sending = false;
-                          });
-                        } catch (e) {
-                          setDialogState(() => sending = false);
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Delivery error: $e')),
-                            );
-                          }
-                        }
-                      },
+                    : 'Enter a valid email address.',
+              ),
+              const SizedBox(height: 12),
+              const Text('Your guest gets a private link to the PDF.'),
+              TextButton.icon(
+                onPressed: () => Navigator.pop(ctx, 'whatsapp'),
+                icon: const Icon(Icons.chat_outlined),
+                label: const Text('Open in WhatsApp'),
               ),
             ],
-          );
-        },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (form.currentState!.validate()) Navigator.pop(ctx, 'email');
+            },
+            child: const Text('Send email'),
+          ),
+        ],
       ),
     );
+    if (channel == null || !mounted) return;
+    if (channel == 'whatsapp') {
+      await _copyLink(whatsapp: true);
+      return;
+    }
+    setState(() => _isExporting = true);
+    try {
+      final result = await ApiService.sendInvoice(
+        invoice['id'],
+        'email',
+        email.trim(),
+        layoutStyle: style,
+      );
+      if (!mounted) return;
+      final ok = ['sent', 'delivered'].contains(result['status']);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            ok
+                ? 'Email sent to $email.'
+                : result['error_message'] ??
+                      'Delivery failed. Try copying the PDF link.',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not send invoice. $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _isExporting = false);
+    }
   }
 
   void _openCreateInvoiceDialog() async {
@@ -1356,7 +1243,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> with VisibleW
                     _selectedInvoice = newInv;
                     _mobileView = 'preview';
                   });
-                  _loadData();
+                  _loadData(quiet: true);
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text('Created ${newInv['invoice_number']}!'),
@@ -1379,1347 +1266,448 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> with VisibleW
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (_loadFailed && !_isLoading) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Invoices & Receipts')),
-        body: Center(
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.all(24),
-            children: [
-              const Text('Could not load your documents. Check your connection.',
-                  textAlign: TextAlign.center),
-              const SizedBox(height: 16),
-              Center(child: FilledButton(onPressed: _loadData, child: const Text('Try again'))),
-            ],
-          ),
-        ),
-      );
-    }
-    return Scaffold(
-      appBar: AppBar(
-        title: const FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            'Invoices & Receipts',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-          ),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Business logo',
-            icon: const Icon(Icons.add_photo_alternate_outlined),
-            onPressed: () async {
-              await Navigator.of(context).push<void>(
-                MaterialPageRoute(
-                  builder: (_) => const OrganizationSettingsScreen(openBranding: true),
-                ),
-              );
-              if (mounted) await _loadData(quiet: true);
-            },
-          ),
-          IconButton(
-            icon: Icon(
-              Icons.note_add_outlined,
-              color: GinataColors.primaryOf(context),
-              size: 24,
-            ),
-            tooltip: 'New Document',
-            onPressed: _openCreateInvoiceDialog,
-          ),
-          const SizedBox(width: 8),
-        ],
+  bool get _receipt => _activeTab == 'receipts';
+  Map<String, dynamic>? get _document =>
+      _receipt ? _selectedReceipt : _selectedInvoice;
+  final Map<String, String> _overrides = {};
+  String get _selectionKey => '$_activeTab/${_document?["id"]}';
+  String get _choice => _overrides[_selectionKey] ?? '';
+  String get _effective =>
+      _choice.isEmpty ? workspaceLayout(_template) : _choice;
+  bool get _busy => _isExporting || _isIssuing;
+
+  Future<void> _openBranding() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => const OrganizationSettingsScreen(openBranding: true),
       ),
-      body: _isLoading
-          ? Center(
-              child: CircularProgressIndicator(
-                color: GinataColors.primaryOf(context),
+    );
+    if (mounted) await _loadData(quiet: true);
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) =>
+        _buildStudio(context, constraints.maxWidth >= 720),
+  );
+
+  Widget _buildStudio(BuildContext context, bool wide) {
+    final preview = !wide && _mobileView == 'preview';
+    final colors = Theme.of(context).colorScheme;
+    return PopScope(
+      canPop: !preview,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && preview) setState(() => _mobileView = 'list');
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          titleSpacing: preview ? 0 : 16,
+          leading: preview
+              ? IconButton(
+                  tooltip: 'Documents',
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  onPressed: () => setState(() => _mobileView = 'list'),
+                )
+              : null,
+          title: Text(
+            preview
+                ? (_receipt ? 'Receipt' : 'Invoice')
+                : 'Invoices & Receipts',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          actions: [
+            IconButton(
+              tooltip: 'Business logo',
+              icon: const Icon(Icons.add_photo_alternate_outlined),
+              onPressed: _busy ? null : _openBranding,
+            ),
+            if (preview && _document != null)
+              _actions()
+            else
+              IconButton(
+                tooltip: 'New Document',
+                icon: const Icon(Icons.add_rounded),
+                onPressed: _busy ? null : _openCreateInvoiceDialog,
               ),
-            )
-          : LayoutBuilder(
-              builder: (ctx, constraints) {
-                final isWide = constraints.maxWidth >= 720;
-
-                Widget navPanel = Container(
-                  width: isWide ? 320 : double.infinity,
-                  decoration: BoxDecoration(
-                    color: GinataColors.surfaceOf(context),
-                    border: isWide
-                        ? Border(
-                            right: BorderSide(
-                              color: GinataColors.surfaceContainerHighOf(
-                                context,
-                              ),
-                            ),
-                          )
-                        : null,
-                  ),
-                  child: Column(
-                    children: [
-                      // Segmented Control: Invoices vs Receipts
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                        child: Container(
-                          padding: const EdgeInsets.all(3),
-                          decoration: BoxDecoration(
-                            color: GinataColors.surfaceContainerHighOf(context),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: InkWell(
-                                  onTap: () =>
-                                      setState(() => _activeTab = 'invoices'),
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 8,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: _activeTab == 'invoices'
-                                          ? GinataColors.surfaceOf(context)
-                                          : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    alignment: Alignment.center,
-                                    child: Text(
-                                      'Invoices (${_invoices.length})',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: _activeTab == 'invoices'
-                                            ? FontWeight.bold
-                                            : FontWeight.w500,
-                                        color: _activeTab == 'invoices'
-                                            ? GinataColors.primary
-                                            : GinataColors.textSecondaryOf(
-                                                context,
-                                              ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Expanded(
-                                child: InkWell(
-                                  onTap: () =>
-                                      setState(() => _activeTab = 'receipts'),
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 8,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: _activeTab == 'receipts'
-                                          ? GinataColors.surfaceOf(context)
-                                          : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    alignment: Alignment.center,
-                                    child: Text(
-                                      'Receipts (${_receipts.length})',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: _activeTab == 'receipts'
-                                            ? FontWeight.bold
-                                            : FontWeight.w500,
-                                        color: _activeTab == 'receipts'
-                                            ? GinataColors.primary
-                                            : GinataColors.textSecondaryOf(
-                                                context,
-                                              ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-
-                      // Document List Items
-                      Expanded(
-                        child: _activeTab == 'invoices'
-                            ? _buildInvoicesList()
-                            : _buildReceiptsList(),
-                      ),
-                    ],
-                  ),
-                );
-
-                Widget previewPanel = Column(
+            const SizedBox(width: 6),
+          ],
+        ),
+        body: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : _loadFailed
+            ? Center(
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.all(24),
                   children: [
-                    if (!isWide)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          icon: const Icon(Icons.arrow_back, size: 18),
-                          label: const Text('Documents'),
-                          onPressed: () => setState(() => _mobileView = 'list'),
-                        ),
+                    const Text(
+                      'Could not load your documents. Check your connection.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                    Center(
+                      child: FilledButton(
+                        onPressed: _loadData,
+                        child: const Text('Try again'),
                       ),
-                    Expanded(
-                      child: _activeTab == 'invoices'
-                          ? _buildInvoiceStudioPreview()
-                          : _buildReceiptStudioPreview(),
                     ),
                   ],
-                );
-
-                if (isWide) {
+                ),
+              )
+            : LayoutBuilder(
+                builder: (context, constraints) {
+                  if (!wide) return preview ? _detail(false) : _list(false);
                   return Row(
                     children: [
-                      navPanel,
-                      Expanded(child: previewPanel),
+                      SizedBox(
+                        width: (constraints.maxWidth * .32)
+                            .clamp(265, 350)
+                            .toDouble(),
+                        child: _list(true),
+                      ),
+                      VerticalDivider(width: 1, color: colors.outlineVariant),
+                      Expanded(child: _detail(true)),
                     ],
                   );
-                } else {
-                  return _mobileView == 'list' ? navPanel : previewPanel;
-                }
-              },
-            ),
-    );
-  }
-
-  Widget _buildInvoicesList() {
-    if (_invoices.isEmpty) {
-      return const Center(child: Text('No invoices generated yet.'));
-    }
-    return ListView.builder(
-      itemCount: _invoices.length,
-      itemBuilder: (ctx, idx) {
-        final inv = _invoices[idx];
-        final isSel = _selectedInvoice?['id'] == inv['id'];
-        final isIssued = inv['status'] == 'issued';
-        final isPaid = inv['status'] == 'paid';
-
-        return Material(
-          color: isSel
-              ? GinataColors.surfaceContainerLowOf(context)
-              : Colors.transparent,
-          child: ListTile(
-            onTap: () => setState(() {
-              _selectedInvoice = inv as Map<String, dynamic>;
-              _mobileView = 'preview';
-            }),
-            leading: CircleAvatar(
-              backgroundColor: isPaid
-                  ? GinataColors.secondaryContainer
-                  : GinataColors.surfaceContainerHighOf(context),
-              child: Icon(
-                isPaid ? Icons.check : Icons.receipt_long,
-                size: 16,
-                color: isPaid
-                    ? GinataColors.primary
-                    : GinataColors.textSecondaryOf(context),
+                },
               ),
-            ),
-            title: Text(
-              inv['invoice_number'] ?? '',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-            ),
-            subtitle: Text(
-              '${inv['billing_name'] ?? ''} • ${GinataFormatters.formatKES(inv['grand_total'])}',
-              style: const TextStyle(fontSize: 11),
-            ),
-            trailing: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: isIssued || isPaid
-                    ? GinataColors.secondaryContainer
-                    : GinataColors.surfaceContainerHighOf(context),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                (inv['status'] ?? 'draft').toString().replaceAll('_', ' ').toUpperCase(),
-                style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.bold,
-                  color: isIssued || isPaid
-                      ? GinataColors.primary
-                      : GinataColors.textSecondaryOf(context),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildReceiptsList() {
-    if (_receipts.isEmpty) {
-      return const Center(child: Text('No payment receipts recorded yet.'));
-    }
-    return ListView.builder(
-      itemCount: _receipts.length,
-      itemBuilder: (ctx, idx) {
-        final rec = _receipts[idx];
-        final isSel = _selectedReceipt?['id'] == rec['id'];
-
-        return Material(
-          color: isSel
-              ? GinataColors.surfaceContainerLowOf(context)
-              : Colors.transparent,
-          child: ListTile(
-            onTap: () => setState(() {
-              _selectedReceipt = rec as Map<String, dynamic>;
-              _mobileView = 'preview';
-            }),
-            leading: CircleAvatar(
-              backgroundColor: GinataColors.secondaryContainer,
-              child: Icon(
-                Icons.verified,
-                size: 16,
-                color: GinataColors.primaryOf(context),
-              ),
-            ),
-            title: Text(
-              rec['receipt_number'] ?? '',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-            ),
-            subtitle: Text(
-              '${rec['issued_to_name'] ?? 'Guest'} • ${GinataFormatters.formatKES(rec['amount_received'])}',
-              style: const TextStyle(fontSize: 11),
-            ),
-            trailing: Text(
-              rec['receipt_date'] ?? '',
-              style: TextStyle(
-                fontSize: 10,
-                color: GinataColors.textSecondaryOf(context),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _pdfLayoutPicker({required bool receipt}) {
-    return DropdownButton<String>(
-      value: receipt ? _receiptLayout : _invoiceLayout,
-      isExpanded: true,
-      items: const [
-        DropdownMenuItem(value: '', child: Text('Workspace default')),
-        DropdownMenuItem(value: 'minimalist_luxury', child: Text('Minimalist Luxury')),
-        DropdownMenuItem(value: 'classic_monograph', child: Text('Classic Monograph')),
-        DropdownMenuItem(value: 'modern_corporate', child: Text('Modern Corporate')),
-      ],
-      onChanged: _isExporting ? null : (value) {
-        if (value == null) return;
-        setState(() {
-          if (receipt) {
-            _receiptLayout = value;
-          } else {
-            _invoiceLayout = value;
-          }
-        });
-      },
-    );
-  }
-
-  Widget _buildInvoiceStudioPreview() {
-    if (_selectedInvoice == null) {
-      return const Center(child: Text('Select an invoice to preview'));
-    }
-
-    return Container(
-      color: GinataColors.backgroundOf(context),
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Studio Controls Ribbon
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            runSpacing: 10,
-            spacing: 12,
-            children: [
-              SizedBox(width: 205, child: _pdfLayoutPicker(receipt: false)),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  // Edit Invoice Button
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: GinataColors.primaryOf(context),
-                      foregroundColor: GinataColors.onPrimaryOf(context),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                    ),
-                    icon: const Icon(Icons.edit, size: 14),
-                    label: const Text(
-                      'Edit Invoice',
-                      style: TextStyle(fontSize: 11),
-                    ),
-                    onPressed: _openEditInvoiceDialog,
-                  ),
-                  if (_selectedInvoice!['status'] == 'draft')
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
-                      ),
-                      icon: _isIssuing
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.lock_outline, size: 14),
-                      label: const Text(
-                        'Issue Document',
-                        style: TextStyle(fontSize: 11),
-                      ),
-                      onPressed: _isIssuing ? null : _issueInvoice,
-                    ),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                    ),
-                    icon: Icon(
-                      Icons.picture_as_pdf,
-                      size: 14,
-                      color: GinataColors.primaryOf(context),
-                    ),
-                    label: const Text('PDF', style: TextStyle(fontSize: 11)),
-                    onPressed: _isExporting
-                        ? null
-                        : () => _exportInvoiceDoc('pdf'),
-                  ),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                    ),
-                    icon: Icon(
-                      Icons.description,
-                      size: 14,
-                      color: GinataColors.secondaryOf(context),
-                    ),
-                    label: const Text(
-                      'Word DOCX',
-                      style: TextStyle(fontSize: 11),
-                    ),
-                    onPressed: _isExporting
-                        ? null
-                        : () => _exportInvoiceDoc('docx'),
-                  ),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                    ),
-                    icon: Icon(
-                      Icons.table_chart,
-                      size: 14,
-                      color: GinataColors.textSecondaryOf(context),
-                    ),
-                    label: const Text('CSV', style: TextStyle(fontSize: 11)),
-                    onPressed: _isExporting
-                        ? null
-                        : () => _exportInvoiceDoc('csv'),
-                  ),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: GinataColors.secondary,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
-                      ),
-                    ),
-                    icon: const Icon(Icons.send, size: 14),
-                    label: const Text(
-                      'Send to Guest',
-                      style: TextStyle(fontSize: 11),
-                    ),
-                    onPressed: _openSendDialog,
-                  ),
-                ],
-              ),
-            ],
-          ),
-          Divider(
-            height: 24,
-            color: GinataColors.surfaceContainerHighOf(context),
-          ),
-
-          // Interactive Live Preview Card (Clean - NO KRA PIN)
-          Expanded(
-            child: LayoutBuilder(
-              builder: (ctx, constraints) {
-                final viewport = constraints.maxWidth.isFinite
-                    ? constraints.maxWidth
-                    : 660.0;
-                final previewWidth = viewport >= 680
-                    ? 620.0
-                    : (viewport - 8).clamp(280.0, 620.0);
-                final pad = viewport >= 680 ? 32.0 : 18.0;
-                return SingleChildScrollView(
-                  scrollDirection: Axis.vertical,
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Center(
-                      child: Container(
-                        width: previewWidth,
-                        padding: EdgeInsets.all(pad),
-                        decoration: BoxDecoration(
-                          color: GinataColors.surfaceOf(context),
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x14000000),
-                              blurRadius: 24,
-                              offset: Offset(0, 6),
-                            ),
-                          ],
-                          border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.12)),
-                        ),
-                        child: _buildLiveInvoicePreviewContent(
-                          _selectedInvoice!,
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
       ),
     );
   }
 
-  Widget _buildReceiptStudioPreview() {
-    if (_selectedReceipt == null) {
-      return const Center(child: Text('Select a receipt to preview'));
-    }
-
-    final rec = _selectedReceipt!;
-
-    return Container(
-      color: GinataColors.backgroundOf(context),
-      padding: const EdgeInsets.all(24),
+  Widget _list(bool wide) {
+    final colors = Theme.of(context).colorScheme;
+    final items = _receipt ? _receipts : _invoices;
+    return Material(
+      color: colors.surface,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Studio Controls Ribbon for Receipt
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            runSpacing: 10,
-            spacing: 12,
-            children: [
-              Text(
-                'PAYMENT RECEIPT: ${rec['receipt_number']}',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: GinataColors.primaryOf(context),
-                ),
-              ),
-              SizedBox(width: 205, child: _pdfLayoutPicker(receipt: true)),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: GinataColors.primaryOf(context),
-                      foregroundColor: GinataColors.onPrimaryOf(context),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<String>(
+                showSelectedIcon: false,
+                selected: {_activeTab},
+                segments: [
+                  ButtonSegment(
+                    value: 'invoices',
+                    label: Text(
+                      'Invoices (${_invoices.length})',
+                      textAlign: TextAlign.center,
                     ),
-                    icon: const Icon(Icons.edit, size: 14),
-                    label: const Text(
-                      'Edit Receipt',
-                      style: TextStyle(fontSize: 11),
-                    ),
-                    onPressed: _openEditReceiptDialog,
                   ),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
+                  ButtonSegment(
+                    value: 'receipts',
+                    label: Text(
+                      'Receipts (${_receipts.length})',
+                      textAlign: TextAlign.center,
                     ),
-                    icon: Icon(
-                      Icons.picture_as_pdf,
-                      size: 14,
-                      color: GinataColors.primaryOf(context),
-                    ),
-                    label: const Text(
-                      'Download PDF Receipt',
-                      style: TextStyle(fontSize: 11),
-                    ),
-                    onPressed: _isExporting ? null : () => _exportReceiptDoc(),
-                  ),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.description_outlined, size: 14),
-                    label: const Text('Download Word receipt'),
-                    onPressed: _isExporting
-                        ? null
-                        : () => _exportReceiptDoc(format: 'docx'),
                   ),
                 ],
+                onSelectionChanged: _busy
+                    ? null
+                    : (v) => setState(() => _activeTab = v.single),
               ),
-            ],
+            ),
           ),
-          Divider(
-            height: 24,
-            color: GinataColors.surfaceContainerHighOf(context),
-          ),
-
-          // Live Official Receipt Card
           Expanded(
-            child: LayoutBuilder(
-              builder: (ctx, constraints) {
-                final viewport = constraints.maxWidth.isFinite
-                    ? constraints.maxWidth
-                    : 620.0;
-                final previewWidth = viewport >= 640
-                    ? 580.0
-                    : (viewport - 8).clamp(280.0, 580.0);
-                final pad = viewport >= 640 ? 32.0 : 18.0;
-                return SingleChildScrollView(
-                  scrollDirection: Axis.vertical,
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Center(
-                      child: Container(
-                        width: previewWidth,
-                        padding: EdgeInsets.all(pad),
-                        decoration: BoxDecoration(
-                          color: GinataColors.surfaceOf(context),
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x14000000),
-                              blurRadius: 24,
-                              offset: Offset(0, 6),
+            child: items.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        _receipt
+                            ? 'Receipts appear here when you record a payment.'
+                            : 'Create your first invoice with the + button.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  )
+                : ListView.separated(
+                    key: PageStorageKey(_activeTab),
+                    padding: const EdgeInsets.fromLTRB(10, 0, 10, 28),
+                    itemCount: items.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 4),
+                    itemBuilder: (context, i) {
+                      final record = items[i] as Map<String, dynamic>;
+                      final selected = wide && _document?['id'] == record['id'];
+                      final name =
+                          record[_receipt
+                              ? 'issued_to_name'
+                              : 'billing_name'] ??
+                          'Guest';
+                      final amount = documentMoney(
+                        record,
+                        record[_receipt ? 'amount_received' : 'grand_total'],
+                      );
+                      final reference =
+                          record[_receipt
+                              ? 'receipt_number'
+                              : 'invoice_number'] ??
+                          '';
+                      final status =
+                          (_receipt ? record['receipt_date'] : record['status'])
+                              ?.toString()
+                              .replaceAll('_', ' ') ??
+                          '';
+                      return Material(
+                        color: selected
+                            ? colors.primary.withValues(alpha: .1)
+                            : colors.surface,
+                        borderRadius: BorderRadius.circular(14),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: _busy
+                              ? null
+                              : () => setState(() {
+                                  if (_receipt) {
+                                    _selectedReceipt = record;
+                                  } else {
+                                    _selectedInvoice = record;
+                                  }
+                                  _mobileView = 'preview';
+                                }),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 13,
+                              vertical: 15,
                             ),
-                          ],
-                          border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.12)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Header with Logo
-                            DocumentHeading(
-                              identity: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  DocumentLogo(
-                                    logoUrl: _orgProfile?['logo_url']
-                                        ?.toString(),
-                                  ),
-                                  Text(
-                                    _orgProfile?['name']?.isNotEmpty == true
-                                        ? _orgProfile!['name']
-                                        : 'Ginata Host',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.bold,
-                                      color: GinataColors.primaryOf(context),
-                                    ),
-                                  ),
-                                  Text(
-                                    '${_orgProfile?['city'] ?? "Nairobi, Kenya"}${_orgProfile?["email"]?.isNotEmpty == true ? " • ${_orgProfile!["email"]}" : ""}',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: GinataColors.textSecondaryOf(
-                                        context,
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        name,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          color: colors.onSurface,
+                                          fontSize: 15,
+                                        ),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              details: Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    'PAYMENT RECEIPT',
-                                    style: TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                      color: GinataColors.primaryOf(context),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Receipt No: ${rec['receipt_number']}',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: GinataColors.secondaryOf(context),
-                                    ),
-                                  ),
-                                  Text(
-                                    'Date: ${rec['receipt_date']}',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: GinataColors.textSecondaryOf(
-                                        context,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            Divider(
-                              color: GinataColors.surfaceContainerHighOf(
-                                context,
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-
-                            // Amount Received Big Card
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(20),
-                              decoration: BoxDecoration(
-                                color: GinataColors.secondaryContainer
-                                    .withValues(alpha: 0.3),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: GinataColors.secondaryOf(
-                                    context,
-                                  ).withValues(alpha: 0.3),
-                                ),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    'AMOUNT RECEIVED',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: 1.2,
-                                      color: GinataColors.secondaryOf(context),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    GinataFormatters.formatKES(
-                                      rec['amount_received'],
-                                    ),
-                                    style: TextStyle(
-                                      fontSize: 26,
-                                      fontWeight: FontWeight.bold,
-                                      color: GinataColors.primaryOf(context),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Payment Method: ${(rec['payment_method'] ?? 'M-Pesa').toString().toUpperCase()}',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: GinataColors.textPrimaryOf(
-                                        context,
-                                      ),
-                                    ),
-                                  ),
-                                  if (rec['transaction_reference'] != null)
-                                    Text(
-                                      'Transaction Ref: ${rec['transaction_reference']}',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: GinataColors.textSecondaryOf(
-                                          context,
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        reference,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: colors.onSurfaceVariant,
                                         ),
                                       ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-
-                            // Details Grid
-                            Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: GinataColors.surfaceSubduedOf(context),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Column(
-                                children: [
-                                  _buildTotalRow(
-                                    'Issued To (Payer)',
-                                    rec['issued_to_name'] ?? 'Valued Guest',
-                                    isBold: true,
+                                    ],
                                   ),
-                                  const SizedBox(height: 6),
-                                  _buildTotalRow(
-                                    'Issued By (Host)',
-                                    rec['issued_by_name'] ??
-                                        (_orgProfile?['name'] ?? 'Host'),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  _buildTotalRow(
-                                    'Currency',
-                                    rec['currency'] ?? 'KES',
-                                  ),
-                                  const Divider(height: 16),
-                                  _buildTotalRow(
-                                    'Remaining Balance Due',
-                                    GinataFormatters.formatKES(
-                                      rec['remaining_balance'],
-                                    ),
-                                    isLarge: true,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 24),
-
-                            // Footer Thank You Note
-                            Center(
-                              child: Column(
-                                children: [
-                                  Text(
-                                    'Official Verification & Financial Audit Record',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                      color: GinataColors.secondaryOf(context),
-                                    ),
-                                  ),
-                                  SizedBox(height: 2),
-                                  Text(
-                                    'Thank you for choosing ${_orgProfile?['name'] ?? 'Ginata Luxury Accommodations'}.',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontStyle: FontStyle.italic,
-                                      color: GinataColors.textSecondaryOf(
-                                        context,
+                                ),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        amount,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          color: colors.primary,
+                                          fontSize: 14,
+                                        ),
+                                        textAlign: TextAlign.end,
                                       ),
-                                    ),
+                                      if (status.isNotEmpty)
+                                        Text(
+                                          '${status[0].toUpperCase()}${status.substring(1)}',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: colors.onSurfaceVariant,
+                                          ),
+                                        ),
+                                    ],
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildInvoiceItems(List<dynamic> items) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // Keep amounts and quantities together when four columns won't fit.
-        final scale = MediaQuery.textScalerOf(context).scale(11) / 11;
-        if (constraints.maxWidth < 500 * scale) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final item in items) ...[
-                Text(
-                  item['description'] ?? '',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 4),
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  spacing: 12,
-                  runSpacing: 4,
-                  children: [
-                    Text(
-                      "${item['quantity'] ?? 1} × ${GinataFormatters.formatKES(item['unit_price'])}",
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: GinataColors.textSecondaryOf(context),
-                      ),
-                    ),
-                    Text(
-                      GinataFormatters.formatKES(item['total_amount']),
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                    ),
-                  ],
-                ),
-                const Divider(height: 20),
-              ],
-            ],
-          );
-        }
-        return Table(
-          columnWidths: const {
-            0: FlexColumnWidth(4),
-            1: FixedColumnWidth(64),
-            2: FlexColumnWidth(2),
-            3: FlexColumnWidth(2),
-          },
-          border: TableBorder.all(
-            color: GinataColors.surfaceContainerHighOf(context),
-            width: 0.5,
-          ),
-          children: [
-            TableRow(
-              decoration: BoxDecoration(color: GinataColors.primaryOf(context)),
-              children: const [
-                Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Text(
-                    'Description',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Text(
-                    'Qty',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Text(
-                    'Unit Price',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Text(
-                    'Total (KES)',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            ...items.map(
-              (li) => TableRow(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Text(
-                      li['description'] ?? '',
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Text(
-                      li['quantity']?.toString() ?? '1',
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Text(
-                      GinataFormatters.formatKES(li['unit_price']),
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Text(
-                      GinataFormatters.formatKES(li['total_amount']),
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+  Future<void> _copyLink({bool whatsapp = false}) async {
+    final doc = _document;
+    if (doc == null || _busy) return;
+    setState(() => _isExporting = true);
+    try {
+      final result = _receipt
+          ? await ApiService.exportReceipt(doc['id'], layoutStyle: _effective)
+          : await ApiService.exportInvoice(
+              doc['id'],
+              'pdf',
+              layoutStyle: _effective,
+            );
+      final token = result['secure_token']?.toString();
+      if (token == null || token.isEmpty) {
+        throw Exception('No sharing link returned.');
+      }
+      if (!mounted) return;
+      final link = '${ApiService.baseUrl}/public/documents/$token/download';
+      if (whatsapp) {
+        final digits = (doc['billing_phone'] ?? '').toString().replaceAll(
+          RegExp(r'[^0-9]'),
+          '',
         );
-      },
-    );
+        final phone = digits.startsWith('0') ? '' : digits;
+        final uri = Uri.https('wa.me', '/$phone', {
+          'text': 'Your invoice ${doc["invoice_number"]} is ready. $link',
+        });
+        if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+      }
+      await Clipboard.setData(ClipboardData(text: link));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('PDF link copied. Share it only with your guest.'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not copy link. $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _isExporting = false);
+    }
   }
 
-  Widget _buildLiveInvoicePreviewContent(Map<String, dynamic> inv) {
-    final docType = (inv['document_type'] ?? 'invoice').toString();
-    final docTitle = docType == 'pro_forma'
-        ? 'PRO FORMA INVOICE'
-        : docType == 'quotation'
-        ? 'PRICE QUOTATION'
-        : 'INVOICE';
-    final lineItems = (inv['line_items'] as List<dynamic>?) ?? [];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Document Top Header with Logo (NO KRA PIN)
-        DocumentHeading(
-          identity: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              DocumentLogo(logoUrl: _orgProfile?['logo_url']?.toString()),
-              Text(
-                inv['supplier_name'] ??
-                    (_orgProfile?['name']?.isNotEmpty == true
-                        ? _orgProfile!['name']
-                        : 'Ginata Host'),
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: GinataColors.primaryOf(context),
-                ),
-              ),
-              Text(
-                inv['supplier_address'] ??
-                    (_orgProfile?['address']?.isNotEmpty == true
-                        ? _orgProfile!['address']
-                        : 'Nairobi, Kenya'),
-                style: TextStyle(
-                  fontSize: 11,
-                  color: GinataColors.textSecondaryOf(context),
-                ),
-              ),
-              if ((inv['supplier_email'] ?? _orgProfile?['email']) != null &&
-                  (inv['supplier_email'] ?? _orgProfile?['email'])
-                      .toString()
-                      .isNotEmpty)
-                Text(
-                  inv['supplier_email'] ?? _orgProfile!['email'],
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: GinataColors.textSecondaryOf(context),
-                  ),
-                ),
-            ],
-          ),
-          details: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                docTitle,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: GinataColors.primaryOf(context),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Invoice No: ${inv['invoice_number']}',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: GinataColors.secondaryOf(context),
-                ),
-              ),
-              Text(
-                'Date: ${inv['issue_date']}',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: GinataColors.textSecondaryOf(context),
-                ),
-              ),
-              Text(
-                'Due: ${inv['due_date']}',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: GinataColors.textSecondaryOf(context),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: GinataColors.secondaryContainer,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  (inv['status'] ?? 'draft')
-                      .toString()
-                      .replaceAll('_', ' ')
-                      .toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
-                    color: GinataColors.primaryOf(context),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        Divider(color: GinataColors.surfaceContainerHighOf(context)),
-        const SizedBox(height: 12),
-
-        // Billing Details (Personal & Optional Company)
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: GinataColors.surfaceSubduedOf(context),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'BILLED TO (GUEST):',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: GinataColors.secondaryOf(context),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      inv['billing_name'] ?? '',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: GinataColors.textPrimaryOf(context),
-                      ),
-                    ),
-                    if (inv['billing_email'] != null)
-                      Text(
-                        inv['billing_email'],
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: GinataColors.textSecondaryOf(context),
-                        ),
-                      ),
-                    if (inv['billing_phone'] != null)
-                      Text(
-                        inv['billing_phone'],
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: GinataColors.textSecondaryOf(context),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              if (inv['billing_company_name'] != null) ...[
-                Container(
-                  width: 1,
-                  height: 50,
-                  color: GinataColors.outlineVariantOf(context),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'COMPANY BILLING IDENTIFIERS:',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: GinataColors.secondaryOf(context),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        inv['billing_company_name'],
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: GinataColors.primaryOf(context),
-                        ),
-                      ),
-                      if (inv['billing_company_address'] != null)
-                        Text(
-                          inv['billing_company_address'],
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: GinataColors.textSecondaryOf(context),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-
-        if (lineItems.isNotEmpty) ...[
-          _buildInvoiceItems(lineItems),
-          const SizedBox(height: 16),
-        ],
-
-        // Financial Totals Alignment
-        Align(
-          alignment: Alignment.centerRight,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 260),
-            child: Column(
+  Widget _actions() {
+    final actions = <(String, IconData, VoidCallback)>[
+      (
+        _receipt ? 'Edit receipt' : 'Edit invoice',
+        Icons.edit_outlined,
+        _receipt ? _openEditReceiptDialog : _openEditInvoiceDialog,
+      ),
+      if (!_receipt && _selectedInvoice?['status'] == 'draft')
+        ('Issue invoice', Icons.check_circle_outline, _issueInvoice),
+      if (!_receipt) ('Send to guest', Icons.send_outlined, _openSendDialog),
+      ('Copy PDF link', Icons.link_rounded, _copyLink),
+      ('Download Word', Icons.description_outlined, () => _export('docx')),
+      if (!_receipt)
+        ('Download CSV', Icons.table_chart_outlined, () => _export('csv')),
+    ];
+    return PopupMenuButton<int>(
+      enabled: !_busy,
+      tooltip: 'Document actions',
+      icon: const Icon(Icons.more_horiz_rounded),
+      onSelected: (index) => actions[index].$3(),
+      itemBuilder: (context) => [
+        for (final (index, action) in actions.indexed)
+          PopupMenuItem(
+            value: index,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                _buildTotalRow(
-                  'Subtotal',
-                  GinataFormatters.formatKES(inv['subtotal']),
-                ),
-                _buildTotalRow(
-                  'Taxes',
-                  GinataFormatters.formatKES(inv['tax_total']),
-                ),
-                if ((double.tryParse(inv['discount_total'].toString()) ?? 0) >
-                    0)
-                  _buildTotalRow(
-                    'Discount',
-                    '-${GinataFormatters.formatKES(inv['discount_total'])}',
-                  ),
-                const Divider(),
-                _buildTotalRow(
-                  'Grand Total',
-                  GinataFormatters.formatKES(inv['grand_total']),
-                  isBold: true,
-                ),
-                _buildTotalRow(
-                  'Payments Received',
-                  GinataFormatters.formatKES(inv['amount_paid']),
-                ),
-                const SizedBox(height: 4),
-                _buildTotalRow(
-                  'Balance Due',
-                  GinataFormatters.formatKES(inv['balance_due']),
-                  isLarge: true,
-                ),
+                Icon(action.$2, size: 20),
+                const SizedBox(width: 12),
+                Flexible(child: Text(action.$1)),
               ],
             ),
           ),
-        ),
-        const SizedBox(height: 24),
-
-        // Payment Instructions Box
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: GinataColors.surfaceSubduedOf(context),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'PAYMENT INSTRUCTIONS & BANK DETAILS',
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  color: GinataColors.secondaryOf(context),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                inv['payment_instructions'] ??
-                    (_orgProfile?['payment_instructions']?.isNotEmpty == true
-                        ? _orgProfile!['payment_instructions']
-                        : 'Contact host for payment details'),
-                style: TextStyle(
-                  fontSize: 11,
-                  color: GinataColors.textPrimaryOf(context),
-                ),
-              ),
-              if (inv['notes'] != null) ...[
-                const SizedBox(height: 6),
-                Text(
-                  'Notes: ${inv['notes']}',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: GinataColors.textSecondaryOf(context),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
       ],
     );
   }
 
-  Widget _buildTotalRow(
-    String label,
-    String value, {
-    bool isBold = false,
-    bool isLarge = false,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: isLarge ? 13 : 11,
-                fontWeight: isBold || isLarge
-                    ? FontWeight.bold
-                    : FontWeight.normal,
-                color: GinataColors.textPrimaryOf(context),
+  Widget _detail(bool wide) {
+    final doc = _document;
+    if (doc == null) {
+      return const Center(child: Text('Choose a document to preview.'));
+    }
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        Material(
+          color: colors.surface,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: DocumentStylePicker(
+                    value: _choice,
+                    template: _template,
+                    onChanged: _busy
+                        ? null
+                        : (style) => setState(() {
+                            if (style.isEmpty) {
+                              _overrides.remove(_selectionKey);
+                            } else {
+                              _overrides[_selectionKey] = style;
+                            }
+                          }),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                FilledButton.icon(
+                  onPressed: _busy ? null : () => _export('pdf'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 46),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
+                  icon: _isExporting
+                      ? const SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                  label: Text(
+                    MediaQuery.textScalerOf(context).scale(14) > 17 ||
+                            MediaQuery.sizeOf(context).width < 352
+                        ? 'PDF'
+                        : 'View PDF',
+                  ),
+                ),
+                if (wide) _actions(),
+              ],
+            ),
+          ),
+        ),
+        if (_isIssuing) const LinearProgressIndicator(),
+        Expanded(
+          child: SingleChildScrollView(
+            key: PageStorageKey('paper-$_selectionKey'),
+            padding: EdgeInsets.fromLTRB(
+              wide ? 24 : 12,
+              16,
+              wide ? 24 : 12,
+              28,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 690),
+                child: DocumentPaper(
+                  data: doc,
+                  organization: _orgProfile ?? const {},
+                  template: _template,
+                  layout: _effective,
+                  receipt: _receipt,
+                ),
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          Flexible(
-            flex: 2,
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: TextStyle(
-                fontSize: isLarge ? 14 : 11,
-                fontWeight: isBold || isLarge
-                    ? FontWeight.bold
-                    : FontWeight.normal,
-                color: isLarge
-                    ? GinataColors.primary
-                    : GinataColors.textPrimaryOf(context),
-              ),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
