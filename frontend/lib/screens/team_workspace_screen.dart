@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 
 import 'package:flutter/material.dart';
@@ -769,6 +770,22 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
   }
 }
 
+/// Stop reading as soon as the API limit is exceeded, even when the picker
+/// cannot report a size or returns stale metadata.
+Future<Uint8List> readTaskPhoto(PlatformFile file) async {
+  const maxBytes = 5 * 1024 * 1024;
+  const invalid = FormatException('Choose a photo up to 5 MB.');
+  final known = file.lengthSync();
+  if (known != null && (known == 0 || known > maxBytes)) throw invalid;
+  final bytes = BytesBuilder(copy: false);
+  await for (final chunk in file.readAsByteStream()) {
+    if (bytes.length + chunk.length > maxBytes) throw invalid;
+    bytes.add(chunk);
+  }
+  if (bytes.isEmpty) throw invalid;
+  return bytes.takeBytes();
+}
+
 class _TaskThread extends StatefulWidget {
   const _TaskThread({required this.task});
 
@@ -782,6 +799,24 @@ class _TaskThreadState extends State<_TaskThread> {
   final _text = TextEditingController();
   List<dynamic> _messages = [];
   Object? _error;
+  bool _unavailable = false;
+
+  void _showFailure(Object error) {
+    if (!mounted || _unavailable) return;
+    if (error is ApiException &&
+        const {401, 403, 404}.contains(error.statusCode)) {
+      _poll?.cancel();
+      ++_request;
+      _text.clear();
+      setState(() {
+        _messages = [];
+        _unavailable = true;
+      });
+      return;
+    }
+    setState(() => _error = error is FormatException ? error.message : error);
+  }
+
   bool _sending = false;
   Timer? _poll;
   bool _checking = false;
@@ -813,8 +848,9 @@ class _TaskThreadState extends State<_TaskThread> {
   }
 
   Future<void> _load() async {
+    if (_unavailable) return;
+    final request = ++_request;
     try {
-      final request = ++_request;
       final messages = await ApiService.fetchTaskMessages(_id);
       if (request != _request) return;
       if (mounted) {
@@ -824,7 +860,7 @@ class _TaskThreadState extends State<_TaskThread> {
         });
       }
     } catch (error) {
-      if (mounted) setState(() => _error = error);
+      if (request == _request) _showFailure(error);
     }
   }
 
@@ -837,7 +873,7 @@ class _TaskThreadState extends State<_TaskThread> {
       _text.clear();
       await _load();
     } catch (error) {
-      if (mounted) setState(() => _error = error);
+      _showFailure(error);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -848,12 +884,9 @@ class _TaskThreadState extends State<_TaskThread> {
     setState(() => _sending = true);
     try {
       final result = await FilePicker.pickFiles(type: FileType.image);
-      if (!mounted || result.isEmpty) return;
-      final bytes = await result.first.readAsBytes();
-      if (!mounted) return;
-      if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024) {
-        throw const FormatException('Choose a photo up to 5 MB.');
-      }
+      if (!mounted || _unavailable || result.isEmpty) return;
+      final bytes = await readTaskPhoto(result.first);
+      if (!mounted || _unavailable) return;
       final send = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -886,11 +919,11 @@ class _TaskThreadState extends State<_TaskThread> {
           ],
         ),
       );
-      if (!mounted || send != true) return;
+      if (!mounted || _unavailable || send != true) return;
       await ApiService.upload('/tasks/$_id/photos', bytes, 'task.jpg');
       if (mounted) await _load();
     } catch (e) {
-      if (mounted) setState(() => _error = e);
+      _showFailure(e);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -899,7 +932,7 @@ class _TaskThreadState extends State<_TaskThread> {
   Future<void> _view(String id) async {
     try {
       final bytes = await ApiService.taskPhoto(_id, id);
-      if (!mounted) return;
+      if (!mounted || _unavailable) return;
       await showDialog<void>(
         context: context,
         builder: (ctx) => Dialog.fullscreen(
@@ -920,7 +953,11 @@ class _TaskThreadState extends State<_TaskThread> {
         ),
       );
     } catch (e) {
-      if (mounted) setState(() => _error = e);
+      if (e is ApiException && e.statusCode == 404) {
+        if (mounted) setState(() => _error = 'This photo is unavailable.');
+      } else {
+        _showFailure(e);
+      }
     }
   }
 
@@ -969,100 +1006,116 @@ class _TaskThreadState extends State<_TaskThread> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_sending,
-    child: Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-      clipBehavior: Clip.antiAlias,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 550, maxHeight: 680),
-        child: Column(
-          children: [
-            Container(
-              color: const Color(0xff073f34),
-              padding: const EdgeInsets.fromLTRB(16, 8, 6, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      widget.task['title'].toString(),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
+  Widget build(BuildContext context) {
+    if (_unavailable) {
+      return AlertDialog(
+        title: const Text('Conversation unavailable'),
+        content: const Text(
+          'This assignment or your access may have changed. Return to your tasks.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      );
+    }
+    return PopScope(
+      canPop: !_sending,
+      child: Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 550, maxHeight: 680),
+          child: Column(
+            children: [
+              Container(
+                color: const Color(0xff073f34),
+                padding: const EdgeInsets.fromLTRB(16, 8, 6, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        widget.task['title'].toString(),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
-                  TextButton(
-                    onPressed: _sending ? null : () => Navigator.pop(context),
-                    child: const Text(
-                      'Close',
-                      style: TextStyle(color: Colors.white),
+                    TextButton(
+                      onPressed: _sending ? null : () => Navigator.pop(context),
+                      child: const Text(
+                        'Close',
+                        style: TextStyle(color: Colors.white),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: ListView(
-                reverse: true,
-                padding: const EdgeInsets.all(12),
-                children: [
-                  if (_messages.isEmpty)
-                    const Text(
-                      'Send an update or share a photo of the finished work.',
-                    ),
-                  for (final item in _messages.reversed) _bubble(item),
-                ],
-              ),
-            ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text(
-                  '$_error',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                  ],
                 ),
               ),
-            if (_sending) const LinearProgressIndicator(),
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Attach photo',
-                    onPressed: _sending ? null : _photo,
-                    icon: const Icon(Icons.add_photo_alternate_outlined),
-                  ),
-                  Expanded(
-                    child: TextField(
-                      controller: _text,
-                      maxLength: 2000,
-                      maxLines: 2,
-                      minLines: 1,
-                      enabled: !_sending,
-                      decoration: const InputDecoration(
-                        hintText: 'Message',
-                        counterText: '',
+              Expanded(
+                child: ListView(
+                  reverse: true,
+                  padding: const EdgeInsets.all(12),
+                  children: [
+                    if (_messages.isEmpty)
+                      const Text(
+                        'Send an update or share a photo of the finished work.',
                       ),
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  FilledButton(
-                    onPressed: _sending || _text.text.trim().isEmpty
-                        ? null
-                        : _send,
-                    child: const Text('Send'),
-                  ),
-                ],
+                    for (final item in _messages.reversed) _bubble(item),
+                  ],
+                ),
               ),
-            ),
-          ],
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    '$_error',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              if (_sending) const LinearProgressIndicator(),
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Attach photo',
+                      onPressed: _sending ? null : _photo,
+                      icon: const Icon(Icons.add_photo_alternate_outlined),
+                    ),
+                    Expanded(
+                      child: TextField(
+                        controller: _text,
+                        maxLength: 2000,
+                        maxLines: 2,
+                        minLines: 1,
+                        enabled: !_sending,
+                        decoration: const InputDecoration(
+                          hintText: 'Message',
+                          counterText: '',
+                        ),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    FilledButton(
+                      onPressed: _sending || _text.text.trim().isEmpty
+                          ? null
+                          : _send,
+                      child: const Text('Send'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

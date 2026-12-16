@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -115,10 +116,15 @@ void main() {
       expect(find.text('Starter'), findsWidgets);
       expect(find.text('Pro'), findsWidgets);
       expect(find.text('Google Forms check-ins'), findsWidgets);
-      expect(
-        find.textContaining('handled through the Ginata website'),
-        findsOneWidget,
-      );
+      if (kIsWeb) {
+        expect(find.byType(SelectableText), findsWidgets);
+        expect(find.text('Choose Pro'), findsNothing);
+      } else {
+        expect(
+          find.textContaining('handled through the Ginata website'),
+          findsOneWidget,
+        );
+      }
       expect(find.text('Confirm & pay'), findsNothing);
       expect(find.textContaining('M-Pesa checkout'), findsNothing);
 

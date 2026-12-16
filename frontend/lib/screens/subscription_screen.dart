@@ -968,6 +968,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> with VisibleWor
                 ),
               ],
             )
+          else if (id != 'starter' && _subscription?['live_checkout'] != true)
+            SelectableText(
+              'Online checkout is unavailable. For ${plan['name'] ?? id} access, email ginata.app@gmail.com.',
+            )
           else
             SizedBox(
               width: double.infinity,

@@ -620,13 +620,14 @@ dialog h2{font-size:30px}
 .price-cta{width:100%;font-size:12px;min-height:48px}
 .price-card-featured .price-cta{background:var(--cream);color:var(--green);border-color:var(--cream)}
 .price-card-featured .price-cta:hover{background:#f2efe4}
-.price-fine{font-size:10px;line-height:1.7;color:#c8d7bc;text-align:center;margin-top:10px}
+.price-fine{font-size:13px;line-height:1.5;color:var(--ink);text-align:center;margin-top:10px}
+.price-card-featured .price-fine{color:#e3ecdc}
 .pricing-foot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:34px;padding-top:27px;border-top:1px solid var(--line)}
 .pricing-foot>div{display:flex;align-items:flex-start;gap:12px}
 .pricing-foot .icon{width:20px;height:20px;color:var(--sage-dark);margin-top:2px}
 .pricing-foot span{font-size:12px;line-height:1.75;color:var(--muted)}
 .pricing-foot strong{color:var(--ink);font-weight:600}
-.pricing-disclaimer{font-size:10.5px;line-height:1.8;color:var(--muted);text-align:center;max-width:760px;margin:24px auto 0}
+.pricing-disclaimer{font-size:14px;line-height:1.8;color:var(--muted);text-align:center;max-width:760px;margin:24px auto 0}
 @media(max-width:1100px){
   .pricing-grid{gap:12px}
   .price-card{padding:26px 20px 22px}

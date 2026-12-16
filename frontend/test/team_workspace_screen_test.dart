@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,7 +10,36 @@ import 'package:ginata_app/theme/ginata_theme.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+final class _Picked extends PlatformFile {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+  _Picked(this.size, this.chunks);
+  final int? size;
+  final List<int> chunks;
+  int reads = 0;
+  @override
+  int? lengthSync() => size;
+  @override
+  Stream<Uint8List> readAsByteStream() async* {
+    for (final n in chunks) {
+      reads++;
+      yield Uint8List(n);
+    }
+  }
+}
+
 void main() {
+  test('Task photos bound memory even when size metadata is missing', () async {
+    const max = 5 * 1024 * 1024;
+    final oversized = _Picked(max + 1, [1]);
+    await expectLater(readTaskPhoto(oversized), throwsFormatException);
+    expect(oversized.reads, 0);
+    final unknown = _Picked(null, [max, 1, 1]);
+    await expectLater(readTaskPhoto(unknown), throwsFormatException);
+    expect(unknown.reads, 2);
+    await expectLater(readTaskPhoto(_Picked(null, [])), throwsFormatException);
+    expect((await readTaskPhoto(_Picked(max, [max - 1, 1]))).length, max);
+  });
   testWidgets(
     'staff can start work, save a checklist, and mark a property ready',
     (tester) async {
@@ -30,6 +61,7 @@ void main() {
         'checklist': {'linens': 'Change linens and towels'},
         'checked': <String>[],
       };
+      var revoked = false;
       final messages = <dynamic>[
         {
           'id': 'sample',
@@ -41,6 +73,7 @@ void main() {
       final previousClient = ApiService.client;
       final client = MockClient((request) async {
         if (request.url.path.endsWith('/tasks/task/messages')) {
+          if (revoked) return http.Response('{}', 403);
           if (request.method == 'POST') {
             messages.add({...jsonDecode(request.body) as Map, 'mine': true});
             return http.Response(jsonEncode(messages.last), 201);
@@ -98,6 +131,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('You'), findsOneWidget);
       expect(find.text('Ready for inspection'), findsOneWidget);
+      revoked = true;
+      await tester.enterText(find.byType(TextField), 'Private draft');
+      await tester.pump();
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+      expect(find.text('Conversation unavailable'), findsOneWidget);
+      expect(find.text('Private draft'), findsNothing);
+      expect(find.text('Ready for inspection'), findsNothing);
+      expect(find.text('View photo'), findsNothing);
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Start task'));
