@@ -28,7 +28,7 @@ Check off each item with a name, time and result. Use the designated test worksp
 
 | Area | Owner and remaining acceptance check | Safe position until passed |
 | --- | --- | --- |
-| Booking email | Engineering should review queued events including three from the cancelled QA stay. Confirm stale ones are skipped, select the intended sender and test receipt of pending, approval and decline at controlled addresses. Check retries and duplicate suppression. | Keep booking mail off. Preserve Gmail account email. |
+| Booking email | Brevo returned 401 for the controlled test. Check API authorization and verify the bookings sender and reply forwarding. Recheck queued events, including three tied to the cancelled QA stay. Test pending, approval and decline with controlled recipients and verify skipped jobs. | Keep booking mail off during setup. Preserve Gmail for everything else. |
 | Android alerts | Owner should enable Browser alerts in Chrome on the phone, allow notifications, close all Ginata tabs without signing out, lock the phone and trigger an owner inbox event. Confirm display, privacy, tap-to-inbox and opt-out. | Desktop Web Push passed. The APKs do not implement native push. |
 | Google Forms | A host must connect the Google account owning a disposable form, approve the requested permissions, paste the edit link in Guest Check-ins, submit one matching response, sync twice and confirm one match. Check an unmatched response and disconnect. | Optional. Keep the built-in guest form available. Property sharing handles booking, Forms handles check-in details. |
 | Staff turnover | Host and staff should use a disposable reservation to verify checkout creates one correctly assigned cleaning task. Complete its checklist, check the room becomes ready and verify changes after rescheduling and cancellation. | Live manual duties and messages passed. Automated turnover passed isolated tests. |
@@ -51,7 +51,7 @@ Check off each item with a name, time and result. Use the designated test worksp
 
 | Component | Reference |
 | --- | --- |
-| Production backend | [xjijou/Ginata main · 2c2a3b2](https://github.com/xjijou/Ginata/commit/2c2a3b2721ab4e65bd4d67881ffbd926d4061222) on Render ginata-backend |
+| Production backend | [xjijou/Ginata main · 88a3085](https://github.com/xjijou/Ginata/commit/88a3085908ace05feb28a123f359d15be3af2f53) on Render ginata-backend |
 | Web and admin | [Ginata.application main · f875bc0](https://github.com/ginataapp-debug/Ginata.application/commit/f875bc08f650e3677fe7cce02f733765a082d156) on Cloudflare Pages. Documentation commits may be newer. |
 | Production database | Supabase ginata-production. The booking and push migrations have already run. Do not replay them. Keep storage private. |
 | Android host | [1.0.0 build 10](https://ginata.co.ke/download.html) · ke.co.ginata.app · 65,210,206 bytes |

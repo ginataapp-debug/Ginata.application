@@ -512,6 +512,23 @@ def test_storefront_order_token_digest_roles_and_revocation(api, monkeypatch):
     assert c.get(public).status_code == 404 and c.get("/host/" + token).status_code == 404
 
 
+@pytest.mark.parametrize("missing", ["BREVO_API_KEY", "BREVO_FROM_EMAIL"])
+def test_incomplete_brevo_config_preserves_queue(api, monkeypatch, missing):
+    c, factory = api
+    host = owner(c)
+    request_quote(c, listing(c, host, home(c, host)))
+    monkeypatch.setattr(settings, "BOOKING_EMAIL_PROVIDER", "brevo")
+    monkeypatch.setattr(settings, "BREVO_API_KEY", "fixture")
+    monkeypatch.setattr(settings, "BREVO_FROM_EMAIL", "booking@ginata.example")
+    monkeypatch.setattr(settings, missing, " ")
+    monkeypatch.setattr(booking_mail, "send_booking_mail", lambda *args: pytest.fail("unexpected delivery"))
+    booking_mail.deliver_booking_mail(factory)
+    with factory() as db:
+        rows = db.scalars(select(BookingMailEvent)).all()
+        assert len(rows) == 2
+        assert all(row.status == "queued" and row.attempts == 0 for row in rows)
+
+
 def test_brevo_statuses_and_booking_mail_outbox(api, monkeypatch):
     c, factory = api
     host = owner(c)
@@ -549,8 +566,8 @@ def test_brevo_statuses_and_booking_mail_outbox(api, monkeypatch):
     assert booking_mail.send_booking_mail("visitor@ginata.example", "Subject", "Body", "event") == "uncertain"
 
 
-@pytest.mark.parametrize("cancelled", [False, True])
-def test_queued_confirmation_checks_the_stay_before_sending(api, monkeypatch, cancelled):
+@pytest.mark.parametrize("outcome", ["confirmed", "cancelled", "checked_out"])
+def test_queued_confirmation_checks_the_stay_before_sending(api, monkeypatch, outcome):
     c, factory = api
     host = owner(c)
     public = listing(c, host, home(c, host))
@@ -559,8 +576,14 @@ def test_queued_confirmation_checks_the_stay_before_sending(api, monkeypatch, ca
     row, = c.get(inbox, headers=host).json()
     response = c.post(f"{inbox}/{row['id']}/accept", headers=host, json={})
     assert response.status_code == 200
-    if cancelled:
-        stay = response.json()["reservation_id"]
+    monkeypatch.setattr(settings, "BOOKING_EMAIL_PROVIDER", "brevo")
+    monkeypatch.setattr(settings, "BREVO_API_KEY", "fixture")
+    monkeypatch.setattr(settings, "BREVO_FROM_EMAIL", "booking@ginata.example")
+    stay = response.json()["reservation_id"]
+    if outcome == "checked_out":
+        with factory.begin() as db:
+            db.get(Reservation, stay).reservation_status = "checked_out"
+    if outcome == "cancelled":
         assert c.post(f"/api/v1/reservations/{stay}/cancel", headers=host).status_code == 200
     sent = []
 
@@ -572,8 +595,8 @@ def test_queued_confirmation_checks_the_stay_before_sending(api, monkeypatch, ca
     booking_mail.deliver_booking_mail(factory)
     with factory() as db:
         event = db.scalar(select(BookingMailEvent).where(BookingMailEvent.kind == "guest_accepted"))
-        assert sent == ([] if cancelled else [event.id])
-        assert event.status == ("skipped" if cancelled else "sent")
+        assert sent == ([event.id] if outcome == "confirmed" else [])
+        assert event.status == ("sent" if outcome == "confirmed" else "skipped")
 
 
 def test_concurrent_retry_decline_and_imported_hold(api, monkeypatch):
@@ -861,3 +884,36 @@ def test_guest_retry_and_owner_history_reflect_current_state(api):
         assert db.scalar(select(func.count(BookingRequest.id))) == 3
         assert db.scalar(select(func.count(Reservation.id))) == 1
         assert db.scalar(select(func.count(BookingMailEvent.id))) == 8
+
+
+def test_operator_booking_mail_check_is_isolated_and_runs_once(api, monkeypatch):
+    from backend.app.models.models import HostUser, AuditLog
+    from backend.app.services import booking_mail_check as check
+
+    c, factory = api
+    owner(c)
+    recipient = "owner-one@example.com"
+    run = str(uuid4())
+    monkeypatch.setattr(settings, "BOOKING_EMAIL_PROVIDER", "brevo")
+    monkeypatch.setattr(settings, "BREVO_FROM_EMAIL", "booking@ginata.example")
+    monkeypatch.setattr(settings, "BREVO_API_KEY", "fixture")
+    monkeypatch.setattr(settings, "BOOKING_MAIL_ENABLED", False)
+    calls = []
+    monkeypatch.setattr(check, "send_booking_mail", lambda *args: calls.append(args) or "sent")
+    check.check_booking_sender(factory, run, "unknown@example.com")
+    with factory.begin() as db:
+        db.scalar(select(HostUser).where(HostUser.email == recipient)).is_verified = True
+    monkeypatch.setattr(settings, "BOOKING_MAIL_ENABLED", True)
+    check.check_booking_sender(factory, run, recipient)
+    assert not calls
+    monkeypatch.setattr(settings, "BOOKING_MAIL_ENABLED", False)
+    for _ in range(2):
+        check.check_booking_sender(factory, run, recipient)
+    assert len(calls) == 4 and len({row[3] for row in calls}) == 4
+    assert all(row[0] == recipient and row[1].startswith("[Ginata test]") for row in calls)
+    with factory() as db:
+        assert db.get(AuditLog, run).action == "provider_accepted"
+        assert db.scalar(select(func.count()).select_from(BookingMailEvent)) == 0
+    monkeypatch.setattr(check, "send_booking_mail", lambda *args: calls.append(args) or "uncertain")
+    check.check_booking_sender(factory, str(uuid4()), recipient)
+    assert len(calls) == 5
