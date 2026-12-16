@@ -18,13 +18,13 @@ void main() {
       await tester.tap(find.text('Open guide'));
       await tester.pumpAndSettle();
       expect(find.text(staff ? 'Find your assignments' : 'Make Ginata yours'), findsOneWidget);
-      for (var step = 1; step < (staff ? 2 : 6); step++) {
+      for (var step = 1; step < (staff ? 4 : 9); step++) {
         await tester.tap(find.text('Next'));
         await tester.pumpAndSettle();
       }
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(Dialog), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }

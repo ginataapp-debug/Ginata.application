@@ -21,13 +21,13 @@ class UnifiedCalendarScreen extends StatefulWidget {
   State<UnifiedCalendarScreen> createState() => _UnifiedCalendarScreenState();
 }
 
-class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> with VisibleWorkspaceRead<UnifiedCalendarScreen> {
+class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen>
+    with VisibleWorkspaceRead<UnifiedCalendarScreen> {
   @override
   Future<void> readVisibleData() async {
     if (_isLoading || _writing) return;
     await _loadCalendar(quiet: true);
   }
-
 
   List<dynamic> _properties = [];
   List<dynamic> _reservations = [];
@@ -182,24 +182,6 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> with Visi
     }
   }
 
-  Color _getChannelColor(String source) {
-    switch (source.toLowerCase()) {
-      case 'blocked':
-        return GinataColors.warningOchre;
-      case 'airbnb':
-        return const Color(0xFFB73247);
-      case 'booking_com':
-        return const Color(0xFF003580);
-      case 'phone':
-        return const Color(0xFF985307);
-      case 'walk_in':
-        return const Color(0xFF7C3AED);
-      case 'direct':
-      default:
-        return GinataColors.primary;
-    }
-  }
-
   String _formatChannelLabel(String source) {
     switch (source.toLowerCase()) {
       case 'airbnb':
@@ -223,15 +205,15 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> with Visi
     DateTime checkOut, {
     String? propertyId,
   }) async {
-    if (_selectedPropertyId == 'all' &&
-        propertyId == null &&
-        _properties.length > 1) {
+    final options = _bookableHomes;
+    if (options.isEmpty) return;
+    if (options.length > 1) {
       propertyId = await showDialog<String>(
         context: context,
         builder: (ctx) => SimpleDialog(
-          title: const Text('Book a home'),
+          title: const Text('Available for every night'),
           children: [
-            for (final p in _bookableHomes)
+            for (final p in options)
               SimpleDialogOption(
                 onPressed: () => Navigator.pop(ctx, p['id'].toString()),
                 child: Text(p['name']),
@@ -241,26 +223,26 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> with Visi
       );
       if (!mounted || propertyId == null) return;
     }
-    final targetPropId =
-        propertyId ??
-        (_selectedPropertyId != 'all'
-            ? _selectedPropertyId
-            : (_properties.isNotEmpty
-                  ? _properties.first['id'].toString()
-                  : null));
+    final targetPropId = propertyId ?? options.first['id'].toString();
+    final option = _bookableHomes
+        .where((p) => p['id'].toString() == targetPropId)
+        .firstOrNull;
+    if (option == null) return;
     final created = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => ManualBookingDialog(
         initialData: {
-          if (targetPropId != null) ...{'property_id': targetPropId},
+          'property_id': targetPropId,
+          if (option['availableUnit'] != null)
+            'unit_id': option['availableUnit'],
           'check_in_date': DateFormat('yyyy-MM-dd').format(checkIn),
           'check_out_date': DateFormat('yyyy-MM-dd').format(checkOut),
         },
       ),
     );
     if (created == true && mounted) {
-      if (targetPropId != null) _selectedPropertyId = targetPropId;
+      if (_selectedPropertyId != 'all') _selectedPropertyId = targetPropId;
       _selectOnly(checkIn);
       _loadCalendar();
     }
@@ -274,7 +256,10 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> with Visi
     final guest = res['primary_guest'] ?? {};
     final guestName = '${guest['first_name'] ?? ''} ${guest['last_name'] ?? ''}'
         .trim();
-    final prop = res['property'] ?? {};
+    final prop =
+        res['property'] ??
+        _properties.where((p) => p['id'] == res['property_id']).firstOrNull ??
+        {};
     final propName = prop['name'] ?? 'Residence';
     final totalKes = GinataFormatters.formatKES(res['total_amount']);
     final balanceKes = GinataFormatters.formatKES(res['balance_due']);
@@ -282,410 +267,130 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> with Visi
     final isConflict = res['has_conflict'] == true;
     final source = res['booking_source'] ?? 'direct';
 
-    showModalBottomSheet(
+    final start = DateTime.parse(res['check_in_date']);
+    final end = DateTime.parse(res['check_out_date']);
+    final nights = DateTime.utc(
+      end.year,
+      end.month,
+      end.day,
+    ).difference(DateTime.utc(start.year, start.month, start.day)).inDays;
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
       backgroundColor: GinataColors.surfaceOf(context),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: GinataColors.outlineVariantOf(context),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+      constraints: const BoxConstraints(maxWidth: 600),
+      builder: (sheetCtx) => BookingOverview(
+        guest: guestName.isEmpty ? 'Guest' : guestName,
+        home: propName,
+        channel: _formatChannelLabel(source),
+        start: start,
+        end: end,
+        nights: nights,
+        total: totalKes,
+        balance: balanceKes,
+        paid: GinataFormatters.formatKES(res['amount_paid'] ?? 0),
+        formComplete: formStatus == 'completed',
+        conflict: isConflict,
+        status: (res['reservation_status'] ?? '').toString().replaceAll(
+          '_',
+          ' ',
+        ),
+        onEdit: () async {
+          Navigator.pop(sheetCtx);
+          final updated = await showDialog<bool>(
+            context: context,
+            barrierDismissible: false,
+            builder: (_) => ManualBookingDialog(initialData: res),
+          );
+          if (mounted && updated == true) _loadCalendar();
+        },
+        onPayment: () async {
+          Navigator.pop(sheetCtx);
+          final g = res['primary_guest'] ?? {};
+          final gName = '${g['first_name'] ?? ''} ${g['last_name'] ?? ''}'
+              .trim();
+          final paid = await showDialog<bool>(
+            context: context,
+            builder: (_) => PaymentModal(
+              reservationId: res['id'].toString(),
+              suggestedAmount:
+                  double.tryParse(res['balance_due']?.toString() ?? '0') ?? 0,
+              totalAmount:
+                  double.tryParse(res['total_amount']?.toString() ?? '0') ?? 0,
+              amountPaid:
+                  double.tryParse(res['amount_paid']?.toString() ?? '0') ?? 0,
+              balanceDue:
+                  double.tryParse(res['balance_due']?.toString() ?? '0') ?? 0,
+              guestName: gName.isEmpty ? null : gName,
+            ),
+          );
+          if (mounted && paid == true) _loadCalendar();
+        },
+        onInvoice: () async {
+          Navigator.pop(sheetCtx);
+          final messenger = ScaffoldMessenger.of(context);
+          try {
+            final inv = await ApiService.createInvoice(res['id'].toString(), {
+              'document_type': 'invoice',
+            });
+            messenger.showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Invoice ${inv['invoice_number']} ready in Invoice Studio!',
                 ),
+                backgroundColor: GinataColors.primary,
               ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          guestName.isNotEmpty ? guestName : 'Valued Guest',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: GinataColors.primaryOf(context),
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '$propName · ${res['check_in_date']} to ${res['check_out_date']} (${res['number_of_nights'] ?? 1} nights)',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: GinataColors.textSecondaryOf(context),
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _getChannelColor(source).withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: _getChannelColor(source).withValues(alpha: 0.4),
-                      ),
-                    ),
-                    child: Text(
-                      _formatChannelLabel(source).toUpperCase(),
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: _getChannelColor(source),
-                      ),
-                    ),
-                  ),
-                ],
+            );
+          } catch (e) {
+            messenger.showSnackBar(SnackBar(content: Text('Error: $e')));
+          }
+        },
+        onCancel: () async {
+          Navigator.pop(sheetCtx);
+          final confirm = await showDialog<bool>(
+            context: context,
+            builder: (_) => AlertDialog(
+              title: const Text('Cancel Reservation?'),
+              content: Text(
+                'Are you sure you want to cancel the confirmed stay for $guestName?',
               ),
-              if (isConflict) ...[
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: GinataColors.errorContainer,
-                    borderRadius: BorderRadius.circular(8),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Keep Stay'),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: GinataColors.alertTerracotta,
                   ),
-                  child: const Row(
-                    children: [
-                      Icon(
-                        Icons.warning,
-                        size: 14,
-                        color: GinataColors.alertTerracotta,
-                      ),
-                      SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'Authorized Overridden Conflict',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: GinataColors.alertTerracotta,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Cancel Reservation'),
                 ),
               ],
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: GinataColors.surfaceSubduedOf(context),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'TOTAL BILLED',
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                              color: GinataColors.textSecondaryOf(context),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              totalKes,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                color: GinataColors.primaryOf(context),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'BALANCE DUE',
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                              color: GinataColors.textSecondaryOf(context),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              balanceKes,
-                              style: TextStyle(
-                                fontSize: 14,
-                                color:
-                                    (double.tryParse(
-                                              res['balance_due']?.toString() ??
-                                                  '0',
-                                            ) ??
-                                            0) >
-                                        0
-                                    ? GinataColors.warningOchre
-                                    : GinataColors.secondary,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'GUEST FORM',
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                              color: GinataColors.textSecondaryOf(context),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            formStatus == 'completed'
-                                ? '✓ Verified'
-                                : 'Pending',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: formStatus == 'completed'
-                                  ? GinataColors.secondary
-                                  : GinataColors.warningOchre,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-              // Action Buttons
-              Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: GinataColors.primaryOf(context),
-                        foregroundColor: GinataColors.onPrimaryOf(context),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      icon: const Icon(Icons.edit, size: 15),
-                      label: const FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          'Edit Booking',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      onPressed: () async {
-                        Navigator.pop(sheetCtx);
-                        final updated = await showDialog<bool>(
-                          context: context,
-                          barrierDismissible: false,
-                          builder: (_) => ManualBookingDialog(initialData: res),
-                        );
-                        if (updated == true) _loadCalendar();
-                      },
+            ),
+          );
+          if (confirm == true) {
+            try {
+              await ApiService.cancelReservation(
+                res['id'].toString(),
+                reason: 'Cancelled from calendar',
+              );
+            } catch (_) {
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Could not verify cancellation. Check the refreshed calendar.',
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      icon: const Icon(Icons.payments_outlined, size: 15),
-                      label: const FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          'Payment',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      onPressed: () async {
-                        Navigator.pop(sheetCtx);
-                        final g = res['primary_guest'] ?? {};
-                        final gName =
-                            '${g['first_name'] ?? ''} ${g['last_name'] ?? ''}'
-                                .trim();
-                        final paid = await showDialog<bool>(
-                          context: context,
-                          builder: (_) => PaymentModal(
-                            reservationId: res['id'].toString(),
-                            suggestedAmount:
-                                double.tryParse(
-                                  res['balance_due']?.toString() ?? '0',
-                                ) ??
-                                0,
-                            totalAmount:
-                                double.tryParse(
-                                  res['total_amount']?.toString() ?? '0',
-                                ) ??
-                                0,
-                            amountPaid:
-                                double.tryParse(
-                                  res['amount_paid']?.toString() ?? '0',
-                                ) ??
-                                0,
-                            balanceDue:
-                                double.tryParse(
-                                  res['balance_due']?.toString() ?? '0',
-                                ) ??
-                                0,
-                            guestName: gName.isEmpty ? null : gName,
-                          ),
-                        );
-                        if (paid == true) _loadCalendar();
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      icon: Icon(
-                        Icons.receipt_long,
-                        size: 15,
-                        color: GinataColors.primaryOf(context),
-                      ),
-                      label: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          'Invoice',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: GinataColors.primaryOf(context),
-                          ),
-                        ),
-                      ),
-                      onPressed: () async {
-                        Navigator.pop(sheetCtx);
-                        final messenger = ScaffoldMessenger.of(context);
-                        try {
-                          final inv = await ApiService.createInvoice(
-                            res['id'].toString(),
-                            {'document_type': 'invoice'},
-                          );
-                          messenger.showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'Invoice ${inv['invoice_number']} ready in Invoice Studio!',
-                              ),
-                              backgroundColor: GinataColors.primary,
-                            ),
-                          );
-                        } catch (e) {
-                          messenger.showSnackBar(
-                            SnackBar(content: Text('Error: $e')),
-                          );
-                        }
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  IconButton(
-                    icon: const Icon(
-                      Icons.delete_outline,
-                      color: GinataColors.alertTerracotta,
-                    ),
-                    tooltip: 'Cancel Stay',
-                    onPressed: () async {
-                      Navigator.pop(sheetCtx);
-                      final confirm = await showDialog<bool>(
-                        context: context,
-                        builder: (_) => AlertDialog(
-                          title: const Text('Cancel Reservation?'),
-                          content: Text(
-                            'Are you sure you want to cancel the confirmed stay for $guestName?',
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(context, false),
-                              child: const Text('Keep Stay'),
-                            ),
-                            ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: GinataColors.alertTerracotta,
-                              ),
-                              onPressed: () => Navigator.pop(context, true),
-                              child: const Text('Cancel Reservation'),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (confirm == true) {
-                        try {
-                          await ApiService.cancelReservation(
-                            res['id'].toString(),
-                            reason: 'Cancelled from calendar',
-                          );
-                        } catch (_) {
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Could not verify cancellation. Check the refreshed calendar.',
-                                ),
-                              ),
-                            );
-                          }
-                        }
-                        await _loadCalendar();
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
+                );
+              }
+            }
+            await _loadCalendar();
+          }
+        },
       ),
     );
   }
@@ -1238,13 +943,15 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> with Visi
   bool _overlaps(dynamic r) =>
       DateTime.parse(r['check_in_date']).isBefore(_until) &&
       DateTime.parse(r['check_out_date']).isAfter(_first);
-  // A hold closes all units. A stay may still leave other units available.
   List<dynamic> get _bookableHomes {
-    final closed = _reservations
-        .where((r) => r['block'] != null && _overlaps(r))
-        .map((r) => r['property_id'])
-        .toSet();
-    return _filteredProperties.where((p) => !closed.contains(p['id'])).toList();
+    final open = availableCalendarHomes(
+      _properties,
+      _reservations,
+      _first,
+      _until,
+    );
+    final selected = open.where((p) => p['id'] == _selectedPropertyId).toList();
+    return selected.isEmpty ? open : selected;
   }
 
   List<dynamic> get _openForHold {
@@ -1319,9 +1026,11 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> with Visi
               ),
             if (past) const Text('New blocks must start today or later.'),
             if (!past) ...[
-              if (_selectedPropertyId == 'all' && _rangeCheckIn != null)
+              if (_bookableHomes.isNotEmpty)
                 Text(
-                  '${openHomes.length} of ${_properties.length} homes can be blocked.',
+                  _selectedPropertyId == 'all'
+                      ? '${_bookableHomes.length} of ${_properties.length} homes available for this stay'
+                      : '${_bookableHomes.length} ${_bookableHomes.length == 1 ? 'home' : 'homes'} available for this stay',
                 ),
               const SizedBox(height: 10),
               Wrap(
@@ -1338,7 +1047,13 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> with Visi
                   ),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Book'),
+                    label: Text(
+                      _selectedPropertyId != 'all' &&
+                              _bookableHomes.isNotEmpty &&
+                              _bookableHomes.first['id'] != _selectedPropertyId
+                          ? 'Book another home'
+                          : 'Book',
+                    ),
                     onPressed: _writing || _bookableHomes.isEmpty
                         ? null
                         : () => _openBookingForRange(_first, _until),
@@ -1346,9 +1061,9 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> with Visi
                 ],
               ),
               if (_writing) const Text('Updating calendar…'),
-              if (_rangeCheckIn != null && openHomes.isEmpty)
+              if (_bookableHomes.isEmpty)
                 const Text(
-                  'A stay or block overlaps these nights. Choose a different range.',
+                  'No home is free for every night. Try different dates.',
                 ),
             ],
             if (excluded > 0)
@@ -1397,7 +1112,17 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> with Visi
         ),
         Align(
           alignment: Alignment.centerLeft,
-          child: TextButton.icon(
+          child: ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xff073f34),
+              foregroundColor: Colors.white,
+              elevation: 5,
+              shadowColor: const Color(0x8800392c),
+              minimumSize: const Size(114, 48),
+              animationDuration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 180),
+            ),
             icon: Icon(manual ? Icons.lock_open : Icons.visibility_outlined),
             label: Text(manual ? 'Unblock' : 'View'),
             onPressed: _writing || (manual && !end.isAfter(_today))
@@ -1408,4 +1133,239 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen> with Visi
       ],
     );
   }
+}
+
+class BookingOverview extends StatelessWidget {
+  const BookingOverview({
+    super.key,
+    required this.guest,
+    required this.home,
+    required this.channel,
+    required this.status,
+    required this.start,
+    required this.end,
+    required this.nights,
+    required this.total,
+    required this.paid,
+    required this.balance,
+    required this.formComplete,
+    required this.conflict,
+    required this.onEdit,
+    required this.onPayment,
+    required this.onInvoice,
+    required this.onCancel,
+  });
+  final String guest, home, channel, status, total, paid, balance;
+  final DateTime start, end;
+  final int nights;
+  final bool formComplete, conflict;
+  final VoidCallback onEdit, onPayment, onInvoice, onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    final t = theme.textTheme;
+    Widget pair(String label, String value, {bool emphasis = false}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 16,
+        runSpacing: 4,
+        children: [
+          Text(label, style: t.bodyMedium?.copyWith(color: c.onSurfaceVariant)),
+          Text(
+            value,
+            style: (emphasis ? t.titleLarge : t.titleMedium)?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: emphasis ? c.primary : c.onSurface,
+            ),
+          ),
+        ],
+      ),
+    );
+    Widget date(String label, DateTime value) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(color: Color(0xffbce0cc))),
+        const SizedBox(height: 3),
+        Text(
+          DateFormat('EEE, d MMM y').format(value),
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+          ),
+        ),
+      ],
+    );
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text('Booking details', style: t.titleMedium)),
+                IconButton(
+                  tooltip: 'Close',
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(22),
+                gradient: const LinearGradient(
+                  colors: [Color(0xff103c33), Color(0xff09634f)],
+                  end: Alignment.bottomRight,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 4,
+                    alignment: WrapAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        channel,
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                      if (status.isNotEmpty)
+                        Text(
+                          status.toUpperCase(),
+                          style: const TextStyle(
+                            color: Color(0xffcbf6dc),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    guest,
+                    style: t.headlineSmall?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(home, style: const TextStyle(color: Colors.white)),
+                  const Divider(height: 26, color: Colors.white30),
+                  Wrap(
+                    spacing: 14,
+                    runSpacing: 12,
+                    alignment: WrapAlignment.spaceBetween,
+                    children: [date('Check-in', start), date('Check-out', end)],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    nights == 1 ? '1 night' : '$nights nights',
+                    style: const TextStyle(color: Color(0xffcbf6dc)),
+                  ),
+                ],
+              ),
+            ),
+            if (conflict)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  'Calendar conflict overridden',
+                  style: TextStyle(color: c.error),
+                ),
+              ),
+            const SizedBox(height: 12),
+            pair('Guest form', formComplete ? 'Completed' : 'Pending'),
+            const Divider(),
+            pair('Total billed', total),
+            pair('Paid', paid),
+            pair('Balance due', balance, emphasis: true),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              onPressed: onEdit,
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Edit booking'),
+            ),
+            const SizedBox(height: 8),
+            LayoutBuilder(
+              builder: (context, box) {
+                final stack =
+                    box.maxWidth < 300 ||
+                    MediaQuery.textScalerOf(context).scale(14) > 16;
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final action in [
+                      (Icons.payments_outlined, 'Payment', onPayment),
+                      (Icons.receipt_long_outlined, 'Invoice', onInvoice),
+                    ])
+                      SizedBox(
+                        width: stack ? box.maxWidth : (box.maxWidth - 8) / 2,
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 48),
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                          ),
+                          onPressed: action.$3,
+                          icon: Icon(action.$1, size: 18),
+                          label: Text(action.$2),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+            TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: c.error),
+              onPressed: onCancel,
+              icon: const Icon(Icons.event_busy_outlined),
+              label: const Text('Cancel stay'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A single unit must be available across the complete half-open stay.
+List<Map<String, dynamic>> availableCalendarHomes(
+  List<dynamic> homes,
+  List<dynamic> entries,
+  DateTime start,
+  DateTime end,
+) {
+  final occupied = <String, Set<String?>>{};
+  for (final r in entries) {
+    if (r['reservation_status'] == 'cancelled' ||
+        !DateTime.parse(r['check_in_date']).isBefore(end) ||
+        !DateTime.parse(r['check_out_date']).isAfter(start)) {
+      continue;
+    }
+    occupied
+        .putIfAbsent(r['property_id'].toString(), () => {})
+        .add(r['block'] != null ? null : r['unit_id']?.toString());
+  }
+  final result = <Map<String, dynamic>>[];
+  for (final p in homes) {
+    final used = occupied[p['id'].toString()] ?? <String?>{};
+    if (used.contains(null)) continue;
+    final units = p['units'] as List? ?? [];
+    final first = units
+        .where((u) => u['id'] != null && !used.contains(u['id'].toString()))
+        .firstOrNull;
+    if (first == null && (units.isNotEmpty || used.isNotEmpty)) continue;
+    result.add({
+      ...Map<String, dynamic>.from(p),
+      if (first != null) 'availableUnit': first['id'],
+    });
+  }
+  return result;
 }

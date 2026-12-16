@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+import '../services/auth_service.dart';
 import '../services/api_service.dart';
 import 'staff_management_screen.dart';
 import 'workspace_tour.dart';
@@ -35,12 +37,21 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (!_owner && AuthService.tourProfile != null) {
+      final key = 'staff_intro_${AuthService.tourProfile!.id}';
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final prefs = await SharedPreferences.getInstance();
+        if (!mounted || prefs.getBool(key) == true) return;
+        await showWorkspaceTour(context, staff: true);
+        await prefs.setBool(key, true);
+      });
+    }
     _load();
-    _refresh = Timer.periodic(const Duration(minutes: 1), (_) {
+    _refresh = Timer.periodic(const Duration(seconds: 12), (_) {
       if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
           ModalRoute.isCurrentOf(context) == true && TickerMode.valuesOf(context).enabled &&
           !_saving) {
-        _load();
+        _load(background: true);
       }
     });
   }
@@ -60,9 +71,16 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
     super.dispose();
   }
 
-  Future<void> _load() async {
-    if (_loading) return;
-    setState(() => _loading = true);
+  int _revision = 0;
+  bool _polling = false;
+  Future<void> _load({bool background = false}) async {
+    if (_loading || (background && _polling)) return;
+    final revision = ++_revision;
+    if (background) {
+      _polling = true;
+    } else {
+      setState(() => _loading = true);
+    }
     try {
       final data =
           await ApiService.request(
@@ -70,7 +88,7 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
                 _owner ? '/team/operations' : '/team/my-work',
               )
               as Map<String, dynamic>;
-      if (!mounted) return;
+      if (!mounted || revision != _revision || (background && _saving)) return;
       final previousIds = _list('tasks').map((task) => task['id']).toSet();
       final newTasks = (data['tasks'] as List)
           .cast<Map>()
@@ -95,9 +113,15 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
         _error = null;
       });
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted && revision == _revision && (!background || _data == null)) {
+        setState(() => _error = error.toString());
+      }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (background) {
+        _polling = false;
+      } else if (mounted) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -756,7 +780,7 @@ class _TaskThreadState extends State<_TaskThread> {
   void initState() {
     super.initState();
     _load();
-    _poll = Timer.periodic(const Duration(seconds: 15), (_) {
+    _poll = Timer.periodic(const Duration(seconds: 5), (_) {
       if (!_sending && !_checking && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
           ModalRoute.isCurrentOf(context) == true && TickerMode.valuesOf(context).enabled) {
         _checking = true;

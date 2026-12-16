@@ -204,7 +204,8 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
           _selectedPropertyId = targetProp['id']?.toString();
           final units = targetProp['units'] as List<dynamic>?;
           if (units != null && units.isNotEmpty) {
-            _selectedUnitId = units[0]['id']?.toString();
+            final requested = widget.initialData?['unit_id']?.toString();
+            _selectedUnitId = units.any((u)=>u['id'].toString()==requested) ? requested : units[0]['id']?.toString();
           }
           _nightlyRateCtrl.text = (targetProp['default_nightly_rate'] ?? '').toString();
           _cleaningFeeCtrl.text = (targetProp['cleaning_fee'] ?? 0).toString();

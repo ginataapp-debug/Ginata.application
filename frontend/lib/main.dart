@@ -436,6 +436,15 @@ class _MainNavigationShellState extends State<MainNavigationShell> with WidgetsB
     super.dispose();
   }
 
+  void _openLesson(GuideTarget target) {
+    if (!mounted) return;
+    if (target == GuideTarget.share || target == GuideTarget.team) {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => target == GuideTarget.share ? const ShareHomes() : const TeamWorkspaceScreen()));
+      return;
+    }
+    _onTabSelected(const {GuideTarget.brand:6,GuideTarget.homes:1,GuideTarget.calendar:2,GuideTarget.stays:3,GuideTarget.checkins:7,GuideTarget.invoices:8,GuideTarget.finance:4}[target]!);
+  }
+
   Future<void> _showNewUserTour() async {
     final profile = AuthService.tourProfile;
     final createdAt = profile?.createdAt;
@@ -446,7 +455,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> with WidgetsB
     final prefs = await SharedPreferences.getInstance();
     final key = 'workspace_tour_seen_${profile.id}';
     if (!mounted || prefs.getBool(key) == true) return;
-    await showWorkspaceTour(context, staff: profile.role != 'owner');
+    await showWorkspaceTour(context, onOpen: _openLesson, staff: profile.role != 'owner');
     await prefs.setBool(key, true);
   }
 
@@ -727,7 +736,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> with WidgetsB
       case Tool.brand: _onTabSelected(6);
       case Tool.subscription: open(const SubscriptionScreen());
       case Tool.settings: open(SettingsScreen(onSignOut: _signOutToEntry));
-      case Tool.guide: showWorkspaceTour(context, staff: (AuthService.tourProfile?.role ?? 'owner') != 'owner');
+      case Tool.guide: showWorkspaceTour(context, onOpen: _openLesson, staff: (AuthService.tourProfile?.role ?? 'owner') != 'owner');
       case Tool.admin: if (_isSuperAdmin) await _openAdminConsole();
       case Tool.logout: await _signOutToEntry();
       case Tool.alerts: _showNotifications();

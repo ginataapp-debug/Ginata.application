@@ -1,5 +1,13 @@
 # Ginata production rollout · 16 December 2026
 
+## 16 December 2026 · Build 11 candidate and live mail
+
+Production backend 01fe410, Render dep-dchancec6qcc73c3gr5g. Booking delivery is enabled on Brevo. Gmail handles everything else. Four templates arrived in Gmail, then a live test booking delivered guest and host notices and the approval. One older guest approval is held in booking_mail_events to avoid a retroactive send. Five stale events were skipped. Disable BOOKING_MAIL_ENABLED to stop booking delivery. Earlier notes below are historical.
+
+Test workspace restored to Premium with expiry unchanged. Staff invite in Gmail, browser worker, PHQ110 owner, one assigned test home, issue submission, assignment, two-way messages and completion verified. Worker denied five restricted paths. Disposable staff deactivated. Phone saw worker reply within 8 seconds on build 10, new booking notification within 10 seconds on build 11. Foreground polling is not guaranteed instant. Approved test via API, retried idempotently and submitted guest details.
+
+Build 11 signed with existing certificate and installed in place on PHQ110, device SHA256 15dd029a2095094bd20df3e1322ea241a8ce1565160574da0bd0e2a446a850e4. D:/ginata-followup-outputs/mobile-d/Ginata-1.0.0-build11-universal.apk. Analysis clean, 183 tests passed and web compiled. Calendar now checks whole stays by home/unit. Responsive booking details, raised View action and guided host/staff onboarding. Website still build 10. Review before publication. M-Pesa deferred. Preserve signing key, DB, private storage and backups. Never commit secrets.
+
 [Launch-day checklist and remaining decisions](launch-day.md)
 
 ## 16 December 2026 · Booking provider retry and host subscription readiness
