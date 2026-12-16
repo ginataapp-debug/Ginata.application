@@ -2,6 +2,14 @@
 
 [Launch-day checklist and remaining decisions](launch-day.md)
 
+## 16 December 2026 · Booking email preparation
+
+- **Render** · Configured the existing production service with `BOOKING_EMAIL_PROVIDER=brevo`, `BREVO_FROM_EMAIL=bookings@ginata.co.ke` and `BOOKING_MAIL_ENABLED=false` for its next deployment. No restart was triggered. Confirmed all three names and the existing Gmail keys remain on the service. Account mail, invoices and invitations stay with Gmail. Booking mail must remain off until verified.
+- **Owner setup** · [Authenticate the domain](https://help.brevo.com/hc/en-us/articles/12163873383186-Authenticate-your-domain-with-Brevo-Brevo-code-DKIM-DMARC) in Brevo and verify the sender. Configure forwarding for replies to the owner's monitored inbox. The initial Brevo domain list was empty. The latest connector checks failed. No MX record was visible during this review. Store the restricted transactional email credential directly as `BREVO_API_KEY` on the production service. Never paste a credential or OTP into the handoff.
+- **Controlled activation** · Recheck the production queue immediately before activation. A read-only aggregate showed two pending alerts and a confirmation for one cancelled stay. Preserve history. Confirm the worker skips these jobs. Test actual delivery to controlled inboxes for new requests, approval and decline. Compare the request reference, monitor provider acceptance separately from receipt and check retries. Do not activate if unrelated historical mail could be sent. If delivery fails, pause the booking worker and use the in-app inbox.
+- **Launch checks** · Desktop network probes returned HTTP 200 for the apex, host and Admin pages. The API root took 3.66 s then 0.81 s. Mobile-data cold start remains unverified. The www address failed to resolve. Keep using the apex. PHQ110 has host 1.0.0 build 10 and Admin 1.0.1 build 2. No new login or live payment was attempted.
+- **Review branches** · [API PR #6](https://github.com/xjijou/Ginata/pull/6) and the matching app branch share backend tree bfdf672. This change pauses queue processing when the selected provider lacks credentials and skips confirmations after checkout. Three regression cases failed before the patch. 247 local tests passed in three groups. No live email, new application deployment or production data write was part of the check.
+
 ## 16 December 2026 · Production release of Invoice Studio and Android build 10
 
 1. **Backend first.** [Render source PR #5](https://github.com/xjijou/Ginata/pull/5) merged into `xjijou/Ginata` main at [2c2a3b2](https://github.com/xjijou/Ginata/commit/2c2a3b2721ab4e65bd4d67881ffbd926d4061222). Render marked deployment `dep-dch80aou01pc7393q3ng` live on `ginata-backend`. The production API returned HTTP 200, operational and the same full revision. No migration or authentication, Gmail or storage configuration change was made.
