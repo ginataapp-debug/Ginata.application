@@ -37,6 +37,10 @@ def test_console(platform_env, tmp_path):
         req = route.request
         url = urlsplit(req.url)
         if url.hostname == "ginata.co.ke":
+            if os.environ.get("GINATA_PUBLIC_ASSETS") == "1":
+                assert req.method == "GET"
+                route.continue_()
+                return
             path = url.path.removeprefix("/admin/") if url.path.startswith("/admin/") else None
             src = LIVE / (path or "index.html") if path is not None else SITE / url.path.lstrip("/")
             if not src.is_file() or not src.resolve().is_relative_to(ROOT):
