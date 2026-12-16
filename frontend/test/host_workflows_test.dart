@@ -133,6 +133,11 @@ void main() {
       return http.Response('[]', 200);
     });
     await show(t, UnifiedCalendarScreen(onNewBooking: () {}), width: 1120);
+    final view = find.widgetWithText(ElevatedButton, 'View');
+    final face = find.descendant(of: view, matching: find.byType(Material));
+    expect(t.getSize(face).width, lessThanOrEqualTo(110));
+    expect(t.getSize(face).height, lessThanOrEqualTo(40));
+    expect(t.getSize(view).height, greaterThanOrEqualTo(48));
     await tap(t, find.text('View'));
     expect(find.textContaining('original channel'), findsOneWidget);
     expect(find.text('Unblock'), findsNothing);

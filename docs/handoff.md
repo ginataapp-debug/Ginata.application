@@ -1,5 +1,17 @@
 # Ginata development handoff
 
+## 17 December 2026 · Build 15 launch checks
+
+- Render ginata-backend main 39d8f55 deployed first. Three warm public responses with the matching revision took 0.766, 0.250 and 0.250 seconds from the test machine. Liveness runs without waiting for a synchronous worker. Failed transient database probes retry with backoff for booking and browser push. The earlier 30-second delay has no confirmed cause. Repeat real cold-start and authenticated timing checks.
+- Owners can review former staff messages and private photos after deactivation or property unassignment. Review history is read only without a current assignment. Replacements see only their own messages. The completed list still returns up to 30 tasks. No migration or billing change. Twelve staff tests and 54 runtime and booking tests passed, including 24 isolated PostgreSQL cases.
+- Source 8f1e94b adds assignment controls, priority, due dates and partial-save feedback. Eclipse Noir adds graphite surfaces, lighter type, shorter card radii and page transitions. Settings, Homes, dashboard, tasks, Messages, calendar and marketing pages have theme-specific adjustments. Dark status text found in the browser review was corrected. 190 Flutter tests passed. Static analysis clean. Site layout passed all four themes at 11 widths on four pages.
+- Android Admin Google sign-in reached the live overview. Host Chrome returned to the signed-in Homes screen from Google. Native host APK already had a session. The admin Google return page previously inherited a horizontal search-result row and a conflicting link color. The new single-column card passed 320, 360, 390, 768 and 1366px synthetic Android intent checks. Repeat a fresh native Google login after deployment.
+- Backup rehearsal of the 16 December snapshot recreated 53 tables, 740 rows, 167 constraints and 54 indexes in isolated PostgreSQL and rolled back. This excludes managed Auth, roles, RLS policies and private media. The local restricted media vault passed six synthetic tests including 104 mock objects. Live 42-file backup remains pending secure local setup and a separate passphrase. Recount storage before use.
+- M-Pesa remains deferred. Only 26 of 36 synthetic role outputs completed this cycle before the model rate limit. Three engineering assignments completed. The marketing follow-up stopped before agent signoff, so the release lead ran the responsive layout checks.
+- PHQ110 in-place upgrade from 14 to 15 retained the session. Confirmed the installed hash and matching signing certificate. Calendar View shrank from 118 × 66 to a visible 83 × 34 logical pixels with 48 height for touch. Tapping opened the inspector with Edit booking. Five host workflow tests passed with an extra size regression assertion.
+- On this phone opened Team tasks > Completed work > QA13 gallery test > Review history. The previously deactivated worker's reply and private checkmark photo reopened from production, read-only label present, composer absent. No additional invitations or customer data changes.
+- Universal Android 1.0.0+15, SHA-256 a21d445ed0868c0b29b9e7504d3c17fcf58a26f0b8211f78ad23dcaf6d3142e0.
+
 ## 17 December 2026 · Build 14
 
 - Source efdfbef. Brighter guest templates, one-tap personalisation, task and property header, emerald sent bubbles and lighter replies. No change to authentication, message delivery or storage.
