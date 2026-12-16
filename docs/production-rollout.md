@@ -2,6 +2,13 @@
 
 [Launch-day checklist and remaining decisions](launch-day.md)
 
+## 16 December 2026 · Brevo live check paused after HTTP 401
+
+- **Production** · Render merged [backend PR #6](https://github.com/xjijou/Ginata/pull/6). Deployment dep-dcha48tbedkc73ckjs9g went live at 88a3085. An 18-second request timed out during deployment. Afterwards the health endpoint returned 200, operational and the expected revision in 0.73 s. Gmail settings were preserved. The worker remains disabled.
+- **Live check** · The production service had a Brevo API key entry. Public DNS showed the Brevo verification, two DKIM and DMARC records, plus Cloudflare MX. Brevo listed only a Gmail sender at the check. DNS alone does not confirm a forwarding rule. The queue preflight showed three historical jobs for a cancelled test stay. The isolated check did not process them. The first host notification to the verified test inbox returned HTTP 401. The audit recorded failure, and no further samples were attempted. No delivery was confirmed. The test settings were cleared for the next deploy.
+- **Next operator** · Verify the bookings sender in Brevo and its Cloudflare forwarding rule. Check the active Brevo API credential and transactional email permissions, including any blocked IP alert. Store secrets only on Render. With BOOKING_MAIL_ENABLED false, set BOOKING_MAIL_CHECK_INBOX to the authorized verified test mailbox and BOOKING_MAIL_CHECK_ID to a fresh UUID for a single batch. Deploy and check logs and inbox for host pending, guest pending, accepted and declined samples. Confirm the From address and a working reply path. Clear both test settings, recheck the queue and only then enable and validate live processing. Do not resend ambiguous results.
+- **Tests** · 16 focused checks passed on the updated code including duplicate prevention, isolation, failed sends, cancellation and checkout. The earlier 247 checks predate the one-time test feature. No public web or APK change in this rollout.
+
 ## 16 December 2026 · Booking email preparation
 
 - **Render** · Configured the existing production service with `BOOKING_EMAIL_PROVIDER=brevo`, `BREVO_FROM_EMAIL=bookings@ginata.co.ke` and `BOOKING_MAIL_ENABLED=false` for its next deployment. No restart was triggered. Confirmed all three names and the existing Gmail keys remain on the service. Account mail, invoices and invitations stay with Gmail. Booking mail must remain off until verified.

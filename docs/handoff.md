@@ -2,7 +2,7 @@
 
 **Start here for launch day** · [Remaining checks, launch decisions, release record and recovery](launch-day.md). This checklist supersedes older open-task lists.
 
-**16 December 2026 · Booking mail preparation.** The owner selected Brevo for booking mail only. Gmail stays in place for all other mail. See [the setup and acceptance checks](production-rollout.md) and [Render source PR #6](https://github.com/xjijou/Ginata/pull/6). Delivery remains disabled. No production cutover has occurred.
+**16 December 2026 · Booking email is still off.** Render runs 88a3085. The first isolated Brevo sample returned HTTP 401. Check the API credential, IP authorization, sender and reply route before retrying. See [the live test record](production-rollout.md). Gmail remains the general provider. Web and Android build 10 are unchanged.
 
 **16 December 2026 · Production is on build 10.** [Backend #5](https://github.com/xjijou/Ginata/pull/5) went live on Render first at 2c2a3b2. Verified the business logo in every invoice and receipt style on PHQ110. [App #17](https://github.com/ginataapp-debug/Ginata.application/pull/17) is live at f875bc0 on Cloudflare Pages. [Download the signed Android app](https://ginata.co.ke/download.html). The [production record](production-rollout.md) covers checks, hashes and recovery. Earlier review and candidate notes below are historical. Keep the saved logo, workspace settings, original signing key and private backups. Use D only for local work.
 
