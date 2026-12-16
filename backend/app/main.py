@@ -25,6 +25,7 @@ from backend.app.api.v1 import (
 )
 from backend.app.api.v1 import booking, listing_collections
 from backend.app.services.google_forms_sync_service import run_due_syncs
+from backend.app.services import web_push
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -94,6 +95,7 @@ app.include_router(finances.router, prefix=api_v1_prefix)
 app.include_router(messages.router, prefix=api_v1_prefix)
 app.include_router(uploads.router, prefix=api_v1_prefix)
 app.include_router(notifications.router, prefix=api_v1_prefix)
+app.include_router(web_push.router, prefix=api_v1_prefix)
 app.include_router(daraja.router, prefix=api_v1_prefix)
 app.include_router(admin.router, prefix=api_v1_prefix)
 
@@ -275,13 +277,15 @@ async def on_startup():
     if interval:
         app.state.calendar_poller = asyncio.create_task(_calendar_poller(interval))
     app.state.staff_alert_poller = asyncio.create_task(_staff_alert_poller())
+    if await asyncio.to_thread(lambda: inspect_database(engine).has_table("web_push_devices")):
+        app.state.browser_push = asyncio.create_task(web_push.run_worker())
     if settings.booking_schema_ready and settings.BOOKING_MAIL_ENABLED:
         app.state.booking_mail_poller = asyncio.create_task(_booking_mail_poller())
 
 
 @app.on_event("shutdown")
 async def on_shutdown():
-    for name in ("google_forms_poller", "calendar_poller", "staff_alert_poller", "booking_mail_poller"):
+    for name in ("google_forms_poller", "calendar_poller", "staff_alert_poller", "booking_mail_poller", "browser_push"):
         task = getattr(app.state, name, None)
         if task is not None:
             task.cancel()

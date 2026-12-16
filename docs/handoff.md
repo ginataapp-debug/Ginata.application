@@ -1,5 +1,9 @@
 # Ginata development handoff
 
+**16 December 2026 · Connected Admin and browser alerts are live.** Start with [production checks and remaining work](production-rollout.md) and the [Admin guide](../admin-app/live/README.md). Cloudflare Pages serves 5fe91d8 and Render serves b7bab8d. Later documentation and test commits can be newer. The [Admin sign-in page](https://ginata.co.ke/admin/) replaces the old redirect. The offline prototype on PR #16 stays outside the production build. Keep Gmail and Android 1.0.0 build 7. The owner opted for browser push only. Real device delivery and a privileged production sign-in still need confirmation.
+
+### Earlier checkpoints
+
 **16 December 2026** · Start with the [production release and remaining checks](production-rollout.md). Web release 7b5f463 includes Android 1.0.0 build 7 and floating in-app alerts. Render 3e1ae7d adds owner alerts when guests request a booking and speeds up all-homes searches. The [separate admin draft](https://github.com/ginataapp-debug/Ginata.application/pull/16) uses fictional data. Use [Super Admin](https://ginata.co.ke/admin) for the live console. Older checkpoints below are historical.
 
 **Earlier checkpoint · 15 December 2026** · The host APK is now public. See the [release verification](production-rollout.md) and [standalone admin draft](https://github.com/ginataapp-debug/Ginata.application/blob/codex/admin-app-draft/admin-app/README.md). The admin prototype is an offline design review only. The live Super Admin console and backend are unchanged.

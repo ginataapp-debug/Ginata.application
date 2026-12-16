@@ -151,6 +151,23 @@ def test_admin_directories_use_bounded_queries_and_keep_filters(platform_env):
     assert client.get(root + "/subscriptions", headers=headers(owner["token"])).status_code == 403
     orgs = client.get(root + "/organizations?search=pine", headers=auth).json()
     assert [(o["id"], o["staff_count"], o["property_count"]) for o in orgs] == [(org_id, 1, 0)]
+    for endpoint in ("organizations", "users", "payments", "payments/manual"):
+        url = root + "/" + endpoint
+        first = client.get(url, headers=auth, params={"limit": 1}).json()
+        second = client.get(url, headers=auth, params={"limit": 1, "offset": 1}).json()
+        assert len(first) == len(second) == 1 and first[0]["id"] != second[0]["id"]
+        assert client.get(url, headers=auth, params={"search": "%"}).json() == []
+        assert client.get(url, headers=auth, params={"search": "Pine"}).json()
+        assert client.get(url, headers=auth, params={"limit": 999}).status_code == 422
+        assert client.get(url, headers=headers(owner["token"])).status_code == 403
+    with factory.begin() as db:
+        db.get(Organization, org_id).city = "=2+3"
+    exported = client.get(root + f"/organizations/{org_id}/export", headers=auth)
+    assert exported.status_code == 200
+    assert "City,'=2+3" in exported.text
+    assert client.get(root + f"/organizations/{org_id}/export", headers=headers(owner["token"])).status_code == 403
+    assert client.get(root + "/organizations?state=suspended", headers=auth).json() == []
+    assert client.get(root + "/organizations?state=trial", headers=auth).json()
     response = client.get(root + "/subscriptions?search=pine&limit=1", headers=auth)
     assert response.status_code == 200
     assert [s["organization_id"] for s in response.json()] == [org_id]

@@ -16,6 +16,8 @@ import 'services/api_service.dart';
 import 'services/notification_center.dart';
 import 'services/workspace_updates.dart';
 import 'widgets/ginata_notice.dart';
+import 'widgets/browser_alerts_stub.dart'
+    if (dart.library.js_interop) 'widgets/browser_alerts_web.dart';
 import 'screens/direct_booking.dart';
 import 'widgets/ginata_nav_shell.dart';
 import 'screens/staff_management_screen.dart';
@@ -408,7 +410,15 @@ class _MainNavigationShellState extends State<MainNavigationShell> with WidgetsB
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _showNewUserTour());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (kIsWeb && Uri.base.queryParameters['inbox'] == '1') {
+        clearOAuthCallbackUrl(Uri(path: Uri.base.path));
+        _showNotifications();
+      } else {
+        _showNewUserTour();
+      }
+    });
     _loadSuperAdmin();
     final center = NotificationCenter.instance;
     _notificationSub = center.incoming.listen(_onIncomingNotification);
@@ -573,6 +583,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> with WidgetsB
                           ),
                         ),
                       ),
+                      if (kIsWeb) const BrowserAlertsButton(),
                       if (center.unreadCount > 0)
                         TextButton(
                           onPressed: center.markAllRead,

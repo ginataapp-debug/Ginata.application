@@ -1,0 +1,73 @@
+@font-face{font-family:DM;src:url('/assets/dm-sans-regular.ttf');font-weight:400;font-display:swap}
+@font-face{font-family:DM;src:url('/assets/dm-sans-semibold.ttf');font-weight:600;font-display:swap}
+@font-face{font-family:DM;src:url('/assets/dm-sans-bold.ttf');font-weight:700;font-display:swap}
+[hidden]{display:none!important}
+button:disabled{cursor:wait;opacity:.58}
+.gate{min-height:100svh;display:grid;place-items:center;padding:clamp(14px,4vw,60px);background:radial-gradient(ellipse at 35% 0%,#d4e8df 0,transparent 64%),#eff3ee}
+.gate form{width:min(100%,406px);min-width:0;padding:clamp(19px,4vw,36px);box-shadow:0 26px 90px #07332c12}
+.gate .brand{padding:0;color:var(--forest);height:auto;margin-bottom:36px}
+.gate .brand small{color:var(--muted)}
+.gate h1{font:400 32px/1.2 Georgia,serif;color:var(--forest)}
+.gate .primary{width:100%;font-size:15px;margin-top:14px}
+.gate a,a.link{color:var(--green);font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.gate footer{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:24px;font-size:13px}
+.railfoot{overflow-wrap:anywhere}
+.stat{display:flex}
+.clock{color:var(--muted);font-size:12px}
+.formError,.error{color:#8d301f}
+.pa{padding:clamp(15px,2vw,24px)}
+.link{overflow-wrap:anywhere}
+dl.fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 15px;line-height:1.6;margin:12px 0 20px}
+.fields>div{border-bottom:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}
+dt{color:var(--muted);font-size:12px}dd{margin:0;font-weight:600}
+.meter{display:grid;gap:6px;grid-template-columns:75px 1fr auto;align-items:center;font-size:12px;margin:16px 0}
+.meter meter{width:100%;height:21px;accent-color:var(--green)}
+meter::-webkit-meter-optimum-value{background:var(--green)}
+.revenue{font:400 32px/1.2 Georgia,serif;margin:10px 0;overflow-wrap:anywhere}
+.foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:12px 18px;gap:8px}
+#matches{color:var(--muted);font-size:12px}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+#content:empty:after{content:"Loading…";padding:32px;text-align:center}
+.actions .outline,.buttons .outline,.buttons .primary{height:auto;min-height:44px;white-space:normal}
+form textarea{width:100%}
+.tools select,.tools input{max-width:100%}
+.tools label{flex:1;min-width:min(220px,100%)}
+.barline{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+.queue .item>span{min-width:0;overflow-wrap:anywhere}
+#panel .body{overflow-wrap:anywhere}
+#panel pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 monospace}
+#panel .buttons{justify-content:flex-start}
+#panel .boxhead h2{overflow-wrap:anywhere}
+#panel .close{flex:none}
+.badge svg{margin:auto}
+.error:empty{display:none}
+header .account{margin-left:2px}
+.headerSpace{flex:1}
+.mobileTabs{display:none}
+input,select,textarea{font-size:16px}
+@media(max-width:700px){
+ .mobileTabs{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:3;background:#fffffff5;box-shadow:0 -3px 16px #06291f0c;padding:6px 5px calc(env(safe-area-inset-bottom) + 7px);border-top:1px solid #dfebe4}
+ .mobileTabs button{display:flex;flex-direction:column;align-items:center;flex:1;gap:4px;font-size:11px;min-height:51px;color:#405e54}
+ .mobileTabs [aria-current]{background:var(--forest);color:white}
+ .workspace main{padding-bottom:100px}
+ #notice:not([hidden]){bottom:calc(83px + env(safe-area-inset-bottom))}
+ .gate form{justify-self:center}
+ .gate form input,.tools input,form textarea,form select{font-size:16px!important}
+ .barline>*{flex-grow:1}
+ .meter{grid-template-columns:58px 1fr auto}
+ .pair .queue{order:-1}
+ .tools label{width:100%}
+ .headerSpace{display:none}
+ header .globalsearch{margin-left:auto}
+ .foot{padding:10px}
+ header .globalsearch{flex-shrink:0}
+ header .globalsearch svg{width:20px;height:20px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .gate form,.box{animation:arrive .18s ease-out}
+ @keyframes arrive {from{opacity:.7;transform:translateY(4px)}}
+}
+
+.results{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr)}
+.gate form input{display:block;width:100%;margin-top:6px}
+#panel label input[type=checkbox]{width:auto}
