@@ -2,6 +2,8 @@
 
 **Start here for launch day** · [Remaining checks, launch decisions, release record and recovery](launch-day.md). This checklist supersedes older open-task lists.
 
+**16 December 2026 · Start with host build 10.** [App #17](https://github.com/ginataapp-debug/Ginata.application/pull/17) and [Render #5](https://github.com/xjijou/Ginata/pull/5) include the redesigned Invoice Studio, working workspace styles and generated document changes. The signed test APK is installed on PHQ110. The public download is still build 7. Review the backend first. The [rollout record](production-rollout.md) separates the live phone checks from the new PDF generator tests and lists artifacts on D. Keep existing keys, Gmail, data and document archives intact.
+
 **16 December 2026 · Build 9 installed on PHQ110.** [App #17](https://github.com/ginataapp-debug/Ginata.application/pull/17) and [backend #5](https://github.com/xjijou/Ginata/pull/5) contain the same backend tree. The updated app protects profile edits, cleared document fields and logo uploads. See [the rollout record](production-rollout.md) for test coverage, legacy files, the signed APK and remaining checks. Review the Render changes first. Production remains on 31cc563 and the public APK remains build 7. Keep Gmail, production data and existing signing keys. Use D only.
 
 ### Earlier checkpoint
