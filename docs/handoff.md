@@ -1,5 +1,11 @@
 # Ginata development handoff
 
+**Start here for launch day** · [Remaining checks, launch decisions, release record and recovery](launch-day.md). This checklist supersedes older open-task lists.
+
+**16 December 2026 · Android Admin 1.0.1 and launch checks.** Read the [latest production handoff](production-rollout.md), [Android build notes](../admin-app/android/README.md) and [admin sign-in guide](../admin-app/live/README.md). Installed on PHQ110 and confirmed the Google admin login, host access checks, closed-tab desktop delivery, live shared booking, Gmail invitation and host/staff communication. Render 31cc563 suppresses delayed confirmations on cancelled stays. Host Android remains 1.0.0 build 7. Outstanding checks include phone lock-screen delivery and live Google Forms authorization. Keep Gmail. Work on D only.
+
+### Previous checkpoint
+
 **16 December 2026 · Connected Admin and browser alerts are live.** Start with [production checks and remaining work](production-rollout.md) and the [Admin guide](../admin-app/live/README.md). Cloudflare Pages serves 5fe91d8 and Render serves b7bab8d. Later documentation and test commits can be newer. The [Admin sign-in page](https://ginata.co.ke/admin/) replaces the old redirect. The offline prototype on PR #16 stays outside the production build. Keep Gmail and Android 1.0.0 build 7. The owner opted for browser push only. Real device delivery and a privileged production sign-in still need confirmation.
 
 ### Earlier checkpoints

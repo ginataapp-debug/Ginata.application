@@ -1,6 +1,10 @@
 # Ginata Admin
 
-Open [Admin](https://ginata.co.ke/admin/) with an existing Super Admin account. On mobile, use the browser's Add to Home Screen option. The host app is available at [Ginata](https://ginata.co.ke/app/). Other sign-in options opens the existing Flutter console. No shared browser login is assumed.
+Use the Ginata Admin Android app or [open Admin on the web](https://ginata.co.ke/admin/). Both require an existing, verified Super Admin account.
+
+- Select **Sign in with Google** and choose the linked admin identity. Android opens the system browser. Tap **Open Ginata Admin** on the return page. Keep the app running until this finishes. If Android closes it, restart sign-in.
+- To use a password, enter your email and password. **Reset password** emails a six-digit code. Enter the code and confirm a new password of at least 10 characters. Saving signs out other sessions and leaves Google linked.
+- The Google authorization code is single use. PKCE ties it to the starting client. The Android verifier stays in the app, and the web verifier uses tab storage until return. Admin sign-in requires the server to confirm the existing role. It cannot provision a new admin.
 
 - Overview lists pending payment reviews, trials ending soon and suspended hosts. Search for a workspace with the magnifier or Ctrl+K.
 - Open Hosts to check access, people, homes and recent actions. Confirm the workspace and reason before changing access. Payment decisions, settings and plan prices affect the live service.
