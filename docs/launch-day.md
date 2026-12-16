@@ -1,6 +1,6 @@
 # Ginata launch-day handoff
 
-**16 December 2026 · Nairobi · Release candidate**
+**16 December 2026 · Nairobi · Invoice Studio and Android build 10 are live**
 
 The owner has accepted Ginata Admin. The live guest request, owner approval, Google admin login and staff communication paths passed. **A controlled launch on [ginata.co.ke](https://ginata.co.ke/) is reasonable once the first checklist is signed off.** Keep unverified features out of launch claims. This is a handoff, not a release approval.
 
@@ -8,13 +8,15 @@ The owner has accepted Ginata Admin. The live guest request, owner approval, Goo
 
 Check off each item with a name, time and result. Use the designated test workspace. Keep credentials, codes, private share links and customer records out of the issue tracker.
 
-- [ ] **Release lead · Confirm the live versions.** Compare [web revision](https://ginata.co.ke/deployment.json) and [API health](https://ginata-backend.onrender.com/) with the release record below. Open the site, host app, Admin and one shared property on mobile data after Render has been idle. Record first-load time, any 5xx responses and recovery. Check Render logs and database health.
+- [x] **Engineering · Confirm live versions.** The [web revision](https://ginata.co.ke/deployment.json) and [API health](https://ginata-backend.onrender.com/) matched the release record below. The public download matched the signed build.
+- [ ] **Release lead · Check cold starts.** Open the site, host app, Admin and one shared property on mobile data after Render has been idle. Record first-load time, any 5xx responses and recovery. Check Render logs and database health.
 - [ ] **Owner · Decide what guests will be promised.** Gmail handles account mail and invites. Separate booking emails are off. Until tested, tell guests to save the request reference and have the host communicate approval or decline directly. A request alone does not reserve dates. Assign someone to monitor the booking inbox.
 - [x] **Engineering · In-place host upgrades on PHQ110.** On 16 December the signed public APK upgraded build 6 to 7. Test build 8 upgraded 7 and retained the authorized Premium session. Both host and Admin remained installed.
 - [x] **Engineering · Build 9 on PHQ110.** Android upgraded in place, the installed digest matched, the host session remained signed in and both document previews showed the saved logo. Host and Admin return links resolved to their respective apps.
-- [x] **Engineering · Invoice Studio on build 10.** The signed candidate upgraded PHQ110 in place. Both previews displayed the workspace logo. A Modern invoice and a Classic receipt opened using the current live export service. Reviewed the proposed generator separately using six sample PDFs.
-- [ ] **Release lead · Publish the document changes in order.** Review [Render #5](https://github.com/xjijou/Ginata/pull/5) first. After rollout, verify the logo, layout, totals and appearance in a controlled inbox. Then release [app #17](https://github.com/ginataapp-debug/Ginata.application/pull/17) and the matching signed download. See [the rollout record](production-rollout.md) for evidence.
-- [ ] **Engineering + owner · Final Android acceptance.** Test a new Google sign-in on each app with both installed. Verify a saved edit across Android and web, then publish the approved APK, version and hash together. Keep the signing key and avoid downgrading devices.
+- [x] **Engineering · Invoice Studio on build 10.** The installed digest matched the signed candidate. After the backend deployment the saved business logo appeared on all six live PDFs on PHQ110. Verified Minimalist Luxury, Classic Monograph and Modern Corporate for invoices and receipts.
+- [x] **Engineering · Release order.** [Render #5](https://github.com/xjijou/Ginata/pull/5) deployed first. Phone checks passed before publishing the APK and [app #17](https://github.com/ginataapp-debug/Ginata.application/pull/17). See [the rollout record](production-rollout.md).
+- [ ] **Host QA · Check delivery.** Send a test invoice to a controlled inbox and compare totals, layout and logo with the viewer. This release check did not send guest mail.
+- [ ] **Engineering + owner · Additional Android checks.** Test fresh Google sign-in in each app with both installed. Verify a saved edit across Android and web. Keep the signing key and avoid downgrading devices.
 - [ ] **Host QA · Make one disposable property.** Create, edit and reopen it. Check guest limit, bedrooms, rate, fees, photos and cover image. Test the individual link, a selected group and all active properties. Test sold-out dates, over-capacity, simultaneous requests, decline, cancellation, revoked links and dates reopening. The approval and duplicate approval paths already passed live.
 - [x] **Host QA · Premium logo on build 8.** The phone displayed the existing workspace logo in both document previews. The live invoice and receipt PDFs contained the correct image. Replacement and removal passed in isolation. To change it, use More → Money & documents → Invoice Studio → Business logo → Upload logo, then export a new copy.
 - [ ] **Host QA · Durable files.** Recheck private downloads and business details with disposable live data after review. The isolated profile upload, reload and removal passed. Reconcile the eleven legacy references against private backups. Capture fresh property image and PDF hashes around the next planned deployment.
@@ -49,11 +51,11 @@ Check off each item with a name, time and result. Use the designated test worksp
 
 | Component | Reference |
 | --- | --- |
-| Production backend | [xjijou/Ginata main · 31cc563](https://github.com/xjijou/Ginata/commit/31cc563c65b34c0a5e407aeedd0dbfc0d3a075c0) on Render ginata-backend |
-| Web and admin | [Ginata.application main](https://github.com/ginataapp-debug/Ginata.application/tree/main). Google sign-in landed in 5f3e5b4, matching backend in 82e4047 and callback headers in 8299afb. Documentation commits may be newer. |
+| Production backend | [xjijou/Ginata main · 2c2a3b2](https://github.com/xjijou/Ginata/commit/2c2a3b2721ab4e65bd4d67881ffbd926d4061222) on Render ginata-backend |
+| Web and admin | [Ginata.application main · f875bc0](https://github.com/ginataapp-debug/Ginata.application/commit/f875bc08f650e3677fe7cce02f733765a082d156) on Cloudflare Pages. Documentation commits may be newer. |
 | Production database | Supabase ginata-production. The booking and push migrations have already run. Do not replay them. Keep storage private. |
-| Android host | [1.0.0 build 7](https://ginata.co.ke/download.html) · ke.co.ginata.app · 65,746,782 bytes |
-| Host test candidate | [1.0.0 build 10](https://github.com/ginataapp-debug/Ginata.application/pull/17) · signed and installed on PHQ110 · public download remains build 7 |
+| Android host | [1.0.0 build 10](https://ginata.co.ke/download.html) · ke.co.ginata.app · 65,210,206 bytes |
+| Android package | [Release and checksum](https://github.com/ginataapp-debug/Ginata.application/releases/tag/android-v1.0.0-build.10) · SHA-256 3e3c095f02ca09dd3da0d1dd2d8e2724a8160a52b9bde58c44dab67636b61e26 |
 | Android admin | 1.0.1 build 2 · ke.co.ginata.admin · [Android build guide](../admin-app/android/README.md) |
 | Operations | [Deployment evidence and SHA-256 values](production-rollout.md) · [Admin guide](../admin-app/live/README.md) · [Master handoff](handoff.md) |
 
