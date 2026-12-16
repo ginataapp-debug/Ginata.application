@@ -72,6 +72,7 @@ async function apiCall(path,{method='GET',body,blob=false}={}){
 }
 const get=path=>apiCall('/admin/'+path);
 function signOut(message=''){
+  nativeAttempt=null;
   if(token)fetch(api+'/auth/logout',{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',
     keepalive:true,headers:{Authorization:'Bearer '+token}}).catch(()=>{});
   version++;requestId++;token='';who=null;rows=[];lastData='';firstPending=null;
@@ -79,13 +80,17 @@ function signOut(message=''){
   clearTimeout(idleTimer);clearTimeout(debounce);dismiss();closePanel();
   document.title='Sign in · Ginata Admin';
   main.innerHTML=`<main class="gate" id="main"><form method="post" id="login" class="box">${brand}
-    <h1>Welcome back</h1><p>Sign in to manage hosts, subscriptions and payments.</p>
+    <h1>Welcome back</h1><p class="authIntro">Sign in to manage hosts, subscriptions and payments.</p>
     <label>Admin email<input name="email" type="email" autocomplete="username" required></label>
     <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
     <p role="alert" class="error">${esc(message)}</p><button class="primary">Sign in to Admin ${icon('arrow')}</button>
-    <footer><a href="/app/">Host app</a><a href="/app/?console=admin">Other sign-in options</a></footer>
+    <div class="authLinks"><button type="button" id="reset">Reset password</button></div>
+    <div class="separator">or</div>
+    <button type="button" id="google" class="outline">Sign in with Google</button>
     <small>Super Admin access only. This tab signs out after 15 minutes of inactivity.</small>
     </form></main>`;
+  $('#google').onclick=e=>googleStart(e.currentTarget);
+  $('#reset').onclick=()=>recovery($('#login input[name=email]').value);
 }
 function active(){
   if(!who)return;
@@ -105,6 +110,13 @@ async function login(form){
   const epoch=version;
   try{
     const session=await apiCall('/auth/login',{method:'POST',body:data});
+    await openConsole(session);
+  }catch(e){
+    if(version===epoch)signOut(errorText(e));
+  }
+}
+async function openConsole(session){
+    nativeAttempt=null;
     if(!session.success || !session.token || session.verification_required)
       throw new PublicError('Complete email verification in the host app before signing in.');
     token=session.token;
@@ -112,9 +124,6 @@ async function login(form){
     if(current.is_super_admin!==true || current.admin_role!=='super_admin')throw new PublicError('Super Admin access required.');
     who={...current,org:session.organization_id};
     active();goTo('Overview');
-  }catch(e){
-    if(version===epoch)signOut(errorText(e));
-  }
 }
 
 const endpoints={Hosts:'organizations',Users:'users',Properties:'properties',Subscriptions:'subscriptions',
@@ -416,7 +425,7 @@ document.addEventListener('click',e=>{
     case 'csv':return download();
     case 'orgcsv':return download(focusOrg.org);
     case 'logout':return signOut();
-    case 'account':return modal('Your account',`<p>${esc(who.email)}</p><p>Super Admin · Signs out after 15 minutes of inactivity.</p><div class="buttons">${btn('logout','Sign out','','primary')}<a href="/app/?console=admin" class="link">Flutter console</a></div>`);
+    case 'account':return modal('Your account',`<p>${esc(who.email)}</p><p>Super Admin · Signs out after 15 minutes of inactivity.</p><div class="buttons">${btn('logout','Sign out','','primary')}</div>`);
   }
 });
 function check(){
@@ -430,3 +439,4 @@ function check(){
 document.addEventListener('visibilitychange',check);
 setInterval(check,30000);
 signOut();
+resumeLogin();

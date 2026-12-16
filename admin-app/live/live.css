@@ -71,3 +71,16 @@ input,select,textarea{font-size:16px}
 .results{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr)}
 .gate form input{display:block;width:100%;margin-top:6px}
 #panel label input[type=checkbox]{width:auto}
+
+.gate .result{width:min(100%,406px);padding:28px}
+.gate .result a.primary{color:white;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.gate #google{width:100%;height:48px;background:white;border-color:#afc7bf;font-size:15px;margin:4px 0 16px}
+.gate #google:hover{background:#e7f4ec}
+.authLinks{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#login .authLinks{justify-content:center}
+.authLinks button{color:#076047;font-weight:600;min-height:44px;font-size:14px}
+.authLinks button:hover{text-decoration:underline}
+.separator{display:flex;align-items:center;gap:12px;font-size:13px;color:#4a635b;margin:0 0 8px}
+.separator:before,.separator:after{content:'';background:var(--line);height:1px;flex:1}
+.gate input[readonly]{background:var(--paper)}
+@media(max-height:760px){.gate .brand{margin-bottom:20px}.gate form{padding:18px}.gate h1{font-size:28px}}

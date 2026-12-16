@@ -44,7 +44,9 @@ cp "${REPO_ROOT}/ginata property website/index.html" \
 # Publish only the connected console. The offline review draft stays outside the web root.
 if [[ "${CF_PAGES_BRANCH:-}" == main ]]; then
   mkdir -p "$OUTPUT_DIR/admin"
-  cp "${REPO_ROOT}/admin-app/live/"{admin.css,components.js,console.js,index.html,live.css,manifest.webmanifest} "$OUTPUT_DIR/admin/"
+  cp "${REPO_ROOT}/admin-app/live/"{admin.css,components.js,signin.js,console.js,index.html,live.css,manifest.webmanifest} "$OUTPUT_DIR/admin/"
+  mkdir -p "$OUTPUT_DIR/admin/google"
+  cp "$OUTPUT_DIR/admin/index.html" "$OUTPUT_DIR/admin/google/index.html"
   printf '/admin /admin/ 302\n' > "$OUTPUT_DIR/_redirects"
 else
   printf '/admin /app/?console=admin 302\n' > "$OUTPUT_DIR/_redirects"

@@ -118,6 +118,29 @@
     }, { once: true });
   </script>
   <script src="ginata-alerts.js"></script>
-  <script src="flutter_bootstrap.js" async></script>
+  <script>
+    // Preserve the host login flow unless this exact tab started Admin PKCE.
+    (() => {
+      try {
+        const key = 'ginata.admin.pkce.v1';
+        const query = new URLSearchParams(location.search);
+        const attempt = JSON.parse(sessionStorage.getItem(key));
+        if (attempt && !attempt.code && (query.has('code') || query.has('error')) &&
+            location.origin === 'https://ginata.co.ke' && location.pathname === '/app/') {
+          sessionStorage.removeItem(key);
+          if (Date.now() - attempt.at < 600000) {
+            attempt.code = query.get('code') || '';
+            sessionStorage.setItem(key, JSON.stringify(attempt));
+            history.replaceState(null, '', location.pathname);
+            location.replace('/admin/#google-return');
+            return;
+          }
+        }
+      } catch {}
+      const boot = document.createElement('script');
+      boot.src = 'flutter_bootstrap.js';
+      document.body.appendChild(boot);
+    })();
+  </script>
 </body>
 </html>

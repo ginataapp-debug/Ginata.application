@@ -1,12 +1,15 @@
 """Run from the repository root with pytest and Playwright Chromium. Uses only a local SQLite app."""
 import os
+import hashlib
+import base64
 import mimetypes
 from pathlib import Path
 from urllib.parse import urlsplit
 
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 from playwright.sync_api import sync_playwright
-from backend.app.api.v1 import admin
+from backend.app.api.v1 import admin, account
+from backend.tests.test_auth import otp
 from backend.app.models.models import HostUser, Organization, SubscriptionPayment
 from backend.tests.test_auth import auth_env, PASSWORD, signup
 from backend.tests.test_platform import platform_env
@@ -17,8 +20,18 @@ SITE = ROOT / "ginata property website"
 LIVE = ROOT / "admin-app" / "live"
 
 
-def test_console(platform_env, tmp_path):
-    client, factory, _ = platform_env
+def test_console(platform_env, tmp_path, monkeypatch):
+    client, factory, smtp = platform_env
+    google_id = "11111111-1111-4111-8111-111111111111"
+    monkeypatch.setattr(account.settings, "SUPABASE_URL", "https://nwzivgrkvqynhfivvrlq.supabase.co")
+    monkeypatch.setattr(account.settings, "AUTH_REDIRECT_URLS", ["https://ginata.co.ke/app/"])
+    google = {}
+    def verify(req):
+        assert req.admin_console and req.code == "fixture-return"
+        digest = hashlib.sha256(req.code_verifier.encode()).digest()
+        assert base64.urlsafe_b64encode(digest).decode().rstrip("=") == google["challenge"]
+        return {"id":google_id, "email":"demo-admin@example.com"}
+    monkeypatch.setattr(account,"google_user",verify)
     client.app.include_router(admin.router, prefix="/api/v1")
     user = signup(client, email="demo-admin@example.com").json()
     other = signup(client, email="other@example.com").json()
@@ -27,6 +40,8 @@ def test_console(platform_env, tmp_path):
         operator = db.get(HostUser, user["host"]["id"])
         operator.is_super_admin, operator.admin_role = True, "super_admin"
         operator.full_name = "Example Admin"
+        operator.supabase_user_id = google_id
+        operator.is_verified = True
         db.get(Organization, org_id).name = "Garden Lodge"
         db.add(SubscriptionPayment(organization_id=org_id, plan="premium", billing_period="monthly",
             amount=900, phone_number="+254700000000", status="pending", provider="mpesa_manual",
@@ -36,6 +51,11 @@ def test_console(platform_env, tmp_path):
     def handle(route):
         req = route.request
         url = urlsplit(req.url)
+        if url.hostname == "nwzivgrkvqynhfivvrlq.supabase.co":
+            from urllib.parse import parse_qs
+            google["challenge"]=parse_qs(url.query)["code_challenge"][0]
+            route.fulfill(content_type="text/html", body="<script>location.replace('https://ginata.co.ke/app/?code=fixture-return')</script>")
+            return
         if url.hostname == "ginata.co.ke":
             if os.environ.get("GINATA_PUBLIC_ASSETS") == "1":
                 assert req.method == "GET"
@@ -43,6 +63,10 @@ def test_console(platform_env, tmp_path):
                 return
             path = url.path.removeprefix("/admin/") if url.path.startswith("/admin/") else None
             src = LIVE / (path or "index.html") if path is not None else SITE / url.path.lstrip("/")
+            if url.path=="/app/":
+                src=ROOT/"frontend"/"web"/"index.html"
+            if url.path=="/admin/google/":
+                src=LIVE/"index.html"
             if not src.is_file() or not src.resolve().is_relative_to(ROOT):
                 route.fulfill(status=404)
                 return
@@ -67,7 +91,7 @@ def test_console(platform_env, tmp_path):
     with sync_playwright() as pw:
         b = pw.chromium.launch()
         p = b.new_page(viewport={"width":390,"height":844}, reduced_motion="reduce",service_workers="block")
-        p.set_default_timeout(4500)
+        p.set_default_timeout(8500)
         p.route("**/*",handle)
         p.on("pageerror",lambda error:errors.append(str(error)))
         def shot(name):
@@ -94,7 +118,24 @@ def test_console(platform_env, tmp_path):
         p.wait_for_selector('#login .error:not(:empty)')
         assert not p.locator("aside").count()
         assert not any(x[1].endswith("/dashboard") for x in hits)
-        login("demo-admin@example.com")
+        assert not p.locator('#login a').count()
+        p.click('#reset')
+        p.fill('[name=email]',"demo-admin@example.com")
+        p.click('#recover .primary')
+        p.wait_for_selector('[name=code]')
+        p.fill('[name=code]', otp(smtp))
+        p.fill('[name=new_password]',PASSWORD+"new")
+        p.fill('[name=confirm]',PASSWORD+"different")
+        p.click('#recover .primary')
+        p.wait_for_selector('#recover .error:not(:empty)')
+        p.fill('[name=confirm]',PASSWORD+"new")
+        p.click('#recover .primary')
+        p.wait_for_selector('#login')
+        p.fill('[name=password]',PASSWORD+"new")
+        p.click('#login .primary')
+        p.wait_for_selector(".stats")
+        p.evaluate("signOut()")
+        p.click('#google')
         p.wait_for_selector(".stats")
         assert p.evaluate("!localStorage.length && !sessionStorage.length")
         shot("mobile")

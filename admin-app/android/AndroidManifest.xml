@@ -1,0 +1,22 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="ke.co.ginata.admin" android:versionCode="2" android:versionName="1.0.1">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <application android:label="Ginata Admin" android:icon="@mipmap/ic_launcher"
+        android:theme="@style/GinataAdmin" android:allowBackup="false" android:usesCleartextTraffic="false"
+        android:debuggable="false" android:enableOnBackInvokedCallback="true">
+        <activity android:name=".AdminActivity" android:exported="true" android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="ginataadmin" android:host="signin"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
