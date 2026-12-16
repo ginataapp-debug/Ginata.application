@@ -6,7 +6,8 @@ import 'appearance_storage.dart'
 enum GinataAppearance {
   classic('classic', 'Current Ginata'),
   sage('sage', 'Sage Glass'),
-  boutique('boutique', 'Boutique Stays');
+  boutique('boutique', 'Boutique Stays'),
+  eclipse('eclipse', 'Eclipse Noir');
 
   const GinataAppearance(this.preference, this.label);
 
@@ -26,7 +27,9 @@ class ThemeController extends ChangeNotifier {
   GinataAppearance _appearance = GinataAppearance.classic;
 
   GinataAppearance get appearance => _appearance;
-  ThemeMode get mode => ThemeMode.light;
+  ThemeMode get mode => _appearance == GinataAppearance.eclipse
+      ? ThemeMode.dark
+      : ThemeMode.light;
 
   Future<void> load() async {
     try {

@@ -93,8 +93,8 @@ async function resumeLogin(){
     if(!attempt||!attempt.code||Date.now()-attempt.at>MAX_LOGIN_MS)throw Error();
     if(attempt.state){
       if(!/^[\w-]{32}$/.test(attempt.state)||!/^[\w.-]{1,2048}$/.test(attempt.code))throw Error();
-      main.innerHTML=`<main class="gate"><div class="box result">${brand}<h1>Continue in Ginata Admin</h1>
-        <p>Return to the app to finish checking your access.</p><a id="returnApp" class="primary">Open Ginata Admin</a></div></main>`;
+      main.innerHTML=`<main id="main" class="gate"><section class="box app-return" aria-labelledby="returnTitle">${brand}<h1 id="returnTitle">Continue in Ginata Admin</h1>
+        <p>Open the app on this phone to finish signing in.</p><a id="returnApp" class="primary">Open Ginata Admin</a></section></main>`;
       $('#returnApp').href='intent://signin?state='+attempt.state+'&code='+encodeURIComponent(attempt.code)+
         '#Intent;scheme=ginataadmin;package=ke.co.ginata.admin;end';
       return;

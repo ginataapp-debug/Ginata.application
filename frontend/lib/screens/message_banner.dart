@@ -13,10 +13,12 @@ class MessageBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      gradient: LinearGradient(
-        colors: [Color(0xff10483f), Color(0xff07645c), Color(0xff12766d)],
-      ),
+    decoration: BoxDecoration(
+      gradient: Theme.of(context).brightness == Brightness.dark
+          ? const LinearGradient(colors: [Color(0xff38393f), Color(0xff151619)])
+          : const LinearGradient(
+              colors: [Color(0xff10483f), Color(0xff07645c), Color(0xff12766d)],
+            ),
     ),
     child: ClipRect(
       child: CustomPaint(
@@ -26,8 +28,8 @@ class MessageBanner extends StatelessWidget {
           child: Row(
             children: [
               const CircleAvatar(
-                backgroundColor: Color(0x32b2ffde),
-                foregroundColor: Color(0xffbcffe2),
+                backgroundColor: Color(0x33ffffff),
+                foregroundColor: Color(0xfff7f9fa),
                 child: Icon(Icons.forum_rounded, size: 21),
               ),
               const SizedBox(width: 12),
@@ -52,7 +54,7 @@ class MessageBanner extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: Color(0xffcbffe9),
+                        color: Color(0xfff0f1f4),
                         fontSize: 12,
                         height: 1.3,
                       ),

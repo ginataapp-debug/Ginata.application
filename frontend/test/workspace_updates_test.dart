@@ -219,8 +219,8 @@ void main() {
         await tester.tap(find.byTooltip('Dismiss notification'));
         expect(tester.takeException(), isNull);
       }
-      expect(opened, 3);
-      expect(dismissed, 3);
+      expect(opened, GinataAppearance.values.length);
+      expect(dismissed, GinataAppearance.values.length);
     },
   );
 }

@@ -515,7 +515,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> with VisibleWorkspa
               ? GErrorState(message: _error!, onRetry: _load)
               : RefreshIndicator(
                   onRefresh: _load,
-                  color: GinataColors.primary,
+                  color: GinataColors.primaryOf(context),
                   child: ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: EdgeInsets.fromLTRB(
@@ -561,7 +561,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> with VisibleWorkspa
         color: GinataColors.surfaceSubduedOf(context),
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: GinataColors.primary.withValues(alpha: 0.12),
+          color: GinataColors.primaryOf(context).withValues(alpha: 0.12),
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -609,7 +609,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> with VisibleWorkspa
                     icon: Icons.handyman_outlined,
                     value: '$maintenance',
                     label: 'needs attention',
-                    accent: GinataColors.warningOchre,
+                    accent: GinataColors.statusInk(context, GinataColors.warningOchre),
                   ),
               ],
             ),
@@ -711,7 +711,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> with VisibleWorkspa
                   count: counts[status] ?? 0,
                   selected: _statusFilter == status,
                   color: status == 'all'
-                      ? GinataColors.primary
+                      ? GinataColors.primaryOf(context)
                       : propertyStatusColor(status),
                   onTap: () => setState(() => _statusFilter = status),
                 ),
@@ -1077,14 +1077,14 @@ class _ViewToggle extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _toggleButton(Icons.grid_view_rounded, 'grid', 'Grid view'),
-          _toggleButton(Icons.view_agenda_outlined, 'list', 'List view'),
+          _toggleButton(context, Icons.grid_view_rounded, 'grid', 'Grid view'),
+          _toggleButton(context, Icons.view_agenda_outlined, 'list', 'List view'),
         ],
       ),
     );
   }
 
-  Widget _toggleButton(IconData icon, String value, String tooltip) {
+  Widget _toggleButton(BuildContext context, IconData icon, String value, String tooltip) {
     final selected = mode == value;
     return Tooltip(
       message: tooltip,
@@ -1095,7 +1095,7 @@ class _ViewToggle extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
           decoration: BoxDecoration(
             color: selected
-                ? GinataColors.primary.withValues(alpha: 0.1)
+                ? GinataColors.primaryOf(context).withValues(alpha: 0.1)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(9),
           ),
@@ -1103,8 +1103,8 @@ class _ViewToggle extends StatelessWidget {
             icon,
             size: 17,
             color: selected
-                ? GinataColors.primary
-                : GinataColors.textMuted,
+                ? GinataColors.primaryOf(context)
+                : GinataColors.textMutedOf(context),
           ),
         ),
       ),
@@ -1112,7 +1112,7 @@ class _ViewToggle extends StatelessWidget {
   }
 }
 
-List<PopupMenuEntry<String>> _propertyMenuItems() {
+List<PopupMenuEntry<String>> _propertyMenuItems(BuildContext context) {
   PopupMenuItem<String> item(
     String value,
     IconData icon,
@@ -1130,7 +1130,7 @@ List<PopupMenuEntry<String>> _propertyMenuItems() {
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: color ?? GinataColors.textPrimary,
+              color: color ?? GinataColors.textPrimaryOf(context),
             ),
           ),
         ],
@@ -1287,9 +1287,9 @@ class _PropertyListTile extends StatelessWidget {
                       spacing: 10,
                       runSpacing: 3,
                       children: [
-                        _inlineSpec(Icons.bed_outlined, '${property['bedrooms'] ?? '—'}'),
-                        _inlineSpec(Icons.bathtub_outlined, '${property['bathrooms'] ?? '—'}'),
-                        _inlineSpec(Icons.people_outline, '${property['max_guests'] ?? '—'}'),
+                        _inlineSpec(context, Icons.bed_outlined, '${property['bedrooms'] ?? '—'}'),
+                        _inlineSpec(context, Icons.bathtub_outlined, '${property['bathrooms'] ?? '—'}'),
+                        _inlineSpec(context, Icons.people_outline, '${property['max_guests'] ?? '—'}'),
                         Text(
                           '$bookedDays/14 nights booked',
                           style: TextStyle(
@@ -1343,7 +1343,7 @@ class _PropertyListTile extends StatelessWidget {
                         padding: EdgeInsets.zero,
                         iconSize: 19,
                         onSelected: onAction,
-                        itemBuilder: (_) => _propertyMenuItems(),
+                        itemBuilder: (_) => _propertyMenuItems(context),
                         icon: Icon(
                           Icons.more_horiz,
                           color: GinataColors.textSecondaryOf(context),
@@ -1365,18 +1365,18 @@ class _PropertyListTile extends StatelessWidget {
     );
   }
 
-  Widget _inlineSpec(IconData icon, String value) {
+  Widget _inlineSpec(BuildContext context, IconData icon, String value) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 12, color: GinataColors.textMuted),
+        Icon(icon, size: 12, color: GinataColors.textMutedOf(context)),
         const SizedBox(width: 3),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w600,
-            color: GinataColors.textMuted,
+            color: GinataColors.textMutedOf(context),
           ),
         ),
       ],
@@ -1475,7 +1475,7 @@ class _PropertyCardState extends State<_PropertyCard> {
                       child: Icon(
                         Icons.villa_outlined,
                         size: 50,
-                        color: GinataColors.primary.withValues(alpha: 0.4),
+                        color: GinataColors.primaryOf(context).withValues(alpha: 0.4),
                       ),
                     ),
                   )
@@ -1495,7 +1495,7 @@ class _PropertyCardState extends State<_PropertyCard> {
                           child: Center(
                             child: Icon(
                               Icons.broken_image_outlined,
-                              color: GinataColors.primary.withValues(alpha: 0.4),
+                              color: GinataColors.primaryOf(context).withValues(alpha: 0.4),
                             ),
                           ),
                         ),
@@ -1629,10 +1629,10 @@ class _PropertyCardState extends State<_PropertyCard> {
                             propertyText(property['name']).ifEmpty('Untitled home'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w900,
-                              color: GinataColors.textPrimary,
+                              color: GinataColors.textPrimaryOf(context),
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -1667,7 +1667,7 @@ class _PropertyCardState extends State<_PropertyCard> {
                         color: GinataColors.textSecondaryOf(context),
                       ),
                       onSelected: widget.onAction,
-                      itemBuilder: (_) => _propertyMenuItems(),
+                      itemBuilder: (_) => _propertyMenuItems(context),
                     ),
                   ],
                 ),
@@ -1764,10 +1764,10 @@ class _PropertyCardState extends State<_PropertyCard> {
                             GinataFormatters.formatKES(
                               property['default_nightly_rate'],
                             ),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w900,
-                              color: GinataColors.primary,
+                              color: GinataColors.primaryOf(context),
                             ),
                           ),
                           Text(
@@ -1784,7 +1784,7 @@ class _PropertyCardState extends State<_PropertyCard> {
                                 Icon(
                                   Icons.sync,
                                   size: 11,
-                                  color: GinataColors.successSage
+                                  color: GinataColors.statusInk(context, GinataColors.successSage)
                                       .withValues(alpha: 0.85),
                                 ),
                                 const SizedBox(width: 3),
@@ -1796,10 +1796,10 @@ class _PropertyCardState extends State<_PropertyCard> {
                                     ].join(' + '),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 9,
                                       fontWeight: FontWeight.w600,
-                                      color: GinataColors.successSage,
+                                      color: GinataColors.statusInk(context, GinataColors.successSage),
                                     ),
                                   ),
                                 ),
@@ -1967,7 +1967,7 @@ class _MiniAvailability extends StatelessWidget {
         margin: const EdgeInsets.symmetric(horizontal: 1),
         decoration: BoxDecoration(
           color: blocked && !booked ? GinataColors.warningOchre : booked
-              ? GinataColors.primary.withValues(alpha: 0.82)
+              ? GinataColors.primaryOf(context).withValues(alpha: 0.82)
               : GinataColors.surfaceContainerHighOf(context),
           borderRadius: BorderRadius.circular(3),
           border: isToday

@@ -441,10 +441,10 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> with 
               const SizedBox(height: 16),
               Text(
                 '${day.day} ${_kMonthNames[day.month - 1]} ${day.year}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w900,
-                  color: GinataColors.textPrimary,
+                  color: GinataColors.textPrimaryOf(context),
                 ),
               ),
               const SizedBox(height: 4),
@@ -891,11 +891,11 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> with 
                 children: [
                   Text(
                     propertyText(_property['name']).ifEmpty('Untitled home'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 20,
                       height: 1.15,
                       fontWeight: FontWeight.w900,
-                      color: GinataColors.textPrimary,
+                      color: GinataColors.textPrimaryOf(context),
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -1142,7 +1142,7 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> with 
   Widget _buildCalendarCard(BuildContext context) {
     if (!_calendar.containsKey('external_blocks')) {
       return TextButton(onPressed: () => _load(showSpinner: true),
-          child: const Text('Availability unavailable. Tap to retry.'));
+          child: Text('Availability unavailable. Tap to retry.'));
     }
     final width = MediaQuery.sizeOf(context).width;
     final compact = width < 480;
@@ -1197,10 +1197,10 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> with 
               Expanded(
                 child: Text(
                   '${_kMonthNames[_month.month - 1]} ${_month.year}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
-                    color: GinataColors.textPrimary,
+                    color: GinataColors.textPrimaryOf(context),
                   ),
                 ),
               ),
@@ -1284,13 +1284,13 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> with 
                 color: GinataColors.secondary,
               ),
               const SizedBox(width: 7),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Upcoming stays',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
-                    color: GinataColors.textPrimary,
+                    color: GinataColors.textPrimaryOf(context),
                   ),
                 ),
               ),
@@ -1323,12 +1323,12 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> with 
                     color: GinataColors.successSage.withValues(alpha: 0.7),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     'No upcoming stays',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: GinataColors.textPrimary,
+                      color: GinataColors.textPrimaryOf(context),
                     ),
                   ),
                   Text(
@@ -1427,10 +1427,10 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> with 
                         ),
                         child: Text(
                           amenity,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: GinataColors.textSecondary,
+                            color: GinataColors.textSecondaryOf(context),
                           ),
                         ),
                       ),
@@ -1766,7 +1766,7 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> with 
             color: GinataColors.alertTerracotta.withValues(alpha: 0.85),
           ),
           const SizedBox(width: 10),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1775,12 +1775,12 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> with 
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
-                    color: GinataColors.textPrimary,
+                    color: GinataColors.textPrimaryOf(context),
                   ),
                 ),
                 Text(
                   'Deleting a home cannot be undone.',
-                  style: TextStyle(fontSize: 10, color: GinataColors.textMuted),
+                  style: TextStyle(fontSize: 10, color: GinataColors.textMutedOf(context)),
                 ),
               ],
             ),
@@ -1823,16 +1823,16 @@ class _GalleryViewer extends StatelessWidget {
         elevation: 0,
         title: Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w800,
-            color: GinataColors.textPrimary,
+            color: GinataColors.textPrimaryOf(context),
           ),
         ),
         centerTitle: true,
         actions: [
           IconButton(
-            icon: const Icon(Icons.close, color: GinataColors.textSecondary),
+            icon: Icon(Icons.close, color: GinataColors.textSecondaryOf(context)),
             tooltip: 'Close gallery',
             onPressed: () => Navigator.pop(context),
           ),
@@ -1853,10 +1853,10 @@ class _GalleryViewer extends StatelessWidget {
                   child: Image.network(
                     images[index],
                     fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => const Center(
+                    errorBuilder: (_, _, _) => Center(
                       child: Icon(
                         Icons.broken_image_outlined,
-                        color: GinataColors.textMuted,
+                        color: GinataColors.textMutedOf(context),
                         size: 32,
                       ),
                     ),
@@ -1930,10 +1930,10 @@ class _SectionTitle extends StatelessWidget {
         const SizedBox(width: 6),
         Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w800,
-            color: GinataColors.textPrimary,
+            color: GinataColors.textPrimaryOf(context),
           ),
         ),
       ],
@@ -2041,7 +2041,7 @@ class _CalendarDay extends StatelessWidget {
     final availableColor = GinataColors.surfaceContainerHighOf(context);
     final pastColor = GinataColors.surfaceContainerOf(context).withValues(alpha: 0.5);
     final todayBorder = GinataColors.brassGold;
-    final todayText = GinataColors.primary;
+    final todayText = Colors.white;
 
     Color getCellColor() {
       if (isToday) return todayBorder;
@@ -2053,8 +2053,9 @@ class _CalendarDay extends StatelessWidget {
 
     Color getTextColor() {
       if (isToday) return todayText;
-      if (isPast) return GinataColors.textMuted;
-      return GinataColors.textPrimary;
+      if (isPast) return GinataColors.textMutedOf(context);
+      if (isBooked || isBlocked) return Colors.white;
+      return GinataColors.textPrimaryOf(context);
     }
 
     return InkWell(
@@ -2105,10 +2106,10 @@ class _LegendDot extends StatelessWidget {
         const SizedBox(width: 4),
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w600,
-            color: GinataColors.textPrimary,
+            color: GinataColors.textPrimaryOf(context),
           ),
         ),
       ],
@@ -2285,7 +2286,7 @@ class _ChannelPill extends StatelessWidget {
             size: 12,
             color: connected
                 ? GinataColors.successSage
-                : GinataColors.textMuted,
+                : GinataColors.textMutedOf(context),
           ),
           const SizedBox(width: 4),
           Text(

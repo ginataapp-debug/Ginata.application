@@ -157,6 +157,15 @@ def test_console(platform_env, tmp_path, monkeypatch):
         external.goto(p.evaluate("window.externalSignIn"))
         intent = external.locator("#returnApp").get_attribute("href",timeout=15000)
         assert intent.startswith("intent://signin?") and "package=ke.co.ginata.admin;" in intent
+        for width in (320, 360, 390, 768, 1366):
+            external.set_viewport_size({"width":width,"height":720})
+            assert external.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert external.locator('#returnApp').evaluate('''button => {
+              const rect = button.getBoundingClientRect();
+              return rect.height >= 48 && rect.width > 190 &&
+                rect.top >= document.querySelector('.app-return p').getBoundingClientRect().bottom &&
+                getComputedStyle(button).color === 'rgb(255, 255, 255)';
+            }''')
         values = parse_qs(urlsplit(intent).query)
         assert "code_verifier" not in intent
         external.close()

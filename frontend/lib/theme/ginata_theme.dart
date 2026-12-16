@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -133,7 +134,14 @@ class GinataColors {
   static Color textMutedOf(BuildContext context) =>
       Theme.of(context).textTheme.bodySmall?.color ?? textMuted;
 
-  // Light-mode only brand colors
+  // Use on neutral panels. Tinted status badges have separate paired inks.
+  static Color statusInk(BuildContext context, Color light) {
+    final colors = Theme.of(context).colorScheme;
+    if (colors.brightness != Brightness.dark) return light;
+    if (light == alertTerracotta) return colors.error;
+    return light == warningOchre ? colors.secondary : colors.onSurface;
+  }
+
   static Color primaryOf(BuildContext context) =>
       Theme.of(context).colorScheme.primary;
 
@@ -198,11 +206,14 @@ class GinataFinish extends ThemeExtension<GinataFinish> {
       Theme.of(context).extension<GinataFinish>() ??
       const GinataFinish(GinataAppearance.classic);
 
+  bool get eclipse => appearance == GinataAppearance.eclipse;
   bool get glass => appearance == GinataAppearance.sage;
   bool get boutique => appearance == GinataAppearance.boutique;
   String? get headingFont => boutique ? 'Ginata Serif' : null;
 
-  double radius(double original) => boutique
+  double radius(double original) => eclipse
+      ? original * .78
+      : boutique
       ? original * .48
       : glass
       ? original * 1.26
@@ -212,6 +223,11 @@ class GinataFinish extends ThemeExtension<GinataFinish> {
       glass ? surface.withValues(alpha: .81) : surface;
 
   Gradient get banner => switch (appearance) {
+    GinataAppearance.eclipse => const LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xff3a3b40), Color(0xff202125), Color(0xff101113)],
+    ),
     GinataAppearance.classic => GinataColors.revenueGradient,
     GinataAppearance.sage => const LinearGradient(
       begin: Alignment.topLeft,
@@ -247,6 +263,18 @@ ThemeData buildGinataTheme([
     outline,
     divider,
   ) = switch (appearance) {
+    GinataAppearance.eclipse => (
+      const Color(0xff101113),
+      const Color(0xff1d1e21),
+      const Color(0xff232428),
+      const Color(0xff292a2f),
+      const Color(0xff34353a),
+      const Color(0xfff6f6f7),
+      const Color(0xffc6c7ce),
+      const Color(0xfff3f3f5),
+      const Color(0xff91929a),
+      const Color(0xff494a50),
+    ),
     GinataAppearance.classic => (
       GinataColors.background,
       GinataColors.surface,
@@ -292,13 +320,57 @@ ThemeData buildGinataTheme([
       ? GinataColors.surfaceSubdued
       : high;
 
-  final base = ThemeData.light(useMaterial3: true);
+  final dark = finish.eclipse;
+  final inverse = dark ? canvas : Colors.white;
+  final base = dark
+      ? ThemeData.dark(useMaterial3: true)
+      : ThemeData.light(useMaterial3: true);
   final type = appearance == GinataAppearance.classic
       ? base.textTheme
       : base.textTheme.apply(bodyColor: text, displayColor: text);
   return base.copyWith(
     extensions: [finish],
+    pageTransitionsTheme: dark
+        ? const PageTransitionsTheme(
+            builders: {
+              TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+              TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+              TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+              TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+              TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+              TargetPlatform.fuchsia: FadeForwardsPageTransitionsBuilder(),
+            },
+          )
+        : base.pageTransitionsTheme,
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: surface,
+      modalBackgroundColor: surface,
+      dragHandleColor: outline,
+    ),
+    dialogTheme: DialogThemeData(backgroundColor: surface),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: surface,
+      indicatorColor: primary,
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          color: states.contains(WidgetState.selected)
+              ? inverse
+              : textSecondary,
+        ),
+      ),
+    ),
+    listTileTheme: ListTileThemeData(textColor: text, iconColor: textSecondary),
+
     textTheme: type.copyWith(
+      titleMedium: dark
+          ? type.titleMedium?.copyWith(
+              letterSpacing: -.3,
+              fontWeight: FontWeight.w600,
+            )
+          : type.titleMedium,
+      bodyMedium: dark
+          ? type.bodyMedium?.copyWith(height: 1.45, letterSpacing: .15)
+          : type.bodyMedium,
       headlineSmall: type.headlineSmall?.copyWith(
         fontFamily: finish.headingFont,
         fontSize: 20,
@@ -320,8 +392,8 @@ ThemeData buildGinataTheme([
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: primary,
-      actionTextColor: Colors.white,
-      contentTextStyle: const TextStyle(fontSize: 13, color: Colors.white),
+      actionTextColor: inverse,
+      contentTextStyle: TextStyle(fontSize: 13, color: inverse),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(finish.radius(15)),
       ),
@@ -332,32 +404,41 @@ ThemeData buildGinataTheme([
     primaryColor: primary,
     cardColor: finish.panel(surface),
     dividerColor: divider,
-    colorScheme: ColorScheme.light(
-      primary: primary,
-      onPrimary: Colors.white,
-      primaryContainer: secondary,
-      onPrimaryContainer: Colors.white,
-      secondary: secondary,
-      onSecondary: Colors.white,
-      secondaryContainer: appearance == GinataAppearance.classic
-          ? GinataColors.secondaryContainer
-          : low,
-      onSecondaryContainer: text,
-      error: GinataColors.alertTerracotta,
-      onError: Colors.white,
-      surface: surface,
-      surfaceBright: surface,
-      surfaceDim: high,
-      surfaceContainerLowest: surface,
-      surfaceContainerLow: low,
-      surfaceContainer: container,
-      surfaceContainerHigh: high,
-      surfaceContainerHighest: subdued,
-      onSurface: text,
-      onSurfaceVariant: textSecondary,
-      outline: outline,
-      outlineVariant: divider,
-    ),
+    colorScheme: (dark ? const ColorScheme.dark() : const ColorScheme.light())
+        .copyWith(
+          surfaceTint: Colors.transparent,
+          tertiary: secondary,
+          onTertiary: inverse,
+          tertiaryContainer: container,
+          onTertiaryContainer: text,
+          inverseSurface: text,
+          onInverseSurface: canvas,
+          inversePrimary: canvas,
+          primary: primary,
+          onPrimary: inverse,
+          primaryContainer: dark ? high : secondary,
+          onPrimaryContainer: Colors.white,
+          secondary: secondary,
+          onSecondary: inverse,
+          secondaryContainer: appearance == GinataAppearance.classic
+              ? GinataColors.secondaryContainer
+              : low,
+          onSecondaryContainer: text,
+          error: dark ? const Color(0xffffb4aa) : GinataColors.alertTerracotta,
+          onError: inverse,
+          surface: surface,
+          surfaceBright: surface,
+          surfaceDim: high,
+          surfaceContainerLowest: surface,
+          surfaceContainerLow: low,
+          surfaceContainer: container,
+          surfaceContainerHigh: high,
+          surfaceContainerHighest: subdued,
+          onSurface: text,
+          onSurfaceVariant: textSecondary,
+          outline: outline,
+          outlineVariant: divider,
+        ),
     appBarTheme: AppBarTheme(
       backgroundColor: canvas,
       elevation: 0,
@@ -380,7 +461,7 @@ ThemeData buildGinataTheme([
         side: BorderSide(
           color: finish.glass
               ? Colors.white.withValues(alpha: .72)
-              : finish.boutique
+              : finish.boutique || dark
               ? divider
               : divider.withValues(alpha: .12),
         ),
@@ -390,6 +471,8 @@ ThemeData buildGinataTheme([
         ? base.filledButtonTheme
         : FilledButtonThemeData(
             style: FilledButton.styleFrom(
+              foregroundColor: inverse,
+              backgroundColor: primary,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(finish.radius(16)),
               ),
@@ -424,7 +507,7 @@ ThemeData buildGinataTheme([
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         backgroundColor: primary,
-        foregroundColor: Colors.white,
+        foregroundColor: inverse,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(finish.radius(12)),

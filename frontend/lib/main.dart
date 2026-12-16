@@ -66,6 +66,8 @@ class GinataApp extends StatelessWidget {
         title: 'Ginata',
         builder: (_, child) => WorkspaceUpdates(child: child!),
         debugShowCheckedModeBanner: false,
+        themeAnimationDuration: View.of(context).platformDispatcher.accessibilityFeatures.disableAnimations ? Duration.zero : const Duration(milliseconds: 260),
+        themeAnimationCurve: Curves.easeOutCubic,
         theme: buildGinataTheme(ThemeController.instance.appearance),
         routes: {
           '/': (_) => const AppEntryPoint(),

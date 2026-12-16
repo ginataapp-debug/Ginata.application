@@ -724,3 +724,42 @@ dialog h2{font-size:30px}
 :root[data-appearance="boutique"] :is(.button,.preview-tabs button) {border-radius: 7px}
 :root[data-appearance="boutique"] .button-dark:hover {background: #492032}
 :root:is([data-appearance="sage"],[data-appearance="boutique"]) .feature-card>p {color: var(--muted)}
+
+/* Eclipse keeps photos in colour and gives controls a silver active state. */
+:root[data-appearance="eclipse"] {
+  & ::selection {background: var(--muted); color: var(--cream)}
+  & :focus-visible {outline-color: var(--ink)}
+  & :is(.announcement,.skip-link,.trial-ribbon,.download-notice,.message-option,.property-preview,.day-event,.metrics>div:first-child,.icon-button:hover,.side-tab:hover,.preview-tabs button:hover:not([aria-selected="true"])) {
+    background: var(--surface-raised);
+    color: var(--ink);
+    border-color: var(--line);
+  }
+  & :is(.floating-card,.app-preview,.metrics>div,.today-card,.feature-card,.account-card,.message-editor textarea,.faq-list details,.download-card,.finance-breakdown,.calendar-card,.message-option) {border-color: var(--line)}
+  & :is(.hero-footnote,.property-types>span,.property-types .icon,.preview-sidebar>small,.side-tab,.sidebar-bottom small,.app-eyebrow,.app-heading p,.sun-icon,.app-status,.metrics>div>span,.metrics p,.mini-heading>span,.guest-row>div>span,.mini-link,.property-preview span,.property-preview small,.preview-disclaimer,.calendar-weekdays,.calendar-legend,.day-event span,.demo-hint,.finance-breakdown dt,.finance-note,.message-option small,.message-footer>small,.copy-status) {color: var(--muted)}
+  & :is(.feature-number,.feature-card>p,.account-card>p,.feature-bottom,.image-note .icon,.host-copy>p:not(.eyebrow),.check-list li,.check-list .icon,.step-top>span,.step-top .icon,.steps p,.faq-list summary>span,.faq-list details p,.footer-top>div>p,.footer-links a,.footer-links button,.footer-signoff,.footer-bottom,.footer-bottom>a,.download-option>.icon,.account-note .icon,.simple-footer,.price-card-featured .price-fine,.price-card-featured .price-note,.price-card-featured .price-tag,.price-card-featured .price-amount small,.price-card-featured .price-amount span) {color: var(--muted)}
+  & :is(.account-card.feature-green,.feature-green,.closing-card,.finance-card,.price-card-featured) {
+    background: linear-gradient(140deg,#323339,var(--paper));
+    color: var(--ink);
+    border: 1px solid #71737b;
+    box-shadow: 0 12px 32px #0003;
+  }
+  & :is(.check-list strong,.closing-copy h2 em,.price-card-featured .price-amount,.price-card-featured .price-list li,.footer-links a:hover,.footer-links button:hover) {color: var(--ink)}
+  & :is(.closing-copy .eyebrow,.closing-copy>p:not(.eyebrow),.closing-actions>a,.finance-card>span,.finance-card>p,.finance-card>small,.botanical) {color: var(--muted)}
+  & :is(.orbit-label,.avatar-sage,.avatar-peach,.check-circle,.feature-icon,.side-tab.active,.tag-green,.tag-peach,.message-option.selected,.calendar-grid button.booked) {
+    background: #383a41;
+    color: var(--ink);
+    border-color: #878891;
+  }
+  & :is(.button-dark,.button-cream,.price-card-featured .price-cta,.preview-tabs button[aria-selected="true"],.calendar-grid button[aria-pressed="true"],.price-badge) {
+    background: var(--ink);
+    color: var(--cream);
+    border-color: var(--ink);
+  }
+  & :is(.button-dark,.button-cream,.price-card-featured .price-cta):hover {background: var(--muted)}
+  & :is(.finance-bars i,.calendar-legend i,.status-dot,.tiny-dot) {background: var(--muted)}
+  & .finance-bars i:nth-child(even) {background: #92949c}
+  & .price-list li::before {border-color: var(--ink)}
+  & .faq-decoration {color: var(--line)}
+  & .hero-photo::after {background: linear-gradient(transparent 30%,#101113ce)}
+  & dialog::backdrop {background: #060608bf}
+}

@@ -281,7 +281,7 @@ class _MessagesScreenState extends State<MessagesScreen> with VisibleWorkspaceRe
               subtitle:_team ? 'Coordinate work and share photos' : 'Personalise a reply for your guest',
               action:_team ? const SizedBox(width:12) : IconButton.filled(
                 onPressed:()=>_openEditor(),tooltip:'New template',
-                style:IconButton.styleFrom(backgroundColor:const Color(0xffc2f8dc),foregroundColor:const Color(0xff185d51)),
+                style:IconButton.styleFrom(backgroundColor:Theme.of(context).colorScheme.surface,foregroundColor:Theme.of(context).colorScheme.onSurface),
                 icon:const Icon(Icons.add_rounded)),
             ))),
           Padding(
@@ -289,7 +289,7 @@ class _MessagesScreenState extends State<MessagesScreen> with VisibleWorkspaceRe
             child: SizedBox(width: double.infinity, child: SegmentedButton<bool>(
               showSelectedIcon: false,
               style:SegmentedButton.styleFrom(
-                selectedBackgroundColor:const Color(0xff10695e),selectedForegroundColor:Colors.white,
+                selectedBackgroundColor:Theme.of(context).colorScheme.primary,selectedForegroundColor:Theme.of(context).colorScheme.onPrimary,
                 side:BorderSide(color:GinataColors.outlineVariantOf(context)),
                 backgroundColor:GinataColors.surfaceOf(context),
                 foregroundColor:GinataColors.textSecondaryOf(context),
@@ -360,7 +360,7 @@ class _MessagesScreenState extends State<MessagesScreen> with VisibleWorkspaceRe
           final key = _kCategories[i][0];
           final label = _kCategories[i][1];
           final selected = _categoryFilter == key;
-          final accent = Color.alphaBlend(Colors.black26, _categoryColor(key));
+          final accent = Theme.of(context).brightness==Brightness.dark ? const Color(0xff51525b) : Color.alphaBlend(Colors.black26, _categoryColor(key));
           return ChoiceChip(
             label: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: selected ? Colors.white : GinataColors.textSecondaryOf(context))),
             selected: selected,
@@ -440,7 +440,7 @@ class _MessagesScreenState extends State<MessagesScreen> with VisibleWorkspaceRe
   Widget _buildTemplateCard(Map<String, dynamic> t) {
     final cat = (t['category'] ?? 'general').toString().toLowerCase();
     final dark=Theme.of(context).brightness==Brightness.dark;
-    final color = Color.alphaBlend(dark ? Colors.white38 : Colors.black26, _categoryColor(cat));
+    final color = dark ? Theme.of(context).colorScheme.secondary : Color.alphaBlend(Colors.black26, _categoryColor(cat));
     final title = (t['title'] ?? 'Untitled').toString();
     final body = (t['body'] ?? '').toString();
     final useCount = (t['use_count'] as num?)?.toInt() ?? 0;
@@ -528,13 +528,13 @@ class _MessagesScreenState extends State<MessagesScreen> with VisibleWorkspaceRe
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(color: color.withValues(alpha: dark ? 0.13 : 0.06), borderRadius: const BorderRadius.only(topRight:Radius.circular(16),bottomLeft:Radius.circular(16),bottomRight:Radius.circular(16),topLeft:Radius.circular(3))),
-                  child: Text(body, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: dark ? const Color(0xffd0e5e1) : const Color(0xff486461), height: 1.45)),
+                  child: Text(body, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: dark ? const Color(0xffd7d8dd) : const Color(0xff486461), height: 1.45)),
                 ),
                 const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(child:FilledButton.icon(
-                      style:FilledButton.styleFrom(backgroundColor:const Color(0xff10695e),foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:6)),
+                      style:FilledButton.styleFrom(backgroundColor:Theme.of(context).colorScheme.primary,foregroundColor:Theme.of(context).colorScheme.onPrimary,padding:const EdgeInsets.symmetric(horizontal:6)),
                       onPressed:()=>_openPersonalise(t),icon:const Icon(Icons.auto_awesome_rounded,size:16),label:const Text('Personalise'))),
                     const SizedBox(width:8),
                     IconButton(tooltip:'Copy',onPressed:()=>_copyRaw(t),icon:const Icon(Icons.copy_rounded,size:19)),

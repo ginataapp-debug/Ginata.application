@@ -109,7 +109,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               color: theme.scaffoldBackgroundColor,
               borderRadius: BorderRadius.circular(18),
               border: Border.all(
-                color: GinataColors.primary.withValues(alpha: 0.1),
+                color: GinataColors.primaryOf(context).withValues(alpha: 0.1),
               ),
             ),
             child: Row(
@@ -123,7 +123,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       Text(
                         _loading ? 'Loading profile...' : _name,
                         style: TextStyle(
-                          color: GinataColors.textPrimary,
+                          color: GinataColors.textPrimaryOf(context),
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
@@ -135,7 +135,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         Text(
                           _email,
                           style: TextStyle(
-                            color: GinataColors.textSecondary,
+                            color: GinataColors.textSecondaryOf(context),
                             fontSize: 12,
                           ),
                           maxLines: 1,
@@ -147,7 +147,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         Text(
                           _phone,
                           style: TextStyle(
-                            color: GinataColors.textMuted,
+                            color: GinataColors.textMutedOf(context),
                             fontSize: 11.5,
                           ),
                         ),
@@ -162,7 +162,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       builder: (_) => const TemplateSettingsScreen(),
                     ),
                   ),
-                  icon: Icon(Icons.edit_outlined, color: GinataColors.primary),
+                  icon: Icon(Icons.edit_outlined, color: GinataColors.primaryOf(context)),
                 ),
               ],
             ),
@@ -401,7 +401,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.5),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Icon(icon, size: 19, color: GinataColors.primary),
+          child: Icon(icon, size: 19, color: GinataColors.primaryOf(context)),
         ),
         title: Text(
           title,
@@ -447,6 +447,7 @@ class _AppearanceOption extends StatelessWidget {
     final description = switch (option) {
       GinataAppearance.classic => 'Cream and forest green',
       GinataAppearance.sage => 'Jade glass and rounded cards',
+      GinataAppearance.eclipse => 'Black canvas, graphite cards and silver type',
       GinataAppearance.boutique => 'Plum, parchment and serif titles',
     };
     return Semantics(

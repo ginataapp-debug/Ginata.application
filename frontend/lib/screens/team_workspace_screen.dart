@@ -1,4 +1,5 @@
 import 'message_banner.dart';
+import 'package:intl/intl.dart';
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
@@ -291,15 +292,44 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
     }
   }
 
+  List<Map<String, dynamic>> _workers(Map<String, dynamic> property) =>
+      _list('members')
+          .where(
+            (m) =>
+                m['role'] != 'viewer' &&
+                (property['staff_ids'] as List).contains(m['id']),
+          )
+          .toList();
+
   Future<void> _assignTask(Map<String, dynamic> task) async {
     final property = _list(
       'properties',
-    ).firstWhere((p) => p['id'] == task['property_id']);
-    final staff = _list('members').where(
-      (member) =>
-          member['role'] != 'viewer' &&
-          (property['staff_ids'] as List).contains(member['id']),
-    );
+    ).where((p) => p['id'] == task['property_id']).firstOrNull;
+    if (property == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This home is no longer available.')),
+      );
+      return;
+    }
+    final staff = _workers(property);
+    if (staff.isEmpty) {
+      if (_list('members').every((m) => m['role'] == 'viewer')) {
+        await _manageTeam();
+      } else {
+        await _editProperty(property);
+      }
+      if (!mounted) return;
+      final next = _list(
+        'properties',
+      ).where((p) => p['id'] == property['id']).firstOrNull;
+      final refreshed = _list(
+        'tasks',
+      ).where((t) => t['id'] == task['id']).firstOrNull;
+      if (next != null && refreshed != null && _workers(next).isNotEmpty) {
+        await _assignTask(refreshed);
+      }
+      return;
+    }
     String choice = staff.any((member) => member['id'] == task['staff_id'])
         ? task['staff_id'] as String
         : '';
@@ -307,32 +337,46 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Assign task'),
-        content: staff.isEmpty
-            ? const Text('Assign staff to this property first.')
-            : DropdownButtonFormField<String>(
-                initialValue: choice,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Staff member'),
-                onChanged: (id) => choice = id ?? '',
-                items: [
-                  const DropdownMenuItem(value: '', child: Text('Unassigned')),
-                  for (final member in staff)
-                    DropdownMenuItem(
-                      value: member['id'] as String,
-                      child: Text('${member['name']}'),
-                    ),
-                ],
-              ),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              task['title'].toString(),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            Text(property['name'].toString()),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              initialValue: choice,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Staff member'),
+              onChanged: (id) => choice = id ?? '',
+              items: [
+                const DropdownMenuItem(value: '', child: Text('Unassigned')),
+                for (final member in staff)
+                  DropdownMenuItem(
+                    value: member['id'] as String,
+                    child: Text('${member['name']}'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Only staff assigned to this home can take this task. A new assignee gets a separate conversation.',
+            ),
+          ],
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: const Text('Cancel'),
           ),
-          if (staff.isNotEmpty)
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Save assignment'),
-            ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Save assignment'),
+          ),
         ],
       ),
     );
@@ -437,38 +481,201 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
   });
 
   Future<void> _newTask(Map<String, dynamic> property) async {
-    String title = '';
-    final result = await showDialog<String>(
+    final staff = _workers(property);
+    String title = '',
+        notes = '',
+        choice = '',
+        priority = 'normal',
+        kind = 'other';
+    final today =
+        DateTime.tryParse(_data?['date']?.toString() ?? '') ??
+        DateUtils.dateOnly(DateTime.now());
+    DateTime? due;
+    final form = GlobalKey<FormState>();
+    final saved = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        scrollable: true,
-        title: Text("New task · ${property['name']}"),
-        content: TextField(
-          autofocus: true,
-          maxLength: 255,
-          decoration: const InputDecoration(labelText: 'What needs doing?'),
-          onChanged: (value) => title = value.trim(),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, change) => AlertDialog(
+          scrollable: true,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 16,
+          ),
+          title: const Text('New task'),
+          content: SizedBox(
+            width: 420,
+            child: Form(
+              key: form,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    property['name'].toString(),
+                    style: Theme.of(ctx).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    maxLength: 255,
+                    decoration: const InputDecoration(
+                      labelText: 'What needs doing?',
+                    ),
+                    validator: (_) =>
+                        title.isEmpty ? 'Enter a task title.' : null,
+                    onChanged: (v) => title = v.trim(),
+                  ),
+                  if (staff.isNotEmpty)
+                    DropdownButtonFormField<String>(
+                      initialValue: choice,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Assign to'),
+                      onChanged: (v) => choice = v ?? '',
+                      items: [
+                        const DropdownMenuItem(
+                          value: '',
+                          child: Text('Assign later'),
+                        ),
+                        for (final m in staff)
+                          DropdownMenuItem(
+                            value: m['id'] as String,
+                            child: Text(
+                              m['name'].toString(),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                    )
+                  else
+                    const Text(
+                      'No staff assigned to this home. Save now and assign from Open work.',
+                    ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.event_outlined),
+                    label: Text(
+                      due == null
+                          ? 'Set due date'
+                          : DateFormat('EEE, d MMM yyyy').format(due!),
+                    ),
+                    onPressed: () async {
+                      final d = await showDatePicker(
+                        context: ctx,
+                        initialDate: due ?? today,
+                        firstDate: today,
+                        lastDate: DateTime(today.year + 5, 12, 31),
+                      );
+                      if (ctx.mounted && d != null) change(() => due = d);
+                    },
+                  ),
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      for (final item in [('Today', 0), ('Tomorrow', 1)])
+                        ActionChip(
+                          label: Text(item.$1),
+                          onPressed: () => change(
+                            () => due = DateUtils.addDaysToDate(today, item.$2),
+                          ),
+                        ),
+                      if (due != null)
+                        ActionChip(
+                          label: const Text('Clear'),
+                          onPressed: () => change(() => due = null),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: kind,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Task type'),
+                    items: [
+                      for (final v in [
+                        'Cleaning',
+                        'Maintenance',
+                        'Inspection',
+                        'Restock',
+                        'Other',
+                      ])
+                        DropdownMenuItem(
+                          value: v.toLowerCase(),
+                          child: Text(v),
+                        ),
+                    ],
+                    onChanged: (v) => kind = v ?? kind,
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: priority,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Priority'),
+                    items: [
+                      for (final v in ['Low', 'Normal', 'High'])
+                        DropdownMenuItem(
+                          value: v.toLowerCase(),
+                          child: Text(v),
+                        ),
+                    ],
+                    onChanged: (v) => priority = v ?? priority,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    minLines: 2,
+                    maxLines: 4,
+                    maxLength: 2000,
+                    decoration: const InputDecoration(
+                      labelText: 'Instructions (optional)',
+                    ),
+                    onChanged: (v) => notes = v.trim(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (form.currentState!.validate()) Navigator.pop(ctx, true);
+              },
+              child: const Text('Create task'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (title.isNotEmpty) Navigator.pop(ctx, title);
-            },
-            child: const Text('Create task'),
-          ),
-        ],
       ),
     );
-    if (result == null || !mounted) return;
+    if (saved != true || !mounted) return;
     await _save(() async {
-      await ApiService.createTask({
+      final added = await ApiService.createTask({
         'property_id': property['id'],
-        'title': result,
+        'title': title,
+        'kind': kind,
+        'priority': priority,
+        if (due != null) 'due_date': DateFormat('yyyy-MM-dd').format(due!),
+        if (notes.isNotEmpty) 'notes': notes,
       });
+      var feedback = 'Task created.';
+      if (choice.isNotEmpty) {
+        try {
+          await ApiService.request(
+            'PATCH',
+            "/team/tasks/${added['id']}/assignment",
+            body: {'staff_id': choice},
+          );
+          feedback = 'Task created and assigned.';
+        } catch (_) {
+          feedback =
+              'Task saved. Check the assignment in Open work before trying again.';
+        }
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(feedback)));
+      }
     });
   }
 
@@ -485,7 +692,20 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
     final assignees = {
       for (final member in _list('members')) member['id']: member['name'],
     };
-    final assignee = assignees[task['staff_id']] ?? 'Unassigned';
+    final assignee =
+        assignees[task['staff_id']] ?? task['staff_name'] ?? 'Unassigned';
+    final scheme = Theme.of(context).colorScheme;
+    final canMessage = _owner
+        ? (task['can_message'] as bool? ?? (task['staff_id'] != null))
+        : task['staff_id'] != null && _canWork;
+    final archive = _owner && task['has_history'] == true;
+    final label = completed
+        ? 'Completed'
+        : status == 'in_progress'
+        ? 'In progress'
+        : task['overdue'] == true
+        ? 'Overdue'
+        : 'Open';
     final alert = switch (task['assignment_alert']) {
       'pending' => 'Email queued',
       'sent' => 'Email sent',
@@ -501,6 +721,7 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
             ? 'Finish before ${arrivalTime ?? 'check-in'}'
             : 'Next arrival $arrival ${arrivalTime ?? ''}'.trim()),
       if (_owner) assignee,
+      if (task['priority'] == 'high') 'High priority',
       if (_owner && alert != null) alert,
       if (!available && !completed)
         task['blocked_reason']?.toString() ?? 'Opens at checkout',
@@ -513,33 +734,31 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
+              label,
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: label == 'Overdue' ? scheme.error : scheme.primary,
+              ),
+            ),
+            Text(
               '${task['title']}',
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 4),
             Text(
               detail,
-              style: TextStyle(
-                height: 1.45,
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? const Color(0xffbcdbd5)
-                    : const Color(0xff4b6562),
-              ),
+              style: TextStyle(height: 1.45, color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 8),
-            if (task['staff_id'] != null && (_owner || _canWork))
+            if (canMessage || archive)
               FilledButton.tonalIcon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xffd3f4ea),
-                  foregroundColor: const Color(0xff106559),
-                ),
                 onPressed: () => showDialog<void>(
                   barrierDismissible: false,
                   context: context,
-                  builder: (_) => _TaskThread(task: task),
+                  builder: (_) =>
+                      _TaskThread(task: task, readOnly: !canMessage),
                 ),
                 icon: const Icon(Icons.forum_outlined),
-                label: const Text('Task messages'),
+                label: Text(canMessage ? 'Task messages' : 'Review history'),
               ),
             if (task['notes'] case final String notes
                 when notes.isNotEmpty) ...[
@@ -702,23 +921,41 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
                       const Text('Add a property to set up your team.'),
                     for (final property in properties)
                       Card(
-                        child: ListTile(
-                          leading: IconButton(
-                            tooltip: 'New task',
-                            icon: const Icon(Icons.add_task),
-                            onPressed: busy ? null : () => _newTask(property),
-                          ),
-                          title: Text('${property['name']}'),
-                          subtitle: Text(
-                            "${readiness[property['readiness']]} · ${(property['staff_ids'] as List).length} assigned",
-                          ),
-                          trailing: TextButton(
-                            onPressed: busy
-                                ? null
-                                : _list('members').isEmpty
-                                ? _manageTeam
-                                : () => _editProperty(property),
-                            child: const Text('Manage team'),
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                '${property['name']}',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              Text(
+                                "${readiness[property['readiness']] ?? 'No turnover recorded'} · ${(property['staff_ids'] as List).length} assigned",
+                              ),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                children: [
+                                  FilledButton.tonalIcon(
+                                    icon: const Icon(Icons.add_task, size: 18),
+                                    label: const Text('New task'),
+                                    onPressed: busy
+                                        ? null
+                                        : () => _newTask(property),
+                                  ),
+                                  TextButton(
+                                    onPressed: busy
+                                        ? null
+                                        : _list('members').isEmpty
+                                        ? _manageTeam
+                                        : () => _editProperty(property),
+                                    child: const Text('Manage team'),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -801,7 +1038,8 @@ Future<Uint8List> readTaskPhoto(PlatformFile file) async {
 }
 
 class _TaskThread extends StatefulWidget {
-  const _TaskThread({required this.task});
+  const _TaskThread({required this.task, required this.readOnly});
+  final bool readOnly;
 
   final Map<String, dynamic> task;
 
@@ -814,9 +1052,18 @@ class _TaskThreadState extends State<_TaskThread> {
   List<dynamic> _messages = [];
   Object? _error;
   bool _unavailable = false;
+  late bool _readOnly = widget.readOnly;
 
   void _showFailure(Object error) {
     if (!mounted || _unavailable) return;
+    if (error is ApiException && error.statusCode == 409) {
+      _text.clear();
+      setState(() {
+        _readOnly = true;
+        _error = 'Assignment changed. Reopen the task before replying.';
+      });
+      return;
+    }
     if (error is ApiException &&
         const {401, 403, 404}.contains(error.statusCode)) {
       _poll?.cancel();
@@ -978,13 +1225,9 @@ class _TaskThreadState extends State<_TaskThread> {
   Widget _bubble(dynamic item) {
     final mine = item['mine'] == true;
     final stamp = DateTime.tryParse(item['created_at']?.toString() ?? '');
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final ink = mine || dark ? Colors.white : const Color(0xff365a57);
-    final accent = mine
-        ? const Color(0xffc1ffe6)
-        : dark
-        ? const Color(0xff99e7df)
-        : const Color(0xff166861);
+    final scheme = Theme.of(context).colorScheme;
+    final ink = mine ? scheme.onPrimary : scheme.onSurface;
+    final accent = mine ? scheme.onPrimary : scheme.onSurfaceVariant;
     const round = Radius.circular(21);
     const tail = Radius.circular(5);
     return Align(
@@ -994,25 +1237,7 @@ class _TaskThreadState extends State<_TaskThread> {
         padding: const EdgeInsets.fromLTRB(15, 10, 15, 10),
         constraints: const BoxConstraints(maxWidth: 365),
         decoration: BoxDecoration(
-          color: mine
-              ? null
-              : dark
-              ? const Color(0xff244043)
-              : Colors.white,
-          gradient: mine
-              ? const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xff097563), Color(0xff07605f)],
-                )
-              : null,
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x10003e38),
-              blurRadius: 12,
-              offset: Offset(0, 4),
-            ),
-          ],
+          color: mine ? scheme.primary : scheme.surfaceContainerHighest,
           borderRadius: BorderRadius.only(
             topLeft: round,
             topRight: round,
@@ -1024,6 +1249,11 @@ class _TaskThreadState extends State<_TaskThread> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (item['archived'] == true)
+              Text(
+                'Previous assignment · ${item['staff_name'] ?? 'Former staff'}',
+                style: TextStyle(color: ink, fontWeight: FontWeight.bold),
+              ),
             Wrap(
               spacing: 10,
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -1047,8 +1277,8 @@ class _TaskThreadState extends State<_TaskThread> {
             if (item['has_photo'] == true)
               FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xffd6f7e9),
-                  foregroundColor: const Color(0xff155750),
+                  backgroundColor: scheme.secondaryContainer,
+                  foregroundColor: scheme.onSecondaryContainer,
                 ),
                 onPressed: () => _view(item['id'].toString()),
                 icon: const Icon(Icons.photo_library_rounded, size: 19),
@@ -1084,9 +1314,7 @@ class _TaskThreadState extends State<_TaskThread> {
     return PopScope(
       canPop: !_sending,
       child: Dialog(
-        backgroundColor: Theme.of(context).brightness == Brightness.dark
-            ? const Color(0xff122b2d)
-            : const Color(0xffedf7f4),
+        backgroundColor: Theme.of(context).colorScheme.surface,
         insetPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
@@ -1111,8 +1339,10 @@ class _TaskThreadState extends State<_TaskThread> {
                   padding: const EdgeInsets.all(12),
                   children: [
                     if (_messages.isEmpty)
-                      const Text(
-                        'Send an update or share a photo of the finished work.',
+                      Text(
+                        _readOnly
+                            ? 'No messages to review.'
+                            : 'Send an update or share a photo of the finished work.',
                       ),
                     for (final item in _messages.reversed) _bubble(item),
                   ],
@@ -1128,47 +1358,53 @@ class _TaskThreadState extends State<_TaskThread> {
                   ),
                 ),
               if (_sending) const LinearProgressIndicator(),
-              Padding(
-                padding: const EdgeInsets.all(8),
-                child: Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'Attach photo',
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? const Color(0xff95e6da)
-                          : const Color(0xff167e71),
-                      onPressed: _sending ? null : _photo,
-                      icon: const Icon(Icons.add_photo_alternate_rounded),
-                    ),
-                    Expanded(
-                      child: TextField(
-                        controller: _text,
-                        maxLength: 2000,
-                        maxLines: 2,
-                        minLines: 1,
-                        enabled: !_sending,
-                        decoration: const InputDecoration(
-                          hintText: 'Message',
-                          filled: true,
-                          enabledBorder: OutlineInputBorder(
-                            borderSide: BorderSide.none,
-                            borderRadius: BorderRadius.all(Radius.circular(24)),
-                          ),
-                          counterText: '',
-                        ),
-                        onChanged: (_) => setState(() {}),
+              if (_readOnly)
+                const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Text('Read only · Previous assignment'),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Attach photo',
+                        color: Theme.of(context).colorScheme.primary,
+                        onPressed: _sending ? null : _photo,
+                        icon: const Icon(Icons.add_photo_alternate_rounded),
                       ),
-                    ),
-                    const SizedBox(width: 6),
-                    FilledButton(
-                      onPressed: _sending || _text.text.trim().isEmpty
-                          ? null
-                          : _send,
-                      child: const Text('Send'),
-                    ),
-                  ],
+                      Expanded(
+                        child: TextField(
+                          controller: _text,
+                          maxLength: 2000,
+                          maxLines: 2,
+                          minLines: 1,
+                          enabled: !_sending,
+                          decoration: const InputDecoration(
+                            hintText: 'Message',
+                            filled: true,
+                            enabledBorder: OutlineInputBorder(
+                              borderSide: BorderSide.none,
+                              borderRadius: BorderRadius.all(
+                                Radius.circular(24),
+                              ),
+                            ),
+                            counterText: '',
+                          ),
+                          onChanged: (_) => setState(() {}),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      FilledButton(
+                        onPressed: _sending || _text.text.trim().isEmpty
+                            ? null
+                            : _send,
+                        child: const Text('Send'),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
             ],
           ),
         ),

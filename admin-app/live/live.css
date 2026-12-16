@@ -84,3 +84,36 @@ input,select,textarea{font-size:16px}
 .separator:before,.separator:after{content:'';background:var(--line);height:1px;flex:1}
 .gate input[readonly]{background:var(--paper)}
 @media(max-height:760px){.gate .brand{margin-bottom:20px}.gate form{padding:18px}.gate h1{font-size:28px}}
+
+/* The Android return is a single action, separate from search result rows. */
+.gate .app-return {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  width: min(100%, 410px);
+  min-width: 0;
+  padding: clamp(20px, 6vw, 34px);
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 18px 64px #07332c12;
+  overflow-wrap: anywhere;
+}
+.app-return .brand {margin: 0 0 12px}
+.app-return h1 {font-size: clamp(26px, 7vw, 32px); margin: 0; text-wrap: balance}
+.app-return p {color: #465e54; line-height: 1.55; margin: 0}
+.app-return a.primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  height: auto;
+  padding: 14px;
+  margin: 6px 0 0;
+  background: #104c40;
+  color: #fff;
+  border-radius: 14px;
+  text-align: center;
+  text-decoration: none;
+  white-space: normal;
+}
+.app-return a.primary:focus-visible {outline: 3px solid #197864; outline-offset: 4px}

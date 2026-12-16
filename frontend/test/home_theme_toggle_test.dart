@@ -39,14 +39,31 @@ void main() {
     expect((canvas + 0.05) / (text + 0.05), greaterThanOrEqualTo(4.5));
   });
 
-  test('all three appearances are distinct and persist locally', () async {
+  test('Eclipse uses readable neutral type on cards, buttons and labels', () {
+    final theme = buildGinataTheme(GinataAppearance.eclipse);
+    final colors = theme.colorScheme;
+    expect(theme.brightness, Brightness.dark);
+    for (final pair in [
+      (colors.onSurface, colors.surface),
+      (colors.onSurfaceVariant, colors.surfaceContainerHighest),
+      (colors.onPrimary, colors.primary),
+      (colors.onSecondary, colors.secondary),
+      (colors.onPrimaryContainer, colors.primaryContainer),
+      (colors.onError, colors.error),
+    ]) {
+      final luminance = [pair.$1.computeLuminance(), pair.$2.computeLuminance()]..sort();
+      expect((luminance.last + .05) / (luminance.first + .05), greaterThanOrEqualTo(4.5));
+    }
+  });
+
+  test('all four appearances are distinct and persist locally', () async {
     final controller = ThemeController.instance;
     await controller.load();
     expect(controller.appearance, GinataAppearance.classic);
     final backgrounds = GinataAppearance.values
         .map((choice) => buildGinataTheme(choice).scaffoldBackgroundColor)
         .toSet();
-    expect(backgrounds, hasLength(3));
+    expect(backgrounds, hasLength(4));
     for (final choice in GinataAppearance.values) {
       await controller.setAppearance(choice);
       await controller.load();

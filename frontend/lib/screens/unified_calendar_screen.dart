@@ -1114,16 +1114,24 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen>
           alignment: Alignment.centerLeft,
           child: ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xff073f34),
-              foregroundColor: Colors.white,
-              elevation: 5,
-              shadowColor: const Color(0x8800392c),
-              minimumSize: const Size(114, 48),
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
+              elevation: 2,
+              shadowColor: Theme.of(
+                context,
+              ).colorScheme.shadow.withValues(alpha: .26),
+              minimumSize: const Size(76, 34),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              tapTargetSize: MaterialTapTargetSize.padded,
+              textStyle: Theme.of(context).textTheme.labelLarge,
               animationDuration: MediaQuery.disableAnimationsOf(context)
                   ? Duration.zero
                   : const Duration(milliseconds: 180),
             ),
-            icon: Icon(manual ? Icons.lock_open : Icons.visibility_outlined),
+            icon: Icon(
+              manual ? Icons.lock_open : Icons.visibility_outlined,
+              size: 16,
+            ),
             label: Text(manual ? 'Unblock' : 'View'),
             onPressed: _writing || (manual && !end.isAfter(_today))
                 ? null
@@ -1188,14 +1196,14 @@ class BookingOverview extends StatelessWidget {
     Widget date(String label, DateTime value) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(color: Color(0xffbce0cc))),
+        Text(label, style: TextStyle(color: c.onPrimary)),
         const SizedBox(height: 3),
         Text(
           DateFormat('EEE, d MMM y').format(value),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w600,
-            color: Colors.white,
+            color: c.onPrimary,
           ),
         ),
       ],
@@ -1221,8 +1229,14 @@ class BookingOverview extends StatelessWidget {
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(22),
-                gradient: const LinearGradient(
-                  colors: [Color(0xff103c33), Color(0xff09634f)],
+                gradient: LinearGradient(
+                  colors: [
+                    c.primary,
+                    Color.alphaBlend(
+                      c.onPrimary.withValues(alpha: .06),
+                      c.primary,
+                    ),
+                  ],
                   end: Alignment.bottomRight,
                 ),
               ),
@@ -1234,15 +1248,12 @@ class BookingOverview extends StatelessWidget {
                     runSpacing: 4,
                     alignment: WrapAlignment.spaceBetween,
                     children: [
-                      Text(
-                        channel,
-                        style: const TextStyle(color: Colors.white),
-                      ),
+                      Text(channel, style: TextStyle(color: c.onPrimary)),
                       if (status.isNotEmpty)
                         Text(
                           status.toUpperCase(),
-                          style: const TextStyle(
-                            color: Color(0xffcbf6dc),
+                          style: TextStyle(
+                            color: c.onPrimary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -1252,12 +1263,15 @@ class BookingOverview extends StatelessWidget {
                   Text(
                     guest,
                     style: t.headlineSmall?.copyWith(
-                      color: Colors.white,
+                      color: c.onPrimary,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  Text(home, style: const TextStyle(color: Colors.white)),
-                  const Divider(height: 26, color: Colors.white30),
+                  Text(home, style: TextStyle(color: c.onPrimary)),
+                  Divider(
+                    height: 26,
+                    color: c.onPrimary.withValues(alpha: .35),
+                  ),
                   Wrap(
                     spacing: 14,
                     runSpacing: 12,
@@ -1267,7 +1281,7 @@ class BookingOverview extends StatelessWidget {
                   const SizedBox(height: 12),
                   Text(
                     nights == 1 ? '1 night' : '$nights nights',
-                    style: const TextStyle(color: Color(0xffcbf6dc)),
+                    style: TextStyle(color: c.onPrimary),
                   ),
                 ],
               ),

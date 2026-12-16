@@ -328,7 +328,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
         children: [
           Row(children: [
             const Expanded(child: Text('REVENUE OVERVIEW',
-              style: TextStyle(color: Color(0xFFC5E9D9), fontSize: 11,
+              style: TextStyle(color: Color(0xFFE4E8E8), fontSize: 11,
                 letterSpacing: 1, fontWeight: FontWeight.w700))),
             TextButton.icon(
               onPressed: () => widget.onNavigateTab(4),
@@ -353,7 +353,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
           Text(
             'Projected net profit · $period',
             style: TextStyle(
-              color: const Color(0xFFC5E9D9), fontSize: 12,
+              color: const Color(0xFFE4E8E8), fontSize: 12,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -367,7 +367,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
                 for (final entry in amounts.entries)
                   Padding(padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(children: [
-                      Text(entry.key, style: const TextStyle(color: Color(0xFFC5E9D9))),
+                      Text(entry.key, style: const TextStyle(color: Color(0xFFE4E8E8))),
                       const SizedBox(width: 8),
                       Expanded(child: Text(GinataFormatters.formatKES(entry.value),
                         textAlign: TextAlign.right,
@@ -488,11 +488,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
                   builder: (context) {
                     final online = _isOnline == true;
                     final checking = _isOnline == null;
-                    final color = checking
+                    final color = GinataColors.statusInk(context, checking
                         ? GinataColors.secondary
                         : online
                             ? GinataColors.successSage
-                            : GinataColors.alertTerracotta;
+                            : GinataColors.alertTerracotta);
                     return Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
@@ -561,8 +561,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
               final compact = box.maxWidth < 300 || MediaQuery.textScalerOf(context).scale(12) > 15;
               final stats = [
                 (Icons.donut_large_outlined, 'Occupancy', '$occupancy%', GinataColors.primaryOf(context)),
-                (Icons.login_outlined, 'Arrivals', '$arrivalsToday', GinataColors.successSage),
-                (Icons.logout_outlined, 'Departures', '$departuresToday', GinataColors.warningOchre),
+                (Icons.login_outlined, 'Arrivals', '$arrivalsToday', GinataColors.statusInk(context, GinataColors.successSage)),
+                (Icons.logout_outlined, 'Departures', '$departuresToday', GinataColors.statusInk(context, GinataColors.warningOchre)),
               ];
               if (compact) {
                 return Card(child: Column(children: [
@@ -717,7 +717,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
                                   Text(
                                     _propertyCount == 0 ? 'GET STARTED' : 'YOUR PORTFOLIO',
                                     style: TextStyle(
-                                      color: GinataColors.textMuted, fontSize: 10,
+                                      color: GinataColors.textMutedOf(context), fontSize: 10,
                                       letterSpacing: 1.2, fontWeight: FontWeight.bold,
                                     ),
                                   ),
@@ -793,7 +793,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: TextStyle(color: const Color(0xFFC5E9D9), fontSize: 12, fontWeight: FontWeight.w600)),
+          Text(label, style: TextStyle(color: const Color(0xFFE4E8E8), fontSize: 12, fontWeight: FontWeight.w600)),
           const SizedBox(height: 2),
           FittedBox(
             fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
@@ -938,7 +938,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: source.contains('AIRBNB')
+                  color: GinataFinish.of(context).eclipse ? Theme.of(context).colorScheme.surfaceContainerHighest : source.contains('AIRBNB')
                       ? const Color(0xFFFF5A5F).withValues(alpha: 0.12)
                       : source.contains('BOOKING')
                       ? const Color(0xFF003580).withValues(alpha: 0.12)
@@ -949,7 +949,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
                   source,
                   style: TextStyle(
                     fontSize: 9, fontWeight: FontWeight.bold,
-                    color: source.contains('AIRBNB')
+                    color: GinataFinish.of(context).eclipse ? Theme.of(context).colorScheme.onSurface : source.contains('AIRBNB')
                         ? const Color(0xFFD93B40)
                         : source.contains('BOOKING')
                         ? const Color(0xFF003580)
@@ -973,13 +973,13 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.circle, size: 7, color: statusColor),
+                      Icon(Icons.circle, size: 7, color: GinataColors.statusInk(context, statusColor)),
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
                           statusLabel,
                           style: TextStyle(
-                            fontSize: 12, fontWeight: FontWeight.w600, color: statusColor,
+                            fontSize: 12, fontWeight: FontWeight.w600, color: GinataColors.statusInk(context, statusColor),
                           ),
                           maxLines: 1, overflow: TextOverflow.ellipsis,
                         ),

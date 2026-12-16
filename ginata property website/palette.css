@@ -35,3 +35,27 @@
   --ink: #39232b;
   --radius: 9px;
 }
+
+:root[data-appearance="eclipse"] {
+  color-scheme: dark;
+  --cream: #101113;
+  --paper: #1d1e21;
+  --surface-subdued: #18191b;
+  --surface-raised: #27282c;
+  --sage: #202125;
+  --sage-dark: #c6c7ce;
+  --peach: #27282c;
+  --green: #f3f3f5;
+  --green-mid: #c6c7ce;
+  --ink: #f3f3f5;
+  --muted: #c6c7ce;
+  --line: #494a50;
+  --gold: #c6c7ce;
+  --forest: #f3f3f5;
+  --forest-deep: #38393f;
+}
+
+:root[data-appearance="eclipse"] :is(.brand,.preview-brand) img {
+  mix-blend-mode: normal;
+  filter: grayscale(1) brightness(1.8);
+}

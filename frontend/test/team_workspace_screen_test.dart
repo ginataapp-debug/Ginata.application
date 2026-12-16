@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ginata_app/screens/team_workspace_screen.dart';
 import 'package:ginata_app/services/api_service.dart';
 import 'package:ginata_app/theme/ginata_theme.dart';
+import 'package:ginata_app/theme/theme_controller.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -114,7 +115,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          theme: buildGinataTheme(),
+          theme: buildGinataTheme(GinataAppearance.eclipse),
           home: TeamWorkspaceScreen(onSignOut: () async {}),
         ),
       );
@@ -130,6 +131,19 @@ void main() {
       await tester.tap(find.text('Send'));
       await tester.pumpAndSettle();
       expect(find.text('You'), findsOneWidget);
+      final scheme = Theme.of(tester.element(find.text('You'))).colorScheme;
+      expect(scheme.brightness, Brightness.dark);
+      final bubble = tester.widget<Container>(
+        find
+            .ancestor(of: find.text('You'), matching: find.byType(Container))
+            .first,
+      );
+      expect((bubble.decoration! as BoxDecoration).color, scheme.primary);
+      expect(
+        tester.widget<Text>(find.text('Ready for inspection')).style!.color,
+        scheme.onPrimary,
+      );
+
       expect(find.text('Ready for inspection'), findsOneWidget);
       revoked = true;
       await tester.enterText(find.byType(TextField), 'Private draft');
@@ -157,6 +171,118 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+  for (final mode in ['archived', 'assigned', 'partial']) {
+    testWidgets('Owner tasks at 320px · $mode', (tester) async {
+      tester.view.physicalSize = const Size(320, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final saved = <Map<String, dynamic>>[];
+      final previous = ApiService.client;
+      ApiService.client = MockClient((r) async {
+        if (r.method != 'GET') {
+          saved.add(jsonDecode(r.body) as Map<String, dynamic>);
+          if (r.method == 'POST') return http.Response('{"id":"one"}', 201);
+          expect(r.url.path, endsWith('/team/tasks/one/assignment'));
+          return http.Response('{}', mode == 'partial' ? 409 : 200);
+        }
+        if (r.url.path.endsWith('/messages')) {
+          return http.Response(
+            jsonEncode([
+              {
+                'author_name': 'Former cleaner',
+                'staff_name': 'Jo',
+                'archived': true,
+                'body': 'Room ready',
+                'mine': false,
+              },
+            ]),
+            200,
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'date': '2026-12-17',
+            'properties': [
+              {
+                'name': 'A long property name near the coast',
+                'staff_ids': ['worker'],
+                'id': 'home',
+              },
+            ],
+            'members': [
+              {'id': 'worker', 'role': 'staff', 'name': 'Amani'},
+            ],
+            'tasks': [],
+            'completed': [
+              if (mode == 'archived')
+                {
+                  'id': 'one',
+                  'property_id': 'home',
+                  'property_name': 'Coast',
+                  'title': 'Check room',
+                  'has_history': true,
+                  'staff_name': 'Jo',
+                  'can_message': false,
+                  'status': 'done',
+                  'checklist': {},
+                  'checked': [],
+                },
+            ],
+          }),
+          200,
+        );
+      });
+      addTearDown(() {
+        ApiService.client.close();
+        ApiService.client = previous;
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildGinataTheme(),
+          home: const TeamWorkspaceScreen(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> tap(String label) async {
+        final f = find.text(label).last;
+        await tester.ensureVisible(f);
+        await tester.pumpAndSettle();
+        await tester.tap(f);
+        await tester.pumpAndSettle();
+      }
+
+      if (mode == 'archived') {
+        await tap('Completed work');
+        await tap('Review history');
+        expect(find.textContaining('Previous assignment · Jo'), findsOneWidget);
+        expect(find.text('Room ready'), findsOneWidget);
+        expect(find.byType(TextField), findsNothing);
+        expect(find.byTooltip('Attach photo'), findsNothing);
+        expect(saved, isEmpty);
+      } else {
+        await tap('New task');
+        await tester.enterText(find.byType(TextField).first, 'Inspect room');
+        await tap('Assign later');
+        await tap('Amani');
+        await tap('Tomorrow');
+        await tap('Create task');
+        expect(saved.length, 2);
+        expect(saved.first['property_id'], 'home');
+        expect(saved.first['due_date'], '2026-12-18');
+        expect(saved.first['title'], 'Inspect room');
+        expect(saved.last['staff_id'], 'worker');
+        expect(
+          find.textContaining(
+            mode == 'partial' ? 'Task saved.' : 'Task created and assigned.',
+          ),
+          findsOneWidget,
+        );
+      }
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
   testWidgets('owner must confirm before creating upcoming turnover tasks', (
     tester,
   ) async {
