@@ -1,5 +1,21 @@
 # Ginata production rollout · 16 December 2026
 
+## 17 December 2026 · Build 14
+
+- Source efdfbef. Brighter guest templates, one-tap personalisation, task and property header, emerald sent bubbles and lighter replies. No change to authentication, message delivery or storage.
+- 186 Flutter tests passed including new 320px light and dark checks. Static analysis clean. Web release compiled. Captured guest template and conversation previews in Chrome using synthetic messages.
+- Android 1.0.0+14 signed with the build 13 certificate. Installed over 13 on PHQ110, session retained. Verified Templates, Team and both sides of a completed conversation. Verified the GitHub download against the installed APK and local signature. SHA-256 a9964e08d5f0b21f36d4da4f89eda4f9d21d631afdf8d30dfe673c1349616d6e.
+- The API limits completed history to 30 tasks assigned to current staff. The earlier synthetic photo thread disappeared from this list after deactivation. Keep revocation intact. Decide on owner-only archival access and retention before widening availability. No new gallery upload on 14.
+## 17 December 2026 · Physical Android and production checks
+
+- Build 13 website deployed at 5856b0a. Verified Cloudflare revision on ginata.co.ke, mobile download button, sign-in controls, home, Admin, privacy and deletion page responses. Downloaded 65,374,046 bytes from GitHub and verified the published hash against the signed and installed APK.
+- Upgraded the connected PHQ110 directly from build 11 to 13 in profile 0. Host session persisted. Host selected a synthetic 420 × 420 checkmark in the native picker. The invited worker retrieved the private image, decoded it, replied and completed the task. The host reopened the same image and completed history returned the task. Deactivation revoked the worker session with 401. Only a synthetic test photo was used.
+- The live host subscription endpoint reported live_checkout false. Keep M-Pesa off until the merchant setup is ready. Web checkout unavailable notice confirmed visually using mocked plan data. Published build is unchanged by the later server time fix.
+- Team review included 36 role outputs in 10 groups, plus mobile, backend and marketing engineering reviews. The synthetic advisory run is separate from a full simulation. Zep is not connected. Local notes and setup remain on D outside the repository.
+- Still open for wider distribution: fresh Google sign-in with the host and admin apps on the same phone, coverage beyond the PHQ110, cold start measurement, recovery of any failed storage cleanup and independent media backup verification. Preserve existing sessions during further tests.
+- Render ginata-backend main 2de2637 is live. Ten staff checks passed. Verified the same conversation displayed 00:11 Nairobi time instead of 21:11 after the server timestamp fix. The host reopened the private photo after restart.
+
+
 ## Build 13 · Launch review, 16 December 2026
 
 - API main 8b92dc0 on Render ginata-backend, deployment dep-dchfik8m7kps73au83kg. Live health confirmed. Batch booking schema reflection, post-commit private photo cleanup and production checkout readiness flag. No new schema change. Failed storage deletes require reconciliation. No charges enabled.
