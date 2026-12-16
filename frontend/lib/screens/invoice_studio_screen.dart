@@ -2235,6 +2235,148 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> with VisibleW
     );
   }
 
+  Widget _buildInvoiceItems(List<dynamic> items) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Keep amounts and quantities together when four columns won't fit.
+        final scale = MediaQuery.textScalerOf(context).scale(11) / 11;
+        if (constraints.maxWidth < 500 * scale) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final item in items) ...[
+                Text(
+                  item['description'] ?? '',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 4),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: [
+                    Text(
+                      "${item['quantity'] ?? 1} × ${GinataFormatters.formatKES(item['unit_price'])}",
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: GinataColors.textSecondaryOf(context),
+                      ),
+                    ),
+                    Text(
+                      GinataFormatters.formatKES(item['total_amount']),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
+                const Divider(height: 20),
+              ],
+            ],
+          );
+        }
+        return Table(
+          columnWidths: const {
+            0: FlexColumnWidth(4),
+            1: FixedColumnWidth(64),
+            2: FlexColumnWidth(2),
+            3: FlexColumnWidth(2),
+          },
+          border: TableBorder.all(
+            color: GinataColors.surfaceContainerHighOf(context),
+            width: 0.5,
+          ),
+          children: [
+            TableRow(
+              decoration: BoxDecoration(color: GinataColors.primaryOf(context)),
+              children: const [
+                Padding(
+                  padding: EdgeInsets.all(8),
+                  child: Text(
+                    'Description',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.all(8),
+                  child: Text(
+                    'Qty',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.all(8),
+                  child: Text(
+                    'Unit Price',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.all(8),
+                  child: Text(
+                    'Total (KES)',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            ...items.map(
+              (li) => TableRow(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Text(
+                      li['description'] ?? '',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Text(
+                      li['quantity']?.toString() ?? '1',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Text(
+                      GinataFormatters.formatKES(li['unit_price']),
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Text(
+                      GinataFormatters.formatKES(li['total_amount']),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   Widget _buildLiveInvoicePreviewContent(Map<String, dynamic> inv) {
     final docType = (inv['document_type'] ?? 'invoice').toString();
     final docTitle = docType == 'pro_forma'
@@ -2442,108 +2584,10 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> with VisibleW
         ),
         const SizedBox(height: 20),
 
-        // Itemized Line Items Table
-        Table(
-          columnWidths: const {
-            0: FlexColumnWidth(4),
-            1: FlexColumnWidth(1),
-            2: FlexColumnWidth(2),
-            3: FlexColumnWidth(2),
-          },
-          border: TableBorder.all(
-            color: GinataColors.surfaceContainerHighOf(context),
-            width: 0.5,
-          ),
-          children: [
-            TableRow(
-              decoration: BoxDecoration(color: GinataColors.primaryOf(context)),
-              children: const [
-                Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Text(
-                    'Description',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Text(
-                    'Qty',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Text(
-                    'Unit Price',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Text(
-                    'Total (KES)',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            ...lineItems.map(
-              (li) => TableRow(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Text(
-                      li['description'] ?? '',
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Text(
-                      li['quantity']?.toString() ?? '1',
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Text(
-                      GinataFormatters.formatKES(li['unit_price']),
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Text(
-                      GinataFormatters.formatKES(li['total_amount']),
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
+        if (lineItems.isNotEmpty) ...[
+          _buildInvoiceItems(lineItems),
+          const SizedBox(height: 16),
+        ],
 
         // Financial Totals Alignment
         Align(
@@ -2557,7 +2601,7 @@ class _InvoiceStudioScreenState extends State<InvoiceStudioScreen> with VisibleW
                   GinataFormatters.formatKES(inv['subtotal']),
                 ),
                 _buildTotalRow(
-                  'Taxes (0.00% VAT)',
+                  'Taxes',
                   GinataFormatters.formatKES(inv['tax_total']),
                 ),
                 if ((double.tryParse(inv['discount_total'].toString()) ?? 0) >

@@ -47,6 +47,15 @@ void main() {
                       'status': 'issued',
                       'billing_name': 'Test Guest',
                       'issued_to_name': 'Test Guest',
+                      'line_items': [
+                        {
+                          'description': 'Ocean view suite',
+                          'quantity': '2.00',
+                          'unit_price': 7500,
+                          'total_amount': 15000,
+                        },
+                      ],
+                      'subtotal': 15000,
                       'grand_total': 15000,
                       'amount_received': 15000,
                       'balance_due': 0,
@@ -79,6 +88,16 @@ void main() {
             await tester.pumpAndSettle();
           }
           expect(find.byType(DocumentHeading), findsOneWidget);
+          if (!receipt) {
+            expect(find.text('Ocean view suite'), findsOneWidget);
+            expect(find.text('Taxes'), findsOneWidget);
+            if (width <= 390) {
+              expect(find.text('Qty'), findsNothing);
+              expect(find.textContaining('2.00 × KES'), findsOneWidget);
+            } else if (width == 1280) {
+              expect(find.text('Qty'), findsOneWidget);
+            }
+          }
           for (final value in [
             original,
             'https://example.invalid/api/v1/media/replaced.png',
