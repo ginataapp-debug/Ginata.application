@@ -884,3 +884,36 @@ def test_guest_retry_and_owner_history_reflect_current_state(api):
         assert db.scalar(select(func.count(BookingRequest.id))) == 3
         assert db.scalar(select(func.count(Reservation.id))) == 1
         assert db.scalar(select(func.count(BookingMailEvent.id))) == 8
+
+
+def test_operator_booking_mail_check_is_isolated_and_runs_once(api, monkeypatch):
+    from backend.app.models.models import HostUser, AuditLog
+    from backend.app.services import booking_mail_check as check
+
+    c, factory = api
+    owner(c)
+    recipient = "owner-one@example.com"
+    run = str(uuid4())
+    monkeypatch.setattr(settings, "BOOKING_EMAIL_PROVIDER", "brevo")
+    monkeypatch.setattr(settings, "BREVO_FROM_EMAIL", "booking@ginata.example")
+    monkeypatch.setattr(settings, "BREVO_API_KEY", "fixture")
+    monkeypatch.setattr(settings, "BOOKING_MAIL_ENABLED", False)
+    calls = []
+    monkeypatch.setattr(check, "send_booking_mail", lambda *args: calls.append(args) or "sent")
+    check.check_booking_sender(factory, run, "unknown@example.com")
+    with factory.begin() as db:
+        db.scalar(select(HostUser).where(HostUser.email == recipient)).is_verified = True
+    monkeypatch.setattr(settings, "BOOKING_MAIL_ENABLED", True)
+    check.check_booking_sender(factory, run, recipient)
+    assert not calls
+    monkeypatch.setattr(settings, "BOOKING_MAIL_ENABLED", False)
+    for _ in range(2):
+        check.check_booking_sender(factory, run, recipient)
+    assert len(calls) == 4 and len({row[3] for row in calls}) == 4
+    assert all(row[0] == recipient and row[1].startswith("[Ginata test]") for row in calls)
+    with factory() as db:
+        assert db.get(AuditLog, run).action == "provider_accepted"
+        assert db.scalar(select(func.count()).select_from(BookingMailEvent)) == 0
+    monkeypatch.setattr(check, "send_booking_mail", lambda *args: calls.append(args) or "uncertain")
+    check.check_booking_sender(factory, str(uuid4()), recipient)
+    assert len(calls) == 5

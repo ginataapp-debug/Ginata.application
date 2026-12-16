@@ -247,6 +247,18 @@ async def _staff_alert_poller():
             logger.warning("Staff assignment email polling failed (%s)", type(exc).__name__)
 
 
+async def _booking_mail_check():
+    run_id = os.getenv("BOOKING_MAIL_CHECK_ID", "").strip()
+    if run_id and not settings.BOOKING_MAIL_ENABLED:
+        from backend.app.services.booking_mail_check import check_booking_sender
+        try:
+            await asyncio.to_thread(
+                check_booking_sender, SessionLocal, run_id, os.getenv("BOOKING_MAIL_CHECK_INBOX", ""),
+            )
+        except Exception as exc:
+            logger.warning("Booking delivery test stopped (%s).", type(exc).__name__)
+
+
 async def _booking_mail_poller():
     from backend.app.services.booking_mail import deliver_booking_mail
 
@@ -279,6 +291,8 @@ async def on_startup():
     app.state.staff_alert_poller = asyncio.create_task(_staff_alert_poller())
     if await asyncio.to_thread(lambda: inspect_database(engine).has_table("web_push_devices")):
         app.state.browser_push = asyncio.create_task(web_push.run_worker())
+    if os.getenv("BOOKING_MAIL_CHECK_ID", "").strip() and not settings.BOOKING_MAIL_ENABLED:
+        app.state.booking_mail_check = asyncio.create_task(_booking_mail_check())
     if settings.booking_schema_ready and settings.BOOKING_MAIL_ENABLED:
         app.state.booking_mail_poller = asyncio.create_task(_booking_mail_poller())
 
