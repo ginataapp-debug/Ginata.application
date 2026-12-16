@@ -43,10 +43,11 @@ class GinataNavShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final mode = _getNavigationMode(context);
 
-    if (mode == NavigationMode.desktop) {
-      return Scaffold(
-        body: Row(
-          children: [
+    final desktop = mode == NavigationMode.desktop;
+    return Scaffold(
+      body: Row(
+        children: [
+          if (desktop) ...[
             NavSidebar(
               currentRoute: currentRoute,
               onRouteChanged: onRouteChange ?? (_) {},
@@ -55,23 +56,20 @@ class GinataNavShell extends StatelessWidget {
               onAdminSelected: onAdminSelected,
             ),
             const VerticalDivider(width: 1, thickness: 1),
-            Expanded(child: child),
           ],
-        ),
-      );
-    } else {
-      return Scaffold(
-        body: child,
-        bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0
-            ? null
-            : NavMobileBar(
-                currentRoute: currentRoute,
-                onRouteChanged: onRouteChange ?? (_) {},
-                onMoreSelected: onMoreSelected,
-                screens: screens,
-              ),
-      );
-    }
+          // Keep open documents and unsaved edits when the sidebar appears.
+          Expanded(key: const ValueKey('workspace'), child: child),
+        ],
+      ),
+      bottomNavigationBar: desktop || MediaQuery.viewInsetsOf(context).bottom > 0
+          ? null
+          : NavMobileBar(
+              currentRoute: currentRoute,
+              onRouteChanged: onRouteChange ?? (_) {},
+              onMoreSelected: onMoreSelected,
+              screens: screens,
+            ),
+    );
   }
 }
 

@@ -62,7 +62,7 @@ def authorized_download(
 
     data = read_document(doc.file_path)
     if data is None:
-        raise HTTPException(status_code=404, detail="File not found on storage")
+        raise HTTPException(status_code=404, detail="The original file is unavailable. Export a new copy in Invoice Studio.")
     media_types = {
         'pdf': 'application/pdf',
         'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -83,5 +83,5 @@ def public_secure_download(
     file_path, file_name, media_type = get_secure_download_file(db, token)
     data = read_document(file_path)
     if data is None:
-        raise HTTPException(status_code=404, detail="File not found on storage")
+        raise HTTPException(status_code=404, detail="This file is unavailable. Please ask the host for a new copy.")
     return _doc_response(data, file_name, media_type)

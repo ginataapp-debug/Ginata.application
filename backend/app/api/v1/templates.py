@@ -1,13 +1,11 @@
-import shutil
 from datetime import date
 from decimal import Decimal
-from pathlib import Path
 from typing import List, Literal
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
-from backend.app.core.config import settings
+from backend.app.services.identity_images import save_identity_image
 from backend.app.core.database import get_db
 from backend.app.api.deps import get_current_org_id
 from backend.app.models.models import DocumentTemplate, Organization, Invoice, InvoiceLineItem, Receipt
@@ -206,7 +204,7 @@ def update_template(
     return tpl
 
 @router.post("/{template_id}/logo", response_model=DocumentTemplateResponse)
-async def upload_template_logo(
+def upload_template_logo(
     template_id: str,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
@@ -221,29 +219,10 @@ async def upload_template_logo(
     if not tpl:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Template not found")
 
-    from backend.app.services.storage_service import MAX_IMAGE_BYTES, store_image
-    try:
-        data = await file.read(MAX_IMAGE_BYTES + 1)
-        safe_name, logo_url = store_image(data, org_id)
-    finally:
-        await file.close()
-    tpl.logo_url = logo_url
-
-    org = db.execute(select(Organization).where(Organization.id == org_id)).scalar_one_or_none()
-    if org:
-        org.logo_url = logo_url
-
-    log_audit_event(
-        db=db,
-        organization_id=org_id,
-        entity_type="template",
-        entity_id=tpl.id,
-        action="uploaded_logo",
-        actor_name="Host",
-        details={"logo_name": safe_name}
-    )
-
-    db.commit()
+    org = db.get(Organization, org_id)
+    if not org:
+        raise HTTPException(404, "Organization not found")
+    save_identity_image(db, org, file, template=tpl)
     db.refresh(tpl)
     return tpl
 

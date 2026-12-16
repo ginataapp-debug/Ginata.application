@@ -148,7 +148,7 @@ void main() {
     expect(find.text('My guest house'), findsWidgets);
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
-    await tester.enterText(businessName, 'Garden Estates');
+    await tester.enterText(businessName, 'My edited guest house');
     await scrollToVisible(find.text('Change password'));
     expect(find.text('Change password'), findsOneWidget);
     await tester.tap(find.text('Change password'));
@@ -187,7 +187,8 @@ void main() {
     final savedTemplate = jsonDecode(templateSave.body) as Map<String, dynamic>;
     expect(savedTemplate['primary_color'], '#101828');
     expect(savedTemplate['secondary_color'], '#B89758');
-    expect(jsonDecode(organizationSave.body)['name'], 'Garden Estates');
+    expect(jsonDecode(organizationSave.body), {'name': 'My edited guest house'});
+    expect(savedTemplate['header_text'], 'My edited guest house');
     expect(tester.takeException(), isNull);
   });
 
@@ -220,6 +221,40 @@ void main() {
     expect(find.text('Brand colour'), findsOneWidget);
   });
 
+  testWidgets('design-only saves preserve cleared notes and skip profile writes', (tester) async {
+    final writes = <http.Request>[];
+    ApiService.client = MockClient((request) async {
+      if (request.method != 'GET') {
+        writes.add(request);
+        return _json({});
+      }
+      if (request.url.path.endsWith('/organization')) {
+        return _json({'name': 'Garden Estates'});
+      }
+      return _json([{
+        'id': 'plain',
+        'is_default': true,
+        'footer_text': '',
+        'tax_notes': '',
+      }]);
+    });
+    await tester.pumpWidget(MaterialApp(
+      theme: buildGinataTheme(), home: const TemplateSettingsScreen(),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Preview'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('0.00% VAT'), findsNothing);
+    expect(find.textContaining('Tax amounts are itemized'), findsNothing);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(writes, hasLength(1));
+    expect(writes.single.url.path, endsWith('/templates/plain'));
+    final saved = jsonDecode(writes.single.body);
+    expect(saved['tax_notes'], '');
+    expect(saved['footer_text'], '');
+  });
+
   testWidgets('settings show a retry state instead of hiding backend errors', (tester) async {
     ApiService.client = MockClient((request) async => _json({'detail': 'Server unavailable'}, 503));
     await tester.pumpWidget(const MaterialApp(home: TemplateSettingsScreen()));
@@ -227,6 +262,8 @@ void main() {
 
     expect(find.text('Could not load your settings.'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
+    final button = find.ancestor(of: find.text('Save'), matching: find.bySubtype<ElevatedButton>());
+    expect(tester.widget<ElevatedButton>(button).onPressed, isNull);
     expect(tester.takeException(), isNull);
   });
 }

@@ -37,6 +37,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
   String _currency = 'KES';
   String _brandColor = '#003329';
   bool _uploadingLogo = false;
+  bool _removingLogo = false;
   Future<Map<String, dynamic>>? _account;
   Color _ink(Color bg) =>
       bg.computeLuminance() > .179 ? Colors.black : Colors.white;
@@ -84,8 +85,8 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
                     ? _initialsView()
                     : Image.network(
                         logo,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => _initialsView(),
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined),
                       ),
               ),
               const SizedBox(width: 16),
@@ -251,7 +252,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
         'avatar_initials': _initials.text.trim().toUpperCase(),
       });
       if (!mounted) return;
-      _notice('Branding saved. New documents will use these details.');
+      _notice('Business identity saved. Choose invoice colours in Profile & brand.');
     } catch (error) {
       final message = error.toString().replaceAll('Exception: ', '');
       _notice(message, error: true);
@@ -261,11 +262,11 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
   }
 
   Future<void> _uploadLogo() async {
-    if (!_canUploadLogo || _uploadingLogo) return;
+    if (!_canUploadLogo || _uploadingLogo || _removingLogo) return;
+    setState(() => _uploadingLogo = true);
     try {
       final picked = await FilePicker.pickFile(type: FileType.image);
       if (!mounted || picked == null) return;
-      setState(() => _uploadingLogo = true);
       final bytes = await picked.readAsBytes();
       final result = await ApiService.uploadOrganizationLogo(
         bytes,
@@ -276,7 +277,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
       setState(() {
         _branding = {...?_branding, 'logo_url': logo};
       });
-      _notice('Logo uploaded.');
+      _notice('Logo saved. Export a new copy to update an existing invoice or receipt.');
     } catch (error) {
       _notice(error.toString().replaceAll('Exception: ', ''), error: true);
     } finally {
@@ -285,15 +286,19 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
   }
 
   Future<void> _removeLogo() async {
+    if (_uploadingLogo || _removingLogo) return;
+    setState(() => _removingLogo = true);
     try {
       await ApiService.removeOrganizationLogo();
       if (!mounted) return;
       setState(() {
         _branding = {...?_branding, 'logo_url': null};
       });
-      _notice('Logo removed. Existing documents are unchanged.');
+      _notice('Logo removed. Previously downloaded copies stay unchanged.');
     } catch (error) {
       _notice(error.toString().replaceAll('Exception: ', ''), error: true);
+    } finally {
+      if (mounted) setState(() => _removingLogo = false);
     }
   }
 
@@ -473,15 +478,17 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
         const SizedBox(height: 6),
         Text(
           _canUploadLogo
-              ? 'Choose a square image for your invoices and receipts.'
-              : 'Your $planName plan uses initials. Logo uploads are available on Pro and Premium.',
+              ? 'Upload a PNG or JPEG up to 5 MB. Invoices and receipts keep your logo’s proportions.'
+              : logo.isNotEmpty
+                  ? 'Your saved logo stays on $planName. Upgrading to Pro or Premium lets you replace it.'
+                  : 'Logo uploads are available on Pro and Premium.',
         ),
         const SizedBox(height: 12),
         Row(
           children: [
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: (_canUploadLogo && !_uploadingLogo)
+                onPressed: (_canUploadLogo && !_uploadingLogo && !_removingLogo)
                     ? _uploadLogo
                     : null,
                 icon: _uploadingLogo
@@ -494,7 +501,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
                 label: Text(
                   _uploadingLogo
                       ? 'Uploading...'
-                      : (_canUploadLogo ? 'Upload logo' : 'Logo (Pro)'),
+                      : (_canUploadLogo ? 'Upload logo' : 'Pro or Premium'),
                 ),
               ),
             ),
@@ -502,7 +509,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
               const SizedBox(width: 8),
               IconButton(
                 tooltip: 'Remove logo',
-                onPressed: _removeLogo,
+                onPressed: _uploadingLogo || _removingLogo ? null : _removeLogo,
                 icon: const Icon(
                   Icons.delete_outline,
                   color: GinataColors.alertTerracotta,

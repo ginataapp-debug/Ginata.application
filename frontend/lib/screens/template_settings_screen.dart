@@ -1,5 +1,6 @@
 import '../widgets/profile_avatar_button.dart';
 import 'package:flutter/material.dart';
+import '../widgets/document_paper.dart';
 import '../theme/ginata_theme.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
@@ -20,12 +21,6 @@ const List<List<String>> _colorPresets = [
   ['Charcoal & Terracotta', '#1C1C18', '#D92D20'],
   ['Navy & Steel', '#1D2939', '#475467'],
 ];
-
-const Map<String, String> _layoutLabels = {
-  'minimalist_luxury': 'Minimalist Luxury (Default)',
-  'classic_monograph': 'Classic Monograph',
-  'modern_corporate': 'Modern Corporate',
-};
 
 const Map<String, String> _fontLabels = {
   'Plus Jakarta Sans': 'Helvetica · Sans (Default)',
@@ -72,6 +67,16 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
   bool _isApplying = false;
   bool _isPreviewing = false;
   String? _settingsLoadError;
+  Map<String, String> _savedProfile = {};
+
+  Map<String, String> _profileValues() => {
+    'name': _businessNameCtrl.text.trim(),
+    'email': _emailCtrl.text.trim(),
+    'phone': _phoneCtrl.text.trim(),
+    'address': _addressCtrl.text.trim(),
+    'city': _cityCtrl.text.trim(),
+    'country': _countryCtrl.text.trim(),
+  };
 
   @override
   void initState() {
@@ -111,15 +116,15 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
     try {
       final org = await ApiService.fetchOrganization();
       if (!mounted) return;
-      if (org != null) {
-        _logoUrl = ApiService.mediaUrl(org['logo_url']);
-        _businessNameCtrl.text = org['name'] ?? _businessNameCtrl.text;
-        _emailCtrl.text = org['email'] ?? _emailCtrl.text;
-        _phoneCtrl.text = org['phone'] ?? _phoneCtrl.text;
-        _addressCtrl.text = org['address'] ?? _addressCtrl.text;
-        _cityCtrl.text = org['city'] ?? _cityCtrl.text;
-        _countryCtrl.text = org['country'] ?? _countryCtrl.text;
-      }
+      if (org == null) throw StateError('Business profile unavailable');
+      _logoUrl = ApiService.mediaUrl(org['logo_url']);
+      _businessNameCtrl.text = org['name'] ?? '';
+      _emailCtrl.text = org['email'] ?? '';
+      _phoneCtrl.text = org['phone'] ?? '';
+      _addressCtrl.text = org['address'] ?? '';
+      _cityCtrl.text = org['city'] ?? '';
+      _countryCtrl.text = org['country'] ?? '';
+      _savedProfile = _profileValues();
 
       final templates = await ApiService.fetchTemplates();
       if (!mounted) return;
@@ -129,25 +134,16 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
           orElse: () => templates.first,
         );
         _templateId = tpl['id']?.toString();
-        _layoutStyle = (tpl['layout_style'] ?? _layoutStyle).toString();
+        _layoutStyle = workspaceLayout(Map<String, dynamic>.from(tpl));
         _fontFamily = (tpl['font_family'] ?? _fontFamily).toString();
         _primaryColor = (tpl['primary_color'] ?? _primaryColor).toString();
         _secondaryColor = (tpl['secondary_color'] ?? _secondaryColor)
             .toString();
-        if (tpl['payment_instructions'] != null &&
-            tpl['payment_instructions'].toString().isNotEmpty) {
-          _paymentInstructionsCtrl.text = tpl['payment_instructions'];
-        }
-        if (tpl['tax_notes'] != null &&
-            tpl['tax_notes'].toString().isNotEmpty) {
-          _taxNotesCtrl.text = tpl['tax_notes'];
-        }
-        if (tpl['footer_text'] != null &&
-            tpl['footer_text'].toString().isNotEmpty) {
-          _footerTextCtrl.text = tpl['footer_text'];
-        }
+        // A cleared note is a saved preference, not a missing field.
+        _paymentInstructionsCtrl.text = tpl['payment_instructions'] ?? '';
+        _taxNotesCtrl.text = tpl['tax_notes'] ?? '';
+        _footerTextCtrl.text = tpl['footer_text'] ?? '';
       }
-
     } catch (e) {
       _settingsLoadError = '$e';
     }
@@ -180,7 +176,9 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                     obscureText: true,
                     enabled: !busy,
                     onChanged: (value) => currentPassword = value,
-                    decoration: const InputDecoration(labelText: 'Current password'),
+                    decoration: const InputDecoration(
+                      labelText: 'Current password',
+                    ),
                     validator: (value) => value == null || value.isEmpty
                         ? 'Enter your current password'
                         : null,
@@ -191,7 +189,9 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                     obscureText: true,
                     enabled: !busy,
                     onChanged: (value) => newPassword = value,
-                    decoration: const InputDecoration(labelText: 'New password'),
+                    decoration: const InputDecoration(
+                      labelText: 'New password',
+                    ),
                     validator: (value) => value == null || value.length < 10
                         ? 'Use at least 10 characters'
                         : null,
@@ -202,14 +202,20 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                     obscureText: true,
                     enabled: !busy,
                     onChanged: (value) => confirmPassword = value,
-                    decoration: const InputDecoration(labelText: 'Confirm new password'),
-                    validator: (value) => value != newPassword
-                        ? 'Passwords do not match'
-                        : null,
+                    decoration: const InputDecoration(
+                      labelText: 'Confirm new password',
+                    ),
+                    validator: (value) =>
+                        value != newPassword ? 'Passwords do not match' : null,
                   ),
                   if (error != null) ...[
                     const SizedBox(height: 12),
-                    Text(error!, style: const TextStyle(color: GinataColors.alertTerracotta)),
+                    Text(
+                      error!,
+                      style: const TextStyle(
+                        color: GinataColors.alertTerracotta,
+                      ),
+                    ),
                   ],
                 ],
               ),
@@ -239,7 +245,8 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                       } else {
                         setDialogState(() {
                           busy = false;
-                          error = result['message']?.toString() ??
+                          error =
+                              result['message']?.toString() ??
                               'Could not change your password.';
                         });
                       }
@@ -253,7 +260,9 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
     if (confirmed == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Password updated. Other sessions have been signed out.'),
+          content: Text(
+            'Password updated. Other sessions have been signed out.',
+          ),
           backgroundColor: GinataColors.primary,
         ),
       );
@@ -273,19 +282,27 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
   };
 
   Future<bool> _saveSettings() async {
-    setState(() => _isSaving = true);
+    if (_isLoading || _isSaving || _settingsLoadError != null) return false;
     final messenger = ScaffoldMessenger.of(context);
+    final profile = _profileValues();
+    if (profile['name']!.isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Enter your business name on the Profile tab.'),
+        ),
+      );
+      return false;
+    }
+    final changes = Map.of(profile)
+      ..removeWhere((key, value) => value == _savedProfile[key]);
+    final payload = _templatePayload();
+    setState(() => _isSaving = true);
     try {
-      await ApiService.updateOrganization({
-        'name': _businessNameCtrl.text.trim(),
-        'email': _emailCtrl.text.trim(),
-        'phone': _phoneCtrl.text.trim(),
-        'address': _addressCtrl.text.trim(),
-        'city': _cityCtrl.text.trim(),
-        'country': _countryCtrl.text.trim(),
-      });
-
-      final payload = _templatePayload();
+      // Saving a design must not overwrite profile fields edited on another device.
+      if (changes.isNotEmpty) {
+        await ApiService.updateOrganization(changes);
+        _savedProfile = profile;
+      }
       if (_templateId != null) {
         await ApiService.updateTemplate(_templateId!, payload);
       } else {
@@ -333,7 +350,9 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
       if (!mounted) return;
       await openPdfViewer(
         context,
-        title: kind == 'receipt' ? 'Receipt design preview' : 'Invoice design preview',
+        title: kind == 'receipt'
+            ? 'Receipt design preview'
+            : 'Invoice design preview',
         fileName: '${kind}_design_preview.pdf',
         bytes: bytes,
       );
@@ -450,14 +469,22 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              onPressed: _isSaving || _isApplying ? null : _saveSettings,
+              onPressed:
+                  _isLoading ||
+                      _settingsLoadError != null ||
+                      _isSaving ||
+                      _isApplying
+                  ? null
+                  : _saveSettings,
             ),
           ),
         ],
       ),
       body: _isLoading
           ? Center(
-              child: CircularProgressIndicator(color: GinataColors.primaryOf(context)),
+              child: CircularProgressIndicator(
+                color: GinataColors.primaryOf(context),
+              ),
             )
           : _settingsLoadError != null
           ? Center(
@@ -466,17 +493,26 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.cloud_off_outlined, color: GinataColors.alertTerracotta, size: 36),
+                    const Icon(
+                      Icons.cloud_off_outlined,
+                      color: GinataColors.alertTerracotta,
+                      size: 36,
+                    ),
                     const SizedBox(height: 12),
                     Text(
                       'Could not load your settings.',
-                      style: TextStyle(fontWeight: FontWeight.bold, color: GinataColors.textPrimaryOf(context)),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: GinataColors.textPrimaryOf(context),
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       _settingsLoadError!,
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: GinataColors.textSecondaryOf(context)),
+                      style: TextStyle(
+                        color: GinataColors.textSecondaryOf(context),
+                      ),
                     ),
                     const SizedBox(height: 16),
                     ElevatedButton.icon(
@@ -488,55 +524,71 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                 ),
               ),
             )
-          : Center(child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
-              child: Column(children: [
-                Padding(padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
-                  child: SizedBox(width: double.infinity, child: SegmentedButton<int>(
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(value: 0, label: Text('Brand')),
-                      ButtonSegment(value: 1, label: Text('Profile')),
-                      ButtonSegment(value: 2, label: Text('Preview')),
-                    ],
-                    selected: {_section},
-                    onSelectionChanged: (value) => setState(() => _section = value.single),
-                  )),
-                ),
-                Expanded(child: ListView(
-                  key: PageStorageKey('studio-$_section'),
-                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 60),
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: Column(
                   children: [
-                    if (_section != 2) ...[
-                      _identityHeader(),
-                      const SizedBox(height: 14),
-                    ],
-                    if (_section == 0) ...[
-                      _buildBrandCard(),
-                      const SizedBox(height: 14),
-                      _buildDocumentDesignCard(),
-                    ] else if (_section == 1) ...[
-                      ListTile(
-                        leading: const Icon(Icons.storefront_outlined),
-                        title: const Text('Business & account'),
-                        subtitle: const Text('Currency, tax, payments and privacy'),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => const OrganizationSettingsScreen(),
-                        )),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<int>(
+                          showSelectedIcon: false,
+                          segments: const [
+                            ButtonSegment(value: 0, label: Text('Brand')),
+                            ButtonSegment(value: 1, label: Text('Profile')),
+                            ButtonSegment(value: 2, label: Text('Preview')),
+                          ],
+                          selected: {_section},
+                          onSelectionChanged: (value) =>
+                              setState(() => _section = value.single),
+                        ),
                       ),
-                      _buildHostProfileCard(),
-                      const SizedBox(height: 14),
-                      _buildSecurityCard(),
-                    ] else ...[
-                      _buildPreviewCard(),
-                      const SizedBox(height: 14),
-                      _buildApplyCard(),
-                    ],
+                    ),
+                    Expanded(
+                      child: ListView(
+                        key: PageStorageKey('studio-$_section'),
+                        padding: const EdgeInsets.fromLTRB(14, 4, 14, 60),
+                        children: [
+                          if (_section != 2) ...[
+                            _identityHeader(),
+                            const SizedBox(height: 14),
+                          ],
+                          if (_section == 0) ...[
+                            _buildBrandCard(),
+                            const SizedBox(height: 14),
+                            _buildDocumentDesignCard(),
+                          ] else if (_section == 1) ...[
+                            ListTile(
+                              leading: const Icon(Icons.storefront_outlined),
+                              title: const Text('Business & account'),
+                              subtitle: const Text(
+                                'Currency, tax, payments and privacy',
+                              ),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      const OrganizationSettingsScreen(),
+                                ),
+                              ),
+                            ),
+                            _buildHostProfileCard(),
+                            const SizedBox(height: 14),
+                            _buildSecurityCard(),
+                          ] else ...[
+                            _buildPreviewCard(),
+                            const SizedBox(height: 14),
+                            _buildApplyCard(),
+                          ],
+                        ],
+                      ),
+                    ),
                   ],
-                )),
-              ]),
-            )),
+                ),
+              ),
+            ),
     );
   }
 
@@ -549,18 +601,36 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
         gradient: GinataFinish.of(context).banner,
       ),
       padding: const EdgeInsets.all(18),
-      child: Row(children: [
-        CircleAvatar(backgroundColor: colors.surface, radius: 29,
-          child: ProfileAvatarButton(name: ApiService.hostName, size: 44)),
-        const SizedBox(width: 14),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(business.isEmpty ? ApiService.hostName : business,
-            style: TextStyle(fontFamily: 'Ginata Serif', fontSize: 22, color: Colors.white)),
-          const SizedBox(height: 4),
-          Text(_section == 0 ? 'Invoices & receipts' : ApiService.hostName,
-            style: TextStyle(fontSize: 14, color: Colors.white)),
-        ])),
-      ]),
+      child: Row(
+        children: [
+          CircleAvatar(
+            backgroundColor: colors.surface,
+            radius: 29,
+            child: ProfileAvatarButton(name: ApiService.hostName, size: 44),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  business.isEmpty ? ApiService.hostName : business,
+                  style: TextStyle(
+                    fontFamily: 'Ginata Serif',
+                    fontSize: 22,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _section == 0 ? 'Invoices & receipts' : ApiService.hostName,
+                  style: TextStyle(fontSize: 14, color: Colors.white),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -573,7 +643,10 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
           const SizedBox(height: 6),
           Text(
             'Update your sign-in password. Other active sessions will be revoked.',
-            style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context)),
+            style: TextStyle(
+              fontSize: 12,
+              color: GinataColors.textSecondaryOf(context),
+            ),
           ),
           const SizedBox(height: 14),
           SizedBox(
@@ -595,7 +668,9 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
       decoration: BoxDecoration(
         color: GinataColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: GinataColors.outlineVariant.withValues(alpha: 0.12)),
+        border: Border.all(
+          color: GinataColors.outlineVariant.withValues(alpha: 0.12),
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -636,13 +711,19 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                 decoration: BoxDecoration(
                   color: GinataColors.surfaceSubduedOf(context),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: GinataColors.surfaceContainerHighOf(context)),
+                  border: Border.all(
+                    color: GinataColors.surfaceContainerHighOf(context),
+                  ),
                 ),
                 alignment: Alignment.center,
                 child: _logoUrl.isEmpty
                     ? const Icon(Icons.storefront_outlined)
-                    : Image.network(_logoUrl, fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined)),
+                    : Image.network(
+                        _logoUrl,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) =>
+                            const Icon(Icons.broken_image_outlined),
+                      ),
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -650,7 +731,9 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _logoUrl.isEmpty ? 'Add your business logo' : 'Your business logo',
+                      _logoUrl.isEmpty
+                          ? 'Add your business logo'
+                          : 'Your business logo',
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
@@ -674,18 +757,27 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
             icon: const Icon(Icons.edit_outlined),
             label: const Text('Edit business identity'),
             onPressed: () async {
-              await Navigator.of(context).push<void>(MaterialPageRoute(
-                builder: (_) => const OrganizationSettingsScreen(openBranding: true),
-              ));
+              await Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      const OrganizationSettingsScreen(openBranding: true),
+                ),
+              );
               if (!mounted) return;
               try {
                 final org = await ApiService.fetchOrganization();
-                if (mounted) setState(() => _logoUrl = ApiService.mediaUrl(org?['logo_url']));
+                if (mounted) {
+                  setState(
+                    () => _logoUrl = ApiService.mediaUrl(org?['logo_url']),
+                  );
+                }
               } catch (_) {
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Could not check for a new logo.')),
-                );
+                    const SnackBar(
+                      content: Text('Could not check for a new logo.'),
+                    ),
+                  );
                 }
               }
             },
@@ -695,392 +787,74 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
     );
   }
 
-  String? get _previewFontFamily {
-    final f = _fontFamily.toLowerCase();
-    if (f.contains('playfair') || f.contains('serif') || f.contains('times')) {
-      return 'serif';
-    }
-    if (f.contains('courier') || f.contains('mono')) return 'monospace';
-    return null;
-  }
+  Widget _designPicker() => DocumentStylePicker(
+    value: _layoutStyle,
+    allowDefault: false,
+    template: _templatePayload(),
+    onChanged: (style) => setState(() => _layoutStyle = style),
+  );
 
   Widget _buildPreviewCard() {
-    final primary = _hexToColor(_primaryColor, GinataColors.primary);
-    final secondary = _hexToColor(_secondaryColor, GinataColors.secondary);
-    final business = _businessNameCtrl.text.trim().isEmpty
-        ? 'Your Business Name'
-        : _businessNameCtrl.text.trim();
-
-    return _sectionCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _sectionLabel('DOCUMENT PREVIEW'),
-          const SizedBox(height: 6),
-          Text('${_layoutLabels[_layoutStyle] ?? "Custom"} · $_fontFamily',
-              style: Theme.of(context).textTheme.bodySmall),
-          const SizedBox(height: 14),
-          Center(child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: FittedBox(fit: BoxFit.scaleDown,
-              child: SizedBox(width: 380,
-                child: MediaQuery.withClampedTextScaling(
-                  maxScaleFactor: 1.1,
-                  child: Theme(data: ThemeData.light().copyWith(colorScheme: const ColorScheme.light(surface: Colors.white)), child: Builder(
-                    builder: (paperContext) => _buildPaperPreview(paperContext, business, primary, secondary),
-                  )),
-                ),
-              ),
-            ),
-          )),
-          const SizedBox(height: 14),
-          for (final kind in ['invoice', 'receipt'])
-            Padding(padding: const EdgeInsets.only(bottom: 8),
-              child: SizedBox(width: double.infinity, child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
-                onPressed: _isPreviewing ? null : () => _previewPdf(kind),
-                icon: Icon(kind == 'invoice' ? Icons.picture_as_pdf_outlined : Icons.receipt_long_outlined, size: 18),
-                label: Text('Preview $kind PDF'),
-              ))),
-          Text(
-            'Sample figures only. The PDF preview shows the exact printed typography.',
-            style: TextStyle(fontSize: 10, color: GinataColors.textMutedOf(context)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPaperPreview(BuildContext context, String business, Color primary, Color secondary) {
-    final ff = _previewFontFamily;
-    TextStyle h(double size, {FontWeight w = FontWeight.bold, Color? c}) =>
-        TextStyle(
-          fontFamily: ff,
-          fontSize: size,
-          fontWeight: w,
-          color: c ?? primary,
-        );
-    TextStyle b(
-      double size, {
-      Color? c,
-      FontStyle s = FontStyle.normal,
-      FontWeight w = FontWeight.normal,
-    }) => TextStyle(
-      fontFamily: ff,
-      fontSize: size,
-      color: c ?? GinataColors.textSecondaryOf(context),
-      fontStyle: s,
-      fontWeight: w,
-    );
-
-    Widget header;
-    if (_layoutStyle == 'modern_corporate') {
-      header = Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: primary,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
+    final now = DateTime.now().toIso8601String();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _designPicker(),
+        const SizedBox(height: 8),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 6,
           children: [
-            Flexible(
-              child: Text(
-                business,
-                style: h(12, c: Colors.white),
-                overflow: TextOverflow.ellipsis,
+            for (final kind in ['invoice', 'receipt'])
+              OutlinedButton.icon(
+                onPressed: _isPreviewing ? null : () => _previewPdf(kind),
+                icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                label: Text('Preview $kind PDF'),
               ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text('INVOICE', style: h(11, c: Colors.white)),
-                Text('No: INV-0001', style: b(8, c: Colors.white70)),
-              ],
-            ),
           ],
         ),
-      );
-    } else if (_layoutStyle == 'classic_monograph') {
-      header = Column(
-        children: [
-          Text(business, style: h(13), textAlign: TextAlign.center),
-          const SizedBox(height: 2),
-          Text(
-            'INVOICE',
-            style: b(10, c: secondary, w: FontWeight.bold),
-          ),
-          const SizedBox(height: 2),
-          Text('No: INV-0001  ·  09 Nov 2026', style: b(8)),
-          const SizedBox(height: 6),
-          Container(height: 2, color: primary),
-          const SizedBox(height: 2),
-          Container(height: 0.7, color: secondary),
-        ],
-      );
-    } else {
-      header = Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Flexible(
-                child: Text(
-                  business,
-                  style: h(12),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text('INVOICE', style: h(11)),
-                  Text(
-                    'No: INV-0001',
-                    style: b(8, c: secondary, w: FontWeight.bold),
-                  ),
-                  Text('09 Nov 2026', style: b(8)),
-                ],
-              ),
+        const SizedBox(height: 12),
+        const Text(
+          'Sample invoice · Save to set the workspace default.',
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 12),
+        DocumentPaper(
+          layout: _layoutStyle,
+          template: _templatePayload(),
+          receipt: false,
+          organization: {'name': _businessNameCtrl.text, 'logo_url': _logoUrl},
+          data: {
+            'issue_date': now,
+            'due_date': now,
+            'invoice_number': 'PREVIEW-001',
+            'billing_name': 'Sample Guest',
+            'status': 'draft',
+            'currency': 'KES',
+            'line_items': [
+              {
+                'description': 'Accommodation: 4 nights',
+                'quantity': 4,
+                'unit_price': 25000,
+                'total_amount': 100000,
+              },
+              {
+                'description': 'Cleaning and turnover',
+                'quantity': 1,
+                'unit_price': 4000,
+                'total_amount': 4000,
+              },
             ],
-          ),
-          const SizedBox(height: 8),
-          Divider(
-            height: 1,
-            thickness: 0.7,
-            color: GinataColors.outlineVariantOf(context),
-          ),
-        ],
-      );
-    }
-
-    final tableHeaderFilled = _layoutStyle != 'classic_monograph';
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: GinataColors.surfaceOf(context),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: GinataColors.outlineVariantOf(context)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          header,
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'ISSUED BY',
-                      style: b(7.5, c: secondary, w: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      business,
-                      style: b(
-                        8.5,
-                        c: GinataColors.textPrimaryOf(context),
-                        w: FontWeight.w600,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text('Nairobi, Kenya', style: b(8)),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'BILLED TO',
-                      style: b(7.5, c: secondary, w: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Amina Kariuki',
-                      style: b(
-                        8.5,
-                        c: GinataColors.textPrimaryOf(context),
-                        w: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      'amina.k@example.com',
-                      style: b(8),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          _buildItemsTable(context, primary, tableHeaderFilled, ff),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('Balance Due', style: h(10)),
-              Text('KES 103,000', style: h(11)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Container(height: 0.7, color: GinataColors.outlineVariantOf(context)),
-          const SizedBox(height: 6),
-          Text(
-            _taxNotesCtrl.text.trim().isEmpty
-                ? '0.00% VAT - Direct Rates'
-                : _taxNotesCtrl.text.trim(),
-            style: b(7.5, s: FontStyle.italic),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildItemsTable(BuildContext context, Color primary, bool filled, String? ff) {
-    final headTextColor = filled ? Colors.white : primary;
-    return Container(
-      decoration: BoxDecoration(
-        border: Border.all(color: GinataColors.outlineVariantOf(context)),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-            decoration: BoxDecoration(
-              color: filled ? primary : Colors.transparent,
-              border: filled
-                  ? null
-                  : Border(
-                      bottom: BorderSide(color: GinataColors.outlineVariantOf(context)),
-                    ),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  flex: 5,
-                  child: Text(
-                    'Description',
-                    style: TextStyle(
-                      fontFamily: ff,
-                      fontSize: 8.5,
-                      fontWeight: FontWeight.bold,
-                      color: headTextColor,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  flex: 1,
-                  child: Text(
-                    'Qty',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: ff,
-                      fontSize: 8.5,
-                      fontWeight: FontWeight.bold,
-                      color: headTextColor,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  flex: 2,
-                  child: Text(
-                    'Total',
-                    textAlign: TextAlign.right,
-                    style: TextStyle(
-                      fontFamily: ff,
-                      fontSize: 8.5,
-                      fontWeight: FontWeight.bold,
-                      color: headTextColor,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          _previewRow(context, 'Accommodation · 4 nights', '4', 'KES 100,000', ff),
-          _previewRow(context, 'Cleaning & turnover', '1', 'KES 4,000', ff, alt: true),
-          _previewRow(context, 'Stay discount', '1', '-KES 1,000', ff),
-        ],
-      ),
-    );
-  }
-
-  Widget _previewRow(
-    BuildContext context,
-    String desc,
-    String qty,
-    String total,
-    String? ff, {
-    bool alt = false,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      color: alt ? GinataColors.surfaceSubduedOf(context) : Colors.white,
-      child: Row(
-        children: [
-          Expanded(
-            flex: 5,
-            child: Text(
-              desc,
-              style: TextStyle(
-                fontFamily: ff,
-                fontSize: 8.5,
-                color: GinataColors.textPrimaryOf(context),
-              ),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          Expanded(
-            flex: 1,
-            child: Text(
-              qty,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: ff,
-                fontSize: 8.5,
-                color: GinataColors.textSecondaryOf(context),
-              ),
-            ),
-          ),
-          Expanded(
-            flex: 2,
-            child: Text(
-              total,
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                fontFamily: ff,
-                fontSize: 8.5,
-                fontWeight: FontWeight.w600,
-                color: GinataColors.textPrimaryOf(context),
-              ),
-            ),
-          ),
-        ],
-      ),
+            'subtotal': 104000,
+            'tax_total': 0,
+            'discount_total': 1000,
+            'grand_total': 103000,
+            'amount_paid': 0,
+            'balance_due': 103000,
+          },
+        ),
+      ],
     );
   }
 
@@ -1093,30 +867,22 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
           const SizedBox(height: 12),
           TextFormField(
             controller: _businessNameCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Business name *',
-            ),
+            decoration: const InputDecoration(labelText: 'Business name *'),
           ),
           const SizedBox(height: 12),
           TextFormField(
             controller: _emailCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Contact email *',
-            ),
+            decoration: const InputDecoration(labelText: 'Contact email *'),
           ),
           const SizedBox(height: 12),
           TextFormField(
             controller: _phoneCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Contact phone *',
-            ),
+            decoration: const InputDecoration(labelText: 'Contact phone *'),
           ),
           const SizedBox(height: 12),
           TextFormField(
             controller: _addressCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Business address',
-            ),
+            decoration: const InputDecoration(labelText: 'Business address'),
           ),
           const SizedBox(height: 12),
           TextFormField(
@@ -1150,22 +916,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
             label: const Text('Restore original design'),
           ),
           const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            isExpanded: true,
-            key: ValueKey('layout-$_layoutStyle'),
-            initialValue: _layoutStyle,
-            decoration: const InputDecoration(labelText: 'Document Layout'),
-            items: _layoutLabels.entries
-                .map(
-                  (e) => DropdownMenuItem(
-                    value: e.key,
-                    child: Text(e.value, style: const TextStyle(fontSize: 13)),
-                  ),
-                )
-                .toList(),
-            onChanged: (v) =>
-                setState(() => _layoutStyle = v ?? 'minimalist_luxury'),
-          ),
+          _designPicker(),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             isExpanded: true,
@@ -1243,16 +994,18 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Flexible(child: Text(
-                        name,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: selected
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                          color: GinataColors.textPrimaryOf(context),
+                      Flexible(
+                        child: Text(
+                          name,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: selected
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                            color: GinataColors.textPrimaryOf(context),
+                          ),
                         ),
-                      )),
+                      ),
                     ],
                   ),
                 ),
@@ -1273,7 +1026,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
             controller: _taxNotesCtrl,
             decoration: const InputDecoration(
               labelText: 'Tax Notes & Legal Disclaimer',
-              hintText: '0.00% VAT - Direct Rates',
+              hintText: 'Optional tax information',
             ),
           ),
           const SizedBox(height: 12),
@@ -1298,7 +1051,10 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
           const SizedBox(height: 6),
           Text(
             'Save this design and refresh every archived invoice and receipt PDF. Financial amounts are unchanged.',
-            style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context)),
+            style: TextStyle(
+              fontSize: 12,
+              color: GinataColors.textSecondaryOf(context),
+            ),
           ),
           const SizedBox(height: 14),
           SizedBox(

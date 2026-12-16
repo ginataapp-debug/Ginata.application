@@ -2,6 +2,16 @@
 
 **Start here for launch day** · [Remaining checks, launch decisions, release record and recovery](launch-day.md). This checklist supersedes older open-task lists.
 
+**16 December 2026 · Start with host build 10.** [App #17](https://github.com/ginataapp-debug/Ginata.application/pull/17) and [Render #5](https://github.com/xjijou/Ginata/pull/5) include the redesigned Invoice Studio, working workspace styles and generated document changes. The signed test APK is installed on PHQ110. The public download is still build 7. Review the backend first. The [rollout record](production-rollout.md) separates the live phone checks from the new PDF generator tests and lists artifacts on D. Keep existing keys, Gmail, data and document archives intact.
+
+**16 December 2026 · Build 9 installed on PHQ110.** [App #17](https://github.com/ginataapp-debug/Ginata.application/pull/17) and [backend #5](https://github.com/xjijou/Ginata/pull/5) contain the same backend tree. The updated app protects profile edits, cleared document fields and logo uploads. See [the rollout record](production-rollout.md) for test coverage, legacy files, the signed APK and remaining checks. Review the Render changes first. Production remains on 31cc563 and the public APK remains build 7. Keep Gmail, production data and existing signing keys. Use D only.
+
+### Earlier checkpoint
+
+**16 December 2026 · Premium document logos on the test phone.** Review [draft PR #17](https://github.com/ginataapp-debug/Ginata.application/pull/17) on `codex/premium-document-logo` and [the rollout record](production-rollout.md). Host build 8 is installed on PHQ110. The website still offers build 7. The app now reads the current workspace logo in Invoice Studio and the template preview. Check More → Money & documents → Invoice Studio → Business logo. Use Upload logo and export a fresh PDF to change an earlier copy. The host avatar is separate. No new backend deployment, entitlement change or migration is needed. Follow the [launch checklist](launch-day.md) before publishing the candidate. Keep work on D.
+
+### Earlier on 16 December
+
 **16 December 2026 · Android Admin 1.0.1 and launch checks.** Read the [latest production handoff](production-rollout.md), [Android build notes](../admin-app/android/README.md) and [admin sign-in guide](../admin-app/live/README.md). Installed on PHQ110 and confirmed the Google admin login, host access checks, closed-tab desktop delivery, live shared booking, Gmail invitation and host/staff communication. Render 31cc563 suppresses delayed confirmations on cancelled stays. Host Android remains 1.0.0 build 7. Outstanding checks include phone lock-screen delivery and live Google Forms authorization. Keep Gmail. Work on D only.
 
 ### Previous checkpoint

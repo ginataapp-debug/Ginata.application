@@ -15,7 +15,7 @@ from backend.app.services.document_generator import (
 )
 from backend.app.services.audit_service import log_audit_event
 from backend.app.services.email_service import email_configuration_problem, send_email
-from backend.app.services.storage_service import read_document, store_document
+from backend.app.services.storage_service import store_document
 
 
 def get_default_template(db: Session, organization_id: str) -> Optional[DocumentTemplate]:
@@ -299,9 +299,6 @@ def get_secure_download_file(
 
     if datetime.now(timezone.utc).replace(tzinfo=None) > doc.token_expires_at:
         raise HTTPException(status_code=status.HTTP_410_GONE, detail="This download link has expired")
-
-    if read_document(doc.file_path) is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found on storage")
 
     mime_map = {
         "pdf": "application/pdf",
