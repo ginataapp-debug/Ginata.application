@@ -1,5 +1,15 @@
 # Ginata production rollout · 16 December 2026
 
+## Build 13 · Launch review, 16 December 2026
+
+- API main 8b92dc0 on Render ginata-backend, deployment dep-dchfik8m7kps73au83kg. Live health confirmed. Batch booking schema reflection, post-commit private photo cleanup and production checkout readiness flag. No new schema change. Failed storage deletes require reconciliation. No charges enabled.
+- Web and Android source 4cd9e53. Bounded staff photo reads and revoked access clears the chat. Marketing and web plan screens reflect unavailable M-Pesa checkout. Keep Gmail for accounts and invoices, Brevo for bookings.
+- Signed [Android 1.0.0 build 13](https://github.com/ginataapp-debug/Ginata.application/releases/tag/android-v1.0.0-build.13). Same signing certificate as build 12. SHA256 7d85fbea310f91ac3c57b6c092202860a7391cec99453c8186d0eb616c0b4aba.
+- 184 Flutter tests and clean Dart analysis. 99 backend passes and 24 skipped, followed by 49 passes for the booking suite with isolated PostgreSQL enabled, including the skipped cases. Web compiled. Chrome screenshot at 390px showed the unavailable checkout notice with synthetic plan data. The browser text assertion failed to locate the rendered text and the separate Chrome widget runner stalled. The marketing site passed layout checks at four widths.
+- Remaining checks before wider promotion include physical Android upgrade from build 12, sign-in and gallery testing, another cold-start sample and storage retention checks. No device was attached during this review. Do not infer the cause of the earlier 30-second timeout from the two-second startup logs.
+- Team review notes are local on D. No guest data was sent to the review model. The simulation workspace is independent of Ginata. A Zep key is still required for graph simulations. Do not put keys in either repository.
+
+
 ## Build 12 release · 16 December 2026
 
 This entry supersedes earlier candidate notes. Production recovery exercise repeated locally (53 tables, 740 rows). Applied staff_task_photos on production Supabase. Render ginata-backend deployed xjijou/Ginata main 3bf4289 via dep-dchb25p42hec73chksq0 and health returned that revision. Live controlled invite arrived in Gmail. Verified assignment, both message directions, two private photo uploads and downloads, no anonymous access, completion history, deactivation and revoked session. Two synthetic test objects remain in private ginata-media. Keep Gmail for account and staff mail, Brevo for booking mail. Payments deferred.
