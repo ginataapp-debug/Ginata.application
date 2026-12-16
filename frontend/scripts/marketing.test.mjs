@@ -20,3 +20,14 @@ test("Pages includes only public canonical marketing URLs in the sitemap", () =>
     assert.ok(html.includes('property="og:image"'));
   }
 });
+
+test("Android download and release notes match the displayed version and build", () => {
+  const html = read("download.html");
+  const version = html.match(/Version (\d+\.\d+\.\d+) · Build (\d+) · [\d.]+ MB/);
+  assert.ok(version, "Show the public Android release and file size");
+  const tag = 'android-v' + version[1] + '-build.' + version[2];
+  const releases = 'https://github.com/ginataapp-debug/Ginata.application/releases/';
+  const download = html.match(/id="apk-download"[^>]*href="([^"]+)"/);
+  assert.equal(download?.[1], releases + 'download/' + tag + '/Ginata-android-universal.apk');
+  assert.ok(html.includes('href="' + releases + 'tag/' + tag + '"'));
+});
