@@ -144,8 +144,13 @@ def get_logo_path(custom_logo_url: Optional[str] = None) -> Optional[str | io.By
                 raise ValueError("Logo file not found")
             validate_image(resolved.read_bytes())
             return str(resolved)
-        except (OSError, ValueError, HTTPException):
-            pass
+        except HTTPException as exc:
+            if exc.status_code >= 500:
+                raise HTTPException(503, "Could not load your business logo. Please try again.") from exc
+            return None
+        except (OSError, ValueError):
+            # A stale custom logo should never silently become Ginata artwork.
+            return None
     static_logo = settings.STATIC_DIR / "logo.png"
     if static_logo.exists():
         return str(static_logo)

@@ -99,3 +99,66 @@ def test_document_storage_round_trip_and_key_validation(documents_env, tmp_path)
 
     with pytest.raises(Exception):
         store_document(b"data", "../../evil.pdf", "application/pdf")
+
+
+@pytest.mark.parametrize("kind", ["pdf", "docx"])
+def test_shared_download_survives_loss_of_local_disk_and_reads_storage_once(
+    documents_env, monkeypatch, tmp_path, kind
+):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    import httpx
+    from backend.app.services import storage_service
+
+    monkeypatch.setattr(settings, "SUPABASE_URL", "https://storage.example.test")
+    monkeypatch.setattr(settings, "SUPABASE_SERVICE_ROLE_KEY", "fixture")
+    body = b"sample file content"
+    key = f"test_reference.{kind}"
+    write = Mock(return_value=httpx.Response(
+        200, request=httpx.Request("POST", "https://storage.example.test")
+    ))
+    monkeypatch.setattr(storage_service.httpx, "post", write)
+    path = store_document(body, key, "application/octet-stream")
+    assert path == f"supabase://documents/{key}"
+    write.assert_called_once()
+    assert not (settings.DOCUMENTS_DIR / key).exists()
+
+    monkeypatch.setattr(settings, "DOCUMENTS_DIR", tmp_path / "after-restart")
+    read = Mock(return_value=httpx.Response(200, content=body))
+    monkeypatch.setattr(storage_service.httpx, "get", read)
+    db = Mock()
+    db.execute.return_value.scalar_one_or_none.return_value = SimpleNamespace(
+        file_path=path, file_format=kind, file_name=key,
+        token_expires_at=datetime(2099, 1, 1), is_revoked=False,
+    )
+    response = documents.public_secure_download("fixture", db)
+    assert response.body == body
+    assert response.headers["cache-control"] == "private, no-store"
+    read.assert_called_once()
+    assert read.call_args.args[0].endswith(f"/documents/{key}")
+    # A migrated local reference must still find its durable copy.
+    assert read_document(f"/opt/render/old/{key}") == body
+
+
+@pytest.mark.parametrize("status", [404, 503])
+def test_document_outage_and_missing_file_have_different_responses(
+    documents_env, monkeypatch, status
+):
+    from unittest.mock import Mock
+    from fastapi import HTTPException
+    import httpx
+    from backend.app.services import storage_service
+
+    monkeypatch.setattr(settings, "SUPABASE_URL", "https://storage.example.test")
+    monkeypatch.setattr(settings, "SUPABASE_SERVICE_ROLE_KEY", "fixture")
+    read = Mock(return_value=httpx.Response(
+        status, request=httpx.Request("GET", "https://storage.example.test")
+    ))
+    monkeypatch.setattr(storage_service.httpx, "get", read)
+    db = Mock()
+    db.execute.return_value.scalar_one_or_none.return_value.file_path = "supabase://documents/archive.pdf"
+    with pytest.raises(HTTPException) as error:
+        documents.authorized_download("fixture", db, "sample")
+    assert error.value.status_code == status
+    assert ("retry" if status == 503 else "Export a new copy") in error.value.detail
+    read.assert_called_once()

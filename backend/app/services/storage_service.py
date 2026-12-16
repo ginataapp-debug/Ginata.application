@@ -123,12 +123,6 @@ def store_document(data: bytes, key: str, content_type: str) -> str:
     if not DOC_KEY_PATTERN.fullmatch(normalized_key):
         raise HTTPException(400, "Invalid document storage key")
 
-    # Always write local copy as fast cache / fallback in dev
-    local_name = normalized_key.split("/", 1)[1]
-    settings.DOCUMENTS_DIR.mkdir(parents=True, exist_ok=True)
-    local_path = settings.DOCUMENTS_DIR / local_name
-    local_path.write_bytes(data)
-
     if supabase_storage_configured():
         try:
             response = httpx.post(
@@ -138,51 +132,56 @@ def store_document(data: bytes, key: str, content_type: str) -> str:
                 timeout=30,
             )
             response.raise_for_status()
-            return f"{SUPABASE_DOC_PREFIX}{normalized_key}"
         except httpx.HTTPError as exc:
             raise HTTPException(503, "Document storage is unavailable. Please try again.") from exc
+        return f"{SUPABASE_DOC_PREFIX}{normalized_key}"
+
+    local_path = settings.DOCUMENTS_DIR / normalized_key.split("/", 1)[1]
+    try:
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        local_path.write_bytes(data)
+    except OSError as exc:
+        raise HTTPException(503, "Document storage is unavailable. Please try again.") from exc
     return str(local_path)
 
 
 def read_document(file_path_or_ref: str) -> Optional[bytes]:
-    """Read a generated document transparently from Supabase Storage or local disk."""
+    """Read once, distinguishing a missing original from an unavailable store."""
     if not file_path_or_ref:
         return None
-    if file_path_or_ref.startswith(SUPABASE_DOC_PREFIX):
+    remote = file_path_or_ref.startswith(SUPABASE_DOC_PREFIX)
+    if remote:
         object_key = file_path_or_ref[len(SUPABASE_DOC_PREFIX):]
-        if not DOC_KEY_PATTERN.fullmatch(object_key):
-            return None
-        local_candidate = settings.DOCUMENTS_DIR / object_key.split("/", 1)[1]
-        if supabase_storage_configured():
-            try:
-                response = httpx.get(
-                    f"{settings.SUPABASE_URL}/storage/v1/object/authenticated/{settings.SUPABASE_STORAGE_BUCKET}/{object_key}",
-                    headers=storage_headers(),
-                    timeout=30,
-                )
-                if response.status_code == 200:
-                    return response.content
-            except httpx.HTTPError:
-                pass
-        if local_candidate.is_file():
-            return local_candidate.read_bytes()
+    else:
+        path = Path(file_path_or_ref)
+        if path.resolve().is_relative_to(settings.DOCUMENTS_DIR.resolve()) and path.is_file():
+            return path.read_bytes()
+        # A legacy Render path can also have a migrated copy with the same name.
+        object_key = f"documents/{path.name}"
+    if not DOC_KEY_PATTERN.fullmatch(object_key):
         return None
 
-    path = Path(file_path_or_ref)
-    if path.is_file():
-        return path.read_bytes()
-    # If local disk was reset (e.g. Render redeploy), attempt fallback lookup in Supabase under documents/<basename>
+    # Older versions kept a local cache for private objects. New writes go
+    # straight to durable storage and do not depend on writable Render disk.
+    cached = settings.DOCUMENTS_DIR / object_key.split("/", 1)[1]
     if supabase_storage_configured():
-        object_key = f"documents/{path.name}"
-        if DOC_KEY_PATTERN.fullmatch(object_key):
-            try:
-                response = httpx.get(
-                    f"{settings.SUPABASE_URL}/storage/v1/object/authenticated/{settings.SUPABASE_STORAGE_BUCKET}/{object_key}",
-                    headers=storage_headers(),
-                    timeout=30,
-                )
-                if response.status_code == 200:
-                    return response.content
-            except httpx.HTTPError:
-                pass
+        try:
+            response = httpx.get(
+                f"{settings.SUPABASE_URL}/storage/v1/object/authenticated/{settings.SUPABASE_STORAGE_BUCKET}/{object_key}",
+                headers=storage_headers(),
+                timeout=30,
+            )
+            if response.status_code == 200:
+                return response.content
+            if response.status_code == 404:
+                return None
+            response.raise_for_status()
+        except httpx.HTTPError as exc:
+            if remote and cached.is_file():
+                return cached.read_bytes()
+            raise HTTPException(503, "Document storage is temporarily unavailable. Please retry.") from exc
+    if remote:
+        if cached.is_file():
+            return cached.read_bytes()
+        raise HTTPException(503, "Document storage is temporarily unavailable. Please retry.")
     return None

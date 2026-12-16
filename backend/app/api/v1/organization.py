@@ -11,7 +11,7 @@ from backend.app.api.deps import get_current_host, get_current_org_id
 from backend.app.core.config import settings
 from backend.app.core.database import get_db
 from backend.app.core.security import generate_auth_token, hash_auth_token
-from backend.app.models.models import HostSession, HostUser, Organization, StaffInvite, StorageAsset
+from backend.app.models.models import HostSession, HostUser, Organization, StaffInvite
 from backend.app.schemas.schemas import (
     OrganizationResponse,
     OrganizationUpdate,
@@ -23,12 +23,11 @@ from backend.app.schemas.schemas import (
 from backend.app.services.audit_service import log_audit_event
 from backend.app.services.email_service import send_email
 from backend.app.services.staff_service import release_staff_work
-from backend.app.services.storage_service import MAX_IMAGE_BYTES, delete_image, store_image
+from backend.app.services.identity_images import save_identity_image
 from backend.app.services.subscription_service import (
     can_organizations_manage_staff,
     can_organizations_upload_logo,
     can_organizations_use_custom_branding,
-    check_storage_limit,
     get_plan_config,
     get_subscription,
 )
@@ -211,49 +210,7 @@ def upload_organization_logo(
     org_id: str = Depends(get_current_org_id),
 ):
     """Upload a host logo (Pro/Premium). Existing logos are preserved on downgrade."""
-    if not can_organizations_upload_logo(db, org_id):
-        raise HTTPException(
-            status_code=403,
-            detail={
-                "code": "plan_required",
-                "feature": "logo_upload",
-                "message": "Logo upload requires the Pro or Premium plan.",
-            },
-        )
-    org = _get_org(db, org_id)
-    try:
-        data = file.file.read(MAX_IMAGE_BYTES + 1)
-    finally:
-        file.file.close()
-    check_storage_limit(db, org_id, len(data))
-    key, url = store_image(data, org_id)
-    db.add(
-        StorageAsset(
-            key=key,
-            organization_id=org_id,
-            asset_kind="org_logo",
-            size_bytes=len(data),
-            is_public=True,
-        )
-    )
-    previous = org.logo_url
-    org.logo_url = url
-    if previous and previous != url:
-        old_key = previous.split("?")[0].rstrip("/").rsplit("/", 1)[-1]
-        asset = db.get(StorageAsset, old_key)
-        if asset is not None and asset.organization_id == org_id:
-            db.delete(asset)
-            delete_image(old_key)
-    log_audit_event(
-        db=db,
-        organization_id=org_id,
-        entity_type="organization",
-        entity_id=org_id,
-        action="uploaded_logo",
-        actor_name="Host",
-        details={"filename": key},
-    )
-    db.commit()
+    key, url = save_identity_image(db, _get_org(db, org_id), file)
     return {"success": True, "logo_url": url, "filename": key}
 
 
@@ -262,16 +219,7 @@ def remove_organization_logo(
     db: Session = Depends(get_db),
     org_id: str = Depends(get_current_org_id),
 ):
-    org = _get_org(db, org_id)
-    previous = org.logo_url
-    org.logo_url = None
-    if previous:
-        key = previous.split("?")[0].rstrip("/").rsplit("/", 1)[-1]
-        asset = db.get(StorageAsset, key)
-        if asset is not None and asset.organization_id == org_id:
-            db.delete(asset)
-            delete_image(key)
-    db.commit()
+    save_identity_image(db, _get_org(db, org_id), None)
     return {"success": True, "logo_url": None}
 
 

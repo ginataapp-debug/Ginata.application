@@ -18,11 +18,11 @@ from backend.app.core.config import _normalize_redirect_url, settings
 from backend.app.core.database import Base, get_db
 from backend.app.core.rate_limit import limit_auth_requests
 from backend.app.core.security import hash_password, verify_password, hash_auth_token
-from backend.app.models.models import HostUser, Organization, HostSession, StorageAsset
+from backend.app.models.models import HostUser, Organization, HostSession
 from backend.app.schemas.schemas import HostAuthResponse, HostUserResponse
 from backend.app.services.email_service import send_welcome_email
-from backend.app.services.storage_service import MAX_IMAGE_BYTES, delete_image, store_image
-from backend.app.services.subscription_service import check_storage_limit, start_trial
+from backend.app.services.identity_images import save_identity_image
+from backend.app.services.subscription_service import start_trial
 
 router = APIRouter(prefix="/auth", tags=["Accounts"], dependencies=[Depends(limit_auth_requests)])
 logger = logging.getLogger("uvicorn.error")
@@ -257,37 +257,13 @@ def logout_all(host: HostUser = Depends(get_current_host), db: Session = Depends
 
 @router.post("/avatar", response_model=HostUserResponse)
 def upload_avatar(file: UploadFile = File(...), host: HostUser = Depends(get_current_host), db: Session = Depends(get_db)):
-    try:
-        data = file.file.read(MAX_IMAGE_BYTES + 1)
-        check_storage_limit(db, host.organization_id, len(data))
-        key, url = store_image(data, host.organization_id)
-        previous = host.avatar_url
-        host.avatar_url = url
-        db.add(
-            StorageAsset(
-                key=key,
-                organization_id=host.organization_id,
-                asset_kind="host_avatar",
-                size_bytes=len(data),
-                is_public=True,
-            )
-        )
-        if previous and previous != url:
-            old_key = previous.split("?")[0].rstrip("/").rsplit("/", 1)[-1]
-            asset = db.get(StorageAsset, old_key)
-            if asset is not None and asset.organization_id == host.organization_id:
-                db.delete(asset)
-                delete_image(old_key)
-        db.commit()
-        return host
-    finally:
-        file.file.close()
+    save_identity_image(db, host, file)
+    return host
 
 
 @router.delete("/avatar", response_model=HostUserResponse)
 def remove_avatar(host: HostUser = Depends(get_current_host), db: Session = Depends(get_db)):
-    host.avatar_url = None
-    db.commit()
+    save_identity_image(db, host, None)
     return host
 
 
