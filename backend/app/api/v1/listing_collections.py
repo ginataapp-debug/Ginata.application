@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select, update
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import contains_eager, selectinload
 
 from backend.app.api.deps import get_current_owner
 from backend.app.api.v1.booking import BookingSettingsInput, PRIVATE_HEADERS, PrivateBookingRoute
@@ -18,10 +18,11 @@ from backend.app.core.config import settings
 from backend.app.core.database import get_db
 from backend.app.models.booking import ListingCollection, ListingCollectionMember, ListingSettings
 from backend.app.models.models import Organization, Property
-from backend.app.services.direct_booking import arrival_cutoff, utc_now, eligible_unit
+from backend.app.services.direct_booking import arrival_cutoff, utc_now, choose_unit
 from backend.app.services.ical_service import PROPERTY_TIMEZONE
 from backend.app.services.inventory_lock import lock_property
-from backend.app.services.public_listing import listing_url, public_details, validate_publication
+from backend.app.services.public_listing import listing_url, portfolio_photos, public_details, validate_publication
+from backend.app.services.reservation_service import portfolio_occupancy
 
 router = APIRouter(tags=["Storefronts"], route_class=PrivateBookingRoute)
 web_router = APIRouter(route_class=PrivateBookingRoute)
@@ -179,29 +180,39 @@ def _storefront(db, token, *, city="", guests=1, budget=None, arrival=None, depa
             Property.status == "active", ListingSettings.storefront_published.is_(True),
         )
         .order_by(ListingCollectionMember.position)
-        .options(selectinload(Property.units))
+        .options(contains_eager(Property.organization), selectinload(Property.units))
     )
     properties = db.scalars(query).all()
     if not properties:
         raise HTTPException(404, "Storefront not found")
+    org = properties[0].organization
+    occupied = portfolio_occupancy(db, org.id, [p.id for p in properties], arrival, departure) if arrival else {}
     listings = []
+    visible = []
     for prop in properties:
-        details = public_details(db, prop)
+        details = public_details(db, prop, include_photos=False)
         if city.strip().casefold() not in details["location"].casefold() or guests > details["max_guests"]:
             continue
         if budget is not None and prop.default_nightly_rate > budget:
             continue
-        if arrival:
+        if prop.id in occupied:
+            unavailable = occupied[prop.id]
+            if None in unavailable:
+                continue
             try:
-                eligible_unit(db, prop, arrival, departure, guests)
+                # A whole-home stay conflicts with any reservation on that home.
+                choose_unit(prop, guests, lambda unit_id: unit_id is None or unit_id in unavailable)
             except HTTPException as exc:
                 if exc.status_code != 409:
                     raise
                 continue
         card = {key: details[key] for key in ("name", "location", "description", "photos", "max_guests",
                                               "currency", "nightly_rate", "bedrooms", "bathrooms")}
+        visible.append(prop)
         listings.append({**card, "url": listing_url(prop.id)})
-    org = properties[0].organization
+    photos = portfolio_photos(db, visible)
+    for prop, card in zip(visible, listings):
+        card["photos"] = photos[prop.id]
     color = org.brand_color or ""
     return {"name": org.name, "listings": listings,
             "color": color if re.fullmatch("#[0-9a-fA-F]{6}", color) else "#12543e"}

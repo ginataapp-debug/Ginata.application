@@ -306,6 +306,50 @@ def test_partial_release_retries_ical_and_permissions(api):
     assert c.delete(import_url, headers=outsider).status_code == 404
 
 
+def test_booking_alert_is_private_atomic_and_once_per_request(api, monkeypatch):
+    from backend.app.api.v1 import notifications
+
+    c, factory = api
+    c.app.include_router(notifications.router, prefix="/api/v1")
+    host, outsider = owner(c), owner(c, "other")
+    public = listing(c, host, home(c, host))
+    inbox = "/api/v1/notifications"
+    _, contact, receipt = request_quote(c, public)
+    assert c.post(public + "/requests", json=contact).json() == receipt
+    pending, = c.get("/api/v1/booking-requests", headers=host).json()
+    response = c.get(inbox, headers=host)
+    alerts = [item for item in response.json() if item["entity_type"] == "booking_request"]
+    assert len(alerts) == 1
+    alert = alerts[0]
+    assert alert["entity_id"] == pending["id"]
+    assert alert["body"] == "Garden House · 2 guests · 3 nights"
+    for key in ("email", "phone", "name"):
+        assert contact[key] not in response.text
+    assert alert["id"] == c.get(inbox + "/summary", headers=host).json()["latest_id"]
+    mark = inbox + "/" + alert["id"] + "/read"
+    assert alert["id"] not in c.get(inbox, headers=outsider).text
+    assert c.post(mark, headers=outsider).status_code == 404
+    assert c.post(mark, headers=host).json()["read_at"] is not None
+
+    # Fail at the final commit after the notification and outbox have been staged.
+    quote = c.post(public + "/quote", json=stay_dates(guests=1, nights=1)).json()
+    with monkeypatch.context() as fault:
+        def fail_commit(self):
+            raise RuntimeError("synthetic notification rollback")
+
+        fault.setattr(factory.class_, "commit", fail_commit)
+        with pytest.raises(RuntimeError, match="synthetic notification rollback"):
+            c.post(public + "/requests", json={
+                **contact, "quote_id": quote["quote_id"], "idempotency_key": "rollback-alert",
+            })
+    assert len(c.get("/api/v1/booking-requests", headers=host).json()) == 1
+    unread = c.get(inbox, headers=host, params={"unread_only": True}).json()
+    assert not any(item["entity_type"] == "booking_request" for item in unread)
+    assert {item["id"] for item in unread} == {
+        item["id"] for item in response.json() if item["id"] != alert["id"] and not item["read_at"]
+    }
+
+
 def test_request_contract_pricing_rollbacks_and_expiry(api, monkeypatch):
     c, factory = api
     host, outsider = owner(c), owner(c, "other")
@@ -624,12 +668,53 @@ def test_guest_estimate_uses_real_limits_and_dates(api):
     assert 'max="4"' in result.text and "no-store" in result.headers["Cache-Control"]
 
 
+def test_storefront_and_quotes_agree_on_available_unit_capacity(api, monkeypatch):
+    from backend.app.models.models import PropertyUnit
+    from backend.tests.test_property_capacity import book
+
+    monkeypatch.setattr(settings, "STOREFRONT_SHARING", True)
+    c, factory = api
+    host = owner(c)
+    main, second = home(c, host), home(c, host, name="Side House")
+    public = listing(c, host, main)
+    ids = [path.split("/")[-1] for path in (main, second)]
+    collection = c.post("/api/v1/listing-collections", headers=host, json={
+        "property_ids": ids, "publish_selected": True,
+    })
+    assert collection.status_code == 201
+    url = "/host/" + collection.json()["url"].split("/")[-1]
+    with factory.begin() as db:
+        prop = db.get(Property, ids[0])
+        large = prop.units[0].id
+        db.add(PropertyUnit(property_id=prop.id, name="Studio", max_guests=2))
+
+    start = date.today() + timedelta(days=50)
+    result = book(c, host, {"id": ids[0]}, 3, start, large)
+    assert result.status_code == 201
+    def check(party, available, arrival=start):
+        dates = stay_dates(start=arrival, nights=1, guests=party)
+        page = c.get(url, params=dates)
+        assert page.status_code == 200 and "Side House" in page.text
+        assert ("Garden House" in page.text) == available
+        assert c.post(public + "/quote", json=dates).status_code == (200 if available else 409)
+
+    check(2, True)
+    check(3, False)
+    check(4, True, start + timedelta(days=1))
+    with factory.begin() as db:
+        db.get(Reservation, result.json()["id"]).unit_id = None
+    check(2, False)
+    with factory.begin() as db:
+        db.get(Reservation, result.json()["id"]).reservation_status = "cancelled"
+    check(4, True)
+
+
 def test_all_active_storefront_snapshot_above_selection_limit(api, monkeypatch):
     monkeypatch.setattr(settings, "STOREFRONT_SHARING", True)
     c, factory = api
     host = owner(c)
     other = owner(c, "other")
-    home(c, other, name="Other workspace")
+    outside_id = home(c, other, name="Other workspace").split("/")[-1]
     first = home(c, host)
     with factory.begin() as db:
         prop = db.get(Property, first.split("/")[-1])
@@ -660,6 +745,43 @@ def test_all_active_storefront_snapshot_above_selection_limit(api, monkeypatch):
     page = c.get("/host/" + token)
     assert "Villa 49" in page.text
     assert 'property="og:image" content="https://example.com/garden.jpg"' in page.text
+
+    # A dated portfolio search must stay bounded even when every home has uploaded photos.
+    from backend.app.models.models import StorageAsset
+    arrival = date.today() + timedelta(days=45)
+    with factory.begin() as db:
+        organization = db.get(Property, ids[0]).organization_id
+        outside = db.get(Property, outside_id).organization_id
+        cover, private, foreign = [uuid4().hex + ".jpg" for _ in range(3)]
+        db.add_all([
+            StorageAsset(organization_id=organization, key=cover),
+            StorageAsset(organization_id=organization, key=private, is_public=False),
+            StorageAsset(organization_id=outside, key=foreign),
+        ])
+        for prop in db.scalars(select(Property).where(Property.id.in_(ids))):
+            prop.image_url = "/uploads/" + cover
+            prop.gallery_urls = ["/uploads/" + private, "/uploads/" + foreign]
+        for index, source in enumerate(("manual", "airbnb", "booking")):
+            db.add(ExternalCalendarBlock(organization_id=organization, property_id=ids[index],
+                source=source, uid="test-" + source, start_date=arrival - timedelta(days=1),
+                end_date=arrival if index == 2 else arrival + timedelta(days=1)))
+
+    queries = []
+    def count_reads(conn, cursor, statement, params, context, many):
+        if statement.lstrip().upper().startswith("SELECT"):
+            queries.append(statement)
+
+    engine = factory.kw["bind"]
+    event.listen(engine, "before_cursor_execute", count_reads)
+    try:
+        filtered = c.get("/host/" + token, params=stay_dates(start=arrival))
+    finally:
+        event.remove(engine, "before_cursor_execute", count_reads)
+    assert filtered.status_code == 200
+    assert "Garden House" not in filtered.text and "Villa 00" not in filtered.text
+    assert "Villa 01" in filtered.text and "Villa 49" in filtered.text
+    assert cover in filtered.text and private not in filtered.text and foreign not in filtered.text
+    assert len(queries) <= 5, len(queries)
     assert c.delete(endpoint + "/" + result.json()["id"], headers=host).status_code == 200
     assert c.get(public).status_code == 404
 

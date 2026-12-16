@@ -8,7 +8,7 @@ from sqlalchemy import select, and_, or_
 
 from backend.app.models.models import (
     Reservation, Property, PropertyUnit, Guest, GuestFormSubmission,
-    Invoice, Payment, Receipt, AuditLog
+    Invoice, Payment, Receipt, AuditLog, ExternalCalendarBlock
 )
 from backend.app.schemas.schemas import (
     ReservationCreate, ReservationUpdate, ConflictCheckResponse, ConflictDetail
@@ -22,6 +22,41 @@ from backend.app.services.notification_service import (
 )
 from backend.app.services.sequence_service import get_next_sequence_number
 from backend.app.services.inventory_lock import lock_property, lock_reservation
+
+
+def _reservation_window(organization_id, arrival, departure):
+    return and_(
+        Reservation.organization_id == organization_id,
+        Reservation.reservation_status != "cancelled",
+        Reservation.check_in_date < departure,
+        Reservation.check_out_date > arrival,
+    )
+
+
+def _block_window(organization_id, arrival, departure):
+    return and_(
+        ExternalCalendarBlock.organization_id == organization_id,
+        ExternalCalendarBlock.start_date < departure,
+        ExternalCalendarBlock.end_date > arrival,
+    )
+
+
+def portfolio_occupancy(db, organization_id, property_ids, arrival, departure):
+    """Read only occupied IDs for a single portfolio search. None blocks the whole home."""
+    reserved = db.execute(select(Reservation.property_id, Reservation.unit_id).where(
+        _reservation_window(organization_id, arrival, departure),
+        Reservation.property_id.in_(property_ids),
+    ))
+    occupied = {}
+    for prop_id, unit_id in reserved:
+        occupied.setdefault(prop_id, set()).add(unit_id)
+    for prop_id in db.scalars(select(ExternalCalendarBlock.property_id).where(
+        _block_window(organization_id, arrival, departure),
+        ExternalCalendarBlock.property_id.in_(property_ids),
+    )):
+        occupied.setdefault(prop_id, set()).add(None)
+    return occupied
+
 
 def check_booking_conflicts(
     db: Session,
@@ -45,13 +80,8 @@ def check_booking_conflicts(
         )
 
     query = select(Reservation).where(
-        Reservation.organization_id == organization_id,
         Reservation.property_id == property_id,
-        Reservation.reservation_status != "cancelled",
-        and_(
-            Reservation.check_in_date < check_out_date,
-            Reservation.check_out_date > check_in_date
-        )
+        _reservation_window(organization_id, check_in_date, check_out_date),
     )
 
     if unit_id:
@@ -79,8 +109,10 @@ def check_booking_conflicts(
             reservation_status=res.reservation_status
         ))
 
-    from backend.app.models.models import ExternalCalendarBlock
-    blocks = db.scalars(select(ExternalCalendarBlock).where(ExternalCalendarBlock.organization_id == organization_id, ExternalCalendarBlock.property_id == property_id, ExternalCalendarBlock.start_date < check_out_date, ExternalCalendarBlock.end_date > check_in_date))
+    blocks = db.scalars(select(ExternalCalendarBlock).where(
+        ExternalCalendarBlock.property_id == property_id,
+        _block_window(organization_id, check_in_date, check_out_date),
+    ))
     for block in blocks:
         manual = block.source == "manual"
         conflicts.append(ConflictDetail(

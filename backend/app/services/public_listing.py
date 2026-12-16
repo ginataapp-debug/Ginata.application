@@ -41,7 +41,7 @@ def active_units(prop):
 MEDIA_KEY = r"(?:[A-Za-z0-9-]{1,64}_)?[a-f0-9]{32}\.(?:jpg|png|webp|gif)"
 
 
-def _public_photos(db, prop):
+def _photo_candidates(prop):
     candidates = {}
     prefix = f"{settings.API_V1_STR}/media/"
     origin = urlsplit(settings.PUBLIC_API_BASE_URL)
@@ -62,21 +62,33 @@ def _public_photos(db, prop):
         elif url.scheme == "https" and url.hostname and not url.path.startswith(("/uploads/", "/storage/", "/api/")):
             candidates[value] = None
 
-    keys = [key for key in candidates.values() if key is not None]
-    owned = set(db.scalars(select(StorageAsset.key).where(
-        StorageAsset.key.in_(keys), StorageAsset.organization_id == prop.organization_id,
+    return candidates
+
+
+def portfolio_photos(db, properties):
+    """Resolve public images in one ownership check, preserving each home's cover order."""
+    candidates = {prop.id: _photo_candidates(prop) for prop in properties}
+    keys = {key for values in candidates.values() for key in values.values() if key is not None}
+    owners = {prop.organization_id for prop in properties}
+    allowed = set(db.execute(select(StorageAsset.organization_id, StorageAsset.key).where(
+        StorageAsset.key.in_(keys), StorageAsset.organization_id.in_(owners),
         StorageAsset.asset_kind == "property_image", StorageAsset.is_public.is_(True),
-    ))) if keys else set()
-    result = []
-    for value, key in candidates.items():
-        if key is None:
-            result.append(value)
-        elif key in owned:
-            if settings.PUBLIC_LISTING_BASE_URL:
-                result.append(f"/stay-media/{key}")
-            elif origin.scheme == "https":
-                result.append(f"{settings.PUBLIC_API_BASE_URL}{prefix}{key}")
-    return list(dict.fromkeys(result))
+    )).tuples()) if keys else set()
+    api = settings.PUBLIC_API_BASE_URL
+    secure = urlsplit(api).scheme == "https"
+    photos = {}
+    for prop in properties:
+        result = []
+        for value, key in candidates[prop.id].items():
+            if key is None:
+                result.append(value)
+            elif (prop.organization_id, key) in allowed:
+                if settings.PUBLIC_LISTING_BASE_URL:
+                    result.append(f"/stay-media/{key}")
+                elif secure:
+                    result.append(f"{api}{settings.API_V1_STR}/media/{key}")
+        photos[prop.id] = list(dict.fromkeys(result))
+    return photos
 
 
 def public_details(db, prop, *, include_photos=True):
@@ -85,7 +97,7 @@ def public_details(db, prop, *, include_photos=True):
         "location": ", ".join(filter(None, (prop.city, prop.country))),
         "host_name": prop.organization.name,
         "description": prop.description or "",
-        "photos": _public_photos(db, prop) if include_photos else [],
+        "photos": portfolio_photos(db, [prop])[prop.id] if include_photos else [],
         "amenities": [item for item in (prop.amenities or []) if isinstance(item, str)],
         "house_rules": prop.house_rules or "",
         "cancellation_policy": "Contact your host for the cancellation policy.",

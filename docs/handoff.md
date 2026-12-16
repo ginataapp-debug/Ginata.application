@@ -1,8 +1,10 @@
 # Ginata development handoff
 
-**Latest checkpoint · 15 December 2026** · The host APK is now public. See the [release verification](production-rollout.md) and [standalone admin draft](../admin-app/README.md). The admin prototype is an offline design review only. The live Super Admin console and backend are unchanged.
+**16 December 2026** · Start with the [production release and remaining checks](production-rollout.md). Web release 7b5f463 includes Android 1.0.0 build 7 and floating in-app alerts. Render 3e1ae7d adds owner alerts when guests request a booking and speeds up all-homes searches. The [separate admin draft](https://github.com/ginataapp-debug/Ginata.application/pull/16) uses fictional data. Use [Super Admin](https://ginata.co.ke/admin) for the live console. Older checkpoints below are historical.
 
-**Current rollout** · [Production deployment, database recovery, phone tests and next steps](production-rollout.md). Start with the latest guest link, Android and marketing kit checkpoint. Render and Cloudflare now have guest booking and portfolio sharing. Earlier pre-deployment notes below are historical.
+**Earlier checkpoint · 15 December 2026** · The host APK is now public. See the [release verification](production-rollout.md) and [standalone admin draft](https://github.com/ginataapp-debug/Ginata.application/blob/codex/admin-app-draft/admin-app/README.md). The admin prototype is an offline design review only. The live Super Admin console and backend are unchanged.
+
+**15 December rollout** · [Production deployment, database recovery, phone tests and next steps](production-rollout.md). Start with the latest guest link, Android and marketing kit checkpoint. Render and Cloudflare now have guest booking and portfolio sharing. Earlier pre-deployment notes below are historical.
 
 **Previous checkpoint · 15 December 2026** — [Ginata 1.0.0 release status and remaining acceptance checks](release-1.0.0.md). This supersedes the deployment and test status below. Backend candidate dc2d7e3 and the matching web draft include Share all active homes, the guarded guest request flow and staff invitation fixes. Live production remains unchanged.
 
