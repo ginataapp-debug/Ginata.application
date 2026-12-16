@@ -48,6 +48,26 @@ def smtp_api_status(code: int) -> str:
     return "uncertain" if code >= 500 or code == 408 else "failed"
 
 
+def _brevo_rejection(response: httpx.Response) -> str:
+    """Return only fixed categories. Provider details can contain sensitive data."""
+    try:
+        data = response.json()
+    except (ValueError, httpx.ResponseNotRead):
+        return "unknown"
+    if not isinstance(data, dict):
+        return "unknown"
+    message = str(data.get("message", "")).lower()
+    if any(word in message for word in ("ip address", "unauthorized ip", "unrecognised ip", "unrecognized ip")):
+        return "ip_restriction"
+    if any(word in message for word in ("key not found", "invalid api key", "invalid api-key", "api key is invalid", "api key not found")):
+        return "key_rejected"
+    if "permission" in message or "scope" in message:
+        return "permission_denied"
+    if "sender" in message:
+        return "sender_rejected"
+    return "unknown"
+
+
 def brevo_delivery_result(recipient: str, subject: str, plain: str, markup: str | None = None,
                           *, event_id: str | None = None) -> str:
     """Use the configured transactional sender. Never replay an ambiguous submission."""
@@ -70,7 +90,7 @@ def brevo_delivery_result(recipient: str, subject: str, plain: str, markup: str 
         logger.warning("Brevo request failed (%s).", type(exc).__name__)
         return "retry" if isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)) else "uncertain"
     if not response.is_success:
-        logger.warning("Brevo email request returned HTTP %s.", response.status_code)
+        logger.warning("Brevo email request returned HTTP %s (%s).", response.status_code, _brevo_rejection(response))
     return smtp_api_status(response.status_code)
 
 
