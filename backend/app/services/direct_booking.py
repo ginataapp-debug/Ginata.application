@@ -10,6 +10,7 @@ from backend.app.models.models import GuestFormSubmission
 from backend.app.schemas.schemas import ReservationCreate
 from backend.app.services.audit_service import log_audit_event
 from backend.app.services.ical_service import PROPERTY_TIMEZONE
+from backend.app.services.notification_service import notify_org
 from backend.app.services.public_listing import active_units
 from backend.app.services.reservation_service import booking_capacity, check_booking_conflicts, create_manual_booking
 
@@ -31,12 +32,17 @@ def booking_enabled(db, property_id):
 
 
 def eligible_unit(db, prop, check_in, check_out, guests):
+    # Quotes, requests and approvals always check current conflicts independently.
+    return choose_unit(prop, guests, lambda unit_id: check_booking_conflicts(
+        db, prop.organization_id, prop.id, check_in, check_out, unit_id=unit_id,
+    ))
+
+
+def choose_unit(prop, guests, has_conflict):
     for unit in active_units(prop):
         capacity = booking_capacity(prop, unit)
         unit_id = unit.id if unit is not None else None
-        if capacity is not None and guests <= capacity and not check_booking_conflicts(
-            db, prop.organization_id, prop.id, check_in, check_out, unit_id=unit_id,
-        ):
+        if capacity is not None and guests <= capacity and not has_conflict(unit_id):
             return unit_id
     raise HTTPException(409, "These dates are unavailable for your group")
 
@@ -124,6 +130,17 @@ def submit_request(db, prop, contact):
     )
     db.add(booking)
     db.flush()
+    # The owner's in-app inbox works independently of optional booking email.
+    nights = (quote.check_out - quote.check_in).days
+    guests_label = "guest" if quote.guests == 1 else "guests"
+    nights_label = "night" if nights == 1 else "nights"
+    notify_org(
+        db, organization_id=prop.organization_id, kind="booking_request",
+        title="New booking request",
+        body=f"{prop.name} · {quote.guests} {guests_label} · {nights} {nights_label}",
+        entity_type="booking_request", entity_id=booking.id,
+        dedupe_key=f"booking-request-{booking.id}", email=False,
+    )
     db.add_all(BookingMailEvent(request_id=booking.id, kind=kind) for kind in ("host_pending", "guest_pending"))
     result = {"reference": booking.reference, "status": "pending"}
     db.commit()
