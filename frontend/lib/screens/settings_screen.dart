@@ -496,7 +496,7 @@ class _AppearanceOption extends StatelessWidget {
             ),
           ),
           title: Text(option.label, style: TextStyle(
-            color: colors.primary, fontFamily: preview.appBarTheme.titleTextStyle?.fontFamily,
+            color: theme.colorScheme.onSurface, fontFamily: preview.appBarTheme.titleTextStyle?.fontFamily,
             fontWeight: FontWeight.w600,
           )),
           subtitle: Text(description),

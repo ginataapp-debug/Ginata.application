@@ -1,3 +1,4 @@
+import 'package:ginata_app/theme/theme_controller.dart';
 import 'package:ginata_app/screens/property_workspace_screen.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -30,6 +31,27 @@ import 'package:ginata_app/screens/document_archive_screen.dart';
 import 'package:ginata_app/screens/manual_booking_dialog.dart';
 
 void main() {
+  testWidgets('Theme names contrast with the active settings card', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    const storage = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(storage, (_) async => null);
+    t.view.physicalSize = const Size(360, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    for (final active in GinataAppearance.values) {
+      final theme = buildGinataTheme(active);
+      await t.pumpWidget(MaterialApp(theme: theme, home: const SettingsScreen()));
+      await t.pumpAndSettle();
+      for (final option in GinataAppearance.values) {
+        final text = t.widget<Text>(find.text(option.label));
+        final ink = text.style!.color!;
+        final panel = theme.cardTheme.color!;
+        final levels = [ink.computeLuminance(), Color.alphaBlend(panel, theme.scaffoldBackgroundColor).computeLuminance()]..sort();
+        expect((levels.last + .05) / (levels.first + .05), greaterThanOrEqualTo(4.5), reason: option.label);
+      }
+    }
+  });
+
   for (final filled in [false, true]) {
     for (final page in <Widget>[
       HomeDashboardScreen(onNavigateTab: (_) {}),
