@@ -240,6 +240,14 @@ class ApiService {
   static Future<Map<String, dynamic>> fetchToday() => _map('GET', '/tasks/today');
   static Future<Map<String, dynamic>> createTask(Map<String, dynamic> data) => _map('POST', '/tasks', body: data);
   static Future<Map<String, dynamic>> updateTask(String id, Map<String, dynamic> data) => _map('PATCH', '/tasks/$id', body: data);
+  static Future<Uint8List> taskPhoto(String task, String message) async {
+    final response = await _response('GET', Uri.parse('$baseUrl/tasks/$task/photos/$message'));
+    if (response.statusCode != 200 || response.headers['content-type'] != 'image/jpeg') {
+      throw const ApiException(0, 'Unable to open this photo.');
+    }
+    return response.bodyBytes;
+  }
+
   static Future<List<dynamic>> fetchTaskMessages(String id) => _list('/tasks/$id/messages');
   static Future<Map<String, dynamic>> sendTaskMessage(String id, String message) =>
       _map('POST', '/tasks/$id/messages', body: {'body': message});

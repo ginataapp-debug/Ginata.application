@@ -30,7 +30,14 @@ void main() {
         'checklist': {'linens': 'Change linens and towels'},
         'checked': <String>[],
       };
-      final messages = <dynamic>[];
+      final messages = <dynamic>[
+        {
+          'id': 'sample',
+          'has_photo': true,
+          'author_name': 'Host',
+          'body': 'Task photo',
+        },
+      ];
       final previousClient = ApiService.client;
       final client = MockClient((request) async {
         if (request.url.path.endsWith('/tasks/task/messages')) {
@@ -83,6 +90,8 @@ void main() {
       expect(find.text('Team operations'), findsNothing);
       await tester.tap(find.text('Task messages'));
       await tester.pumpAndSettle();
+      expect(find.byTooltip('Attach photo'), findsOneWidget);
+      expect(find.text('View photo'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'Ready for inspection');
       await tester.pump();
       await tester.tap(find.text('Send'));

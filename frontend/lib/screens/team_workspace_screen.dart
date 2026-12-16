@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:file_picker/file_picker.dart';
 
 import 'package:flutter/material.dart';
 
@@ -49,7 +50,8 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
     _load();
     _refresh = Timer.periodic(const Duration(seconds: 12), (_) {
       if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
-          ModalRoute.isCurrentOf(context) == true && TickerMode.valuesOf(context).enabled &&
+          ModalRoute.isCurrentOf(context) == true &&
+          TickerMode.valuesOf(context).enabled &&
           !_saving) {
         _load(background: true);
       }
@@ -58,8 +60,10 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && !_saving &&
-        ModalRoute.isCurrentOf(context) == true && TickerMode.valuesOf(context).enabled) {
+    if (state == AppLifecycleState.resumed &&
+        !_saving &&
+        ModalRoute.isCurrentOf(context) == true &&
+        TickerMode.valuesOf(context).enabled) {
       _load();
     }
   }
@@ -513,12 +517,13 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
             const SizedBox(height: 4),
             Text(detail),
             if (task['staff_id'] != null && (_owner || _canWork))
-              TextButton.icon(
+              FilledButton.tonalIcon(
                 onPressed: () => showDialog<void>(
+                  barrierDismissible: false,
                   context: context,
                   builder: (_) => _TaskThread(task: task),
                 ),
-                icon: const Icon(Icons.chat_bubble_outline),
+                icon: const Icon(Icons.forum_outlined),
                 label: const Text('Task messages'),
               ),
             if (task['notes'] case final String notes
@@ -526,7 +531,7 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
               const SizedBox(height: 8),
               Text(notes),
             ],
-            if (_owner) ...[
+            if (_owner && !completed) ...[
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
@@ -709,6 +714,14 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
                     ),
                     if (pending.isEmpty) const Text('No open property tasks.'),
                     for (final task in pending) _taskCard(task),
+                    if (_list('completed').isNotEmpty)
+                      ExpansionTile(
+                        title: const Text('Completed work'),
+                        subtitle: const Text('Review messages and photos'),
+                        children: [
+                          for (final t in _list('completed')) _taskCard(t),
+                        ],
+                      ),
                   ] else ...[
                     Text(
                       '${properties.length} assigned ${properties.length == 1 ? 'property' : 'properties'}',
@@ -781,8 +794,11 @@ class _TaskThreadState extends State<_TaskThread> {
     super.initState();
     _load();
     _poll = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (!_sending && !_checking && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
-          ModalRoute.isCurrentOf(context) == true && TickerMode.valuesOf(context).enabled) {
+      if (!_sending &&
+          !_checking &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+          ModalRoute.isCurrentOf(context) == true &&
+          TickerMode.valuesOf(context).enabled) {
         _checking = true;
         _load().whenComplete(() => _checking = false);
       }
@@ -827,59 +843,226 @@ class _TaskThreadState extends State<_TaskThread> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.task['title'].toString()),
-    content: SizedBox(
-      width: 380,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(
-            child: ListView(
-              reverse: true,
-              shrinkWrap: true,
+  Future<void> _photo() async {
+    if (_sending) return;
+    setState(() => _sending = true);
+    try {
+      final result = await FilePicker.pickFiles(type: FileType.image);
+      if (!mounted || result.isEmpty) return;
+      final bytes = await result.first.readAsBytes();
+      if (!mounted) return;
+      if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024) {
+        throw const FormatException('Choose a photo up to 5 MB.');
+      }
+      final send = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Share task photo?'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                if (_messages.isEmpty)
-                  const ListTile(
-                    title: Text(
-                      'Use this conversation to coordinate the task.',
-                    ),
-                  ),
-                for (final item in _messages.reversed)
-                  ListTile(
-                    dense: true,
-                    title: Text(item['body'].toString()),
-                    subtitle: Text(
-                      item['mine'] == true
-                          ? 'You'
-                          : item['author_name'].toString(),
-                    ),
-                  ),
+                Image.memory(
+                  bytes,
+                  height: 200,
+                  cacheWidth: 600,
+                  errorBuilder: (_, _, _) => const Text('Unsupported image'),
+                ),
+                const Text(
+                  'Visible to the host and assigned worker. Keep guests and personal details out of the photo.',
+                ),
               ],
             ),
           ),
-          if (_error != null)
-            Text('Could not update the conversation: $_error'),
-          TextField(
-            controller: _text,
-            maxLength: 2000,
-            enabled: !_sending,
-            decoration: const InputDecoration(labelText: 'Message'),
-            onChanged: (_) => setState(() {}),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Share photo'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || send != true) return;
+      await ApiService.upload('/tasks/$_id/photos', bytes, 'task.jpg');
+      if (mounted) await _load();
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _view(String id) async {
+    try {
+      final bytes = await ApiService.taskPhoto(_id, id);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => Dialog.fullscreen(
+          backgroundColor: Colors.black,
+          child: SafeArea(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: InteractiveViewer(
+                    maxScale: 5,
+                    child: Image.memory(bytes, fit: BoxFit.contain),
+                  ),
+                ),
+                const CloseButton(color: Colors.white),
+              ],
+            ),
           ),
-        ],
+        ),
+      );
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
+  }
+
+  Widget _bubble(dynamic item) {
+    final mine = item['mine'] == true;
+    final colors = Theme.of(context).colorScheme;
+    final stamp = DateTime.tryParse(item['created_at']?.toString() ?? '');
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 5),
+        padding: const EdgeInsets.all(13),
+        constraints: const BoxConstraints(maxWidth: 350),
+        decoration: BoxDecoration(
+          color: mine
+              ? colors.primaryContainer
+              : colors.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              mine ? 'You' : item['author_name'].toString(),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+            ),
+            const SizedBox(height: 4),
+            if (item['has_photo'] == true)
+              OutlinedButton.icon(
+                onPressed: () => _view(item['id'].toString()),
+                icon: const Icon(Icons.image_outlined),
+                label: const Text('View photo'),
+              )
+            else
+              Text(item['body'].toString()),
+            if (stamp != null)
+              Text(
+                TimeOfDay.fromDateTime(stamp.toLocal()).format(context),
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_sending,
+    child: Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 550, maxHeight: 680),
+        child: Column(
+          children: [
+            Container(
+              color: const Color(0xff073f34),
+              padding: const EdgeInsets.fromLTRB(16, 8, 6, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.task['title'].toString(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _sending ? null : () => Navigator.pop(context),
+                    child: const Text(
+                      'Close',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                reverse: true,
+                padding: const EdgeInsets.all(12),
+                children: [
+                  if (_messages.isEmpty)
+                    const Text(
+                      'Send an update or share a photo of the finished work.',
+                    ),
+                  for (final item in _messages.reversed) _bubble(item),
+                ],
+              ),
+            ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(
+                  '$_error',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            if (_sending) const LinearProgressIndicator(),
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Attach photo',
+                    onPressed: _sending ? null : _photo,
+                    icon: const Icon(Icons.add_photo_alternate_outlined),
+                  ),
+                  Expanded(
+                    child: TextField(
+                      controller: _text,
+                      maxLength: 2000,
+                      maxLines: 2,
+                      minLines: 1,
+                      enabled: !_sending,
+                      decoration: const InputDecoration(
+                        hintText: 'Message',
+                        counterText: '',
+                      ),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  FilledButton(
+                    onPressed: _sending || _text.text.trim().isEmpty
+                        ? null
+                        : _send,
+                    child: const Text('Send'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Close'),
-      ),
-      FilledButton(
-        onPressed: _sending || _text.text.trim().isEmpty ? null : _send,
-        child: const Text('Send'),
-      ),
-    ],
   );
 }
