@@ -2,6 +2,13 @@
 
 [Launch-day checklist and remaining decisions](launch-day.md)
 
+## 16 December 2026 · Booking provider retry and host subscription readiness
+
+- **Render** · Production ginata-backend on main is healthy at 01fe410. The first controlled retry returned 401, and a fresh run with sanitized diagnostic categories confirmed an IP restriction on Brevo's first host sample around 17:54 Nairobi time. Both batches stopped there. There was no successful submission or inbox confirmation. The diagnostic writes only a fixed category. No key, code or provider body belongs in the handoff.
+- **Activation** · Gmail remains unchanged for all other email. Booking delivery remains off. Test settings were cleared for the next deploy. Match the Brevo blocked API address and timestamp against ginata-backend → Connect → Outbound before authorizing a specific address. Frankfurt has shared egress ranges. Recheck the sender, reply route and delivery of all four samples to the verified inbox. Recheck the queue immediately before enabling. The preflight contained only three stale jobs for a cancelled test stay.
+- **Subscription billing** · Host subscriptions come first. The owner has sandbox access only. [Daraja PR #8](https://github.com/xjijou/Ginata/pull/8) is a draft, separate from the email deployment. Review callback authorization, sandbox isolation and reconciliation before launch. Render did not list a direct callback URL or callback secret. A linked group may provide settings. No real transaction was attempted. Apply for a suitable Safaricom business payment account and production access before any live billing.
+- **Local verification** · 17 focused booking, mail and startup tests passed including Gmail isolation after a simulated Brevo error. 12 focused billing checks passed using mocked provider responses. These do not establish inbox or Safaricom delivery.
+
 ## 16 December 2026 · Brevo live check paused after HTTP 401
 
 - **Production** · Render merged [backend PR #6](https://github.com/xjijou/Ginata/pull/6). Deployment dep-dcha48tbedkc73ckjs9g went live at 88a3085. An 18-second request timed out during deployment. Afterwards the health endpoint returned 200, operational and the expected revision in 0.73 s. Gmail settings were preserved. The worker remains disabled.

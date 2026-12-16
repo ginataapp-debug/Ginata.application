@@ -4,6 +4,7 @@ import httpx
 
 from backend.app.core.config import settings
 from backend.app.services import email_service
+from backend.app.services.booking_mail import send_booking_mail
 from backend.tests.test_auth import EMAIL, auth_env, signup
 from backend.tests.test_platform import platform_env
 
@@ -26,10 +27,17 @@ def test_gmail_delivers_verification_reset_and_html_messages(platform_env, monke
     assert "GMAIL_FROM_EMAIL" in missing_sender.json()["detail"]
 
     monkeypatch.setattr(settings, "GMAIL_FROM_EMAIL", "ginata@example.com")
+    monkeypatch.setattr(settings, "BOOKING_EMAIL_PROVIDER", "brevo")
+    monkeypatch.setattr(settings, "BREVO_FROM_EMAIL", "bookings@ginata.example")
+    monkeypatch.setattr(settings, "BREVO_API_KEY", "fixture")
+    booking_attempts = []
     messages = []
     oauth_error = None
 
     def post(url, **params):
+        if url == "https://api.brevo.com/v3/smtp/email":
+            booking_attempts.append(params["json"]["subject"])
+            return httpx.Response(401)
         if url == "https://oauth2.googleapis.com/token":
             assert params["data"] == {
                 "client_id": "mock-client", "client_secret": "mock-secret",
@@ -47,6 +55,8 @@ def test_gmail_delivers_verification_reset_and_html_messages(platform_env, monke
         return httpx.Response(200, json={"id": "message-id"})
 
     monkeypatch.setattr(email_service.httpx, "post", post)
+    assert send_booking_mail(EMAIL, "Booking", "Test", "test-id") == "failed"
+    assert not messages
     signup_response = signup(client)
     assert signup_response.status_code == 201
     assert signup_response.json()["verification_required"]
@@ -75,6 +85,9 @@ def test_gmail_delivers_verification_reset_and_html_messages(platform_env, monke
     oauth_error = None
     assert email_service.send_email(EMAIL, "Invitation", "Join your team", "<p>Join Ginata</p>")
     assert "Join Ginata" in messages[-1].get_body(preferencelist=("html",)).get_content()
+    assert email_service.send_email(EMAIL, "Invoice", "Invoice", "View your invoice")
+    assert str(messages[-1]["Subject"]) == "Invoice"
+    assert booking_attempts == ["Booking"]
     smtp.send_message.assert_not_called()
 
 
@@ -117,3 +130,22 @@ def test_brevo_opt_in_signup_reset_and_private_errors(platform_env, monkeypatch,
     assert not email_service.send_verification_email(EMAIL, code)
     assert all(secret not in caplog.text for secret in (EMAIL, code, "fixture-brevo-key", "private-rejection-body"))
     smtp.send_message.assert_not_called()
+
+
+def test_brevo_error_categories_never_log_provider_content(monkeypatch, caplog):
+    monkeypatch.setattr(settings, "BREVO_FROM_EMAIL", "updates@ginata.example")
+    monkeypatch.setattr(settings, "BREVO_API_KEY", "fixture-key")
+    for body, category in [
+        ({"message": "Unrecognised IP address 192.0.2.1"}, "ip_restriction"),
+        ({"message": "Key not found: fixture-key"}, "key_rejected"),
+        ({"message": "Insufficient permission for fixture-key"}, "permission_denied"),
+        ({"message": "Sender blocked for " + EMAIL}, "sender_rejected"),
+        ([], "unknown"),
+        (None, "unknown"),
+    ]:
+        caplog.clear()
+        response = httpx.Response(401, json=body) if body is not None else httpx.Response(401, text="private")
+        monkeypatch.setattr(httpx, "post", lambda *a, **kw: response)
+        assert email_service.brevo_delivery_result(EMAIL, "Booking", "Sample") == "failed"
+        assert f"401 ({category})" in caplog.text
+        assert all(value not in caplog.text for value in ["192.0.2.1", "fixture-key", EMAIL, "private"])
