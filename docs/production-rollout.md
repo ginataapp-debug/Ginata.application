@@ -1,5 +1,13 @@
 # Ginata production rollout · 16 December 2026
 
+## 17 December 2026 · Build 16 and remote work
+
+- Release source b1d877d. Eclipse Noir theme names now use active card contrast. The connected PHQ110 retained the session and appearance across the in-place update. Verified the corrected labels on device. All 191 Flutter tests passed, including all 16 theme label combinations. Dart analysis clean.
+- Universal Android 1.0.0+16 SHA-256 632eabba6e263f2d783940a769c74a9ffd4a14c59a8cc2029f8e26c9bf530206. Signing certificate matches 15. GitHub download, local and installed APK hashes match. Low memory Windows builds succeeded with one Gradle worker, 1 GB heap, serial GC and two active processors.
+- Website revision bfd0caf for the prior release passed deployed admin return checks at five widths with a synthetic intent. The browser page now uses a vertical card and an accessible Open Ginata Admin action.
+- See [Cloud and mobile setup](codex-mobile.md). Bash syntax, separate checkout selection and rejection of a shared path passed. Cloud setup and its Linux dependency installs have not run. The owner must publish the hosted environment. The connected Android ChatGPT app reported workspace Remote disabled. Pairing requires workspace approval. Never transfer local release keys to the cloud environment.
+- The production backup, cold-start and native sign-in limits listed below still apply. Leave M-Pesa deferred.
+
 ## 17 December 2026 · Build 15 launch checks
 
 - Render ginata-backend main 39d8f55 deployed first. Three warm public responses with the matching revision took 0.766, 0.250 and 0.250 seconds from the test machine. Liveness runs without waiting for a synchronous worker. Failed transient database probes retry with backoff for booking and browser push. The earlier 30-second delay has no confirmed cause. Repeat real cold-start and authenticated timing checks.
