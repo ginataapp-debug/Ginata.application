@@ -435,7 +435,10 @@ def _counts_by_org(model):
 def admin_organizations(
     admin: HostUser = Depends(get_current_super_admin),
     db: Session = Depends(get_db),
-    search: Optional[str] = None,
+    search: Annotated[Optional[str], Query(max_length=160)] = None,
+    state: Literal["active", "suspended", "trial", "ending"] | None = None,
+    limit: Annotated[Optional[int], Query(ge=1, le=250)] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
     """List all organizations with subscription and property counts."""
     properties = _counts_by_org(Property)
@@ -448,14 +451,16 @@ def admin_organizations(
         .outerjoin(members, members.c.organization_id == Organization.id)
     )
     if search:
-        search_term = f"%{search}%"
-        query = query.where(
-            or_(
-                Organization.name.ilike(search_term),
-                Organization.email.ilike(search_term),
-            )
-        )
-
+        query = query.where(or_(Organization.name.icontains(search, autoescape=True),
+                                Organization.email.icontains(search, autoescape=True)))
+    if state in ("active", "suspended"):
+        query = query.where(Organization.is_active.is_(state == "active"))
+    if state in ("trial", "ending"):
+        query = query.where(Subscription.status == "trialing")
+        if state == "ending":
+            stamp = _now()
+            query = query.where(Subscription.trial_ends_at.between(stamp, stamp + timedelta(days=3)))
+    query = query.offset(offset).limit(limit)
     result = []
     for org, sub, prop_count, staff_count in db.execute(query.order_by(Organization.created_at.desc(), Organization.id)):
         result.append(AdminOrganization(
@@ -522,6 +527,9 @@ def admin_users(
     admin: HostUser = Depends(get_current_super_admin),
     db: Session = Depends(get_db),
     org_id: Optional[str] = None,
+    search: Annotated[Optional[str], Query(max_length=160)] = None,
+    limit: Annotated[Optional[int], Query(ge=1, le=250)] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
     """List all users across all organizations, optionally filtered by org."""
     query = select(HostUser, Organization.name).outerjoin(
@@ -529,7 +537,11 @@ def admin_users(
     )
     if org_id:
         query = query.where(HostUser.organization_id == org_id)
-    query = query.order_by(HostUser.created_at.desc())
+    if search:
+        query = query.where(or_(HostUser.email.icontains(search, autoescape=True),
+                                HostUser.full_name.icontains(search, autoescape=True),
+                                Organization.name.icontains(search, autoescape=True)))
+    query = query.order_by(HostUser.created_at.desc(), HostUser.id).offset(offset).limit(limit)
 
     result = []
     for user, org_name in db.execute(query):
@@ -830,6 +842,9 @@ def admin_payments(
     db: Session = Depends(get_db),
     status: Optional[str] = None,
     org_id: Optional[str] = None,
+    search: Annotated[Optional[str], Query(max_length=160)] = None,
+    limit: Annotated[Optional[int], Query(ge=1, le=250)] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
     """List subscription payments with optional status and organisation filters."""
     query = _payment_directory(fallback_owner=True)
@@ -838,6 +853,11 @@ def admin_payments(
     if org_id:
         query = query.where(SubscriptionPayment.organization_id == org_id)
 
+    if search:
+        query = query.where(or_(Organization.name.icontains(search, autoescape=True),
+                                SubscriptionPayment.submitted_receipt_reference.icontains(search, autoescape=True),
+                                SubscriptionPayment.mpesa_receipt_number.icontains(search, autoescape=True)))
+    query = query.offset(offset).limit(limit)
     result = []
     for pay, org_name, email in db.execute(query.order_by(SubscriptionPayment.created_at.desc(), SubscriptionPayment.id)):
         result.append(AdminPayment(
@@ -871,14 +891,15 @@ def admin_audit_logs(
     admin: HostUser = Depends(get_current_super_admin),
     db: Session = Depends(get_db),
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    org_id: Optional[str] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
     """List recent audit history for Super Admin actions."""
-    logs = db.execute(
-        select(AuditLog)
-        .order_by(AuditLog.created_at.desc())
-        .limit(limit)
-    ).scalars().all()
-
+    query = select(AuditLog)
+    if org_id:
+        query = query.where(AuditLog.organization_id == org_id)
+    logs = db.scalars(query.order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+                      .offset(offset).limit(limit)).all()
     return [
         AuditLogResponse(
             id=log.id,
@@ -992,7 +1013,9 @@ def admin_properties(
     db: Session = Depends(get_db),
     org_id: Optional[str] = None,
     status_filter: Optional[str] = Query(default=None, alias="status"),
-    search: Optional[str] = None,
+    search: Annotated[Optional[str], Query(max_length=160)] = None,
+    limit: Annotated[Optional[int], Query(ge=1, le=250)] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
     """List every property across organisations for support and oversight."""
     query = select(Property, Organization.name).outerjoin(
@@ -1003,8 +1026,10 @@ def admin_properties(
     if status_filter:
         query = query.where(Property.status == status_filter)
     if search:
-        term = f"%{search}%"
-        query = query.where(or_(Property.name.ilike(term), Property.city.ilike(term)))
+        query = query.where(or_(Property.name.icontains(search, autoescape=True),
+                                Property.city.icontains(search, autoescape=True),
+                                Organization.name.icontains(search, autoescape=True)))
+    query = query.offset(offset).limit(limit)
     result = []
     for prop, org_name in db.execute(query.order_by(Property.created_at.desc(), Property.id)):
         result.append({
@@ -1407,12 +1432,20 @@ def admin_manual_payments(
     admin: HostUser = Depends(get_current_super_admin),
     db: Session = Depends(get_db),
     status_filter: Optional[str] = Query(default=None, alias="status"),
+    search: Annotated[Optional[str], Query(max_length=160)] = None,
+    limit: Annotated[Optional[int], Query(ge=1, le=250)] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
     query = _payment_directory().where(SubscriptionPayment.provider == "mpesa_manual")
     if status_filter:
         query = query.where(SubscriptionPayment.status == status_filter)
     else:
         query = query.where(SubscriptionPayment.status.in_(("pending", "under_review")))
+    if search:
+        query = query.where(or_(Organization.name.icontains(search, autoescape=True),
+                                SubscriptionPayment.submitted_receipt_reference.icontains(search, autoescape=True),
+                                SubscriptionPayment.mpesa_receipt_number.icontains(search, autoescape=True)))
+    query = query.offset(offset).limit(limit)
     result = []
     for pay, org_name, email in db.execute(query.order_by(SubscriptionPayment.created_at.asc(), SubscriptionPayment.id)):
         result.append({
@@ -1545,49 +1578,53 @@ def admin_export_organization(
 
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(["Ginata Organisation Export"])
-    writer.writerow(["Organisation", org.name])
-    writer.writerow(["Email", org.email or ""])
-    writer.writerow(["Phone", org.phone or ""])
-    writer.writerow(["City", org.city or ""])
-    writer.writerow(["Country", org.country or ""])
-    writer.writerow(["Currency", org.currency])
-    writer.writerow(["Created", org.created_at.isoformat() if org.created_at else ""])
-    writer.writerow([])
 
-    writer.writerow(["Properties"])
-    writer.writerow(["ID", "Name", "Type", "Status", "City", "Bedrooms", "Bathrooms", "Max Guests", "Nightly Rate"])
+    def write_row(values):
+        writer.writerow([_csv_text(value) if isinstance(value, str) else value for value in values])
+
+    write_row(["Ginata Organisation Export"])
+    write_row(["Organisation", org.name])
+    write_row(["Email", org.email or ""])
+    write_row(["Phone", org.phone or ""])
+    write_row(["City", org.city or ""])
+    write_row(["Country", org.country or ""])
+    write_row(["Currency", org.currency])
+    write_row(["Created", org.created_at.isoformat() if org.created_at else ""])
+    write_row([])
+
+    write_row(["Properties"])
+    write_row(["ID", "Name", "Type", "Status", "City", "Bedrooms", "Bathrooms", "Max Guests", "Nightly Rate"])
     properties = db.execute(select(Property).where(Property.organization_id == org_id)).scalars().all()
     for prop in properties:
-        writer.writerow([
+        write_row([
             prop.id, prop.name, prop.property_type, prop.status, prop.city or "",
             prop.bedrooms or "", prop.bathrooms or "", prop.max_guests or "",
             f"{float(prop.default_nightly_rate or 0):.2f}",
         ])
-    writer.writerow([])
+    write_row([])
 
-    writer.writerow(["Reservations"])
-    writer.writerow(["ID", "Reference", "Property", "Status", "Check In", "Check Out", "Total", "Paid", "Balance"])
+    write_row(["Reservations"])
+    write_row(["ID", "Reference", "Property", "Status", "Check In", "Check Out", "Total", "Paid", "Balance"])
     reservations = db.execute(
         select(Reservation).where(Reservation.organization_id == org_id).order_by(Reservation.check_in_date.desc())
     ).scalars().all()
     property_names = {prop.id: prop.name for prop in properties}
     for res in reservations:
-        writer.writerow([
+        write_row([
             res.id, res.booking_reference or "", property_names.get(res.property_id, ""),
             res.reservation_status, str(res.check_in_date), str(res.check_out_date),
             f"{float(res.total_amount or 0):.2f}", f"{float(res.amount_paid or 0):.2f}",
             f"{float(res.balance_due or 0):.2f}",
         ])
-    writer.writerow([])
+    write_row([])
 
-    writer.writerow(["Subscription Payments"])
-    writer.writerow(["ID", "Plan", "Billing Period", "Amount", "Status", "Receipt", "Created"])
+    write_row(["Subscription Payments"])
+    write_row(["ID", "Plan", "Billing Period", "Amount", "Status", "Receipt", "Created"])
     payments = db.execute(
         select(SubscriptionPayment).where(SubscriptionPayment.organization_id == org_id)
     ).scalars().all()
     for pay in payments:
-        writer.writerow([
+        write_row([
             pay.id, pay.plan, pay.billing_period, f"{float(pay.amount or 0):.2f}", pay.status,
             pay.mpesa_receipt_number or pay.submitted_receipt_reference or "",
             pay.created_at.isoformat() if pay.created_at else "",

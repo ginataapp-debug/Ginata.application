@@ -41,8 +41,15 @@ cp "${REPO_ROOT}/ginata property website/index.html" \
   "${REPO_ROOT}/ginata property website/palette.css" \
   "${REPO_ROOT}/ginata property website/script.js" \
   "${REPO_ROOT}/ginata property website/styles.css" "$OUTPUT_DIR/"
-cat > "$OUTPUT_DIR/_redirects" <<'EOF'
-/admin /app/?console=admin 302
+# Publish only the connected console. The offline review draft stays outside the web root.
+if [[ "${CF_PAGES_BRANCH:-}" == main ]]; then
+  mkdir -p "$OUTPUT_DIR/admin"
+  cp "${REPO_ROOT}/admin-app/live/"{admin.css,components.js,console.js,index.html,live.css,manifest.webmanifest} "$OUTPUT_DIR/admin/"
+  printf '/admin /admin/ 302\n' > "$OUTPUT_DIR/_redirects"
+else
+  printf '/admin /app/?console=admin 302\n' > "$OUTPUT_DIR/_redirects"
+fi
+cat >> "$OUTPUT_DIR/_redirects" <<'EOF'
 /app/admin /app/index.html 200
 /app/admin/* /app/index.html 200
 EOF
@@ -51,6 +58,17 @@ cat > "$OUTPUT_DIR/_routes.json" <<'EOF'
 {"version":1,"include":["/", "/robots.txt", "/sitemap.xml", "/index.html", "/app", "/app/", "/app/index.html", "/admin", "/app/admin", "/app/admin/*", "/host/*", "/stay/*", "/stay-media/*", "/privacy", "/privacy.html", "/privacy/", "/account-deletion", "/account-deletion.html", "/account-deletion/", "/download", "/download.html", "/download/"],"exclude":[]}
 EOF
 cat > "$OUTPUT_DIR/_headers" <<'EOF'
+/admin/*
+  Cache-Control: private, no-store
+  X-Robots-Tag: noindex, nofollow
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'
+  Referrer-Policy: no-referrer
+/app/ginata-push.js
+  Cache-Control: no-cache, no-store, must-revalidate
+/app/ginata-alerts.js
+  Cache-Control: no-cache, no-store, must-revalidate
 /app/*
   X-Robots-Tag: noindex, nofollow
 /app/

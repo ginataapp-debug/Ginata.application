@@ -27,6 +27,7 @@ from backend.tests.test_auth import headers, signup
 
 @pytest.fixture(params=["sqlite", "postgresql"])
 def api(request, tmp_path, monkeypatch):
+    from backend.app.services import web_push  # Register the browser device model for isolated schemas.
     schema = None
     if request.param == "sqlite":
         engine = create_engine(f"sqlite:///{tmp_path / 'review.sqlite'}", connect_args={"check_same_thread": False})
@@ -304,6 +305,27 @@ def test_partial_release_retries_ical_and_permissions(api):
         staff.role = "cleaner"
     assert c.post(url, json=payload, headers={**host, "Idempotency-Key": "staff"}).status_code == 403
     assert c.delete(import_url, headers=outsider).status_code == 404
+
+
+def test_booking_browser_delivery_only_after_commit(api, monkeypatch):
+    from backend.app.services import web_push
+    from backend.app.models.models import HostSession
+
+    c, factory = api
+    host = owner(c)
+    public = listing(c, host, home(c, host))
+    sent = []
+    monkeypatch.setattr(web_push, "send_device", lambda sub: sent.append(sub) or 202)
+    with factory.begin() as db:
+        session = db.scalar(select(HostSession))
+        db.add(web_push.WebPushDevice(id="fixture", session_id=session.id, subscription="device",
+            delivered_at=web_push.now(), retry_at=web_push.now()))
+    assert web_push.deliver_pending(factory) == 0
+    _, values, receipt = request_quote(c, public)
+    assert web_push.deliver_pending(factory) == 1
+    assert c.post(public + "/requests", json=values).json() == receipt
+    assert web_push.deliver_pending(factory) == 0
+    assert sent == ["device"]
 
 
 def test_booking_alert_is_private_atomic_and_once_per_request(api, monkeypatch):
