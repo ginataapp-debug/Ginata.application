@@ -1,5 +1,11 @@
 # Ginata production rollout · 16 December 2026
 
+## Build 12 release · 16 December 2026
+
+This entry supersedes earlier candidate notes. Production recovery exercise repeated locally (53 tables, 740 rows). Applied staff_task_photos on production Supabase. Render ginata-backend deployed xjijou/Ginata main 3bf4289 via dep-dchb25p42hec73chksq0 and health returned that revision. Live controlled invite arrived in Gmail. Verified assignment, both message directions, two private photo uploads and downloads, no anonymous access, completion history, deactivation and revoked session. Two synthetic test objects remain in private ginata-media. Keep Gmail for account and staff mail, Brevo for booking mail. Payments deferred.
+
+[Signed Android 1.0.0 build 12](https://github.com/ginataapp-debug/Ginata.application/releases/tag/android-v1.0.0-build.12) at 5168521 is published. Public APK redownload verified, 65,374,046 bytes, SHA256 10be2fd210555f33c83f04976cb310cc9ab7b40db8a3afcaf00496669583b8f6. Signing certificate matches build 11. Local release web build passed. Cloudflare preview at f1038f2d passed. Check apex deployment.json after this main branch deployment. Physical phone disconnected and local emulator stalled, so verify an in-place Android upgrade, gallery picker and fresh Google login before broad distribution. Preserve the keystore and private backups. Roll forward with a higher version code if an APK correction is needed.
+
 ## 16 December · Staff photo review in development
 
 [Build 11 PR](https://github.com/ginataapp-debug/Ginata.application/pull/21) at 5b47e00 is the last signed candidate. Verified Book plus View on an occupied day on PHQ110 and opened the booking inspector. Disposable guest registration passed and test dates were released. Worker account deactivated. The phone still uses the host session.
