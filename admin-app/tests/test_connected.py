@@ -73,7 +73,7 @@ def test_console(platform_env, tmp_path, monkeypatch):
             route.fulfill(path=src, content_type=mimetypes.guess_type(str(src))[0] or "application/octet-stream")
             return
         if url.hostname != "ginata-backend.onrender.com":
-            errors.append("external request")
+            errors.append("external request " + str(url.hostname))
             route.abort()
             return
         cors = {"access-control-allow-origin": "https://ginata.co.ke",

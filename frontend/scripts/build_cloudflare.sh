@@ -61,7 +61,7 @@ cat > "$OUTPUT_DIR/_routes.json" <<'EOF'
 EOF
 cat > "$OUTPUT_DIR/_headers" <<'EOF'
 /admin/*
-  Cache-Control: private, no-store
+  Cache-Control: private, no-store, no-transform
   X-Robots-Tag: noindex, nofollow
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
@@ -75,9 +75,11 @@ cat > "$OUTPUT_DIR/_headers" <<'EOF'
   X-Robots-Tag: noindex, nofollow
 /app/
   X-Robots-Tag: noindex, nofollow
-  Cache-Control: no-cache, must-revalidate
+  Cache-Control: private, no-store, no-transform
+  Referrer-Policy: no-referrer
 /app/index.html
-  Cache-Control: no-cache, must-revalidate
+  Cache-Control: private, no-store, no-transform
+  Referrer-Policy: no-referrer
 /app/flutter_service_worker.js
   Cache-Control: no-cache, no-store, must-revalidate
 /app/assets/*
