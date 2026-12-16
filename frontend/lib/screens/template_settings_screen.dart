@@ -73,6 +73,16 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
   bool _isApplying = false;
   bool _isPreviewing = false;
   String? _settingsLoadError;
+  Map<String, String> _savedProfile = {};
+
+  Map<String, String> _profileValues() => {
+    'name': _businessNameCtrl.text.trim(),
+    'email': _emailCtrl.text.trim(),
+    'phone': _phoneCtrl.text.trim(),
+    'address': _addressCtrl.text.trim(),
+    'city': _cityCtrl.text.trim(),
+    'country': _countryCtrl.text.trim(),
+  };
 
   @override
   void initState() {
@@ -112,15 +122,15 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
     try {
       final org = await ApiService.fetchOrganization();
       if (!mounted) return;
-      if (org != null) {
-        _logoUrl = ApiService.mediaUrl(org['logo_url']);
-        _businessNameCtrl.text = org['name'] ?? _businessNameCtrl.text;
-        _emailCtrl.text = org['email'] ?? _emailCtrl.text;
-        _phoneCtrl.text = org['phone'] ?? _phoneCtrl.text;
-        _addressCtrl.text = org['address'] ?? _addressCtrl.text;
-        _cityCtrl.text = org['city'] ?? _cityCtrl.text;
-        _countryCtrl.text = org['country'] ?? _countryCtrl.text;
-      }
+      if (org == null) throw StateError('Business profile unavailable');
+      _logoUrl = ApiService.mediaUrl(org['logo_url']);
+      _businessNameCtrl.text = org['name'] ?? '';
+      _emailCtrl.text = org['email'] ?? '';
+      _phoneCtrl.text = org['phone'] ?? '';
+      _addressCtrl.text = org['address'] ?? '';
+      _cityCtrl.text = org['city'] ?? '';
+      _countryCtrl.text = org['country'] ?? '';
+      _savedProfile = _profileValues();
 
       final templates = await ApiService.fetchTemplates();
       if (!mounted) return;
@@ -135,18 +145,10 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
         _primaryColor = (tpl['primary_color'] ?? _primaryColor).toString();
         _secondaryColor = (tpl['secondary_color'] ?? _secondaryColor)
             .toString();
-        if (tpl['payment_instructions'] != null &&
-            tpl['payment_instructions'].toString().isNotEmpty) {
-          _paymentInstructionsCtrl.text = tpl['payment_instructions'];
-        }
-        if (tpl['tax_notes'] != null &&
-            tpl['tax_notes'].toString().isNotEmpty) {
-          _taxNotesCtrl.text = tpl['tax_notes'];
-        }
-        if (tpl['footer_text'] != null &&
-            tpl['footer_text'].toString().isNotEmpty) {
-          _footerTextCtrl.text = tpl['footer_text'];
-        }
+        // A cleared note is a saved preference, not a missing field.
+        _paymentInstructionsCtrl.text = tpl['payment_instructions'] ?? '';
+        _taxNotesCtrl.text = tpl['tax_notes'] ?? '';
+        _footerTextCtrl.text = tpl['footer_text'] ?? '';
       }
 
     } catch (e) {
@@ -274,19 +276,25 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
   };
 
   Future<bool> _saveSettings() async {
-    setState(() => _isSaving = true);
+    if (_isLoading || _isSaving || _settingsLoadError != null) return false;
     final messenger = ScaffoldMessenger.of(context);
+    final profile = _profileValues();
+    if (profile['name']!.isEmpty) {
+      messenger.showSnackBar(const SnackBar(
+        content: Text('Enter your business name on the Profile tab.'),
+      ));
+      return false;
+    }
+    final changes = Map.of(profile)
+      ..removeWhere((key, value) => value == _savedProfile[key]);
+    final payload = _templatePayload();
+    setState(() => _isSaving = true);
     try {
-      await ApiService.updateOrganization({
-        'name': _businessNameCtrl.text.trim(),
-        'email': _emailCtrl.text.trim(),
-        'phone': _phoneCtrl.text.trim(),
-        'address': _addressCtrl.text.trim(),
-        'city': _cityCtrl.text.trim(),
-        'country': _countryCtrl.text.trim(),
-      });
-
-      final payload = _templatePayload();
+      // Saving a design must not overwrite profile fields edited on another device.
+      if (changes.isNotEmpty) {
+        await ApiService.updateOrganization(changes);
+        _savedProfile = profile;
+      }
       if (_templateId != null) {
         await ApiService.updateTemplate(_templateId!, payload);
       } else {
@@ -451,7 +459,9 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              onPressed: _isSaving || _isApplying ? null : _saveSettings,
+              onPressed: _isLoading || _settingsLoadError != null || _isSaving || _isApplying
+                  ? null
+                  : _saveSettings,
             ),
           ),
         ],
@@ -954,12 +964,12 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
           const SizedBox(height: 8),
           Container(height: 0.7, color: GinataColors.outlineVariantOf(context)),
           const SizedBox(height: 6),
-          Text(
-            _taxNotesCtrl.text.trim().isEmpty
-                ? '0.00% VAT - Direct Rates'
-                : _taxNotesCtrl.text.trim(),
-            style: b(7.5, s: FontStyle.italic),
-          ),
+          for (final note in [_taxNotesCtrl.text.trim(), _footerTextCtrl.text.trim()])
+            if (note.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(note, style: b(7.5, s: FontStyle.italic)),
+              ),
         ],
       ),
     );
@@ -1279,7 +1289,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
             controller: _taxNotesCtrl,
             decoration: const InputDecoration(
               labelText: 'Tax Notes & Legal Disclaimer',
-              hintText: '0.00% VAT - Direct Rates',
+              hintText: 'Optional tax information',
             ),
           ),
           const SizedBox(height: 12),
