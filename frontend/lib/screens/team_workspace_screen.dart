@@ -1,3 +1,4 @@
+import 'message_banner.dart';
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
@@ -516,9 +517,22 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 4),
-            Text(detail),
+            Text(
+              detail,
+              style: TextStyle(
+                height: 1.45,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? const Color(0xffbcdbd5)
+                    : const Color(0xff4b6562),
+              ),
+            ),
+            const SizedBox(height: 8),
             if (task['staff_id'] != null && (_owner || _canWork))
               FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xffd3f4ea),
+                  foregroundColor: const Color(0xff106559),
+                ),
                 onPressed: () => showDialog<void>(
                   barrierDismissible: false,
                   context: context,
@@ -963,41 +977,87 @@ class _TaskThreadState extends State<_TaskThread> {
 
   Widget _bubble(dynamic item) {
     final mine = item['mine'] == true;
-    final colors = Theme.of(context).colorScheme;
     final stamp = DateTime.tryParse(item['created_at']?.toString() ?? '');
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final ink = mine || dark ? Colors.white : const Color(0xff365a57);
+    final accent = mine
+        ? const Color(0xffc1ffe6)
+        : dark
+        ? const Color(0xff99e7df)
+        : const Color(0xff166861);
+    const round = Radius.circular(21);
+    const tail = Radius.circular(5);
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 5),
-        padding: const EdgeInsets.all(13),
-        constraints: const BoxConstraints(maxWidth: 350),
+        margin: EdgeInsets.fromLTRB(mine ? 32 : 0, 5, mine ? 0 : 32, 5),
+        padding: const EdgeInsets.fromLTRB(15, 10, 15, 10),
+        constraints: const BoxConstraints(maxWidth: 365),
         decoration: BoxDecoration(
           color: mine
-              ? colors.primaryContainer
-              : colors.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(18),
+              ? null
+              : dark
+              ? const Color(0xff244043)
+              : Colors.white,
+          gradient: mine
+              ? const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xff097563), Color(0xff07605f)],
+                )
+              : null,
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x10003e38),
+              blurRadius: 12,
+              offset: Offset(0, 4),
+            ),
+          ],
+          borderRadius: BorderRadius.only(
+            topLeft: round,
+            topRight: round,
+            bottomLeft: mine ? round : tail,
+            bottomRight: mine ? tail : round,
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              mine ? 'You' : item['author_name'].toString(),
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+            Wrap(
+              spacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  mine ? 'You' : item['author_name'].toString(),
+                  style: TextStyle(
+                    color: accent,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                  ),
+                ),
+                if (stamp != null)
+                  Text(
+                    TimeOfDay.fromDateTime(stamp.toLocal()).format(context),
+                    style: TextStyle(color: accent, fontSize: 11),
+                  ),
+              ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 5),
             if (item['has_photo'] == true)
-              OutlinedButton.icon(
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xffd6f7e9),
+                  foregroundColor: const Color(0xff155750),
+                ),
                 onPressed: () => _view(item['id'].toString()),
-                icon: const Icon(Icons.image_outlined),
+                icon: const Icon(Icons.photo_library_rounded, size: 19),
                 label: const Text('View photo'),
               )
             else
-              Text(item['body'].toString()),
-            if (stamp != null)
               Text(
-                TimeOfDay.fromDateTime(stamp.toLocal()).format(context),
-                style: Theme.of(context).textTheme.labelSmall,
+                item['body'].toString(),
+                style: TextStyle(color: ink, fontSize: 15, height: 1.4),
               ),
           ],
         ),
@@ -1024,36 +1084,25 @@ class _TaskThreadState extends State<_TaskThread> {
     return PopScope(
       canPop: !_sending,
       child: Dialog(
+        backgroundColor: Theme.of(context).brightness == Brightness.dark
+            ? const Color(0xff122b2d)
+            : const Color(0xffedf7f4),
         insetPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 550, maxHeight: 680),
           child: Column(
             children: [
-              Container(
-                color: const Color(0xff073f34),
-                padding: const EdgeInsets.fromLTRB(16, 8, 6, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        widget.task['title'].toString(),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: _sending ? null : () => Navigator.pop(context),
-                      child: const Text(
-                        'Close',
-                        style: TextStyle(color: Colors.white),
-                      ),
-                    ),
-                  ],
+              MessageBanner(
+                title: widget.task['title'].toString(),
+                subtitle:
+                    widget.task['property_name']?.toString() ?? 'Task messages',
+                action: TextButton(
+                  onPressed: _sending ? null : () => Navigator.pop(context),
+                  child: const Text(
+                    'Close',
+                    style: TextStyle(color: Colors.white),
+                  ),
                 ),
               ),
               Expanded(
@@ -1085,8 +1134,11 @@ class _TaskThreadState extends State<_TaskThread> {
                   children: [
                     IconButton(
                       tooltip: 'Attach photo',
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? const Color(0xff95e6da)
+                          : const Color(0xff167e71),
                       onPressed: _sending ? null : _photo,
-                      icon: const Icon(Icons.add_photo_alternate_outlined),
+                      icon: const Icon(Icons.add_photo_alternate_rounded),
                     ),
                     Expanded(
                       child: TextField(
@@ -1097,6 +1149,11 @@ class _TaskThreadState extends State<_TaskThread> {
                         enabled: !_sending,
                         decoration: const InputDecoration(
                           hintText: 'Message',
+                          filled: true,
+                          enabledBorder: OutlineInputBorder(
+                            borderSide: BorderSide.none,
+                            borderRadius: BorderRadius.all(Radius.circular(24)),
+                          ),
                           counterText: '',
                         ),
                         onChanged: (_) => setState(() {}),

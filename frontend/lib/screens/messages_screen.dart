@@ -1,3 +1,4 @@
+import 'message_banner.dart';
 import '../services/workspace_updates.dart';
 import 'team_workspace_screen.dart';
 import 'package:flutter/material.dart';
@@ -154,12 +155,6 @@ class _MessagesScreenState extends State<MessagesScreen> with VisibleWorkspaceRe
     }
   }
 
-  List<String> _varsOf(Map<String, dynamic> t) {
-    final raw = t['variables'];
-    if (raw is List) return raw.map((e) => e.toString()).toList();
-    return _extractVars((t['body'] ?? '').toString());
-  }
-
   List<Map<String, dynamic>> get _filtered {
     final q = _search.trim().toLowerCase();
     return _templates.where((t) {
@@ -277,21 +272,28 @@ class _MessagesScreenState extends State<MessagesScreen> with VisibleWorkspaceRe
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        titleSpacing: 16,
-        title: const Text('Messages'),
-        actions: [
-          if (!_team) IconButton(onPressed: () => _openEditor(), tooltip: 'New template', icon: const Icon(Icons.add_circle_outline)),
-        ],
-      ),
-      body: Column(
+      body: SafeArea(bottom:false,child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:720),child:Column(
         children: [
+          Padding(padding:const EdgeInsets.fromLTRB(16,8,16,4),child:ClipRRect(
+            borderRadius:BorderRadius.circular(22),
+            child:MessageBanner(
+              title:'Messages',
+              subtitle:_team ? 'Coordinate work and share photos' : 'Personalise a reply for your guest',
+              action:_team ? const SizedBox(width:12) : IconButton.filled(
+                onPressed:()=>_openEditor(),tooltip:'New template',
+                style:IconButton.styleFrom(backgroundColor:const Color(0xffc2f8dc),foregroundColor:const Color(0xff185d51)),
+                icon:const Icon(Icons.add_rounded)),
+            ))),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: SizedBox(width: double.infinity, child: SegmentedButton<bool>(
               showSelectedIcon: false,
+              style:SegmentedButton.styleFrom(
+                selectedBackgroundColor:const Color(0xff10695e),selectedForegroundColor:Colors.white,
+                side:BorderSide(color:GinataColors.outlineVariantOf(context)),
+                backgroundColor:GinataColors.surfaceOf(context),
+                foregroundColor:GinataColors.textSecondaryOf(context),
+              ),
               segments: const [
                 ButtonSegment(value: false, label: Text('Templates'), icon: Icon(Icons.short_text)),
                 ButtonSegment(value: true, label: Text('Team'), icon: Icon(Icons.forum_outlined)),
@@ -303,11 +305,11 @@ class _MessagesScreenState extends State<MessagesScreen> with VisibleWorkspaceRe
           if (_team) const Expanded(child: TeamWorkspaceScreen(embedded: true))
           else ...[
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: _buildSearchField(),
           ),
           Padding(
-            padding: const EdgeInsets.only(top: 12),
+            padding: const EdgeInsets.only(top: 4),
             child: _buildCategoryChips(),
           ),
           Expanded(
@@ -319,7 +321,7 @@ class _MessagesScreenState extends State<MessagesScreen> with VisibleWorkspaceRe
           ),
           ],
         ],
-      ),
+      )))),
     );
   }
 
@@ -348,7 +350,7 @@ class _MessagesScreenState extends State<MessagesScreen> with VisibleWorkspaceRe
 
   Widget _buildCategoryChips() {
     return SizedBox(
-      height: 36,
+      height: 48,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -358,9 +360,9 @@ class _MessagesScreenState extends State<MessagesScreen> with VisibleWorkspaceRe
           final key = _kCategories[i][0];
           final label = _kCategories[i][1];
           final selected = _categoryFilter == key;
-          final accent = key == 'all' ? GinataColors.primary : _categoryColor(key);
+          final accent = Color.alphaBlend(Colors.black26, _categoryColor(key));
           return ChoiceChip(
-            label: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: selected ? Colors.white : GinataColors.textPrimaryOf(context))),
+            label: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: selected ? Colors.white : GinataColors.textSecondaryOf(context))),
             selected: selected,
             selectedColor: accent,
             backgroundColor: GinataColors.surfaceOf(context),
@@ -383,7 +385,7 @@ class _MessagesScreenState extends State<MessagesScreen> with VisibleWorkspaceRe
       color: GinataColors.primaryOf(context),
       onRefresh: _load,
       child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 100),
         itemCount: items.length,
         separatorBuilder: (_, _) => const SizedBox(height: 12),
         itemBuilder: (ctx, i) => _buildTemplateCard(items[i]),
@@ -407,7 +409,7 @@ class _MessagesScreenState extends State<MessagesScreen> with VisibleWorkspaceRe
         const SizedBox(height: 6),
         Center(
           child: Text(
-            isFiltered ? 'Try a different channel or search term.' : 'Create your first pre-built message, or pull in the starter library.',
+            isFiltered ? 'Try a different channel or search term.' : 'Save a welcome note, check-in directions or a thank-you for your next guest.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12, color: GinataColors.textSecondaryOf(context)),
           ),
@@ -437,24 +439,24 @@ class _MessagesScreenState extends State<MessagesScreen> with VisibleWorkspaceRe
 
   Widget _buildTemplateCard(Map<String, dynamic> t) {
     final cat = (t['category'] ?? 'general').toString().toLowerCase();
-    final color = _categoryColor(cat);
+    final dark=Theme.of(context).brightness==Brightness.dark;
+    final color = Color.alphaBlend(dark ? Colors.white38 : Colors.black26, _categoryColor(cat));
     final title = (t['title'] ?? 'Untitled').toString();
     final body = (t['body'] ?? '').toString();
-    final vars = _varsOf(t);
     final useCount = (t['use_count'] as num?)?.toInt() ?? 0;
     final active = t['is_active'] != false;
 
     return Container(
       decoration: BoxDecoration(
-        color: GinataColors.surfaceOf(context),
-        borderRadius: BorderRadius.circular(16),
+        color: dark ? GinataColors.surfaceOf(context) : Colors.white,
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.9)),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 2))],
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(22),
           onTap: () => _openPersonalise(t),
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -476,7 +478,7 @@ class _MessagesScreenState extends State<MessagesScreen> with VisibleWorkspaceRe
                         children: [
                           Row(
                             children: [
-                              Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: GinataColors.textPrimaryOf(context)))),
+                              Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: dark ? Colors.white : const Color(0xff305b56)))),
                               if (!active) ...[
                                 const SizedBox(width: 6),
                                 Container(
@@ -488,7 +490,7 @@ class _MessagesScreenState extends State<MessagesScreen> with VisibleWorkspaceRe
                             ],
                           ),
                           const SizedBox(height: 4),
-                          Row(
+                          Wrap( crossAxisAlignment:WrapCrossAlignment.center,
                             children: [
                               _catPill(cat, color),
                               const SizedBox(width: 8),
@@ -525,62 +527,18 @@ class _MessagesScreenState extends State<MessagesScreen> with VisibleWorkspaceRe
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: GinataColors.surfaceSubduedOf(context), borderRadius: BorderRadius.circular(12)),
-                  child: Text(body, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: GinataColors.textSecondaryOf(context), height: 1.45)),
+                  decoration: BoxDecoration(color: color.withValues(alpha: dark ? 0.13 : 0.06), borderRadius: const BorderRadius.only(topRight:Radius.circular(16),bottomLeft:Radius.circular(16),bottomRight:Radius.circular(16),topLeft:Radius.circular(3))),
+                  child: Text(body, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: dark ? const Color(0xffd0e5e1) : const Color(0xff486461), height: 1.45)),
                 ),
-                if (vars.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: vars.map((v) => Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(color: GinataColors.secondaryContainer.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(6)),
-                      child: Text('{{$v}}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: GinataColors.onSecondaryContainer)),
-                    )).toList(),
-                  ),
-                ],
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () => _copyRaw(t),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: GinataColors.primary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                        icon: const Icon(Icons.copy, size: 16),
-                        label: const Text('Copy', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => _openEditor(template: t),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: GinataColors.primaryOf(context),
-                          side: BorderSide(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.9)),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                        icon: const Icon(Icons.edit_outlined, size: 16),
-                        label: const Text('Edit', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    OutlinedButton(
-                      onPressed: () => _openPersonalise(t),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: GinataColors.secondaryOf(context),
-                        side: BorderSide(color: GinataColors.outlineVariantOf(context).withValues(alpha: 0.9)),
-                        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                      child: const Icon(Icons.tune, size: 18),
-                    ),
+                    Expanded(child:FilledButton.icon(
+                      style:FilledButton.styleFrom(backgroundColor:const Color(0xff10695e),foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:6)),
+                      onPressed:()=>_openPersonalise(t),icon:const Icon(Icons.auto_awesome_rounded,size:16),label:const Text('Personalise'))),
+                    const SizedBox(width:8),
+                    IconButton(tooltip:'Copy',onPressed:()=>_copyRaw(t),icon:const Icon(Icons.copy_rounded,size:19)),
+                    IconButton(tooltip:'Edit',onPressed:()=>_openEditor(template:t),icon:const Icon(Icons.edit_outlined,size:20)),
                   ],
                 ),
               ],
