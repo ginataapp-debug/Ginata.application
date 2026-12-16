@@ -138,6 +138,33 @@ def test_console(platform_env, tmp_path, monkeypatch):
         p.click('#google')
         p.wait_for_selector(".stats")
         assert p.evaluate("!localStorage.length && !sessionStorage.length")
+        # Model the Android WebView and external browser as two separate contexts.
+        # Neither real Google credentials nor real admin writes leave the fixture.
+        p.evaluate("signOut()")
+        p.evaluate("""() => {
+          window.ginataAndroid=true;
+          navigation.addEventListener('navigate',e=>{
+            if(e.destination.url.startsWith('https://ginata.co.ke/admin/google/#')){
+              e.preventDefault();
+              window.externalSignIn=e.destination.url;
+            }
+          });
+        }""")
+        p.click('#google')
+        from urllib.parse import parse_qs
+        external = b.new_page(service_workers="block")
+        external.route("**/*",handle)
+        external.goto(p.evaluate("window.externalSignIn"))
+        intent = external.locator("#returnApp").get_attribute("href",timeout=15000)
+        assert intent.startswith("intent://signin?") and "package=ke.co.ginata.admin;" in intent
+        values = parse_qs(urlsplit(intent).query)
+        assert "code_verifier" not in intent
+        external.close()
+        p.evaluate("finishAndroidLogin('wrong-state','fixture-return')")
+        assert p.locator('#login').is_visible()
+        p.evaluate("a=>finishAndroidLogin(a[0],a[1])",[values['state'][0],values['code'][0]])
+        p.wait_for_selector(".stats")
+        assert p.evaluate("nativeAttempt===null && !sessionStorage.length")
         shot("mobile")
         for width in [320,360,390,412,600,700,701,820,960,1080,1081,1280,1440]:
             p.set_viewport_size(dict(width=width,height=844))

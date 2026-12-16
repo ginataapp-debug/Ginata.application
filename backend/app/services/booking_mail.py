@@ -8,7 +8,7 @@ from sqlalchemy import select, update
 
 from backend.app.core.config import settings
 from backend.app.models.booking import BookingMailEvent, BookingRequest
-from backend.app.models.models import HostUser, Organization
+from backend.app.models.models import HostUser, Organization, Reservation
 from backend.app.services.direct_booking import utc_now
 from backend.app.services.email_service import brevo_delivery_result, gmail_delivery_result
 
@@ -86,6 +86,16 @@ def deliver_booking_mail(factory, batch_size=20):
             stale = claimed.kind.endswith("_pending") and booking and (
                 booking.status != "pending" or booking.expires_at <= now
             )
+            # Delivery can resume long after the host accepted the request.
+            # An accepted request remains in history when the stay is cancelled.
+            if claimed.kind == "guest_accepted":
+                stay = db.get(Reservation, booking.reservation_id) if booking and booking.reservation_id else None
+                stale = (
+                    stay is None or booking.status != "accepted"
+                    or stay.organization_id != booking.organization_id
+                    or stay.property_id != booking.property_id
+                    or stay.reservation_status == "cancelled"
+                )
             reference = booking.reference if booking else ""
         result = "skipped"
         if recipient and not stale and not recipient.lower().endswith((".test", ".invalid", "@example.com", "@example.org", "@example.net")):

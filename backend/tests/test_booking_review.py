@@ -549,6 +549,33 @@ def test_brevo_statuses_and_booking_mail_outbox(api, monkeypatch):
     assert booking_mail.send_booking_mail("visitor@ginata.example", "Subject", "Body", "event") == "uncertain"
 
 
+@pytest.mark.parametrize("cancelled", [False, True])
+def test_queued_confirmation_checks_the_stay_before_sending(api, monkeypatch, cancelled):
+    c, factory = api
+    host = owner(c)
+    public = listing(c, host, home(c, host))
+    request_quote(c, public)
+    inbox = "/api/v1/booking-requests"
+    row, = c.get(inbox, headers=host).json()
+    response = c.post(f"{inbox}/{row['id']}/accept", headers=host, json={})
+    assert response.status_code == 200
+    if cancelled:
+        stay = response.json()["reservation_id"]
+        assert c.post(f"/api/v1/reservations/{stay}/cancel", headers=host).status_code == 200
+    sent = []
+
+    def send(recipient, subject, text, event_id):
+        sent.append(event_id)
+        return "sent"
+
+    monkeypatch.setattr(booking_mail, "send_booking_mail", send)
+    booking_mail.deliver_booking_mail(factory)
+    with factory() as db:
+        event = db.scalar(select(BookingMailEvent).where(BookingMailEvent.kind == "guest_accepted"))
+        assert sent == ([] if cancelled else [event.id])
+        assert event.status == ("skipped" if cancelled else "sent")
+
+
 def test_concurrent_retry_decline_and_imported_hold(api, monkeypatch):
     c, factory = api
     host = owner(c)
