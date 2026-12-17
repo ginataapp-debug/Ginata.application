@@ -80,6 +80,7 @@ with sync_playwright() as pw:
    p.set_viewport_size(dict(width=w,height=h))
    p.wait_for_timeout(150)
    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+   assert p.locator('.site-header').evaluate("el=>getComputedStyle(el).borderBottomWidth==='0px' && getComputedStyle(el).boxShadow==='none'")
    if w==648:
     choice.focus()
     p.keyboard.press('ArrowRight')

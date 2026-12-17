@@ -1,5 +1,13 @@
 # Ginata launch-day handoff
 
+## 18 December 2026 · Build 19 and first-host pilot
+
+- Release source 1a65aed. [Signed APK](https://github.com/ginataapp-debug/Ginata.application/releases/tag/android-v1.0.0-build.19) SHA-256 `db41fdea5cc55ab6966a360ee9b874387953e41d42a474c667c7543cd0b979a7`. Verified public download and Android update from build 17 through 18 to 19 on PHQ110. The app retained its host session. Selected Lagoon House in Settings, checked Home in both orientations, restored portrait lock.
+- The homepage no longer advertises the notification gallery. Five keyboard-accessible theme choices share a preference with Flutter web on the same origin. Native preferences remain local. Lagoon House uses current workspace figures, DM Sans, an aqua gradient and responsive cards. The Home gradient extends behind the toolbar and the marketing header fades into the page.
+- Flutter analysis passed. 196 tests passed. Local marketing checks covered five themes including 648×679. Browser dashboard used fixture data at widths 320, 390, 648, 844 and 1280.
+- Signed-in Android Admin Overview, Hosts and Payments loaded live, read only. Protected endpoints returned 401 when signed out. Admin Google handoff, recovery, suspension and exports were tested with fixtures. No production account, billing or database edits.
+- See [first-host pilot](first-hosts.md) for outreach and the launch gates. Recheck new signup and recovery, guest mail, invite acceptance and media recovery before increasing volume. Verify a real payment and plan activation before advertising paid onboarding. No automatic payment rollout.
+
 ## 18 December 2026 · Build 17
 
 - Release source fb35d8b. [Android universal APK](https://github.com/ginataapp-debug/Ginata.application/releases/tag/android-v1.0.0-build.17) matches build 16's signer. Public download checked against SHA-256 `b5785caffe5ba346473cef3725b6890c7aa806fc9b45de3a4f96f75474b1c244`.
