@@ -2,6 +2,17 @@ import 'package:flutter/material.dart';
 import '../theme/ginata_theme.dart';
 import '../theme/ginata_ui.dart';
 
+// The tour measures the actual destination instead of assuming tab widths.
+final _tourKeys = <String, GlobalKey>{};
+GlobalKey _destinationKey(String route) =>
+    _tourKeys.putIfAbsent(route, () => GlobalKey(debugLabel: 'guide $route'));
+
+Rect? tourDestination(String route) {
+  final box = _tourKeys[route]?.currentContext?.findRenderObject();
+  if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+  return box.localToGlobal(Offset.zero) & box.size;
+}
+
 /// Navigation mode based on screen width.
 enum NavigationMode { mobile, desktop }
 
@@ -61,7 +72,8 @@ class GinataNavShell extends StatelessWidget {
           Expanded(key: const ValueKey('workspace'), child: child),
         ],
       ),
-      bottomNavigationBar: desktop || MediaQuery.viewInsetsOf(context).bottom > 0
+      bottomNavigationBar:
+          desktop || MediaQuery.viewInsetsOf(context).bottom > 0
           ? null
           : NavMobileBar(
               currentRoute: currentRoute,
@@ -296,10 +308,13 @@ class NavSidebar extends StatelessWidget {
 
     return Material(
       color: bg,
-      borderRadius: BorderRadius.circular(GinataFinish.of(context).radius(GSpace.radiusMd)),
+      borderRadius: BorderRadius.circular(
+        GinataFinish.of(context).radius(GSpace.radiusMd),
+      ),
       child: Container(
         margin: const EdgeInsets.only(bottom: 4),
         child: ListTile(
+          key: _destinationKey(item.route),
           dense: true,
           leading: Icon(
             isSelected ? item.iconActive : item.icon,
@@ -380,7 +395,9 @@ class NavMobileBar extends StatelessWidget {
             shadowColor: scheme.primary.withValues(alpha: .32),
             shape: RoundedRectangleBorder(
               side: BorderSide(color: scheme.outlineVariant),
-              borderRadius: BorderRadius.circular(GinataFinish.of(context).radius(compact ? 26 : 32)),
+              borderRadius: BorderRadius.circular(
+                GinataFinish.of(context).radius(compact ? 26 : 32),
+              ),
             ),
             clipBehavior: Clip.antiAlias,
             child: NavigationBarTheme(
@@ -422,6 +439,7 @@ class NavMobileBar extends StatelessWidget {
                 destinations: [
                   for (var i = 0; i < items.length; i++)
                     NavigationDestination(
+                      key: _destinationKey(items[i].route),
                       tooltip: items[i].label,
                       label: narrow && i == 2 ? "Dates" : items[i].label,
                       icon: AnimatedScale(
@@ -429,11 +447,21 @@ class NavMobileBar extends StatelessWidget {
                         scale: selected == i ? 1.08 : .9,
                         curve: Curves.easeOutBack,
                         child: AnimatedContainer(
-                          duration: duration, width: 36, height: 30,
+                          duration: duration,
+                          width: 36,
+                          height: 30,
                           decoration: BoxDecoration(
-                            color: selected == i ? scheme.primary : Colors.transparent,
-                            borderRadius: BorderRadius.circular(GinataFinish.of(context).radius(14))),
-                          child: Icon(selected == i ? items[i].iconActive : items[i].icon, size: 22),
+                            color: selected == i
+                                ? scheme.primary
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(
+                              GinataFinish.of(context).radius(14),
+                            ),
+                          ),
+                          child: Icon(
+                            selected == i ? items[i].iconActive : items[i].icon,
+                            size: 22,
+                          ),
                         ),
                       ),
                     ),

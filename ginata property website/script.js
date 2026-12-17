@@ -16,6 +16,7 @@ menuToggle.addEventListener('click', () => {
     closeMenu();
   } else {
     navigation.classList.add('open');
+    navigation.scrollTop = 0;
     menuToggle.setAttribute('aria-expanded', 'true');
     menuToggle.setAttribute('aria-label', 'Close navigation');
   }

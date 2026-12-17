@@ -696,7 +696,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
                   constraints: const BoxConstraints(minHeight: 112),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(16),
-                    gradient: GinataColors.portfolioGradient,
+                    gradient: GinataFinish.of(context).eclipse ? GinataFinish.of(context).banner : GinataColors.portfolioGradient,
                   ),
                   child: Stack(
                     children: [
@@ -727,7 +727,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
                                         ? 'Add your first home'
                                         : '$_propertyCount ${_propertyCount == 1 ? "Property" : "Properties"} Managed',
                                     style: TextStyle(
-                                      color: GinataColors.primary, fontSize: 16,
+                                      color: GinataColors.primaryOf(context), fontSize: 16,
                                       fontWeight: FontWeight.bold,
                                     ),
                                     maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -742,7 +742,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
                                 color: GinataColors.primaryOf(context).withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: Icon(Icons.arrow_forward, color: GinataColors.primary, size: 20),
+                              child: Icon(Icons.arrow_forward, color: GinataColors.primaryOf(context), size: 20),
                             ),
                           ],
                         ),

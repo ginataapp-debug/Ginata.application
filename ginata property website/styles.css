@@ -675,7 +675,7 @@ dialog h2{font-size:30px}
   box-shadow:0 22px 60px -35px #194f3a80;
 }
 [data-appearance="sage"] .preview-main{
-  background:radial-gradient(ellipse at the top left,var(--sage),transparent 65%),var(--paper);
+  background:radial-gradient(ellipse at top left,var(--sage),transparent 65%),var(--paper);
 }
 [data-appearance="sage"] .preview-main .today-card,
 [data-appearance="sage"] .preview-main .metrics>div{
@@ -708,14 +708,14 @@ dialog h2{font-size:30px}
   font-weight: 600;
   letter-spacing: -.045em;
 }
-:root[data-appearance="sage"] :is(.feature-card,.download-card,.account-card) {
+:root[data-appearance="sage"] :is(.feature-card,.download-card,.account-card):not(.feature-green) {
   background: rgb(241 250 247 / 83%);
   border: 1px solid rgb(255 255 255 / 72%);
   border-radius: var(--radius);
   box-shadow: 0 12px 32px rgb(0 71 63 / 7%);
 }
 :root[data-appearance="sage"] .button {border-radius: 28px}
-:root[data-appearance="boutique"] :is(.feature-card,.download-card,.account-card) {
+:root[data-appearance="boutique"] :is(.feature-card,.download-card,.account-card):not(.feature-green) {
   border-radius: var(--radius);
   background: var(--paper);
   border: 1px solid var(--line);
@@ -763,3 +763,34 @@ dialog h2{font-size:30px}
   & .hero-photo::after {background: linear-gradient(transparent 30%,#101113ce)}
   & dialog::backdrop {background: #060608bf}
 }
+
+/* Keep navigation and preview labels readable across palettes. */
+.site-header,.site-header.scrolled {background:var(--cream)}
+.preview-appearance {flex-wrap:wrap;row-gap:10px}
+.cloud-link {display:inline-flex;gap:.55em;align-items:center;padding:9px 15px;
+  color:var(--ink);border-radius:999px;background:var(--surface-subdued);
+  border:1px solid var(--line);font-size:13px;font-weight:600;min-height:44px}
+.cloud-link:hover {border-color:currentColor}
+.photo-caption {background:#132c26;color:#fff;padding:6px 12px;width:fit-content;
+  max-width:calc(100% - 52px);border-radius:12px}
+:root :is(.preview-sidebar>small,.side-tab,.feature-number,.step-top>span,.faq-decoration,.footer-signoff,.footer-bottom,.footer-bottom a,.simple-footer) {color:var(--muted)}
+.preview-sidebar>small,.side-tab,.feature-number,.footer-bottom {font-size:11px}
+:root .side-tab.active {color:var(--green);background:var(--sage)}
+:root:not([data-appearance="eclipse"]) .avatar-peach {color:#743b1b}
+:root:not([data-appearance="eclipse"]) .feature-green {background:var(--green);color:#fff}
+:root:not([data-appearance="eclipse"]) .feature-green :is(p,.feature-bottom,.feature-number) {color:#f0f4ec}
+:root:not([data-appearance="eclipse"]) .price-badge {background:#794a1d;color:white}
+.price-card:not(.price-card-featured) .price-tag {color:var(--muted)}
+:root[data-appearance="sage"] .preview-main :is(.today-card,.metrics>div) {background:var(--paper);color:var(--ink)}
+:root[data-appearance="sage"] .preview-main .metrics>div:first-child {background:var(--green);color:white}
+:root[data-appearance="sage"] .preview-main .metrics>div:first-child :is(strong,span,small,p) {color:white}
+@media(max-height:480px) and (max-width:1000px){
+  .site-nav.open {overflow:auto;max-height:calc(100dvh - 96px);overscroll-behavior:contain}
+  .site-header {height:66px}
+}
+@media(prefers-reduced-motion:reduce){
+  html {scroll-behavior:auto}
+  .reveal {opacity:1!important;transform:none!important}
+}
+:root .sidebar-bottom small {color:var(--muted);font-size:10px;letter-spacing:.5px}
+:root[data-appearance="eclipse"] .faq-decoration {color:var(--muted)}

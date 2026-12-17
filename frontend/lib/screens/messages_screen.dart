@@ -272,9 +272,12 @@ class _MessagesScreenState extends State<MessagesScreen> with VisibleWorkspaceRe
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: SafeArea(bottom:false,child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:720),child:Column(
+      body: SafeArea(bottom:false,child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:720),child:LayoutBuilder(builder:(context,box){
+        final landscape=box.maxHeight<420;
+        final typing=box.maxHeight<215;
+        return Column(
         children: [
-          Padding(padding:const EdgeInsets.fromLTRB(16,8,16,4),child:ClipRRect(
+          if(!landscape) Padding(padding:const EdgeInsets.fromLTRB(16,8,16,4),child:ClipRRect(
             borderRadius:BorderRadius.circular(22),
             child:MessageBanner(
               title:'Messages',
@@ -284,9 +287,9 @@ class _MessagesScreenState extends State<MessagesScreen> with VisibleWorkspaceRe
                 style:IconButton.styleFrom(backgroundColor:Theme.of(context).colorScheme.surface,foregroundColor:Theme.of(context).colorScheme.onSurface),
                 icon:const Icon(Icons.add_rounded)),
             ))),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: SizedBox(width: double.infinity, child: SegmentedButton<bool>(
+          if(!typing || _team) Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: landscape?0:6),
+            child:Row(children:[Expanded(child: SegmentedButton<bool>(
               showSelectedIcon: false,
               style:SegmentedButton.styleFrom(
                 selectedBackgroundColor:Theme.of(context).colorScheme.primary,selectedForegroundColor:Theme.of(context).colorScheme.onPrimary,
@@ -301,14 +304,17 @@ class _MessagesScreenState extends State<MessagesScreen> with VisibleWorkspaceRe
               selected: {_team},
               onSelectionChanged: (value) => setState(() => _team = value.single),
             )),
+            if(landscape && !_team) IconButton(tooltip:'New template',onPressed:()=>_openEditor(),icon:const Icon(Icons.add_circle_outline)),
+            ]),
           ),
           if (_team) const Expanded(child: TeamWorkspaceScreen(embedded: true))
           else ...[
           Padding(
+            key: const ValueKey("template-search"),
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: _buildSearchField(),
           ),
-          Padding(
+          if(!typing) Padding(
             padding: const EdgeInsets.only(top: 4),
             child: _buildCategoryChips(),
           ),
@@ -321,7 +327,7 @@ class _MessagesScreenState extends State<MessagesScreen> with VisibleWorkspaceRe
           ),
           ],
         ],
-      )))),
+      );})))),
     );
   }
 

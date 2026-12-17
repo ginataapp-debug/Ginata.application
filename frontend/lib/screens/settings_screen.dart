@@ -1,3 +1,5 @@
+import 'notification_styles.dart';
+import '../widgets/ginata_notice.dart';
 import 'template_settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -222,6 +224,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 22),
+          ValueListenableBuilder<NoticeStyle>(
+            valueListenable: NoticePreference.current,
+            builder: (context, style, _) => _settingsTile(
+              context,
+              icon: Icons.cloud_outlined,
+              title: 'Notification clouds',
+              subtitle: '${style.label} · Preview all 10 styles',
+              screen: const NotificationStyles(),
+            ),
+          ),
+          const SizedBox(height: 16),
           _sectionLabel('WORKSPACE'),
           _settingsTile(
             context,

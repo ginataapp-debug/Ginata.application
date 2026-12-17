@@ -42,6 +42,14 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.enterText(find.byType(TextField), 'missing');
       await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(740, 360);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('missing'), findsOneWidget);
+      tester.view.resetViewInsets();
+      tester.view.physicalSize = const Size(320, 680);
+      await tester.pumpAndSettle();
       expect(find.text('Clear filters'), findsOneWidget);
       await tester.tap(find.text('Clear filters'));
       await tester.pumpAndSettle();

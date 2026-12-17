@@ -215,6 +215,12 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        await tester.binding.setSurfaceSize(const Size(740, 360));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byTooltip('Dismiss notification')).height, greaterThanOrEqualTo(48));
+        await tester.binding.setSurfaceSize(const Size(320, 640));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('New check-in for Garden Villa'));
         await tester.tap(find.byTooltip('Dismiss notification'));
         expect(tester.takeException(), isNull);

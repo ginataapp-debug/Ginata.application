@@ -1,3 +1,4 @@
+import 'screens/notification_styles.dart';
 import 'screens/workspace_menu.dart';
 import 'screens/share_homes.dart';
 import 'dart:async';
@@ -44,7 +45,7 @@ import 'screens/workspace_tour.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await ThemeController.instance.load();
+  await Future.wait([ThemeController.instance.load(),NoticePreference.load()]);
   runApp(const GinataApp());
 }
 
@@ -75,6 +76,9 @@ class GinataApp extends StatelessWidget {
         },
         onGenerateInitialRoutes: (route) {
           final location = Uri.base;
+          if (kIsWeb && location.path == '/app/' && location.query == 'preview=clouds' && location.fragment.isEmpty) {
+            return [MaterialPageRoute<void>(builder: (_) => const NotificationStyles(standalone:true))];
+          }
           final adminRoute =
               location.queryParameters['console'] == 'admin' ||
               _isAdminPath(route) ||

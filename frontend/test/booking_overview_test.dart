@@ -128,7 +128,7 @@ void main() {
       find.text('Guide'),
       find.textContaining('Topics'),
       find.text('Protect your dates'),
-      find.text('Open section'),
+      find.text('Calendar'),
     ]) {
       await t.ensureVisible(f);
       await t.tap(f);

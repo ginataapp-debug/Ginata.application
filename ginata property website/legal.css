@@ -252,3 +252,5 @@ footer.legal-footer {
   th, td { padding: 8px; }
   footer.legal-footer { flex-direction: column; }
 }
+
+:root .eyebrow, :root .card-kicker {color:var(--muted)}

@@ -168,6 +168,7 @@ void main() {
           (const Size(320, 640), 1.3),
           (const Size(390, 844), 1.0),
           (const Size(740, 360), 1.0),
+          (const Size(844, 390), 1.15),
         ]) {
           t.view.physicalSize = size;
           await t.pumpWidget(
