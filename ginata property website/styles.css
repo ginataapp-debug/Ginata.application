@@ -191,7 +191,7 @@ h3,h4{line-height:1.35}
 .calendar-weekdays,.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:3px}
 .calendar-weekdays{font-size:8px;color:#a0a68f;margin-bottom:4px}
 .calendar-grid button{background:none;border-radius:5px;aspect-ratio:1;min-height:27px;font-size:9px;padding:0}
-.calendar-grid button.booked{background:#e9efdf;color:#637e50}
+.calendar-grid button.booked{background:#e9efdf;color:#637e50;text-decoration:underline 2px;text-underline-offset:4px}
 .calendar-grid button[aria-pressed="true"]{background:var(--green);color:white}
 .calendar-grid button:hover{box-shadow:inset 0 0 0 1px #759267}
 .calendar-legend{margin-top:9px;display:flex;align-items:center;gap:5px;font-size:6px;color:#88927c;flex-wrap:wrap}

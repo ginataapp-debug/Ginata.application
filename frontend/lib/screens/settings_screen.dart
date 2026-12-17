@@ -16,9 +16,10 @@ import 'workspace_tour.dart';
 /// Unified workspace settings: appearance, account, billing, team, branding,
 /// support and session controls in one place.
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, this.onSignOut});
+  const SettingsScreen({super.key, this.onSignOut, this.onOpenGuide});
 
   final Future<void> Function()? onSignOut;
+  final VoidCallback? onOpenGuide;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -269,7 +270,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ListTile(
             leading: const Icon(Icons.play_circle_outline),
             title: const Text('Quick start guide'),
-            onTap: () => showWorkspaceTour(context, staff: (AuthService.tourProfile?.role ?? 'owner') != 'owner'),
+            onTap: widget.onOpenGuide ??
+                () => showWorkspaceTour(
+                  context,
+                  staff: (AuthService.tourProfile?.role ?? 'owner') != 'owner',
+                ),
           ),
           _actionTile(
             context,

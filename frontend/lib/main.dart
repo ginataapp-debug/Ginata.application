@@ -710,6 +710,25 @@ class _MainNavigationShellState extends State<MainNavigationShell> with WidgetsB
     }
   }
 
+  Future<void> _openGuide() => showWorkspaceTour(
+    context,
+    onOpen: _openLesson,
+    staff: (AuthService.tourProfile?.role ?? 'owner') != 'owner',
+  );
+
+  Future<void> _openSettings() async {
+    final startGuide = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (settingsContext) => SettingsScreen(
+          onSignOut: _signOutToEntry,
+          onOpenGuide: () => Navigator.of(settingsContext).pop(true),
+        ),
+      ),
+    );
+    // Show the guide over the workspace so its navigation targets are visible.
+    if (mounted && startGuide == true) await _openGuide();
+  }
+
   Future<void> _showMoreMenu() async {
     final tool = await showModalBottomSheet<Tool>(
       context: context,
@@ -741,8 +760,8 @@ class _MainNavigationShellState extends State<MainNavigationShell> with WidgetsB
       case Tool.reports: open(const ReportsScreen());
       case Tool.brand: _onTabSelected(6);
       case Tool.subscription: open(const SubscriptionScreen());
-      case Tool.settings: open(SettingsScreen(onSignOut: _signOutToEntry));
-      case Tool.guide: showWorkspaceTour(context, onOpen: _openLesson, staff: (AuthService.tourProfile?.role ?? 'owner') != 'owner');
+      case Tool.settings: await _openSettings();
+      case Tool.guide: await _openGuide();
       case Tool.admin: if (_isSuperAdmin) await _openAdminConsole();
       case Tool.logout: await _signOutToEntry();
       case Tool.alerts: _showNotifications();
@@ -796,11 +815,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> with WidgetsB
         currentRoute: routesByIndex[_currentIndex],
         onMoreSelected: _showMoreMenu,
         onAdminSelected: _isSuperAdmin ? _openAdminConsole : null,
-        onSettingsSelected: () => Navigator.of(context).push<void>(
-          MaterialPageRoute(
-            builder: (_) => SettingsScreen(onSignOut: _signOutToEntry),
-          ),
-        ),
+        onSettingsSelected: _openSettings,
         screens: {
           '/': HomeDashboardScreen(
             onNavigateTab: _onTabSelected,

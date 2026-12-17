@@ -48,7 +48,15 @@ with sync_playwright() as pw:
    if tab=='calendar':
     p.locator('#previous-month').click()
     p.locator('#next-month').click()
-    p.locator('.calendar-grid button').nth(11).click()
+    days=p.locator('.calendar-grid button')
+    assert p.locator('.calendar-grid button[aria-label*="sample stay"]').count()==8
+    assert 'sample stay' not in days.nth(9).get_attribute('aria-label')
+    assert 'sample guest movement' in days.nth(10).get_attribute('aria-label')
+    stay=days.nth(11)
+    assert 'sample stay' in stay.get_attribute('aria-label')
+    assert stay.evaluate("e=>getComputedStyle(e).textDecorationLine")=='underline'
+    stay.click()
+    assert stay.get_attribute('aria-pressed')=='true'
    elif tab=='finances':
     profit=p.locator('#finance-profit').inner_text()
     p.locator('#finance-property').select_option(index=1)
@@ -69,6 +77,12 @@ with sync_playwright() as pw:
     p.locator('.menu-toggle').click()
     assert p.locator('#site-nav').is_visible()
     p.keyboard.press('Escape')
+    assert p.locator('.menu-toggle').get_attribute('aria-expanded')=='false'
+    p.locator('.menu-toggle').click()
+    p.locator('#site-nav a').last.focus()
+    assert p.locator('#site-nav').is_visible()
+    p.keyboard.press('Tab')
+    assert not p.locator('#site-nav').is_visible()
     assert p.locator('.menu-toggle').get_attribute('aria-expanded')=='false'
   for page in ['download','privacy','account-deletion']:
    p.goto((root/(page+'.html')).as_uri())

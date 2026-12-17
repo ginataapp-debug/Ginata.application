@@ -23,6 +23,9 @@ menuToggle.addEventListener('click', () => {
 });
 
 navigation.querySelectorAll('a, button').forEach(element => element.addEventListener('click', closeMenu));
+header.addEventListener('focusout', event => {
+  if (event.relatedTarget && !header.contains(event.relatedTarget)) closeMenu();
+});
 document.addEventListener('click', event => {
   if (!header.contains(event.target)) closeMenu();
 });
@@ -164,7 +167,9 @@ function renderCalendar() {
     const booked = year === 2026 && month === 10 && day >= 11 && day <= 18;
     button.classList.toggle('booked', booked);
     button.setAttribute('aria-pressed', String(key === dateKey(selectedDate)));
-    button.setAttribute('aria-label', `${date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${sampleEvents[key] ? ', sample guest movement' : ''}`);
+    const dateLabel = date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    button.setAttribute('aria-label', dateLabel + (booked ? ', sample stay' : '') +
+      (sampleEvents[key] ? ', sample guest movement' : ''));
     button.addEventListener('click', () => {
       selectedDate = date;
       calendarDays.querySelectorAll('button').forEach(dayButton => dayButton.setAttribute('aria-pressed', String(dayButton === button)));

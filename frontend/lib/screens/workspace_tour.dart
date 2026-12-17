@@ -188,7 +188,7 @@ class _GuideState extends State<_Guide> {
       GuideTarget.calendar => ('/calendar', 'Calendar'),
       GuideTarget.stays => ('/reservations', 'Stays'),
       GuideTarget.checkins => ('/guest-forms', 'Guest check-ins'),
-      GuideTarget.team => ('/messages', 'Team tasks'),
+      GuideTarget.team => ('/more', 'Team tasks'),
       GuideTarget.invoices => ('/invoices', 'Invoice Studio'),
       GuideTarget.finance => ('/finances', 'Finances'),
       null => ('', ''),

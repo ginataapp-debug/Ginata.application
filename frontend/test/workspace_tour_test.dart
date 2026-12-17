@@ -1,8 +1,34 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ginata_app/screens/settings_screen.dart';
 import 'package:ginata_app/screens/workspace_tour.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('Settings delegates the guide to the workspace when available', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    const storage = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      storage,
+      (_) async => null,
+    );
+    var opened = false;
+    await tester.pumpWidget(
+      MaterialApp(home: SettingsScreen(onOpenGuide: () => opened = true)),
+    );
+    await tester.pumpAndSettle();
+    final guide = find.text('Quick start guide');
+    await tester.scrollUntilVisible(guide, 250);
+    await tester.pumpAndSettle();
+    await tester.tap(guide);
+    await tester.pumpAndSettle();
+    expect(opened, isTrue);
+    expect(find.byTooltip('Close guide'), findsNothing);
+  });
+
   testWidgets('small landscape, reduced motion, tip, topics and deep link', (
     tester,
   ) async {
@@ -51,6 +77,11 @@ void main() {
     expect(find.text('Protect your dates'), findsOneWidget);
     await press('Calendar');
     expect(opened, GuideTarget.calendar);
+    await press('Guide');
+    await press('Topics  1/9');
+    await press('Work with your team');
+    await press('Team tasks');
+    expect(opened, GuideTarget.team);
     expect(tester.takeException(), isNull);
   });
   for (final staff in [false, true]) {
