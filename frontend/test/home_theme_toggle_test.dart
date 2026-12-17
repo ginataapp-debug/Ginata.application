@@ -56,6 +56,57 @@ void main() {
     }
   });
 
+  testWidgets('portfolio text contrasts at every gradient stop in every theme', (
+    tester,
+  ) async {
+    final original = ApiService.client;
+    addTearDown(() {
+      ApiService.client.close();
+      ApiService.client = original;
+      tester.view.reset();
+    });
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 3200);
+    ApiService.client = MockClient((request) async {
+      final body = switch (request.url.pathSegments.last) {
+        'properties' => [
+          {'id': 'p', 'name': 'House'},
+        ],
+        'reservations' => [],
+        _ => {},
+      };
+      return http.Response(jsonEncode(body), 200);
+    });
+    for (final theme in GinataAppearance.values) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildGinataTheme(theme),
+          home: HomeDashboardScreen(onNavigateTab: (_) {}),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final heading = find.text('YOUR PORTFOLIO');
+      final card = tester.widget<Container>(
+        find.ancestor(of: heading, matching: find.byType(Container)).first,
+      );
+      final gradient = (card.decoration! as BoxDecoration).gradient!;
+      for (final label in [heading, find.text('1 Property Managed')]) {
+        final ink = tester.widget<Text>(label).style!.color!;
+        for (final stop in gradient.colors) {
+          final levels = [
+            Color.alphaBlend(ink, stop).computeLuminance(),
+            stop.computeLuminance(),
+          ]..sort();
+          expect(
+            (levels.last + .05) / (levels.first + .05),
+            greaterThanOrEqualTo(4.5),
+            reason: '$theme on $stop',
+          );
+        }
+      }
+    }
+  });
+
   test('all four appearances are distinct and persist locally', () async {
     final controller = ThemeController.instance;
     await controller.load();

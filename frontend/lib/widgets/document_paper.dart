@@ -16,7 +16,7 @@ String workspaceLayout(Map<String, dynamic> template) {
       : 'minimalist_luxury';
 }
 
-Color _ink(dynamic hex, Color fallback) {
+Color documentInk(dynamic hex, Color fallback) {
   final value = int.tryParse(
     (hex ?? '').toString().replaceFirst('#', ''),
     radix: 16,
@@ -110,7 +110,7 @@ class DocumentStylePicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final saved = workspaceLayout(template);
     final current = value.isEmpty ? saved : value;
-    final ink = _ink(template['primary_color'], const Color(0xff003329));
+    final ink = documentInk(template['primary_color'], const Color(0xff003329));
     final colors = Theme.of(context).colorScheme;
     Future<void> choose() async {
       final result = await showModalBottomSheet<String>(
@@ -251,8 +251,11 @@ class DocumentPaper extends StatelessWidget {
   Widget build(BuildContext context) {
     final classic = layout == 'classic_monograph';
     final bold = layout == 'modern_corporate';
-    final ink = _ink(template['primary_color'], const Color(0xff003329));
-    final accent = _ink(template['secondary_color'], const Color(0xff466557));
+    final ink = documentInk(template['primary_color'], const Color(0xff003329));
+    final accent = documentInk(
+      template['secondary_color'],
+      const Color(0xff466557),
+    );
     final tint = Color.alphaBlend(ink.withValues(alpha: .065), Colors.white);
     final border = ink.withValues(alpha: .17);
     final font = (template['font_family'] ?? '').toString().toLowerCase();

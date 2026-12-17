@@ -696,14 +696,14 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
                   constraints: const BoxConstraints(minHeight: 112),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(16),
-                    gradient: GinataFinish.of(context).eclipse ? GinataFinish.of(context).banner : GinataColors.portfolioGradient,
+                    gradient: GinataFinish.of(context).banner,
                   ),
                   child: Stack(
                     children: [
                       Positioned(
                         right: -20, top: -20,
-                        child: Icon(Icons.villa_outlined, size: 140,
-                          color: GinataColors.secondary.withValues(alpha: 0.1)),
+                        child: const Icon(Icons.villa_outlined, size: 140,
+                          color: Colors.black12),
                       ),
                       Padding(
                         padding: const EdgeInsets.all(20),
@@ -716,8 +716,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
                                 children: [
                                   Text(
                                     _propertyCount == 0 ? 'GET STARTED' : 'YOUR PORTFOLIO',
-                                    style: TextStyle(
-                                      color: GinataColors.textMutedOf(context), fontSize: 10,
+                                    style: const TextStyle(
+                                      color: Colors.white, fontSize: 12,
                                       letterSpacing: 1.2, fontWeight: FontWeight.bold,
                                     ),
                                   ),
@@ -726,11 +726,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
                                     _propertyCount == 0
                                         ? 'Add your first home'
                                         : '$_propertyCount ${_propertyCount == 1 ? "Property" : "Properties"} Managed',
-                                    style: TextStyle(
-                                      color: GinataColors.primaryOf(context), fontSize: 16,
+                                    style: const TextStyle(
+                                      color: Colors.white, fontSize: 16,
                                       fontWeight: FontWeight.bold,
                                     ),
-                                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                                    softWrap: true,
                                   ),
                                 ],
                               ),
@@ -739,10 +739,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: GinataColors.primaryOf(context).withValues(alpha: 0.15),
+                                color: Colors.black26,
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: Icon(Icons.arrow_forward, color: GinataColors.primaryOf(context), size: 20),
+                              child: const Icon(Icons.arrow_forward, color: Colors.white, size: 20),
                             ),
                           ],
                         ),

@@ -8,6 +8,7 @@ import 'package:ginata_app/screens/organization_settings_screen.dart';
 import 'package:ginata_app/services/auth_service.dart';
 import 'package:ginata_app/services/api_service.dart';
 import 'package:ginata_app/theme/ginata_theme.dart';
+import 'package:ginata_app/widgets/document_paper.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -134,8 +135,16 @@ void main() {
     await tester.pumpAndSettle();
     final preset = find.text('Midnight & Brass');
     await scrollToVisible(preset);
+    Color? sampleInk(String name) => tester.widget<Text>(find.descendant(
+      of: find.byKey(ValueKey('sample-$name')), matching: find.text(name),
+    )).style?.color;
+    expect(sampleInk('Invoice'), const Color(0xff003329));
     await tester.tap(preset);
     await tester.pumpAndSettle();
+    expect(sampleInk('Invoice'), const Color(0xff101828));
+    expect(sampleInk('Receipt'), const Color(0xff101828));
+    expect(find.text('#101828  /  #B89758'), findsOneWidget);
+    expect(find.textContaining('Pale colours'), findsOneWidget);
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     final businessName = find.byWidgetPredicate((widget) =>
@@ -146,6 +155,12 @@ void main() {
     await tester.tap(find.text('Preview'));
     await tester.pumpAndSettle();
     expect(find.text('My guest house'), findsWidgets);
+    await tester.tap(find.text('Receipt'));
+    await tester.pumpAndSettle();
+    final paper = tester.widget<DocumentPaper>(find.byType(DocumentPaper));
+    expect(paper.receipt, isTrue);
+    expect(paper.template['secondary_color'], '#B89758');
+    expect(find.text('Amount received'), findsOneWidget);
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     await tester.enterText(businessName, 'My edited guest house');

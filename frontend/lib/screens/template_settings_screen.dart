@@ -66,6 +66,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
   bool _isSaving = false;
   bool _isApplying = false;
   bool _isPreviewing = false;
+  bool _sampleReceipt = false;
   String? _settingsLoadError;
   Map<String, String> _savedProfile = {};
 
@@ -815,20 +816,37 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
           ],
         ),
         const SizedBox(height: 12),
+        SegmentedButton<bool>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(value: false, label: Text('Invoice')),
+            ButtonSegment(value: true, label: Text('Receipt')),
+          ],
+          selected: {_sampleReceipt},
+          onSelectionChanged: (value) =>
+              setState(() => _sampleReceipt = value.single),
+        ),
+        const SizedBox(height: 8),
         const Text(
-          'Sample invoice · Save to set the workspace default.',
+          'Sample only · Save to set the workspace default.',
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 12),
         DocumentPaper(
           layout: _layoutStyle,
           template: _templatePayload(),
-          receipt: false,
+          receipt: _sampleReceipt,
           organization: {'name': _businessNameCtrl.text, 'logo_url': _logoUrl},
           data: {
             'issue_date': now,
             'due_date': now,
             'invoice_number': 'PREVIEW-001',
+            'receipt_number': 'PREVIEW-001',
+            'receipt_date': now,
+            'issued_to_name': 'Sample Guest',
+            'amount_received': 103000,
+            'payment_method': 'bank_transfer',
+            'remaining_balance': 0,
             'billing_name': 'Sample Guest',
             'status': 'draft',
             'currency': 'KES',
@@ -899,6 +917,164 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
     );
   }
 
+  Widget _brandPalette() {
+    final scheme = Theme.of(context).colorScheme;
+    final primary = documentInk(_primaryColor, const Color(0xff003329));
+    final secondary = documentInk(_secondaryColor, const Color(0xff466557));
+    final adjusted =
+        secondary != _hexToColor(_secondaryColor, secondary) ||
+        primary != _hexToColor(_primaryColor, primary);
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
+    Widget sample(String label, String detail) => AnimatedContainer(
+      key: ValueKey('sample-$label'),
+      duration: duration,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: primary.withValues(alpha: .28)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AnimatedContainer(height: 5, duration: duration, color: primary),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            style: TextStyle(
+              color: primary,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          Text(detail, style: TextStyle(color: secondary, fontSize: 12)),
+        ],
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Brand colours', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 8),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: sample('Invoice', 'Balance due')),
+            const SizedBox(width: 8),
+            Expanded(child: sample('Receipt', 'Amount paid')),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          '$_primaryColor  /  $_secondaryColor',
+          semanticsLabel:
+              'Selected colours $_primaryColor and $_secondaryColor',
+          style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+        ),
+        const SizedBox(height: 8),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final cols =
+                (constraints.maxWidth /
+                        (MediaQuery.textScalerOf(context).scale(136) + 8))
+                    .floor()
+                    .clamp(1, 3);
+            final width = (constraints.maxWidth - 8 * (cols - 1)) / cols;
+            return Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final preset in _colorPresets)
+                  SizedBox(width: width, child: _paletteChoice(preset, scheme)),
+              ],
+            );
+          },
+        ),
+        if (adjusted) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Pale colours use darker ink on paper for readability. Your selected colours are saved unchanged.',
+            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _paletteChoice(List<String> preset, ColorScheme scheme) {
+    final name = preset[0];
+    final selected =
+        _primaryColor.toUpperCase() == preset[1] &&
+        _secondaryColor.toUpperCase() == preset[2];
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? scheme.primaryContainer : scheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+            color: selected ? scheme.primary : scheme.outlineVariant,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => setState(() {
+            _primaryColor = preset[1];
+            _secondaryColor = preset[2];
+          }),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(7),
+                    child: Row(
+                      children: [
+                        for (final hex in preset.skip(1))
+                          Container(
+                            width: 14,
+                            height: 28,
+                            color: _hexToColor(hex, scheme.primary),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      name,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: selected
+                            ? scheme.onPrimaryContainer
+                            : scheme.onSurface,
+                      ),
+                    ),
+                  ),
+                  if (selected)
+                    Icon(
+                      Icons.check_circle_rounded,
+                      size: 18,
+                      color: scheme.onPrimaryContainer,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildDocumentDesignCard() {
     return _sectionCard(
       child: Column(
@@ -935,83 +1111,7 @@ class _TemplateSettingsScreenState extends State<TemplateSettingsScreen> {
                 setState(() => _fontFamily = v ?? 'Plus Jakarta Sans'),
           ),
           const SizedBox(height: 16),
-          const Text(
-            'Brand Colors',
-            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: _colorPresets.map((preset) {
-              final name = preset[0];
-              final p = preset[1];
-              final s = preset[2];
-              final selected =
-                  _primaryColor.toLowerCase() == p.toLowerCase() &&
-                  _secondaryColor.toLowerCase() == s.toLowerCase();
-              return InkWell(
-                borderRadius: BorderRadius.circular(10),
-                onTap: () => setState(() {
-                  _primaryColor = p;
-                  _secondaryColor = s;
-                }),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? GinataColors.secondaryContainer.withValues(alpha: 0.5)
-                        : GinataColors.surfaceSubduedOf(context),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: selected
-                          ? GinataColors.primary
-                          : GinataColors.outlineVariantOf(context),
-                      width: selected ? 1.5 : 1,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 14,
-                        height: 14,
-                        decoration: BoxDecoration(
-                          color: _hexToColor(p, GinataColors.primary),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Container(
-                        width: 14,
-                        height: 14,
-                        decoration: BoxDecoration(
-                          color: _hexToColor(s, GinataColors.secondary),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          name,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: selected
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                            color: GinataColors.textPrimaryOf(context),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
+          _brandPalette(),
           const SizedBox(height: 16),
           TextFormField(
             controller: _paymentInstructionsCtrl,
