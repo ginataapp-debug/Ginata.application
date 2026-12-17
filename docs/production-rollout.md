@@ -1,5 +1,15 @@
 # Ginata production rollout · 16 December 2026
 
+## 18 December 2026 · Build 17
+
+- Release source fb35d8b. [Android universal APK](https://github.com/ginataapp-debug/Ginata.application/releases/tag/android-v1.0.0-build.17) matches build 16's signer. Public download checked against SHA-256 `b5785caffe5ba346473cef3725b6890c7aa806fc9b45de3a4f96f75474b1c244`.
+- [Notification clouds](https://ginata.co.ke/app/?preview=clouds) offers 10 selectable animations. Settings stores the selection per device. Forest Mist is the default. The gallery uses sample data.
+- Quick start follows navigation targets and retains progress across rotation. Short landscape uses a floating panel. Messages adjusts for keyboard space. Marketing updates cover theme contrast, landscape menu scrolling, preview states and the gallery link.
+- Verified with Dart analysis, 195 Flutter tests, release web build, Chromium gallery selection and persistence, a fixture-based host guide walkthrough and four marketing themes at eleven widths. Run `python scripts/test_marketing.py` with Playwright and Chromium installed to check contrast and interactions.
+- Installed over build 16 on PHQ110 with ADB. Confirmed checksum, signed-in launch, portfolio, changes to three palette presets, and both sample document views without saving account changes. Native sign-in and background alerts still need separate checks.
+- Home uses a dark banner for every theme. Document colours show live invoice and receipt samples, a selection marker and a warning for pale ink. Verify live /deployment.json and the download button after Pages finishes.
+- Backend 39d8f55 was tested in the combined local checkout. 239 SQLite suite tests passed, with 24 skips covered by 24 passing isolated PostgreSQL cases. Review dependency deprecations.  Prior backend and backup follow-ups remain separate. No database or backend changes in this release.
+
 ## 17 December 2026 · Build 16 and remote work
 
 - Release source b1d877d. Eclipse Noir theme names now use active card contrast. The connected PHQ110 retained the session and appearance across the in-place update. Verified the corrected labels on device. All 191 Flutter tests passed, including all 16 theme label combinations. Dart analysis clean.
