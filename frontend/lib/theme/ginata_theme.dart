@@ -209,10 +209,14 @@ class GinataFinish extends ThemeExtension<GinataFinish> {
   bool get eclipse => appearance == GinataAppearance.eclipse;
   bool get glass => appearance == GinataAppearance.sage;
   bool get boutique => appearance == GinataAppearance.boutique;
-  String? get headingFont => boutique ? 'Ginata Serif' : null;
+  bool get lagoon => appearance == GinataAppearance.lagoon;
+  String? get headingFont =>
+      lagoon ? 'Ginata Sans' : boutique ? 'Ginata Serif' : null;
 
   double radius(double original) => eclipse
       ? original * .78
+      : lagoon
+      ? original * .75
       : boutique
       ? original * .48
       : glass
@@ -229,6 +233,11 @@ class GinataFinish extends ThemeExtension<GinataFinish> {
       colors: [Color(0xff3a3b40), Color(0xff202125), Color(0xff101113)],
     ),
     GinataAppearance.classic => GinataColors.revenueGradient,
+    GinataAppearance.lagoon => const LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xff003e42), Color(0xff006465)],
+    ),
     GinataAppearance.sage => const LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
@@ -299,6 +308,18 @@ ThemeData buildGinataTheme([
       const Color(0xFF507E75),
       const Color(0xFFA4CFC3),
     ),
+    GinataAppearance.lagoon => (
+      const Color(0xffddf2ef),
+      const Color(0xfff4fcfa),
+      const Color(0xffe8f8f5),
+      const Color(0xffd1eeeb),
+      const Color(0xffbfe4df),
+      const Color(0xff00565a),
+      const Color(0xff285a59),
+      const Color(0xff073d40),
+      const Color(0xff4b827f),
+      const Color(0xff99c9c4),
+    ),
     GinataAppearance.boutique => (
       const Color(0xFFF2E5D6),
       const Color(0xFFFFF8EE),
@@ -327,7 +348,11 @@ ThemeData buildGinataTheme([
       : ThemeData.light(useMaterial3: true);
   final type = appearance == GinataAppearance.classic
       ? base.textTheme
-      : base.textTheme.apply(bodyColor: text, displayColor: text);
+      : base.textTheme.apply(
+          fontFamily: finish.lagoon ? finish.headingFont : null,
+          bodyColor: text,
+          displayColor: text,
+        );
   return base.copyWith(
     extensions: [finish],
     pageTransitionsTheme: dark
@@ -362,7 +387,7 @@ ThemeData buildGinataTheme([
     listTileTheme: ListTileThemeData(textColor: text, iconColor: textSecondary),
 
     textTheme: type.copyWith(
-      titleMedium: dark
+      titleMedium: dark || finish.lagoon
           ? type.titleMedium?.copyWith(
               letterSpacing: -.3,
               fontWeight: FontWeight.w600,
@@ -383,7 +408,7 @@ ThemeData buildGinataTheme([
         height: 1.3,
         fontWeight: FontWeight.w600,
       ),
-      bodySmall: base.textTheme.bodySmall?.copyWith(
+      bodySmall: type.bodySmall?.copyWith(
         color: appearance == GinataAppearance.classic
             ? GinataColors.textMuted
             : textSecondary,
@@ -461,7 +486,7 @@ ThemeData buildGinataTheme([
         side: BorderSide(
           color: finish.glass
               ? Colors.white.withValues(alpha: .72)
-              : finish.boutique || dark
+              : finish.boutique || finish.lagoon || dark
               ? divider
               : divider.withValues(alpha: .12),
         ),

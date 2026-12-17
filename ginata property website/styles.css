@@ -652,33 +652,52 @@ dialog h2{font-size:30px}
 }
 
 .preview-appearance{
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  gap:9px;
-  margin:0 auto 18px;
-  color:var(--ink);
-  font-size:13px;
-  font-weight:700;
+  margin:0 auto 24px; padding:0; border:0; min-width:0; max-width:780px;
 }
-.preview-appearance select{
-  min-height:42px;
-  border:1px solid var(--line);
-  border-radius:12px;
-  padding:7px 15px;
-  color:var(--ink);
-  background:var(--paper);
+.preview-appearance legend{
+  margin:auto; padding:0 0 12px; color:var(--muted); font-size:14px; font-weight:600;
 }
-[data-appearance="sage"] .app-preview{
+.palette-options{display:flex; flex-wrap:wrap; justify-content:center; gap:8px}
+.palette-options label{
+  position:relative; flex:1 1 104px; min-width:0; max-width:150px; cursor:pointer;
+}
+.palette-options input{
+  position:absolute; inset:0; width:100%; height:100%; opacity:0; margin:0; cursor:pointer;
+}
+.palette-options span{
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:7px; height:100%; padding:12px 5px; text-align:center; line-height:1.25;
+  font-size:13px; font-weight:600; border:1px solid var(--line); border-radius:14px;
+  color:var(--ink); background:var(--paper);
+}
+.palette-options input[value="classic"] + span{--swatches:#173e35 33%,#a5b79a 33% 67%,#e7e8dc 67%}
+.palette-options input[value="sage"] + span{--swatches:#00564c 33%,#b5dbd0 33% 67%,#f1faf7 67%}
+.palette-options input[value="lagoon"] + span{--swatches:#00564c 33%,#a4cfc3 33% 67%,#d4e9e3 67%}
+.palette-options input[value="boutique"] + span{--swatches:#682c43 33%,#d7bba8 33% 67%,#fff8ee 67%}
+.palette-options input[value="eclipse"] + span{--swatches:#101113 33%,#494a50 33% 67%,#f3f3f5 67%}
+.palette-options span::before{
+  content:""; width:45px; height:16px; border-radius:8px;
+  background:linear-gradient(105deg,var(--swatches)); box-shadow:inset 0 0 0 1px #80808055;
+}
+.palette-options input:hover + span{border-color:var(--green)}
+.palette-options input:focus-visible + span{outline:3px solid var(--ink); outline-offset:2px}
+.palette-options input:checked + span{
+  background:var(--sage); border-color:var(--green); box-shadow:inset 0 0 0 1px var(--green);
+}
+.palette-options input:checked + span::after{
+  content:""; position:absolute; right:10px; top:10px; width:5px; height:9px;
+  border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg);
+}
+:is([data-appearance="sage"],[data-appearance="lagoon"]) .app-preview{
   border-color:var(--line);
   background:var(--surface-raised);
   box-shadow:0 22px 60px -35px #194f3a80;
 }
-[data-appearance="sage"] .preview-main{
+:is([data-appearance="sage"],[data-appearance="lagoon"]) .preview-main{
   background:radial-gradient(ellipse at top left,var(--sage),transparent 65%),var(--paper);
 }
-[data-appearance="sage"] .preview-main .today-card,
-[data-appearance="sage"] .preview-main .metrics>div{
+:is([data-appearance="sage"],[data-appearance="lagoon"]) .preview-main .today-card,
+:is([data-appearance="sage"],[data-appearance="lagoon"]) .preview-main .metrics>div{
   background:color-mix(in srgb,var(--paper) 90%,transparent);
   border-color:var(--line);
 }
@@ -703,18 +722,18 @@ dialog h2{font-size:30px}
 }
 
 /* Share the host appearance while keeping the default design intact. */
-:root[data-appearance="sage"] :is(h1,h2,h3) {
+:root:is([data-appearance="sage"],[data-appearance="lagoon"]) :is(h1,h2,h3) {
   font-family: var(--sans);
   font-weight: 600;
   letter-spacing: -.045em;
 }
-:root[data-appearance="sage"] :is(.feature-card,.download-card,.account-card):not(.feature-green) {
+:root:is([data-appearance="sage"],[data-appearance="lagoon"]) :is(.feature-card,.download-card,.account-card):not(.feature-green) {
   background: rgb(241 250 247 / 83%);
   border: 1px solid rgb(255 255 255 / 72%);
   border-radius: var(--radius);
   box-shadow: 0 12px 32px rgb(0 71 63 / 7%);
 }
-:root[data-appearance="sage"] .button {border-radius: 28px}
+:root:is([data-appearance="sage"],[data-appearance="lagoon"]) .button {border-radius: 28px}
 :root[data-appearance="boutique"] :is(.feature-card,.download-card,.account-card):not(.feature-green) {
   border-radius: var(--radius);
   background: var(--paper);
@@ -723,7 +742,7 @@ dialog h2{font-size:30px}
 }
 :root[data-appearance="boutique"] :is(.button,.preview-tabs button) {border-radius: 7px}
 :root[data-appearance="boutique"] .button-dark:hover {background: #492032}
-:root:is([data-appearance="sage"],[data-appearance="boutique"]) .feature-card>p {color: var(--muted)}
+:root:is([data-appearance="sage"],[data-appearance="lagoon"],[data-appearance="boutique"]) .feature-card>p {color: var(--muted)}
 
 /* Eclipse keeps photos in colour and gives controls a silver active state. */
 :root[data-appearance="eclipse"] {
@@ -766,11 +785,6 @@ dialog h2{font-size:30px}
 
 /* Keep navigation and preview labels readable across palettes. */
 .site-header,.site-header.scrolled {background:var(--cream)}
-.preview-appearance {flex-wrap:wrap;row-gap:10px}
-.cloud-link {display:inline-flex;gap:.55em;align-items:center;padding:9px 15px;
-  color:var(--ink);border-radius:999px;background:var(--surface-subdued);
-  border:1px solid var(--line);font-size:13px;font-weight:600;min-height:44px}
-.cloud-link:hover {border-color:currentColor}
 .photo-caption {background:#132c26;color:#fff;padding:6px 12px;width:fit-content;
   max-width:calc(100% - 52px);border-radius:12px}
 :root :is(.preview-sidebar>small,.side-tab,.feature-number,.step-top>span,.faq-decoration,.footer-signoff,.footer-bottom,.footer-bottom a,.simple-footer) {color:var(--muted)}
@@ -781,9 +795,9 @@ dialog h2{font-size:30px}
 :root:not([data-appearance="eclipse"]) .feature-green :is(p,.feature-bottom,.feature-number) {color:#f0f4ec}
 :root:not([data-appearance="eclipse"]) .price-badge {background:#794a1d;color:white}
 .price-card:not(.price-card-featured) .price-tag {color:var(--muted)}
-:root[data-appearance="sage"] .preview-main :is(.today-card,.metrics>div) {background:var(--paper);color:var(--ink)}
-:root[data-appearance="sage"] .preview-main .metrics>div:first-child {background:var(--green);color:white}
-:root[data-appearance="sage"] .preview-main .metrics>div:first-child :is(strong,span,small,p) {color:white}
+:root:is([data-appearance="sage"],[data-appearance="lagoon"]) .preview-main :is(.today-card,.metrics>div) {background:var(--paper);color:var(--ink)}
+:root:is([data-appearance="sage"],[data-appearance="lagoon"]) .preview-main .metrics>div:first-child {background:var(--green);color:white}
+:root:is([data-appearance="sage"],[data-appearance="lagoon"]) .preview-main .metrics>div:first-child :is(strong,span,small,p) {color:white}
 @media(max-height:480px) and (max-width:1000px){
   .site-nav.open {overflow:auto;max-height:calc(100dvh - 96px);overscroll-behavior:contain}
   .site-header {height:66px}

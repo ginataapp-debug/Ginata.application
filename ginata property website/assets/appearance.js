@@ -1,12 +1,12 @@
 (() => {
   // Flutter's legacy SharedPreferences web plugin stores JSON under this key.
   const key = 'flutter.ginata_appearance';
-  const appearances = ['classic', 'sage', 'boutique', 'eclipse'];
+  const appearances = ['classic', 'sage', 'lagoon', 'boutique', 'eclipse'];
   const apply = (appearance) => {
     const current = appearances.includes(appearance) ? appearance : 'classic';
     document.documentElement.dataset.appearance = current;
-    const select = document.getElementById('site-appearance');
-    if (select) select.value = current;
+    const choice = document.querySelector(`#site-appearance input[value="${current}"]`);
+    if (choice) choice.checked = true;
     const chrome = document.querySelector('meta[name="theme-color"]');
     if (chrome) chrome.content = current === 'eclipse' ? '#101113' : '#173e35';
   };

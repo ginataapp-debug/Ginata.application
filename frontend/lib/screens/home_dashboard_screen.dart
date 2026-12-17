@@ -6,6 +6,7 @@ import '../theme/ginata_theme.dart';
 import '../theme/theme_controller.dart';
 import '../widgets/profile_avatar_button.dart';
 import 'property_utils.dart';
+import '../widgets/lagoon_overview.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../services/notification_center.dart';
@@ -283,10 +284,12 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
         : ((occupiedStays / _propertyCount) * 100).clamp(0, 100).round();
 
     final appearance = ThemeController.instance.appearance;
-    final todaysStays = scheduledStays.where((stay) {
+    final movements = scheduledStays.where((stay) {
       return _isSameDay(_dateOnly(stay['check_in_date']), today) ||
           _isSameDay(_dateOnly(stay['check_out_date']), today);
-    }).take(3).toList();
+    }).toList();
+    final todaysStays = movements.take(3).toList();
+    final lagoon = GinataFinish.of(context).lagoon;
 
     final recent = _reservations.where((r) => !todaysStays.contains(r)).take(3).toList();
     final agenda = Column(
@@ -448,11 +451,19 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
       body: RefreshIndicator(
         onRefresh: _loadDashboardData,
         color: GinataColors.primaryOf(context),
-        child: ListView(
+        child: DecoratedBox(
+          decoration: BoxDecoration(gradient: lagoon ? LagoonOverview.wash : null),
+          child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
           children: [
-            // Greeting
-            Row(
+            if (lagoon)
+              LagoonOverview(
+                host: _hostName, today: today, online: _isOnline,
+                gross: gross, collected: collected, pending: pendingBal,
+                profit: netProfit, period: period, loading: _isLoading,
+                stays: movements, onNavigate: widget.onNavigateTab,
+              )
+            else Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -534,7 +545,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
               _propertySpotlight(_featuredProperty!),
               const SizedBox(height: 12),
             ],
-            if (appearance == GinataAppearance.classic)
+            if (lagoon)
+              const SizedBox.shrink()
+            else if (appearance == GinataAppearance.classic)
               revenueCard
             else
               LayoutBuilder(
@@ -752,7 +765,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
                 ),
               ),
           ],
-        ),
+        )),
       ),
     );
   }

@@ -107,19 +107,28 @@ void main() {
     }
   });
 
-  test('all four appearances are distinct and persist locally', () async {
+  test('all five appearances are distinct and persist locally', () async {
     final controller = ThemeController.instance;
     await controller.load();
     expect(controller.appearance, GinataAppearance.classic);
     final backgrounds = GinataAppearance.values
         .map((choice) => buildGinataTheme(choice).scaffoldBackgroundColor)
         .toSet();
-    expect(backgrounds, hasLength(4));
+    expect(backgrounds, hasLength(5));
     for (final choice in GinataAppearance.values) {
       await controller.setAppearance(choice);
       await controller.load();
       expect(controller.appearance, choice);
     }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(ThemeController.preferenceKey, 'lagoon');
+    await controller.load();
+    expect(controller.appearance.label, 'Lagoon House');
+    final lagoon = buildGinataTheme(controller.appearance);
+    expect(lagoon.extension<GinataFinish>()!.lagoon, isTrue);
+    expect(lagoon.textTheme.titleLarge!.fontFamily, 'Ginata Sans');
+    final card = lagoon.cardTheme.shape! as RoundedRectangleBorder;
+    expect(card.side.color, lagoon.colorScheme.outlineVariant);
     await controller.setAppearance(GinataAppearance.classic);
   });
 

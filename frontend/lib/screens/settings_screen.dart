@@ -465,6 +465,7 @@ class _AppearanceOption extends StatelessWidget {
     final description = switch (option) {
       GinataAppearance.classic => 'Cream and forest green',
       GinataAppearance.sage => 'Jade glass and rounded cards',
+      GinataAppearance.lagoon => 'Pale aqua, teal outlines and crisp type',
       GinataAppearance.eclipse => 'Black canvas, graphite cards and silver type',
       GinataAppearance.boutique => 'Plum, parchment and serif titles',
     };

@@ -22,6 +22,20 @@
   --radius: 26px;
 }
 
+:root[data-appearance="lagoon"] {
+  --cream: #ddf2ef;
+  --paper: #eaf5f5;
+  --sage: #bee5de;
+  --surface-subdued: #cfece9;
+  --surface-raised: #f4fcfa;
+  --muted: #335f60;
+  --line: #99c9c4;
+  --green: #005655;
+  --green-mid: #205b59;
+  --ink: #133e3c;
+  --radius: 12px;
+}
+
 :root[data-appearance="boutique"] {
   --cream: #f2e5d6;
   --paper: #fff8ee;

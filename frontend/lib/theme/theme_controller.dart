@@ -7,6 +7,7 @@ enum GinataAppearance {
   classic('classic', 'Current Ginata'),
   sage('sage', 'Sage Glass'),
   boutique('boutique', 'Boutique Stays'),
+  lagoon('lagoon', 'Lagoon House'),
   eclipse('eclipse', 'Eclipse Noir');
 
   const GinataAppearance(this.preference, this.label);

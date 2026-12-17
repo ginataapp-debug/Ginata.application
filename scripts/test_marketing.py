@@ -33,12 +33,19 @@ with sync_playwright() as pw:
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.route('https://**',lambda r:r.abort())
  p.set_default_timeout(4500)
- for theme in ['classic','sage','boutique','eclipse']:
+ for theme in ['classic','sage','lagoon','boutique','eclipse']:
   p.goto((root/'index.html').as_uri())
-  p.select_option('#site-appearance',theme)
+  choice=p.locator(f'#site-appearance input[value="{theme}"]')
+  choice.check()
+  assert p.locator('html').get_attribute('data-appearance')==theme
+  if theme!='classic':
+   assert p.evaluate("JSON.parse(localStorage.getItem('flutter.ginata_appearance'))")==theme
+  p.reload()
+  assert choice.is_checked()
   p.evaluate('document.fonts.ready')
   assert p.evaluate('''()=>[...document.querySelectorAll('a[href^="#"]')].every(a=>!a.hash||document.getElementById(a.hash.slice(1)))''')
-  assert p.locator('a[href="app/?preview=clouds"]').is_visible()
+  assert not p.locator('a[href*="preview=clouds"]').count()
+  assert p.get_by_role('radio').count()==5
   issues={}
   for tab in ['overview','calendar','finances','messages']:
    p.locator('#tab-'+tab).click()
@@ -69,10 +76,18 @@ with sync_playwright() as pw:
   p.locator('#privacy-button').click()
   assert p.locator('dialog[open]').count()==1
   p.keyboard.press('Escape')
-  for w,h in [(320,640),(390,844),(844,390),(1366,900)]:
+  for w,h in [(320,640),(390,844),(844,390),(648,679),(1366,900)]:
    p.set_viewport_size(dict(width=w,height=h))
    p.wait_for_timeout(150)
    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+   if w==648:
+    choice.focus()
+    p.keyboard.press('ArrowRight')
+    assert not choice.is_checked()
+    p.keyboard.press('ArrowLeft')
+    assert choice.is_checked()
+    assert p.evaluate("JSON.parse(localStorage.getItem('flutter.ginata_appearance'))")==theme
+    assert choice.evaluate("e=>e.offsetHeight>=44 && e.offsetWidth>=44")
    if p.locator('.menu-toggle').is_visible():
     p.locator('.menu-toggle').click()
     assert p.locator('#site-nav').is_visible()
@@ -90,4 +105,9 @@ with sync_playwright() as pw:
   assert not issues, (theme,issues)
   print(theme,'passed',flush=True)
  assert not errors, errors
+ p.goto((root/'index.html').as_uri())
+ p.evaluate("""window.dispatchEvent(new StorageEvent('storage',{
+   key:'flutter.ginata_appearance',newValue:JSON.stringify('lagoon')}))""")
+ assert p.get_by_role('radio',name='Lagoon House').is_checked()
+ assert p.locator('html').get_attribute('data-appearance')=='lagoon'
  b.close()

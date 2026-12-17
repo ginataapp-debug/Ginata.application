@@ -100,16 +100,16 @@
     <section class="workspace-section section" id="workspace">
       <div class="container">
         <div class="section-heading centered reveal"><p class="eyebrow">A PLACE FOR EVERYTHING</p><h2>Your hosting day.<br> <em>With a little more clarity.</em></h2><p>From the first hello to the final receipt, see what matters.<br> Without jumping between spreadsheets and conversations.</p></div>
-        <div class="preview-appearance">
-          <label for="site-appearance">Appearance</label>
-          <select id="site-appearance">
-            <option value="classic">Current Ginata</option>
-            <option value="sage">Sage Glass</option>
-            <option value="boutique">Boutique Stays</option>
-            <option value="eclipse">Eclipse Noir</option>
-          </select>
-          <a class="cloud-link" href="app/?preview=clouds">Try 10 notification styles <span aria-hidden="true">↗</span></a>
-        </div>
+        <fieldset id="site-appearance" class="preview-appearance">
+          <legend>Choose your workspace palette</legend>
+          <div class="palette-options">
+            <label><input type="radio" name="appearance" value="classic" checked><span>Current Ginata</span></label>
+            <label><input type="radio" name="appearance" value="sage"><span>Sage Glass</span></label>
+            <label><input type="radio" name="appearance" value="lagoon"><span>Lagoon House</span></label>
+            <label><input type="radio" name="appearance" value="boutique"><span>Boutique Stays</span></label>
+            <label><input type="radio" name="appearance" value="eclipse"><span>Eclipse Noir</span></label>
+          </div>
+        </fieldset>
         <div class="preview-tabs" role="tablist" aria-label="Explore Ginata features">
           <button id="tab-overview" role="tab" aria-selected="true" aria-controls="panel-overview" data-tab="overview"><svg class="icon"><use href="#i-grid"/></svg> At a glance</button>
           <button id="tab-calendar" role="tab" aria-selected="false" aria-controls="panel-calendar" tabindex="-1" data-tab="calendar"><svg class="icon"><use href="#i-calendar"/></svg> Stay organised</button>
