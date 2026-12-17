@@ -387,8 +387,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
       ),
     );
 
-    return Scaffold(
+    final page = Scaffold(
+      backgroundColor: lagoon ? Colors.transparent : null,
       appBar: AppBar(
+        backgroundColor: lagoon ? Colors.transparent : null,
+        surfaceTintColor: Colors.transparent,
         titleSpacing: 16,
         title: Row(
           children: [
@@ -451,9 +454,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
       body: RefreshIndicator(
         onRefresh: _loadDashboardData,
         color: GinataColors.primaryOf(context),
-        child: DecoratedBox(
-          decoration: BoxDecoration(gradient: lagoon ? LagoonOverview.wash : null),
-          child: ListView(
+        child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
           children: [
             if (lagoon)
@@ -765,8 +766,13 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
                 ),
               ),
           ],
-        )),
+        ),
       ),
+    );
+    // Paint the wash once so it continues behind the toolbar and status bar.
+    return DecoratedBox(
+      decoration: BoxDecoration(gradient: lagoon ? LagoonOverview.wash : null),
+      child: page,
     );
   }
 

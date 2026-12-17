@@ -52,8 +52,8 @@ h3,h4{line-height:1.35}
 .announcement>.icon{width:13px;height:13px}
 .announcement a{margin-left:12px;font-weight:600}
 .announcement a span{padding-left:3px}
-.site-header{height:93px;position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--cream) 94%,transparent);backdrop-filter:blur(18px);border-bottom:1px solid transparent;transition:border-color .3s}
-.site-header.scrolled{border-bottom-color:var(--line)}
+.site-header{height:93px;position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--cream) 94%,transparent);backdrop-filter:blur(18px);border-bottom:0;}
+
 .nav-container{height:100%;display:flex;align-items:center;justify-content:space-between;gap:30px}
 .brand{display:inline-flex;align-items:center;gap:10px;flex-shrink:0}
 .brand img{width:33px;height:39px;object-fit:contain;mix-blend-mode:multiply}
@@ -808,3 +808,10 @@ dialog h2{font-size:30px}
 }
 :root .sidebar-bottom small {color:var(--muted);font-size:10px;letter-spacing:.5px}
 :root[data-appearance="eclipse"] .faq-decoration {color:var(--muted)}
+
+.site-header,.site-header.scrolled {border:0;box-shadow:none;background:var(--cream)}
+.site-header::after {
+  content:""; position:absolute;inset:100% 0 auto;height:18px;
+  background:linear-gradient(to bottom,var(--cream),transparent);
+  pointer-events:none;
+}
