@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <script src="assets/appearance.js"></script>
   <meta charset="UTF-8">
+  <script src="assets/appearance.js"></script>
   <meta name="referrer" content="no-referrer">
   <script>
     if (location.hostname === 'ginata-application.pages.dev' || location.hostname.endsWith('.ginata-application.pages.dev')) {
@@ -13,14 +13,78 @@
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#173e35">
-  <meta name="description" content="Meet Ginata: a calmer way to manage your properties, bookings, guest messages, payments and invoices. Thoughtfully made for short-stay hosts.">
-  <meta property="og:title" content="Ginata — Great stays. Calmer days.">
-  <meta property="og:description" content="Your properties, bookings and finances. Beautifully brought together. Discover a more thoughtful way to host.">
+  <meta name="description" content="Manage bookings, availability, guest requests and receipts for short stays in Kenya. Share a booking link, track balances and try Ginata Pro free for 7 days.">
+  <meta property="og:title" content="Short-Stay Property Management Software in Kenya | Ginata">
+  <meta property="og:description" content="Manage bookings, availability, guest requests and receipts for short stays in Kenya. Share a booking link, track balances and try Ginata Pro free for 7 days.">
   <link rel="canonical" href="https://ginata.co.ke/">
   <meta property="og:url" content="https://ginata.co.ke/">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="https://ginata.co.ke/assets/ginata-tree.png">
-  <title>Ginata — Great stays. Calmer days.</title>
+  <meta property="og:image" content="https://ginata.co.ke/assets/ginata-hosts.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Ginata dashboard with sample booking values, balances and guest arrivals">
+  <meta property="og:site_name" content="Ginata">
+  <meta property="og:locale" content="en_KE">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://ginata.co.ke/assets/ginata-hosts.png">
+  <script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://ginata.co.ke/#organization",
+      "name": "Ginata",
+      "url": "https://ginata.co.ke/",
+      "logo": "https://ginata.co.ke/assets/ginata-profile.png",
+      "email": "ginata.app@gmail.com"
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://ginata.co.ke/#website",
+      "url": "https://ginata.co.ke/",
+      "name": "Ginata",
+      "publisher": {
+        "@id": "https://ginata.co.ke/#organization"
+      }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "name": "Ginata",
+      "url": "https://ginata.co.ke/",
+      "applicationCategory": "BusinessApplication",
+      "operatingSystem": "Android, Web",
+      "downloadUrl": "https://ginata.co.ke/download",
+      "image": "https://ginata.co.ke/assets/ginata-hosts.png",
+      "publisher": {
+        "@id": "https://ginata.co.ke/#organization"
+      },
+      "offers": [
+        {
+          "@type": "Offer",
+          "name": "Starter monthly",
+          "price": "0",
+          "priceCurrency": "KES",
+          "url": "https://ginata.co.ke/#pricing"
+        },
+        {
+          "@type": "Offer",
+          "name": "Pro monthly",
+          "price": "999",
+          "priceCurrency": "KES",
+          "url": "https://ginata.co.ke/#pricing"
+        },
+        {
+          "@type": "Offer",
+          "name": "Premium monthly",
+          "price": "2499",
+          "priceCurrency": "KES",
+          "url": "https://ginata.co.ke/#pricing"
+        }
+      ]
+    }
+  ]
+}</script>
+  <title>Short-Stay Property Management Software in Kenya | Ginata</title>
   <link rel="icon" type="image/webp" href="assets/ginata-tree.webp">
   <link rel="preload" href="assets/dm-serif.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="assets/dm-sans-regular.ttf" as="font" type="font/ttf" crossorigin>
@@ -71,7 +135,7 @@
         <p class="eyebrow"><span class="status-dot"></span> YOUR SPACE TO HOST BETTER</p>
         <h1>Great stays.<br> <em>Calmer days.</em></h1>
         <p class="hero-description">You bring the hospitality.<br>  We bring everything else together.</p>
-        <p class="hero-detail">Your properties, bookings, guests and finances.<br class="desktop-break"> One thoughtful app. A little more peace of mind.</p>
+        <p class="hero-detail">Manage short stays in Kenya. Share a booking link, track guest balances and send receipts from your phone or laptop.</p>
         <div class="hero-actions"><a class="button button-dark" href="app/?mode=signup">Create your host account <svg class="icon"><use href="#i-arrow"/></svg></a><a class="button button-outline" href="download.html">Download mobile app <svg class="icon"><use href="#i-download"/></svg></a></div>
         <p class="hero-signin">Already hosting with Ginata? <a class="contact-link" href="app/">Sign in</a></p>
         <div class="hero-footnote"><svg class="icon"><use href="#i-phone"/></svg><svg class="icon"><use href="#i-monitor"/></svg><span>Made for Android &amp; web.<br> <strong>Made for the way you host.</strong></span></div>

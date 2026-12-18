@@ -1,5 +1,12 @@
 # Ginata development handoff
 
+## 18 December 2026 · Social launch and local Android testing
+
+- Marketing pages now describe short-stay management in Kenya. The home and download pages use a 1200 × 630 branded link preview. The homepage includes Organization, WebSite and SoftwareApplication JSON-LD with current monthly KES offers. Run scripts/test_site_metadata.py and scripts/test_marketing.py after pricing or website changes. Public indexing and search ranking are not guaranteed.
+- The local Release folder contains Ginata-social.zip with the eight-page guide, editable copy, signup links, campaign assets and trackers. Check handle availability and ownership before posting. No social accounts were created.
+- Open Ginata Phone/Start Ginata.cmd on the local Windows workstation. This ignored folder stores the Android 13 device and Quick Boot image. SDK tools remain on D. Use adb -s emulator-5576 to avoid targeting a USB phone. No Play Services on this image. Use test records only because the release APK targets production.
+- Build 19 and the backend remain unchanged. Verify mailbox delivery and backup recovery before scaling beyond the pilot.
+
 ## 18 December 2026 · Build 19 and first-host pilot
 
 - Release source 1a65aed. [Signed APK](https://github.com/ginataapp-debug/Ginata.application/releases/tag/android-v1.0.0-build.19) SHA-256 `db41fdea5cc55ab6966a360ee9b874387953e41d42a474c667c7543cd0b979a7`. Verified public download and Android update from build 17 through 18 to 19 on PHQ110. The app retained its host session. Selected Lagoon House in Settings, checked Home in both orientations, restored portrait lock.
