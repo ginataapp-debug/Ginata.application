@@ -1,5 +1,17 @@
 # Ginata development handoff
 
+## 20 December 2026 | Production build 23 and the 16:00 Nairobi launch decision
+
+The API guard is live. This supersedes the local-only build 23 note. Render deployed xjijou/Ginata main 18c0567. Cloudflare served ginataapp-debug/Ginata.application main acc20ad. The download update follows in this commit.
+
+- Booking creation and date or unit changes reject unavailable inventory. Historical guest-count edits remain possible. The complete API run passed 263 tests plus all 24 isolated PostgreSQL cases. No database migration, manual record edits, new payment processing or email provider changes.
+- 207 earlier Flutter checks, 19 web tests, marketing metadata and all five marketing themes passed. Chrome opened the production host app and admin login at 360 × 780, 780 × 360 and 1280 × 720. Anonymous requests to properties, reservations, expenses, team operations and admin session returned 401. One initial API call timed out after 25 seconds. Repeat warm checks succeeded. Recheck cold launch before admitting hosts.
+- [Universal Android 23](https://github.com/ginataapp-debug/Ginata.application/releases/tag/android-v1.0.0-build.23) retained the signed-in test host on Android 13. One of two homes was available. Only active homes appeared in the picker. No reservation was submitted. APK SHA-256 ea5e0d392ad4a43131543a4d3dbe857f91675f32339e75014382093b7cfce6e2. Google Play upload and device delivery remain unverified. Use version code 24 or higher next.
+- Production RLS covers all 53 public tables with zero direct anonymous or authenticated CRUD grants. Storage contains 47 private objects totalling 13,643,296 bytes. Six simulated recovery tests passed. Production media recovery is unverified.
+
+**Hold public onboarding until the following checks pass.** Run the private media vault with the owner at the recovery laptop. Confirm a private restore and reconcile 11 older documents and six images. Check a fresh Google login, verified admin Hosts and Payments, a signed-in worker after revocation, owner access to history and private photos, and owned iCal and Google Forms integrations. Keep M-Pesa disabled. Restrict testing to disposable workspaces. No public launch is scheduled.
+
+
 ## 18 December 2026 · Social launch and local Android testing
 
 - Marketing pages now describe short-stay management in Kenya. The home and download pages use a 1200 × 630 branded link preview. The homepage includes Organization, WebSite and SoftwareApplication JSON-LD with current monthly KES offers. Run scripts/test_site_metadata.py and scripts/test_marketing.py after pricing or website changes. Public indexing and search ranking are not guaranteed.
