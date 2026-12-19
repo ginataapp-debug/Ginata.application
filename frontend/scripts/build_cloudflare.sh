@@ -73,13 +73,20 @@ cat > "$OUTPUT_DIR/_headers" <<'EOF'
   Cache-Control: no-cache, no-store, must-revalidate
 /app/*
   X-Robots-Tag: noindex, nofollow
-/app/
-  X-Robots-Tag: noindex, nofollow
-  Cache-Control: private, no-store, no-transform
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'
   Referrer-Policy: no-referrer
+/app/
+  Cache-Control: private, no-store, no-transform
 /app/index.html
   Cache-Control: private, no-store, no-transform
-  Referrer-Policy: no-referrer
+/app/main.dart.js
+  Cache-Control: no-cache, must-revalidate
+/app/flutter_bootstrap.js
+  Cache-Control: no-cache, must-revalidate
+/deployment.json
+  Cache-Control: no-cache, must-revalidate
 /app/flutter_service_worker.js
   Cache-Control: no-cache, no-store, must-revalidate
 /app/assets/*
