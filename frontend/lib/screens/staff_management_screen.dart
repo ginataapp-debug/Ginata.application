@@ -14,6 +14,23 @@ const Map<String, String> _roleLabels = {
   'viewer': 'Viewer',
 };
 
+List<dynamic> pendingStaffInvites(List? invites, {DateTime? now}) {
+  final current = now ?? DateTime.now();
+  return (invites ?? const []).where((entry) {
+    if (entry is! Map || entry['status'] != 'pending' ||
+        entry['accepted_at'] != null) {
+      return false;
+    }
+    // Ginata returns UTC timestamps, sometimes without an explicit suffix.
+    final raw = entry['expires_at'];
+    if (raw is! String) return false;
+    final expiry = DateTime.tryParse(raw);
+    if (expiry == null) return false;
+    final utc = expiry.isUtc ? expiry : DateTime.tryParse('${raw}Z');
+    return utc != null && utc.isAfter(current);
+  }).toList();
+}
+
 /// Invite staff, manage roles, and revoke access to the team workspace.
 class StaffManagementScreen extends StatefulWidget {
   const StaffManagementScreen({super.key});
@@ -58,8 +75,12 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> with Visi
       if (!mounted) return;
       setState(() {
         _error = null;
-        _members = (data['members'] as List?) ?? const [];
-        _invites = (data['invites'] as List?) ?? const [];
+        final members = (data['members'] as List?) ?? const [];
+        _members = [
+          for (final active in [true, false])
+            ...members.where((m) => (m['is_active'] == true) == active),
+        ];
+        _invites = pendingStaffInvites(data['invites'] as List?);
         _staffEntitled = entitlements['staff_accounts'] == true;
         _loading = false;
       });

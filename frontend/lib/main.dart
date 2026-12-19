@@ -30,6 +30,7 @@ import 'screens/reports_screen.dart';
 import 'screens/team_workspace_screen.dart';
 import 'screens/subscription_screen.dart';
 import 'screens/server_unavailable_screen.dart';
+import 'screens/session_loader.dart';
 import 'screens/home_dashboard_screen.dart';
 import 'screens/unified_calendar_screen.dart';
 import 'screens/reservations_screen.dart';
@@ -93,16 +94,6 @@ class GinataApp extends StatelessWidget {
         },
       ),
     );
-  }
-}
-
-/// Lightweight pre-auth loader shown only while the session is being checked.
-class _LaunchLoader extends StatelessWidget {
-  const _LaunchLoader();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Scaffold(body: Center(child: CircularProgressIndicator()));
   }
 }
 
@@ -351,7 +342,7 @@ class _AppEntryPointState extends State<AppEntryPoint> {
   @override
   Widget build(BuildContext context) {
     if (_sessionValidation == null) {
-      return const _LaunchLoader();
+      return const SessionLoader();
     }
 
     final query = Uri.base.queryParameters;

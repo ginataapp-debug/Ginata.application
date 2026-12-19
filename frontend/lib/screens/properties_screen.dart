@@ -597,7 +597,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> with VisibleWorkspa
                 _PortfolioPill(
                   icon: Icons.event_available_outlined,
                   value: '$_upcomingStays',
-                  label: 'stays · 30d',
+                  label: _upcomingStays == 1 ? 'stay · 30d' : 'stays · 30d',
                 ),
                 _PortfolioPill(
                   icon: Icons.percent_rounded,
