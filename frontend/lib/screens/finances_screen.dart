@@ -381,7 +381,8 @@ class _FinancesScreenState extends State<FinancesScreen> with VisibleWorkspaceRe
                   ('Gross bookings', 'gross_revenue'),
                   ('Agent commissions', 'total_agent_commissions'),
                   ('House expenses', 'total_expenses'),
-                  ('Collected', 'collected_revenue'),
+                  ('Verified payments', 'collected_revenue'),
+                  ('Awaiting verification', 'unverified_payments'),
                   ('Outstanding', 'pending_balance'),
                 ]) ...[
                   if (row.$2 == 'collected_revenue') const Divider(height: 14),
