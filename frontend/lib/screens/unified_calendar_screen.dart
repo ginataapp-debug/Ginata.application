@@ -1,4 +1,5 @@
 import '../services/workspace_updates.dart';
+import '../services/bookable_homes.dart';
 import 'calendar_hold.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -965,6 +966,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen>
   }
 
   Widget _details() {
+    final activeCount = bookableHomes(_properties).length;
     final last = DateUtils.addDaysToDate(_until, -1);
     final nights = DateTime.utc(
       _until.year,
@@ -1029,7 +1031,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen>
               if (_bookableHomes.isNotEmpty)
                 Text(
                   _selectedPropertyId == 'all'
-                      ? '${_bookableHomes.length} of ${_properties.length} homes available for this stay'
+                      ? '${_bookableHomes.length} of $activeCount ${activeCount == 1 ? 'home' : 'homes'} available for this stay'
                       : '${_bookableHomes.length} ${_bookableHomes.length == 1 ? 'home' : 'homes'} available for this stay',
                 ),
               const SizedBox(height: 10),
@@ -1368,7 +1370,7 @@ List<Map<String, dynamic>> availableCalendarHomes(
         .add(r['block'] != null ? null : r['unit_id']?.toString());
   }
   final result = <Map<String, dynamic>>[];
-  for (final p in homes) {
+  for (final p in bookableHomes(homes)) {
     final used = occupied[p['id'].toString()] ?? <String?>{};
     if (used.contains(null)) continue;
     final units = p['units'] as List? ?? [];

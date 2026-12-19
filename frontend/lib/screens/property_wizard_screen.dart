@@ -2245,6 +2245,12 @@ class _PropertyWizardScreenState extends State<PropertyWizardScreen> {
                       children: [
                         Expanded(
                           child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 13,
+                              ),
+                            ),
                             onPressed: _busy ? null : _cancel,
                             child: const Text('Cancel'),
                           ),

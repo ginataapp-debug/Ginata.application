@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ginata_app/screens/property_wizard_screen.dart';
 import 'package:ginata_app/services/api_service.dart';
+import 'package:ginata_app/theme/ginata_theme.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -26,6 +27,25 @@ void main() {
       client.close();
     });
   });
+
+  for (final width in [320.0, 360.0]) {
+    for (final editing in [false, true]) {
+      testWidgets('property actions fit at $width editing=$editing', (tester) async {
+        tester.view.physicalSize = Size(width, 760);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await openWizard(
+          tester,
+          theme: buildGinataTheme(),
+          property: editing ? {'id': 'p', 'name': 'Garden Villa'} : null,
+        );
+        final cancel = find.text('Cancel');
+        expect(cancel.hitTestable(), findsOneWidget);
+        expect(tester.getSize(cancel).height, lessThan(32));
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 
   for (final size in [const Size(390, 844), const Size(1440, 900)]) {
     testWidgets(
@@ -103,9 +123,11 @@ void main() {
 Future<void> openWizard(
   WidgetTester tester, {
   Map<String, dynamic>? property,
+  ThemeData? theme,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
+      theme: theme,
       home: Scaffold(
         body: Builder(
           builder: (context) => TextButton(

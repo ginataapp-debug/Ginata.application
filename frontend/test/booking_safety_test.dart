@@ -23,9 +23,11 @@ void main() {
         }
         return http.Response(
           jsonEncode([
+            {'id': 'archived', 'name': 'Archived villa', 'status': 'archived'},
             {
               'id': 'p',
               'name': 'Garden',
+              'status': 'active',
               'default_nightly_rate': 4000,
               'max_guests': 2,
             },
@@ -67,6 +69,18 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Garden'), findsWidgets);
     expect(t.takeException(), isNull);
+  });
+  testWidgets('a new booking skips archived listings', (t) async {
+    await open(t);
+    expect(find.text('Garden'), findsWidgets);
+    expect(find.text('Archived villa'), findsNothing);
+    expect(writes, 0);
+  });
+  testWidgets('an archived selection cannot silently switch homes', (t) async {
+    await open(t, data: {'property_id': 'archived'});
+    expect(find.textContaining('no longer available'), findsOneWidget);
+    expect(find.text('Confirm Booking'), findsNothing);
+    expect(writes, 0);
   });
   testWidgets('missing calendar home never switches to another home', (
     t,

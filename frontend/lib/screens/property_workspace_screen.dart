@@ -1,4 +1,5 @@
 import '../services/workspace_updates.dart';
+import '../services/bookable_homes.dart';
 import 'calendar_hold.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -168,6 +169,12 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> with 
   }
 
   Future<void> _bookStay({DateTime? checkIn, DateTime? checkOut}) async {
+    if (bookableHomes([_property]).isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Activate this home and its units before booking.')),
+      );
+      return;
+    }
     final start = checkIn ?? propertyDay(DateTime.now()).add(const Duration(days: 3));
     final end = checkOut ?? start.add(const Duration(days: 2));
     await showDialog(
@@ -992,12 +999,13 @@ class _PropertyWorkspaceScreenState extends State<PropertyWorkspaceScreen> with 
       spacing: 8,
       runSpacing: 8,
       children: [
-        _QuickAction(
-          icon: Icons.add_task,
-          label: 'Book stay',
-          color: GinataColors.primary,
-          onTap: () => _bookStay(),
-        ),
+        if (bookableHomes([_property]).isNotEmpty)
+          _QuickAction(
+            icon: Icons.add_task,
+            label: 'Book stay',
+            color: GinataColors.primary,
+            onTap: () => _bookStay(),
+          ),
         _QuickAction(
           icon: Icons.edit_outlined,
           label: 'Edit home',

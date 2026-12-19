@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../theme/ginata_theme.dart';
 import '../services/api_service.dart';
+import '../services/bookable_homes.dart';
 
 class ManualBookingDialog extends StatefulWidget {
   final Map<String, dynamic>? initialData;
@@ -123,7 +124,8 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
     }
     final List<dynamic> props;
     try {
-      props = await ApiService.fetchProperties();
+      final homes = await ApiService.fetchProperties();
+      props = _editing ? homes : bookableHomes(homes);
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -137,7 +139,7 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
     _loading = false;
     final requested = widget.initialData?['property_id']?.toString();
     final unit = widget.initialData?['unit_id']?.toString();
-    final match = props.firstWhere((p) => p['id']?.toString() == requested, orElse: () => null);
+    final match = props.where((p) => p['id']?.toString() == requested).firstOrNull;
     if ((_editing || requested != null) &&
         (match == null || (unit != null && !(match['units'] as List? ?? []).any((u) => u['id']?.toString() == unit)))) {
       setState(() => _loadError = 'This property or unit is no longer available. Close this window and check the calendar.');
@@ -196,10 +198,9 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
           _checkOut = DateTime.tryParse(widget.initialData!['check_out_date'].toString()) ?? _checkOut;
         }
 
-        final targetProp = props.firstWhere(
-          (p) => p['id']?.toString() == _selectedPropertyId,
-          orElse: () => props.isNotEmpty ? props[0] : null,
-        );
+        final targetProp = props
+            .where((p) => p['id']?.toString() == _selectedPropertyId)
+            .firstOrNull;
         if (targetProp != null) {
           _selectedPropertyId = targetProp['id']?.toString();
           final units = targetProp['units'] as List<dynamic>?;
@@ -220,7 +221,7 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
     setState(() {
       _selectedPropertyId = propId;
       _resetConflictOverride();
-      final prop = _properties.firstWhere((p) => p['id']?.toString() == propId, orElse: () => null);
+      final prop = _properties.where((p) => p['id']?.toString() == propId).firstOrNull;
       if (prop != null) {
         final units = prop['units'] as List<dynamic>?;
         _selectedUnitId = (units != null && units.isNotEmpty) ? units[0]['id']?.toString() : null;
@@ -439,7 +440,7 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final currentProp = _properties.firstWhere((p) => p['id']?.toString() == _selectedPropertyId, orElse: () => null);
+    final currentProp = _properties.where((p) => p['id']?.toString() == _selectedPropertyId).firstOrNull;
     final units = (currentProp?['units'] as List<dynamic>?) ?? [];
     final selectedUnit = units.firstWhere((unit) => unit['id']?.toString() == _selectedUnitId, orElse: () => null);
     final generatedUnit = units.firstWhere((unit) => unit['is_generated'] == true, orElse: () => null);
@@ -537,7 +538,7 @@ class _ManualBookingDialogState extends State<ManualBookingDialog> {
                                   SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      'Add a home in Homes before creating a booking.',
+                                      'Add or activate a home in Homes before creating a booking.',
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,

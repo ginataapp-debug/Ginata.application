@@ -4,6 +4,28 @@ import 'package:ginata_app/screens/unified_calendar_screen.dart';
 import 'package:ginata_app/screens/workspace_tour.dart';
 
 void main() {
+  test('Only active homes and active units accept new bookings', () {
+    final homes = [
+      for (final state in ['archived', 'maintenance', 'inactive'])
+        {'id': state, 'status': state},
+      {'id': 'closed', 'units': [{'id': 'x', 'status': 'inactive'}]},
+      {
+        'id': 'open',
+        'status': 'active',
+        'units': [
+          {'id': 'a', 'status': 'maintenance'},
+          {'id': 'b', 'status': 'active'},
+        ],
+      },
+    ];
+    final result = availableCalendarHomes(
+      homes, [], DateTime(2027, 1, 1), DateTime(2027, 1, 2),
+    );
+    expect(result.single['id'], 'open');
+    expect(result.single['availableUnit'], 'b');
+    expect(homes.last['units'], hasLength(2));
+  });
+
   test('Availability checks every night per home and unit', () {
     final homes = [
       {'id': 'a'},

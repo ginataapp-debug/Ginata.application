@@ -957,7 +957,7 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
             Text(
               'You may export or delete your data at any time. Deleting your '
               'account removes your organisation records when you are the last '
-              'member. Contact support@ginata.app for privacy requests.',
+              'member. Contact ginata.app@gmail.com for privacy requests.',
               style: TextStyle(fontSize: 12.5, height: 1.6),
             ),
           ],

@@ -110,4 +110,12 @@ cp -R "${REPO_ROOT}/frontend/build/web/." "${OUTPUT_DIR}/app/"
 test -s "$OUTPUT_DIR/palette.css"
 grep -Fq '<base href="/app/">' "$OUTPUT_DIR/app/index.html"
 
+# A partial Flutter SDK can report success while omitting the offline renderer.
+for asset in main.dart.js flutter_bootstrap.js canvaskit/{,chromium/}canvaskit.{js,wasm}; do
+  test -s "$OUTPUT_DIR/app/$asset" || {
+    echo "Missing Flutter runtime file: $asset" >&2
+    exit 1
+  }
+done
+
 python3 -c 'import json, pathlib, subprocess, sys; pathlib.Path(sys.argv[1], "deployment.json").write_text(json.dumps({"revision": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()}))' "$OUTPUT_DIR"
