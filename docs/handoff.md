@@ -1,5 +1,14 @@
 # Ginata development handoff
 
+## 20 December 2026 | 16:00 EAT launch checks
+
+- API 0dbc3c4 unchanged. Host and admin web pages opened. The web font fix in 4aaad15 passed on production with the external font server blocked. Test the current revision in a fresh browser after the staff change.
+- The isolated staff test used an accepted invitation, Premium workspace and two homes. The worker received one turnover and only the assigned home. Revocation blocked the active browser session, messages and photo. The owner retained the messages and byte-identical image. The Android emulator installed host build 23 and Admin 1.0.1. Full staff workflow evidence is from a local browser and isolated backend. No customer account was changed.
+- A denied background request could leave stale assignment labels in memory. The new board clears cached data on 401 or 403 and keeps it for transient failures. All 209 Flutter checks and targeted analysis passed. 101 backend permission, tenant and platform checks passed. An additional admin console test used an isolated identity provider. Android 23 predates this board change.
+- Verified the 18 December encrypted database snapshot by restoring 53 tables and 876 rows locally. Checked 167 constraints and 54 indexes. Removed the temporary database. This snapshot predates subsequent activity. Private storage recovery still needs the owner. All 32 remote document references matched. Reconcile 11 legacy documents, 15 old property covers across four workspaces, two logos and one avatar. Do not automatically reassign any unlinked photos.
+- The owner admin is verified and linked. Fresh Android Google sign-in reached the provider. Complete the owner login and check Hosts and Payments privately. Verify the storage backup before broad onboarding. Recheck Google Forms and iCal with owned test accounts. Keep M-Pesa off. Do not use any unverified release as a public download.
+
+
 ## 20 December 2026 | Production build 23 and the 16:00 Nairobi launch decision
 
 The API guard is live. This supersedes the local-only build 23 note. Render deployed xjijou/Ginata main 18c0567. Cloudflare served ginataapp-debug/Ginata.application main acc20ad. The download update follows in this commit.

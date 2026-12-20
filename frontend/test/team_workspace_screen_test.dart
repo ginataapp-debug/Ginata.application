@@ -30,6 +30,50 @@ final class _Picked extends PlatformFile {
 }
 
 void main() {
+  for (final status in [401, 403]) {
+    testWidgets('clear assignments on a background $status, keep on outage',
+        (tester) async {
+      final previous = ApiService.client;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      var reads = 0;
+      var code = 200;
+      ApiService.client = MockClient((request) async {
+        reads++;
+        return http.Response(
+          code == 200
+              ? jsonEncode({
+                  'date': '2026-12-20',
+                  'can_work': true,
+                  'properties': [{'id': 'home', 'name': 'Sample Orchard'}],
+                  'tasks': [],
+                })
+              : '{}',
+          code,
+        );
+      });
+      addTearDown(() {
+        ApiService.client.close();
+        ApiService.client = previous;
+      });
+      await tester.pumpWidget(MaterialApp(
+        home: TeamWorkspaceScreen(onSignOut: () async {}),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Sample Orchard'), findsOneWidget);
+      code = 503;
+      await tester.pump(const Duration(seconds: 13));
+      await tester.pumpAndSettle();
+      expect(reads, 2);
+      expect(find.textContaining('Sample Orchard'), findsOneWidget);
+      code = status;
+      await tester.pump(const Duration(seconds: 13));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Sample Orchard'), findsNothing);
+      expect(find.text('Report an issue'), findsNothing);
+      expect(find.textContaining('Access changed'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
   test('Task photos bound memory even when size metadata is missing', () async {
     const max = 5 * 1024 * 1024;
     final oversized = _Picked(max + 1, [1]);

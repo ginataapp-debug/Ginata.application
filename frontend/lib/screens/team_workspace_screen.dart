@@ -80,6 +80,20 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
 
   int _revision = 0;
   bool _polling = false;
+
+  bool _clearDeniedAccess(Object error) {
+    if (error is! ApiException || !const {401, 403}.contains(error.statusCode)) {
+      return false;
+    }
+    // Invalidate slower polls too, so a stale response cannot restore a board.
+    ++_revision;
+    setState(() {
+      _data = null;
+      _error = 'Access changed. Sign in again or contact the workspace owner.';
+    });
+    return true;
+  }
+
   Future<void> _load({bool background = false}) async {
     if (_loading || (background && _polling)) return;
     final revision = ++_revision;
@@ -120,7 +134,8 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
         _error = null;
       });
     } catch (error) {
-      if (mounted && revision == _revision && (!background || _data == null)) {
+      if (!mounted || revision != _revision || _clearDeniedAccess(error)) return;
+      if (!background || _data == null) {
         setState(() => _error = error.toString());
       }
     } finally {
@@ -144,7 +159,7 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
       }
       if (mounted) await _load();
     } catch (error) {
-      if (mounted) {
+      if (mounted && !_clearDeniedAccess(error)) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('$error')));
