@@ -105,6 +105,7 @@ flutter build web \
   --dart-define=STOREFRONT_SHARING="${STOREFRONT_SHARING:-false}"
 mkdir -p "${OUTPUT_DIR}/app"
 cp -R "${REPO_ROOT}/frontend/build/web/." "${OUTPUT_DIR}/app/"
+python3 scripts/bundle_web_fonts.py "$OUTPUT_DIR/app/assets"
 
 # Fail the Pages build if the marketing theme or nested app is missing.
 test -s "$OUTPUT_DIR/palette.css"
