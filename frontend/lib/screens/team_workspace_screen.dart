@@ -81,6 +81,13 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
   int _revision = 0;
   bool _polling = false;
 
+  void _refreshAfterThreadDenial() {
+    if (!mounted) return;
+    ++_revision;
+    setState(() => _data = null);
+    _load();
+  }
+
   bool _clearDeniedAccess(Object error) {
     if (error is! ApiException || !const {401, 403}.contains(error.statusCode)) {
       return false;
@@ -769,8 +776,11 @@ class _TeamWorkspaceScreenState extends State<TeamWorkspaceScreen>
                 onPressed: () => showDialog<void>(
                   barrierDismissible: false,
                   context: context,
-                  builder: (_) =>
-                      _TaskThread(task: task, readOnly: !canMessage),
+                  builder: (_) => _TaskThread(
+                    task: task,
+                    readOnly: !canMessage,
+                    onUnavailable: _refreshAfterThreadDenial,
+                  ),
                 ),
                 icon: const Icon(Icons.forum_outlined),
                 label: Text(canMessage ? 'Task messages' : 'Review history'),
@@ -1053,8 +1063,13 @@ Future<Uint8List> readTaskPhoto(PlatformFile file) async {
 }
 
 class _TaskThread extends StatefulWidget {
-  const _TaskThread({required this.task, required this.readOnly});
+  const _TaskThread({
+    required this.task,
+    required this.readOnly,
+    required this.onUnavailable,
+  });
   final bool readOnly;
+  final VoidCallback onUnavailable;
 
   final Map<String, dynamic> task;
 
@@ -1065,6 +1080,7 @@ class _TaskThread extends StatefulWidget {
 class _TaskThreadState extends State<_TaskThread> {
   final _text = TextEditingController();
   List<dynamic> _messages = [];
+  ({String id, Uint8List bytes})? _viewing;
   Object? _error;
   bool _unavailable = false;
   late bool _readOnly = widget.readOnly;
@@ -1086,8 +1102,10 @@ class _TaskThreadState extends State<_TaskThread> {
       _text.clear();
       setState(() {
         _messages = [];
+        _viewing = null;
         _unavailable = true;
       });
+      widget.onUnavailable();
       return;
     }
     setState(() => _error = error is FormatException ? error.message : error);
@@ -1132,6 +1150,7 @@ class _TaskThreadState extends State<_TaskThread> {
       if (mounted) {
         setState(() {
           _messages = messages;
+          if (_viewing != null && !_hasPhoto(_viewing!.id)) _viewing = null;
           _error = null;
         });
       }
@@ -1205,29 +1224,15 @@ class _TaskThreadState extends State<_TaskThread> {
     }
   }
 
+  bool _hasPhoto(String id) => _messages.any(
+    (item) => item['has_photo'] == true && item['id'].toString() == id,
+  );
+
   Future<void> _view(String id) async {
     try {
       final bytes = await ApiService.taskPhoto(_id, id);
-      if (!mounted || _unavailable) return;
-      await showDialog<void>(
-        context: context,
-        builder: (ctx) => Dialog.fullscreen(
-          backgroundColor: Colors.black,
-          child: SafeArea(
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: InteractiveViewer(
-                    maxScale: 5,
-                    child: Image.memory(bytes, fit: BoxFit.contain),
-                  ),
-                ),
-                const CloseButton(color: Colors.white),
-              ],
-            ),
-          ),
-        ),
-      );
+      if (!mounted || _unavailable || !_hasPhoto(id)) return;
+      setState(() => _viewing = (id: id, bytes: bytes));
     } catch (e) {
       if (e is ApiException && e.statusCode == 404) {
         if (mounted) setState(() => _error = 'This photo is unavailable.');
@@ -1324,6 +1329,33 @@ class _TaskThreadState extends State<_TaskThread> {
             child: const Text('Close'),
           ),
         ],
+      );
+    }
+    // Keep this route current so the thread still checks access while zoomed.
+    final photo = _viewing;
+    if (photo != null) {
+      void closePhoto() => setState(() => _viewing = null);
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) closePhoto();
+        },
+        child: Dialog.fullscreen(
+          backgroundColor: Colors.black,
+          child: SafeArea(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: InteractiveViewer(
+                    maxScale: 5,
+                    child: Image.memory(photo.bytes, fit: BoxFit.contain),
+                  ),
+                ),
+                CloseButton(color: Colors.white, onPressed: closePhoto),
+              ],
+            ),
+          ),
+        ),
       );
     }
     return PopScope(

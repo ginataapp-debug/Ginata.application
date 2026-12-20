@@ -74,6 +74,83 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
+  for (final status in [401, 403, 404]) {
+    testWidgets('an open photo disappears when the thread returns $status',
+        (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final previous = ApiService.client;
+      var revoked = false;
+      var boardReads = 0;
+      ApiService.client = MockClient((request) async {
+        if (request.url.path.endsWith('/tasks/task/photos/sample')) {
+          return http.Response.bytes(
+            base64Decode('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='),
+            200,
+            headers: {'content-type': 'image/jpeg'},
+          );
+        }
+        if (request.url.path.endsWith('/tasks/task/messages')) {
+          if (revoked) return http.Response('{}', status);
+          return http.Response(
+            '[{"id":"sample","has_photo":true,"author_name":"Host"}]',
+            200,
+          );
+        }
+        expect(request.url.path, endsWith('/team/my-work'));
+        boardReads++;
+        return http.Response(
+          jsonEncode({
+            'date': '2026-12-20',
+            'can_work': true,
+            'properties': [],
+            'tasks': [
+              if (!revoked)
+                {
+                  'id': 'task',
+                  'staff_id': 'worker',
+                  'property_name': 'Sample Orchard',
+                  'title': 'Private assignment',
+                  'status': 'open',
+                  'checklist': {},
+                  'checked': [],
+                },
+            ],
+          }),
+          200,
+        );
+      });
+      addTearDown(() {
+        ApiService.client.close();
+        ApiService.client = previous;
+      });
+      await tester.pumpWidget(MaterialApp(
+        home: TeamWorkspaceScreen(onSignOut: () async {}),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Task messages'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('View photo'));
+      await tester.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsNothing);
+      await tester.tap(find.text('View photo'));
+      await tester.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      revoked = true;
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsNothing);
+      expect(find.text('Conversation unavailable'), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(boardReads, 2);
+      expect(find.text('Private assignment'), findsNothing);
+      expect(find.text('My work today'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
   test('Task photos bound memory even when size metadata is missing', () async {
     const max = 5 * 1024 * 1024;
     final oversized = _Picked(max + 1, [1]);
