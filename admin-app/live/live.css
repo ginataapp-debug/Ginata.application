@@ -117,17 +117,97 @@ input,select,textarea{font-size:16px}
   white-space: normal;
 }
 .app-return a.primary:focus-visible {outline: 3px solid #197864; outline-offset: 4px}
-
-.controlStrip{display:flex;align-items:center;gap:20px;flex-wrap:wrap;justify-content:space-between;padding:22px 24px;margin:0 0 18px;color:#f2fff9;background:radial-gradient(ellipse at 95% 135%,#276952,#083b32 72%);border-radius:22px}
-.controlStrip h2,.controlStrip strong{display:block;color:#fff;font-size:clamp(20px,3vw,26px);margin:4px 0;overflow-wrap:anywhere}
-.controlStrip p,.controlStrip small{color:#d2e9dc;margin:0}
-.controlStrip .barline{margin:0;display:flex;flex-wrap:wrap;gap:7px}
-.controlStrip button{min-height:44px;color:#123e34;background:white;border:1px solid #c9e5dc}
-.controlStrip button.primary{background:#b8f1d4;color:#08352e}
+/* Admin workspace */
+body{--paper:#f3f6f4;--ink:#113833;--muted:#516861;--line:#dce6e0;--forest:#09483e;--gap:18px}
+aside,nav{background:#fff;color:var(--ink);border-right:1px solid var(--line)}
+:is(aside,nav) .brand img{background:transparent;padding:0}
+:is(aside,nav) :is(.brand small,.group,.railfoot small){color:var(--muted)}
+:is(aside,nav) button,.railfoot .reset{color:#33534c;font-weight:500}
+:is(aside,nav) button:hover{background:#edf5f1;color:var(--forest)}
+:is(aside,nav) [aria-current=page]{background:var(--forest);color:white}
+.group{letter-spacing:0;text-transform:none;font-size:12px}
+.workspace header{background:#f3f6f4ee;backdrop-filter:blur(14px);border-bottom:0}
+.globalsearch{background:white}
+.heading{margin-bottom:18px}
+.heading>div:first-child{display:flex;flex-direction:column-reverse;gap:5px}
+.eyebrow{margin:0;font-size:12px}
+.eyebrow i{background:#428262}
+.heading h1:focus{outline:none}
+.outlook{border-radius:22px;overflow:hidden;background:white;border:1px solid var(--line)}
+.vista{position:relative;isolation:isolate;background:#073b36;color:white;overflow:hidden}
+.highlands{position:absolute;right:0;top:0;width:100%;height:100%;z-index:-2}
+.balance{padding:26px 32px;width:58%;overflow-wrap:anywhere}
+.balance h2{font-size:15px;letter-spacing:0;color:#d3f0e3;font-weight:500}
+.balance strong{display:block;font-size:clamp(32px,3.5vw,48px);letter-spacing:-.055em;line-height:1.24;margin:6px 0}
+.balance p{color:#e0f3e8;font-size:13px}
+.balance>div{display:flex;gap:8px;margin-top:20px}
+.balance button{padding:0 15px;font-size:13px;border-radius:25px}
+.seeReport{background:#fcfff9;color:#073b36}
+.seeLedger{border:1px solid #ffffff75;color:white}
+.balance button:hover{background:#cbf2dc;color:#073b36}
+.outlook .stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:18px 0}
+.metric{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;justify-items:start;padding:4px 8%;border-radius:0;overflow-wrap:anywhere}
+.metric+.metric{border-left:1px solid var(--line)}
+.metricIcon{display:grid;place-items:center;background:#dff2e9;color:#15624d;width:40px;height:40px;border-radius:50%;grid-row:span 2}
+.metric:nth-child(2) .metricIcon{background:#e6edf9;color:#375e8b}
+.metric:last-child .metricIcon{background:#faf0db;color:#875922}
+.metricName{grid-column:2/-1;font-size:13px;font-weight:500;color:var(--muted)}
+.metric strong{font-size:24px;line-height:1.2}
+.metric small{font-size:12px;font-weight:400;color:var(--muted)}
+.desk{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:var(--gap)}
+.desk .box{border-radius:18px;box-shadow:none;min-width:0}
+.ledger{display:grid;gap:var(--gap);min-width:0}
+.desk .item{min-height:69px;padding-block:10px}
+.desk .item:last-child{border:0}
+.item strong{font-size:14px;min-width:28px;padding:4px;text-align:center;color:#556d65;background:#f2f5f3;border-radius:9px}
+.pending strong{color:#874511;background:#ffedcf}
+.desk .boxhead{min-height:54px;padding-block:6px}
+.shortcuts{padding:18px 20px}
+.shortcuts>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.shortcut{background:#eef6f2;padding:8px 12px;font-size:13px;color:var(--forest);justify-content:start;overflow-wrap:anywhere}
+.shortcut:hover{background:#cfe9dc}
+@media(max-width:430px){.shortcuts{padding:15px}.shortcut{font-size:12px;padding:6px;gap:6px}}
+.event{display:flex;gap:12px;padding:12px 0;align-items:center;border-top:1px solid var(--line);margin:0 22px;font-size:13px}
+.event>div{min-width:0;overflow-wrap:anywhere}
+.event time{margin-left:auto;color:var(--muted);font-size:12px;white-space:nowrap}
+.event svg{color:#3c7865}
+dialog .supportTile{background:#f4f8f5;border-radius:16px;padding:18px}
+@media(max-width:1150px){
+ .metric{padding-inline:5%;gap:2px 8px}
+ .vista:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#073b36 0%,#073b3699 40%,transparent 72%);z-index:-1}
+}
+@media(max-width:800px){
+ .metric{grid-template-columns:1fr;justify-items:center;text-align:center;padding:0 2px}
+ .metricName{grid-column:auto;font-size:12px}
+ .metricIcon{display:none}
+ .outlook .stats{padding:13px 0}
+ .balance{padding:20px;width:70%}
+ .highlands{width:100%;height:auto;min-height:100%;max-height:100%}
+}
+@media(max-width:700px){
+ .desk{grid-template-columns:minmax(0,1fr)}
+ .heading:has(.primary) .actions{width:auto}
+ .outlook{border-radius:18px}
+ .balance{width:100%;padding:18px}
+ .balance h2{font-size:13px}
+ .balance strong{font-size:30px;max-width:75%}
+ .balance p{font-size:12px;max-width:58%}
+ .balance button{padding:0 12px;font-size:12px}
+ .balance>div{margin-top:15px}
+ .highlands{width:100%;height:145px;min-height:0}
+ .vista:before{background:linear-gradient(0deg,#073b36 26%,transparent 53%),linear-gradient(90deg,#073b36 0%,#073b36c9 43%,transparent 85%)}
+ .metric strong{font-size:21px}
+ .metric small{font-size:11px}
+ .metricName{font-size:clamp(10px,3vw,12px)}
+ .desk .item{min-height:62px}
+ .workspace main{padding-bottom:calc(105px + env(safe-area-inset-bottom))}
+}
+@media(prefers-reduced-motion:no-preference){
+ .workspace button,aside button{transition:background-color .18s,color .18s}
+ .desk button>svg:last-child,.seeReport svg{transition:transform .18s}
+ .desk button:hover>svg:last-child,.seeReport:hover svg{transform:translateX(3px)}
+}
 .supportTile{padding:18px;margin:14px 0;background:#f0f6f3;border:1px solid #dce9e0;border-radius:18px}
 .supportTile h3{margin-top:0}
 .supportTile p{color:#39584e}
-#credit{border:0;padding:0;margin:0;min-width:0}
-#credit[hidden]{display:none}
-#credit input{min-width:0;max-width:100%}
-@media(max-width:600px){.controlStrip{padding:17px;gap:12px}.controlStrip .barline{width:100%}.controlStrip .barline button{flex:1 1 auto}.supportTile{padding:14px}}
+@media(max-width:600px){.supportTile{padding:14px}}

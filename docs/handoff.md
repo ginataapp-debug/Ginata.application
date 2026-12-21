@@ -390,8 +390,8 @@ Keep proposed plan upgrades in the [roadmap](ginata-product-roadmap.md) until th
 
 > Continue Ginata from the branch and checkpoint in the handoff issue. Read the roadmap, reproduce the first unresolved item, check the current branch and deployed revision, then update the handoff with what passed and the next step.
 
-## NCBA Till and account support review
+## Highlands Admin review
 
-Pair codex/ncba-console with xjijou/Ginata codex/ncba-admin. No deployment. Review docs/ncba-admin.md on the API branch. Users offers account support and plan pricing. Payments has pending and all NCBA filters. Verify settlement independently before activation. Host assisted closure uses --dart-define=ASSISTED_CLOSURE_ENABLED=true only after backend and privacy review.
+Pair application draft #24 with xjijou/Ginata draft #13. Review docs/admin-support.md on the API branch. Overview has priority reviews, account support, plan and subscription shortcuts, reports and audit activity. Users → Manage includes verified inbox recovery and audited session revocation. Assisted closure is disabled by default. Use --dart-define=ASSISTED_CLOSURE_ENABLED=true only after backend and privacy approval.
 
-Run pytest from the API root with that root on PYTHONPATH, GINATA_REQUIRE_NCBA=1 and the path to this checkout's admin-app/tests/test_connected.py. Chrome with simulated mail, OAuth and a synthetic settlement passed. Both edited Dart files passed analysis. Device verification, bank onboarding, retention review and deployment remain pending.
+Run pytest from the API root with the API root on PYTHONPATH, GINATA_REQUIRE_SUPPORT=1 and the path to this checkout's admin-app/tests/test_connected.py. Chrome passed with simulated OAuth, local mail and SQLite at 13 viewport widths. Device verification, retention review and deployment remain pending. IntaSend is a separate onboarding task. No new payment provider was activated.

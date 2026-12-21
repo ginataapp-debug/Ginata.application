@@ -33,15 +33,12 @@ def test_console(platform_env, tmp_path, monkeypatch):
         return {"id":google_id, "email":"demo-admin@example.com"}
     monkeypatch.setattr(account,"google_user",verify)
     from importlib.util import find_spec
-    collections = find_spec("backend.app.api.v1.owner_controls") is not None
-    if os.getenv("GINATA_REQUIRE_NCBA"):
-        assert collections, "Run from the NCBA backend checkout with its root on PYTHONPATH"
-    if collections:
+    support = find_spec("backend.app.api.v1.owner_controls") is not None
+    if os.getenv("GINATA_REQUIRE_SUPPORT"):
+        assert support, "Run from the account support backend checkout with its root on PYTHONPATH"
+    if support:
         from backend.app.api.v1 import owner_controls as control
         client.app.include_router(control.router, prefix="/api/v1")
-        monkeypatch.setattr(control.settings, "NCBA_COLLECTIONS_ENABLED", True)
-        monkeypatch.setattr(control.settings, "NCBA_TILL", "123456")
-        monkeypatch.setattr(control.settings, "NCBA_MERCHANT_NAME", "Test Merchant")
         monkeypatch.setattr(control,"send_email",lambda *a,**kw:True)
         client.app.include_router(admin.router, prefix="/api/v1")
     user = signup(client, email="demo-admin@example.com").json()
@@ -186,7 +183,15 @@ def test_console(platform_env, tmp_path, monkeypatch):
         p.evaluate("a=>finishAndroidLogin(a[0],a[1])",[values['state'][0],values['code'][0]])
         p.wait_for_selector(".stats")
         assert p.evaluate("nativeAttempt===null && !sessionStorage.length")
+        p.mouse.move(0,0)
         shot("mobile")
+        p.click('.shortcut[data-id="Payments|failed"]')
+        p.wait_for_selector('#sync:has-text("Updated")')
+        assert p.input_value('#filter') == 'failed'
+        section('Overview')
+        p.click('.shortcut[data-id="Users"]')
+        p.wait_for_selector('#sync:has-text("Updated")')
+        assert p.evaluate("page") == "Users"
         for width in [320,360,390,412,600,700,701,820,960,1080,1081,1280,1440]:
             p.set_viewport_size(dict(width=width,height=844))
             for name in p.evaluate("sections"):
@@ -221,36 +226,20 @@ def test_console(platform_env, tmp_path, monkeypatch):
         click('payment','main')
         p.select_option('[name=decision]','needs_info')
         apply()
-        if collections:
+        if support:
             section('Users')
             p.locator('tr:has-text("Garden Lodge") [data-cmd=support]').click()
-            p.wait_for_selector('dialog [data-cmd=collect]')
+            p.wait_for_selector('dialog [data-cmd=revoke]')
             shot('support')
-            p.click('dialog [data-cmd=collect]')
-            p.select_option('[name=choice]',label=p.locator('[name=choice] option').nth(3).inner_text())
+            p.click('dialog [data-cmd=revoke]')
+            p.select_option('[name=reason]', 'lost_device')
             p.check('[name=confirmed]')
             p.click('#edit button[type=submit]')
-            p.wait_for_selector('dialog',state='hidden')
-            section('Payments')
-            p.select_option('#filter','ncba_pending')
-            p.click('main [data-cmd=bank]')
-            p.select_option('[name=decision]','settled')
-            shot('match')
-            assert p.locator('#credit').is_visible()
-            from datetime import datetime, timedelta, timezone
+            p.wait_for_selector('dialog', state='hidden')
+            from backend.app.models.models import AuditLog
             with factory() as db:
-                payment = db.query(SubscriptionPayment).filter_by(provider='ncba_till').one()
-                assert payment.organization_id == org_id
-                amount, payment_id = str(payment.amount), payment.id
-            p.fill('[name=txn]', 'TESTNCBA10')
-            p.fill('[name=credit]', amount)
-            p.fill('[name=at]', datetime.now(timezone(timedelta(hours=3))).strftime('%Y-%m-%dT%H:%M'))
-            p.check('[name=verified]')
-            p.check('[name=confirmed]')
-            p.click('#edit button[type=submit]')
-            p.wait_for_selector('dialog',state='hidden')
-            with factory() as db:
-                assert db.get(SubscriptionPayment, payment_id).subscription_activated
+                event = db.query(AuditLog).filter_by(action='sessions_revoked').one()
+                assert event.entity_id == other['host']['id']
         section('Reports')
         with p.expect_download() as download:
             click("csv","main")

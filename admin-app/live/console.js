@@ -131,7 +131,7 @@ const endpoints={Hosts:'organizations',Users:'users',Properties:'properties',Sub
 const choices={Hosts:[['','All hosts'],['active','Active'],['suspended','Suspended'],['trial','Trials'],['ending','Ending in 3 days']],
  Subscriptions:[['','All subscriptions'],['trialing','Trial'],['active','Active'],['expired','Expired'],['cancelled','Cancelled']],
  Users:[['','All users'],['closure','Closure requests']],
- Payments:[['','M-Pesa review'],['ncba_pending','NCBA · to match'],['ncba','NCBA · all'],['all','All payments'],['successful','Successful'],['failed','Failed']],
+ Payments:[['','Review queue'],['all','All payments'],['successful','Successful'],['failed','Failed']],
  Reports:[['','All dates'],['30','Last 30 days'],['90','Last 90 days'],['365','Last year']]};
 const pageTitle=()=>label(page);
 const searchable=()=>['Hosts','Users','Properties','Subscriptions','Payments'].includes(page);
@@ -225,22 +225,78 @@ function revenue(r){
 function activity(items){
   return table(['Action','Operator','Date'],items.map(a=>[esc(title(a.action)),esc(a.actor_name),when(a.created_at)]));
 }
+// A vector landscape scales with the panel without a network request.
+function highlands(){
+  return `<svg class="highlands" viewBox="0 0 820 220" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="light"><stop stop-color="#145e56"/><stop offset=".72" stop-color="#8cc6ad"/><stop offset="1" stop-color="#fae6b5"/></linearGradient>
+      <linearGradient id="shade"><stop stop-color="#073b36"/><stop offset=".33" stop-color="#073b36" stop-opacity=".89"/><stop offset=".76" stop-color="#073b36" stop-opacity="0"/></linearGradient>
+      <g id="thorn" fill="#073e36">
+        <path d="M-6 0L-2-43 -16-62 -39-76 -15-66 -4-56 -9-78 0-54 14-73 6-54 37-73 4-45 5 0Z"/>
+        <path d="M-65-73Q-64-82-46-83Q-42-90-31-88Q-22-100-6-94Q7-101 22-93Q38-94 41-84Q60-84 60-76Q48-69 19-72Q9-69-2-71Q-21-70-32-74Q-51-69-65-73"/>
+      </g>
+    </defs>
+    <path fill="url(#light)" d="M0 0H820V220H0Z"/>
+    <circle cx="642" cy="79" r="42" fill="#ffdf9e"/>
+    <path fill="#fff5cf" opacity=".55" d="M478 51h106l-28-3-11-4-23 4Zm165 15h133l-39-5-11-5-16 4Z"/>
+    <path fill="none" stroke="#225b50" stroke-width="1.6" stroke-linecap="round" d="M528 31q6-2 9 4 2-6 9-6m15 7q5-1 7 3 1-5 6-5m-21-13q4-1 6 3 1-4 6-5"/>
+    <path fill="#74ab94" d="M0 124L324 86 402 96 494 55 524 73 540 71 618 106 704 88 820 63V220H0Z"/>
+    <path fill="#519683" d="M0 142L384 133Q484 85 576 102T820 77V220H0Z"/>
+    <path fill="#297968" d="M0 180Q240 76 473 131Q673 165 820 98V220H0Z"/>
+    <path fill="#a2c78a" d="M400 220Q530 107 820 124V220Z"/>
+    <path fill="#609a6f" d="M475 220Q600 134 820 133V220Z"/>
+    <path fill="#f6d598" d="M650 144Q735 151 629 173T614 220H567Q527 193 618 171T650 144"/>
+    <g transform="translate(612 112)">
+      <path fill="#fff2cd" d="M0 17L20 1 40 17H78V34H0Z"/>
+      <path fill="#e0ae71" d="M39 17H78V34H39Z"/>
+      <path fill="#184b43" d="M-6 18L20-4H65L85 18H38L20 3 3 18ZM15 34V19H25V34M47 21H55V30H47ZM61 21H69V30H61Z"/>
+      <path fill="#ca7448" d="M20-4H65L85 15H41Z"/>
+    </g>
+    <use href="#thorn" transform="translate(588 150) scale(.39)"/>
+    <use href="#thorn" transform="translate(767 178) scale(1.23)"/>
+    <path fill="#104f43" d="M0 168Q338 99 593 220H0ZM633 220Q733 154 820 157V220Z"/>
+    <path fill="#073b36" d="M0 165Q410 150 521 220H0ZM708 220Q765 181 820 177V220Z"/>
+    <path fill="url(#shade)" d="M0 0H820V220H0Z"/>
+  </svg>`;
+}
 function overview([d,r,rev,logs]){
-  const stats=[['Verified revenue',money(d.verified_revenue),'Payments','All successful payments'],['Hosts',fmt(d.total_organizations),'Hosts',fmt(d.active_organizations)+' active workspaces'],['Properties',fmt(d.total_properties),'Properties',fmt(d.active_properties)+' active homes'],['Subscriptions',fmt(d.total_subscriptions),'Subscriptions',fmt(d.active_trials)+' current trials']];
-  const queue=[['Payments','','Manual payments','Verify M-Pesa receipts',r.manual_payments_awaiting_review],['Hosts','ending','Trials ending soon','Within three days',r.trials_ending_in_3_days],['Hosts','suspended','Suspended hosts','Review account access',d.suspended_organizations]];
+  const stats=[
+    ['Hosts',d.total_organizations,fmt(d.active_organizations)+' active'],
+    ['Properties',d.total_properties,fmt(d.active_properties)+' active'],
+    ['Subscriptions',d.total_subscriptions,fmt(d.active_trials)+' on trial']
+  ];
+  const queue=[
+    ['Payments','','M-Pesa receipts','Check manual payments',r.manual_payments_awaiting_review],
+    ['Hosts','ending','Trials ending','Within three days',r.trials_ending_in_3_days],
+    ['Users','closure','Account closures','Review owner requests',r.closure_requests],
+    ['Hosts','suspended','Suspended hosts','Review access',d.suspended_organizations]
+  ];
+  queue.sort((a,b)=>Number(b[4]||0)-Number(a[4]||0));
   if(firstPending!==null && r.manual_payments_awaiting_review>firstPending)notify('New payment awaiting review');
   firstPending=r.manual_payments_awaiting_review;
-  if(r.ncba_enabled||r.ncba_pending)queue.unshift(['Payments','ncba_pending','NCBA Till','Match settled credits',r.ncba_pending]);
-  if(r.closure_requests)queue.unshift(['Users','closure','Privacy requests','Review dates and ownership',r.closure_requests]);
-  return `<section class="controlStrip">
-    <div><small>Subscription collections</small><h2>NCBA Till</h2>
-    <p>${r.ncba_enabled?'Statement review · no automatic debits':'Collection setup pending'}</p></div>
-    <div><small>Settled · all time</small><strong>${money(r.ncba_collected)}</strong></div>
-    <div class="barline">${btn('queue',fmt(r.ncba_pending)+' to match','Payments|ncba_pending','primary')}${btn('queue','History','Payments|ncba')}${btn('queue','Privacy · '+fmt(r.closure_requests),'Users|closure')}</div>
-  </section><div class="stats">${stats.map(([k,v,to,n])=>action('go',`<span class="stathead"><span class="badge">${icon(to)}</span>${k}${icon('up',16)}</span><strong>${v}</strong><span class="note">${n}</span>`,'stat box',to)).join('')}</div>
-    <div class="pair">${revenue(rev)}<section class="queue box"><div class="boxhead"><h2>Needs attention</h2></div>
-    ${queue.map(([to,f,k,n,count])=>action('queue',`<span class="queueicon">${icon(to)}</span><span>${k}<small>${n}</small></span><strong>${fmt(count)}</strong>${icon('right',16)}`,'item',to+'|'+f)).join('')}
-    </section></div><section class="box"><div class="boxhead"><h2>Recent activity</h2>${go('Audit','View audit log')}</div>${activity(logs)}</section>`;
+  return `<section class="outlook">
+    <div class="vista">${highlands()}<div class="balance">
+      <h2>Verified revenue · all time</h2><strong>${money(d.verified_revenue)}</strong>
+      <p>${fmt(rev.payment_count)} successful payments</p>
+      <div>${go('Reports','View report '+icon('right',16),'seeReport')}${action('queue','All payments','seeLedger','Payments|all')}</div>
+    </div></div>
+    <div class="stats">${stats.map(([k,v,n])=>action('go',`<span class="metricIcon">${icon(k)}</span><span class="metricName">${k}</span><strong>${fmt(v)}</strong><small>${n}</small>`,'metric',k)).join('')}</div>
+  </section>
+  <div class="desk">
+    <section class="queue box"><div class="boxhead"><h2>Review queue</h2></div>
+    ${queue.map(([to,f,k,n,count])=>action('queue',`<span class="queueicon">${icon(to)}</span><span>${k}<small>${n}</small></span><strong>${fmt(count)}</strong>${icon('right',16)}`,'item'+(count?' pending':''),to+'|'+f)).join('')}
+    </section>
+    <div class="ledger">
+      <section class="box shortcuts"><h2>Quick actions</h2><div>
+      ${go('Users',icon('Users',18)+'Account support','shortcut')}
+      ${go('Subscriptions',icon('Subscriptions',18)+'Subscriptions','shortcut')}
+      ${action('queue',icon('Payments',18)+'Failed payments','shortcut','Payments|failed')}
+      ${go('Plans',icon('Plans',18)+'Manage plans','shortcut')}
+      </div></section>
+      <section class="box trail"><div class="boxhead"><h2>Recent activity</h2>${go('Audit','Audit log '+icon('right',15))}</div>
+      ${logs.map(a=>`<div class="event">${icon('Audit',17)}<div><b>${esc(title(a.action))}</b><small>${esc(a.actor_name)}</small></div><time>${esc(when(a.created_at))}</time></div>`).join('')||'<p class="pa">No activity recorded yet.</p>'}</section>
+    </div>
+  </div>`;
 }
 
 function render(data){
@@ -259,14 +315,13 @@ function render(data){
     Users:[['User','Workspace','Role','Access',''],(r,i)=>[identity(r.full_name||'User',masked(r.email),i),esc(r.organization_name),esc(title(r.role)),status(r.is_active?(r.is_verified?'Verified':'Unverified'):'Inactive'),btn('support','Manage',r.id,'link')]],
     Properties:[['Property','Workspace','Guests','Nightly rate','Status',''],r=>[esc(r.name)+`<small>${esc(r.city)}</small>`,esc(r.organization_name),fmt(r.max_guests),esc(r.currency)+' '+fmt(r.default_nightly_rate),status(title(r.status)),open(r)]],
     Subscriptions:[['Host','Plan','Status','Ends',''],r=>[esc(r.organization_name),esc(title(r.plan)),status(title(r.status)),when(r.status==='trialing'?r.trial_ends_at:r.current_period_end),open(r)]],
-    Payments:[['Workspace','Amount','Reference','Date','Status',''],(r,i)=>[esc(r.organization_name)+`<small>${esc(title(r.plan))} · ${r.provider==='ncba_till'?'NCBA Till':'M-Pesa'}</small>`,money(r.amount),esc(r.mpesa_receipt_number||r.submitted_receipt_reference||'—'),when(r.created_at),status(title(r.status)),r.provider==='ncba_till'?btn('bank',r.status==='pending'?'Match':'Details',r.id,'link'):filter?open(r):btn('payment','Review',i,'link')]],
+    Payments:[['Workspace','Amount','Reference','Date','Status',''],(r,i)=>[esc(r.organization_name)+`<small>${esc(title(r.plan))}</small>`,money(r.amount),esc(r.mpesa_receipt_number||r.submitted_receipt_reference||'—'),when(r.created_at),status(title(r.status)),filter?open(r):btn('payment','Review',i,'link')]],
     Plans:[['Plan','Monthly','Annual','Homes','Visibility',''],(r,i)=>[esc(r.name),money(r.monthly_price_kes),money(r.annual_price_kes),esc(r.max_properties??'Unlimited'),status(r.is_available?'Available':'Hidden'),btn('plan','Edit',i,'link')]],
     Settings:[['Platform setting','Last change','Operator',''],(r,i)=>[esc(r.key)+`<small>${esc(r.description)}</small>`,when(r.updated_at),esc(r.updated_by),sensitive(r.key)?'Restricted':btn('setting','Edit',i,'link')]],
     Audit:[['Action','Operator','Date','Record',''],r=>[esc(title(r.action)),esc(r.actor_name),when(r.created_at),esc(title(r.entity_type)),r.organization_id?btn('host','Workspace',r.organization_id,'link'):'—']]
   };
   const [columns,cells]=layouts[page];
   return `<section class="box">${page==='Payments'&&!filter?'<p class="pa">Compare each receipt with the M-Pesa settlement record before approving access.</p>':''}
-    ${page==='Payments'&&filter.startsWith('ncba')?'<div class="pa"><h2>NCBA collections</h2><p>Open Users → Manage to request a payment. Match each credit against your own statement. A screenshot or an SMS alone cannot confirm settlement.</p></div>':''}
     ${page==='Users'?'<div class="pa"><h2>Account support</h2><p>Use the registered inbox for recovery. Review closure requests within 14 days. Never ask for a code or password.</p></div>':''}
     ${page==='Settings'?'<p class="pa">These are platform settings. Credentials are managed separately in Render.</p>':''}
     ${table(columns,rows.map(cells))}
@@ -345,37 +400,12 @@ async function supportPanel(id){
       ${detail([['Workspace',u.workspace],['Inbox',u.inbox],['Role',title(u.role)]])}
       <div class="supportTile"><h3>Recover access</h3><p>Send a reset code to the verified address only. The user chooses their new password.</p>
       ${u.allowed?btn('recover','Send reset email',id,'primary'):'Protected or inactive account'}</div>
-      ${u.allowed&&u.ncba?`<div class="supportTile"><h3>NCBA Till</h3><p>Send one payment request for an agreed plan.</p>${btn('collect','Request payment',id)}</div>`:''}
+      ${u.allowed?`<div class="supportTile"><h3>Device security</h3><p>End this user's Ginata sessions on all devices. They can sign in again.</p>${btn('revoke','Sign out everywhere',id)}</div>`:''}
       <div class="supportTile"><h3>Account closure</h3>
-      ${u.closure?detail([['Requested',localTime(u.requested)],['Earliest closure',localTime(u.eligible_at)],['Review by',localTime(u.deadline)]])+'<p>Nairobi time · verify ownership, retention obligations and unresolved disputes before proceeding.</p>':'<p>No pending owner request. The user can request a review in account settings.</p>'}
+      ${u.closure?detail([['Requested',localTime(u.requested)],['Earliest closure',localTime(u.eligible_at)],['Review by',localTime(u.deadline)]])+'<p>Nairobi time · verify ownership, retention obligations and unresolved disputes before proceeding.</p>':'<p>No pending owner request. Assisted closure requires a verified request from the owner.</p>'}
       ${eligible&&u.allowed?btn('closeUser','Review deletion',id,'outline'):''}</div>
       ${btn('host','View workspace',u.organization_id)}`,true);
   }catch(e){if(run===detailId&&who)modal('Account support',`<p role="alert">${esc(errorText(e))}</p>`)}
-}
-function collect(id){
-  const u=selectedUser;
-  edit('Send payment instructions',u.workspace,
-    `<label>Plan and price<select name="choice" required><option value="">Choose a plan</option>
-    ${u.prices.map((p,i)=>`<option value="${i}">${esc(title(p.plan))} · ${esc(p.billing_period)} · ${money(p.amount)}</option>`).join('')}</select></label>`,
-    'Send only the agreed amount to '+u.inbox+'. Access stays unchanged until settlement.',
-    v=>['users/'+safeId(id)+'/ncba',u.prices[Number(v.choice)]],false)
-}
-function matchPayment(p){
-  if(!p)return;
-  const info=detail([['Workspace',p.organization_name],['Plan',title(p.plan)+' · '+p.billing_period],['Expected',money(p.amount)],['Request',p.submitted_receipt_reference],['Requested',localTime(p.created_at)],['Status',title(p.status)]]);
-  if(p.status!=='pending')return modal('NCBA Till',info+detail([['Settled',localTime(p.transaction_date)],['Receipt',p.mpesa_receipt_number?'••••'+p.mpesa_receipt_number.slice(-4):'—']]));
-  edit('Match NCBA settlement',p.organization_name,info+`
-    <label>Decision<select name="decision" required><option value="">Choose</option><option value="settled">Credit settled · activate plan</option><option value="cancel">Cancel unpaid request</option></select></label>
-    <fieldset id="credit" disabled hidden>
-    <label>Original M-Pesa transaction ID<input name="txn" required pattern="[a-zA-Z0-9]{6,40}" autocomplete="off"></label>
-    <label>Credited KSh<input name="credit" type="number" min="0.01" step="0.01" required></label>
-    <label>Credited at · Nairobi<input name="at" type="datetime-local" required></label>
-    <label><input type="checkbox" name="verified" required> I matched the payer, destination Till, receipt, time and exact KES amount on the merchant statement.</label></fieldset>`,
-    'Verify the original transaction directly with NCBA. Do not use a batch ID. Cancelling cannot refund money.',
-    v=>['ncba/'+safeId(p.id)+'/review',v.decision==='cancel'?{decision:'cancel'}:{decision:'settled',transaction_id:v.txn,amount:v.credit,currency:'KES',settled_at:v.at+':00+03:00',statement_checked:!!v.verified}],false);
-  panel.querySelector('[name=decision]').onchange=e=>{
-    const box=panel.querySelector('#credit');box.disabled=box.hidden=e.target.value!=='settled'
-  }
 }
 function closeUser(id){
   const u=selectedUser;
@@ -484,8 +514,10 @@ document.addEventListener('click',e=>{
     case 'next':offset+=size;return load();
     case 'support':return supportPanel(id);
     case 'recover':return edit('Send reset email',selectedUser.name,'','Only continue for a request from this user. The code goes to their verified inbox. It never appears in Admin.',()=>['users/'+safeId(id)+'/recovery',{requested_by_user:true}],false);
-    case 'collect':return collect(id);
-    case 'bank':return matchPayment(rows.find(r=>r.id===id));
+    case 'revoke':return edit('End Ginata sessions',selectedUser.name,
+      '<label>Reason<select name="reason" required><option value="">Choose a reason</option><option value="lost_device">Lost device</option><option value="suspected_compromise">Suspected compromise</option><option value="owner_request">Owner request</option></select></label>',
+      'This signs the user out of Ginata on all devices. Their password and Google account stay unchanged. The reason is recorded in the audit log.',
+      v=>['users/'+safeId(id)+'/sign-out',{reason:v.reason,confirmed:!!v.confirmed}],false);
     case 'closeUser':return closeUser(id);
     case 'host':return host(id);
     case 'change':return change(id);
