@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../main.dart';
+import '../widgets/pdf_viewer.dart' show saveDocumentToDevice;
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../theme/ginata_theme.dart';
@@ -812,6 +813,16 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
                 ),
               ],
             ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.download_outlined),
+              title: const Text('Download my account data'),
+              subtitle: const Text(
+                'Your profile, workspace details and plan in a JSON file. '
+                'Save it privately. Guest and staff records are excluded.',
+              ),
+              onTap: _downloadAccount,
+            ),
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(16),
@@ -976,6 +987,26 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
         ),
       ),
     );
+  }
+
+  Future<void> _downloadAccount() async {
+    try {
+      final bytes = await ApiService.downloadBytes('/auth/account/export');
+      if (!mounted) return;
+      await saveDocumentToDevice(
+        context,
+        bytes: bytes,
+        fileName: 'ginata-account.json',
+        mimeType: 'application/json',
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(
+          'Download unavailable. Sign in again as the workspace owner and retry within 10 minutes.',
+        )),
+      );
+    }
   }
 
   Future<void> _logoutAllDevices() async {
