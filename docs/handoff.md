@@ -1,5 +1,31 @@
 # Ginata development handoff
 
+## 21 December 2026 | Release 1.0.0 build 25
+
+**Keep the existing service open and hold wider onboarding.** The eight launch checks still need owner or live acceptance steps. Preserve customer records, use disposable accounts for write tests and keep M-Pesa collection off.
+
+### Released and tested
+
+- [Backend PR 10](https://github.com/xjijou/Ginata/pull/10) merged into xjijou/Ginata main. Render ginata-backend deployed ff2efeb. Production now checks persistent database and storage settings and guards against leaving a shared workspace without an eligible owner. No configuration edits or new migrations. Manual support handles shared workspace closure.
+- The default backend run passed 290 tests. All 24 PostgreSQL cases skipped there passed separately. An isolated PostgreSQL run exercised property creation and editing, a booking, finances and simultaneous owner departures. One owner remained. Targeted cases confirmed a refused departure preserves task photos and a safe departure retains worker history. The existing web guard passed 212 Flutter checks with storefront sharing enabled.
+- Production root reported the merged revision. Five restricted routes returned 401 without authentication. The database-backed plans endpoint returned successfully. A signed-in test emulator retained its session and opened property photos, Calendar, Reservations and Finances. The post-deployment comparison found no changes in the monitored host status, entitlement, session or property and booking counts.
+- The [signed Android build 25](https://github.com/ginataapp-debug/Ginata.application/releases/tag/android-v1.0.0-build.25) came from 311de1c. Access checks continue in the full-screen task photo viewer. The public APK matched the local checksum, upgraded build 24 on Android 13 and retained the test session after a process restart. Signed AAB verified locally. No Play submission.
+- Web commit 26748a3 updates the [download page](https://ginata.co.ke/download). All five theme checks passed. Both live download routes now point to the verified file. The host and admin sign-in screens passed browser checks in portrait, landscape and desktop sizes.
+- The 21 December encrypted public-table snapshot restored successfully and row comparisons passed. Private file bodies, provider accounts, secrets and database grants require separate recovery. Never use a rehearsal schema directly for production recovery.
+
+### Remaining acceptance work
+
+1. Run the owner's deferred private file backup in the protected recovery environment. Recount storage before starting.
+2. Open and verify the encrypted archive, rehearse a separate private restore and compare file hashes and permissions.
+3. Complete fresh Google sign-in on web and Android and confirm the original workspace.
+4. Confirm the real administrator can open Hosts and Payments. Sign out and check Back and Reload.
+5. Repeat worker revocation, replacement and owner history checks on physical devices, with a task photo open.
+6. Verify external identity deletion and file cleanup retries on disposable data. Preserve the shared-workspace support process until confirmed.
+7. Check a signed-in database request after natural idle and a complete test-property write cycle. Do not force downtime on the production service.
+8. Privately confirm rotation of any exposed or reused credentials, then check test-account verification and reset delivery. Keep Gmail for account mail and Brevo for bookings.
+
+For rollback, retain the previous API and web revisions for comparison. Avoid reintroducing unsafe owner deletion. Prefer a forward correction. An Android rollback requires a new, higher version code signed by the existing key.
+
 ## 20 December 2026 | 16:00 EAT launch checks
 
 - API 0dbc3c4 unchanged. Host and admin web pages opened. The web font fix in 4aaad15 passed on production with the external font server blocked. Test the current revision in a fresh browser after the staff change.
