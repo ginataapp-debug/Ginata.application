@@ -395,3 +395,9 @@ Keep proposed plan upgrades in the [roadmap](ginata-product-roadmap.md) until th
 Pair application draft #24 with xjijou/Ginata draft #13. Review docs/admin-support.md on the API branch. Overview has priority reviews, account support, plan and subscription shortcuts, reports and audit activity. Users → Manage includes verified inbox recovery and audited session revocation. Assisted closure is disabled by default. Use --dart-define=ASSISTED_CLOSURE_ENABLED=true only after backend and privacy approval.
 
 Run pytest from the API root with the API root on PYTHONPATH, GINATA_REQUIRE_SUPPORT=1 and the path to this checkout's admin-app/tests/test_connected.py. Chrome passed with simulated OAuth, local mail and SQLite at 13 viewport widths. Device verification, retention review and deployment remain pending. IntaSend is a separate onboarding task. No new payment provider was activated.
+
+## Highlands release and appearance
+
+Render deployed backend e9cbb64 before Cloudflare Pages deployed 8d34d2e. The upgraded dashboard opened on the physical Android phone. The owner-approved cleanup removed five empty synthetic signups and one inactive QA login without task history. Preserve disabled staff records referenced by historical tasks and photos. Keep the main QA host and two staff for permission tests. No new payment integration was deployed.
+
+Admin Android 1.0.2 build 3 adds a local four-theme preference with WebView DOM storage still disabled. Paired browser test passed for all four themes, 13 widths, support and device sign-out using synthetic records. Check live appearance after the next Pages build. No live resets, deletions through Admin or payment changes were tested.

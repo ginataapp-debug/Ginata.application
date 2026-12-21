@@ -58,6 +58,10 @@ public final class AdminActivity extends Activity {
                 if(!r.isForMainFrame())return true;
                 String target=r.getUrl().toString();
                 if(HOME.equals(target))return false;
+                if(HOME.equals(v.getUrl()) && target.matches("ginata-theme://select/(highlands|sage|boutique|noir)")){
+                    getPreferences(MODE_PRIVATE).edit().putString("theme", r.getUrl().getLastPathSegment()).apply();
+                    return true;
+                }
                 if(HOME.equals(v.getUrl()) && target.startsWith(HOME+"google/#")
                     && target.substring((HOME+"google/#").length()).matches("[A-Za-z0-9_-]{43}[.][A-Za-z0-9_-]{32}")){
                     waitingForGoogle=true;
@@ -86,7 +90,9 @@ public final class AdminActivity extends Activity {
                 if(!HOME.equals(url)){error();return;}
                 // A native WebView cannot download blob URLs. Keep only the latest
                 // report in the document, never fetch it through a privileged bridge.
-                v.evaluateJavascript("(()=>{window.ginataAndroid=true;if(!document.querySelector('#login, .workspace'))return false;"
+                v.evaluateJavascript("(()=>{window.ginataAndroid=true;window.ginataNativeTheme=true;"
+                    +"if(typeof applyAppearance==='function')applyAppearance("+JSONObject.quote(getPreferences(MODE_PRIVATE).getString("theme","highlands"))+");"
+                    +"if(!document.querySelector('#login, .workspace'))return false;"
                     +"if(!window.ginataReport){const create=URL.createObjectURL.bind(URL);"
                     +"URL.createObjectURL=b=>{const u=create(b);if(b.type.startsWith('text/csv')){"
                     +"const item={url:u};window.ginataReport=item;"

@@ -211,3 +211,42 @@ dialog .supportTile{background:#f4f8f5;border-radius:16px;padding:18px}
 .supportTile h3{margin-top:0}
 .supportTile p{color:#39584e}
 @media(max-width:600px){.supportTile{padding:14px}}
+/* Per-device appearance */
+.lookButton{width:44px;min-width:44px;border:1px solid var(--line);color:var(--ink);background:var(--surface,#fff);border-radius:50%}
+.loginBrand{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:26px}
+.gate .loginBrand .brand{margin:0}
+.looks{display:grid;gap:10px;margin-top:18px}
+.looks button{border:1px solid var(--line);border-radius:14px;justify-content:start;padding:14px;gap:14px}
+.looks [aria-pressed=true]{border:2px solid var(--green);padding:13px}
+.looks button>span:last-child:not(:nth-child(2)){margin-left:auto}
+.sample{width:44px;height:44px;border-radius:14px;flex-shrink:0;background:linear-gradient(130deg,#083e34 50%,#fbd993 50%)}
+[data-id=sage] .sample{background:linear-gradient(130deg,#337069 50%,#bfeadd 50%)}
+[data-id=boutique] .sample{background:linear-gradient(130deg,#632c44 50%,#ecc494 50%)}
+[data-id=noir] .sample{background:linear-gradient(130deg,#1a1d25 50%,#a7acbe 50%)}
+[data-look=sage] body{--paper:#e1f2ed;--surface:#ffffffbd;--ink:#103d39;--green:#096155;--forest:#185e55;--line:#c5e1d7}
+[data-look=sage] :is(.workspace,.gate){background:radial-gradient(ellipse at top right,#c0e8df,transparent 75%),var(--paper)}
+[data-look=sage] .highlands{filter:hue-rotate(22deg) saturate(.78)}
+[data-look=boutique] body{--paper:#f8f2eb;--surface:#fffdf9;--ink:#472134;--green:#783650;--forest:#57283d;--muted:#745660;--line:#e9dcd0}
+[data-look=boutique] :is(h1,h2,.balance strong){font-family:Georgia,serif;letter-spacing:-.025em}
+[data-look=boutique] .highlands{filter:hue-rotate(185deg) saturate(.68)}
+[data-look=boutique] .vista:before{background:linear-gradient(90deg,#4d1d37 0%,#54223aaf 44%,transparent 85%)}
+[data-look=boutique] :is(.box,.outlook,.shortcut){border-radius:9px}
+[data-look=boutique] .gate{background:#f5ebe2}
+[data-look=noir] body{color-scheme:dark;--paper:#101215;--surface:#1c1f24;--ink:#f2f3f6;--muted:#bfc4cf;--line:#363b43;--green:#d5e2ff;--forest:#414857}
+[data-look=noir] .highlands{filter:grayscale(1) brightness(.8)}
+[data-look=noir] :is(.gate,.vista){background:#101215}
+[data-look=noir] .vista:before{background:linear-gradient(90deg,#17191f 0%,#161920aa 42%,transparent 85%)}
+[data-look=noir] .balance :is(h2,p){color:#f3f5f8}
+[data-look]:not([data-look=highlands]) :is(.box,.outlook,aside,nav,.mobileTabs,.globalsearch,dialog,dialog .boxhead,.outline,.supportTile,.lookButton){background:var(--surface);color:var(--ink)}
+[data-look]:not([data-look=highlands]) .workspace header{background:var(--paper)}
+[data-look]:not([data-look=highlands]) :is(aside,nav) button,[data-look]:not([data-look=highlands]) :is(.gate h1,.supportTile p,.railfoot .reset,.authLinks button,.brand){color:var(--ink)}
+[data-look]:not([data-look=highlands]) :is(aside,nav,.mobileTabs) [aria-current=page]{background:var(--forest);color:white}
+[data-look]:not([data-look=highlands]) :is(th,.shortcut,.queueicon,.event svg,.mobileTabs button:not([aria-current]),.tools label){color:var(--ink);background:var(--paper)}
+[data-look=noir] :is(input,select,textarea,form input:not([type=checkbox]),form select,form textarea,.tools select,.range,.fact,kbd,.detail,.note,.separator,.authIntro,.authLead,.me,.gate #google){color:var(--ink);background:var(--surface);border-color:var(--line)}
+[data-look=noir] :is(.primary,.gate .primary){background:#d5e2ff;color:#141821}
+[data-look=noir] :is(.error,.dangerText){color:#ffaca9}
+[data-look=noir] :is(.item,.metric,.outline,.shortcut,.lookButton,.looks button,.close,.hamburger,.bell,.link,.result,tr):hover{background:#343b46;color:white}
+[data-look=noir] :is(aside,nav) button:hover{background:#343b46}
+[data-look=noir] :is(.brand img,.metricIcon){background:#e3e8ed}
+@media(max-width:410px){.workspace header{gap:2px;padding-inline:7px}.hamburger{gap:5px}.lookButton{border:0}}
+@media(max-width:355px){.hamburger span:not(.sr){display:none}}
