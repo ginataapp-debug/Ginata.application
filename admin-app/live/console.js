@@ -75,7 +75,7 @@ function signOut(message=''){
   nativeAttempt=null;
   if(token)fetch(api+'/auth/logout',{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',
     keepalive:true,headers:{Authorization:'Bearer '+token}}).catch(()=>{});
-  version++;requestId++;token='';who=null;rows=[];lastData='';firstPending=null;
+  version++;requestId++;selectedUser=null;token='';who=null;rows=[];lastData='';firstPending=null;
   filter='';query='';offset=0;page='Overview';writing=reading=false;
   clearTimeout(idleTimer);clearTimeout(debounce);dismiss();closePanel();
   document.title='Sign in · Ginata Admin';
@@ -130,7 +130,8 @@ const endpoints={Hosts:'organizations',Users:'users',Properties:'properties',Sub
   Payments:'payments',Audit:'audit-logs',Plans:'plans',Settings:'settings'};
 const choices={Hosts:[['','All hosts'],['active','Active'],['suspended','Suspended'],['trial','Trials'],['ending','Ending in 3 days']],
  Subscriptions:[['','All subscriptions'],['trialing','Trial'],['active','Active'],['expired','Expired'],['cancelled','Cancelled']],
- Payments:[['','Review queue'],['all','All payments'],['successful','Successful'],['failed','Failed']],
+ Users:[['','All users'],['closure','Closure requests']],
+ Payments:[['','M-Pesa review'],['ncba_pending','NCBA · to match'],['ncba','NCBA · all'],['all','All payments'],['successful','Successful'],['failed','Failed']],
  Reports:[['','All dates'],['30','Last 30 days'],['90','Last 90 days'],['365','Last year']]};
 const pageTitle=()=>label(page);
 const searchable=()=>['Hosts','Users','Properties','Subscriptions','Payments'].includes(page);
@@ -229,7 +230,14 @@ function overview([d,r,rev,logs]){
   const queue=[['Payments','','Manual payments','Verify M-Pesa receipts',r.manual_payments_awaiting_review],['Hosts','ending','Trials ending soon','Within three days',r.trials_ending_in_3_days],['Hosts','suspended','Suspended hosts','Review account access',d.suspended_organizations]];
   if(firstPending!==null && r.manual_payments_awaiting_review>firstPending)notify('New payment awaiting review');
   firstPending=r.manual_payments_awaiting_review;
-  return `<div class="stats">${stats.map(([k,v,to,n])=>action('go',`<span class="stathead"><span class="badge">${icon(to)}</span>${k}${icon('up',16)}</span><strong>${v}</strong><span class="note">${n}</span>`,'stat box',to)).join('')}</div>
+  if(r.ncba_enabled||r.ncba_pending)queue.unshift(['Payments','ncba_pending','NCBA Till','Match settled credits',r.ncba_pending]);
+  if(r.closure_requests)queue.unshift(['Users','closure','Privacy requests','Review dates and ownership',r.closure_requests]);
+  return `<section class="controlStrip">
+    <div><small>Subscription collections</small><h2>NCBA Till</h2>
+    <p>${r.ncba_enabled?'Statement review · no automatic debits':'Collection setup pending'}</p></div>
+    <div><small>Settled · all time</small><strong>${money(r.ncba_collected)}</strong></div>
+    <div class="barline">${btn('queue',fmt(r.ncba_pending)+' to match','Payments|ncba_pending','primary')}${btn('queue','History','Payments|ncba')}${btn('queue','Privacy · '+fmt(r.closure_requests),'Users|closure')}</div>
+  </section><div class="stats">${stats.map(([k,v,to,n])=>action('go',`<span class="stathead"><span class="badge">${icon(to)}</span>${k}${icon('up',16)}</span><strong>${v}</strong><span class="note">${n}</span>`,'stat box',to)).join('')}</div>
     <div class="pair">${revenue(rev)}<section class="queue box"><div class="boxhead"><h2>Needs attention</h2></div>
     ${queue.map(([to,f,k,n,count])=>action('queue',`<span class="queueicon">${icon(to)}</span><span>${k}<small>${n}</small></span><strong>${fmt(count)}</strong>${icon('right',16)}`,'item',to+'|'+f)).join('')}
     </section></div><section class="box"><div class="boxhead"><h2>Recent activity</h2>${go('Audit','View audit log')}</div>${activity(logs)}</section>`;
@@ -248,16 +256,18 @@ function render(data){
   const open=(r,i)=>btn('host','Open',r.organization_id||r.id,'link');
   const layouts={
     Hosts:[['Host','Plan','Homes','Access',''],(r,i)=>[identity(r.name,r.email,i),esc(title(r.subscription_plan)),fmt(r.property_count),status(r.is_active?'Active':'Suspended'),open(r)]],
-    Users:[['User','Workspace','Role','Access',''],(r,i)=>[identity(r.full_name||r.email,r.email,i),esc(r.organization_name),esc(title(r.role)),status(r.is_active?(r.is_verified?'Verified':'Unverified'):'Inactive'),open(r)]],
+    Users:[['User','Workspace','Role','Access',''],(r,i)=>[identity(r.full_name||'User',masked(r.email),i),esc(r.organization_name),esc(title(r.role)),status(r.is_active?(r.is_verified?'Verified':'Unverified'):'Inactive'),btn('support','Manage',r.id,'link')]],
     Properties:[['Property','Workspace','Guests','Nightly rate','Status',''],r=>[esc(r.name)+`<small>${esc(r.city)}</small>`,esc(r.organization_name),fmt(r.max_guests),esc(r.currency)+' '+fmt(r.default_nightly_rate),status(title(r.status)),open(r)]],
     Subscriptions:[['Host','Plan','Status','Ends',''],r=>[esc(r.organization_name),esc(title(r.plan)),status(title(r.status)),when(r.status==='trialing'?r.trial_ends_at:r.current_period_end),open(r)]],
-    Payments:[['Workspace','Amount','Reference','Date','Status',''],(r,i)=>[esc(r.organization_name)+`<small>${esc(title(r.plan))}</small>`,money(r.amount),esc(r.mpesa_receipt_number||r.submitted_receipt_reference||'—'),when(r.created_at),status(title(r.status)),filter?open(r):btn('payment','Review',i,'link')]],
+    Payments:[['Workspace','Amount','Reference','Date','Status',''],(r,i)=>[esc(r.organization_name)+`<small>${esc(title(r.plan))} · ${r.provider==='ncba_till'?'NCBA Till':'M-Pesa'}</small>`,money(r.amount),esc(r.mpesa_receipt_number||r.submitted_receipt_reference||'—'),when(r.created_at),status(title(r.status)),r.provider==='ncba_till'?btn('bank',r.status==='pending'?'Match':'Details',r.id,'link'):filter?open(r):btn('payment','Review',i,'link')]],
     Plans:[['Plan','Monthly','Annual','Homes','Visibility',''],(r,i)=>[esc(r.name),money(r.monthly_price_kes),money(r.annual_price_kes),esc(r.max_properties??'Unlimited'),status(r.is_available?'Available':'Hidden'),btn('plan','Edit',i,'link')]],
     Settings:[['Platform setting','Last change','Operator',''],(r,i)=>[esc(r.key)+`<small>${esc(r.description)}</small>`,when(r.updated_at),esc(r.updated_by),sensitive(r.key)?'Restricted':btn('setting','Edit',i,'link')]],
     Audit:[['Action','Operator','Date','Record',''],r=>[esc(title(r.action)),esc(r.actor_name),when(r.created_at),esc(title(r.entity_type)),r.organization_id?btn('host','Workspace',r.organization_id,'link'):'—']]
   };
   const [columns,cells]=layouts[page];
   return `<section class="box">${page==='Payments'&&!filter?'<p class="pa">Compare each receipt with the M-Pesa settlement record before approving access.</p>':''}
+    ${page==='Payments'&&filter.startsWith('ncba')?'<div class="pa"><h2>NCBA collections</h2><p>Open Users → Manage to request a payment. Match each credit against your own statement. A screenshot or an SMS alone cannot confirm settlement.</p></div>':''}
+    ${page==='Users'?'<div class="pa"><h2>Account support</h2><p>Use the registered inbox for recovery. Review closure requests within 14 days. Never ask for a code or password.</p></div>':''}
     ${page==='Settings'?'<p class="pa">These are platform settings. Credentials are managed separately in Render.</p>':''}
     ${table(columns,rows.map(cells))}
     ${pageable()?`<div class="foot">${offset?btn('previous','Previous'):'<span></span>'}<span id="matches">${rows.length?(offset+1)+'–'+(offset+rows.length):'0'} records</span>${data.length>size?btn('next','Next'):'<span></span>'}</div>`:''}
@@ -285,7 +295,7 @@ async function host(id){
       ${billing.can_cancel_now?btn('change','End paid access','cancel_now'):''}
       ${org.id===who.org?'':btn('change',org.is_active?'Suspend':'Reactivate',org.is_active?'suspend':'reactivate')}
       ${btn('orgcsv','Export CSV')}</div>
-      <h3>People · ${users.length}</h3>${users.map(u=>`<p>${esc(u.full_name)} · ${esc(title(u.role))}<small>${esc(u.email)} · ${u.is_active?'Active':'Inactive'}</small></p>`).join('')}
+      <h3>People · ${users.length}</h3>${users.map(u=>`<p>${esc(u.full_name)} · ${esc(title(u.role))}<small>${esc(masked(u.email))} · ${u.is_active?'Active':'Inactive'}</small>${btn('support','Manage account',u.id,'link')}</p>`).join('')}
       <h3>Homes · ${homes.length}</h3>${homes.map(h=>`<p>${esc(h.name)}<small>${esc(h.city)} · ${esc(title(h.status))} · ${esc(h.currency)} ${fmt(h.default_nightly_rate)}</small></p>`).join('')}
       <h3>Recent activity</h3>${logs.map(l=>`<p>${esc(title(l.action))}<small>${esc(l.actor_name)} · ${when(l.created_at)}</small></p>`).join('')||'No activity yet.'}`,true);
   }catch(e){if(who&&run===detailId)modal('Workspace',`<p role="alert">${esc(errorText(e))}</p>`)}
@@ -318,6 +328,61 @@ function change(kind){
     if(v.plan)body.plan=v.plan;
     return ['organizations/'+safeId(org.id)+(useBilling?'/billing':'/action'),body];
   });
+}
+const masked=email=>email?email.slice(0,1)+'•••@'+email.split('@').pop():'—';
+const localTime=t=>t?new Date(/[Z+]/.test(t)?t:t+'Z').toLocaleString('en-KE',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Nairobi'}):'—';
+let selectedUser;
+async function supportPanel(id){
+  const run=++detailId;
+  focusOrg=null;
+  modal('Account support','<p role="status">Checking access…</p>');
+  try{
+    const u=await get('users/'+safeId(id)+'/support');
+    if(run!==detailId||!who)return;
+    selectedUser=u;
+    const eligible=u.enabled&&u.closure&&Date.now()>=Date.parse(u.eligible_at+'Z')&&Date.now()<Date.parse(u.deadline+'Z');
+    modal('Account support',`<h3>${esc(u.name)}</h3>
+      ${detail([['Workspace',u.workspace],['Inbox',u.inbox],['Role',title(u.role)]])}
+      <div class="supportTile"><h3>Recover access</h3><p>Send a reset code to the verified address only. The user chooses their new password.</p>
+      ${u.allowed?btn('recover','Send reset email',id,'primary'):'Protected or inactive account'}</div>
+      ${u.allowed&&u.ncba?`<div class="supportTile"><h3>NCBA Till</h3><p>Send one payment request for an agreed plan.</p>${btn('collect','Request payment',id)}</div>`:''}
+      <div class="supportTile"><h3>Account closure</h3>
+      ${u.closure?detail([['Requested',localTime(u.requested)],['Earliest closure',localTime(u.eligible_at)],['Review by',localTime(u.deadline)]])+'<p>Nairobi time · verify ownership, retention obligations and unresolved disputes before proceeding.</p>':'<p>No pending owner request. The user can request a review in account settings.</p>'}
+      ${eligible&&u.allowed?btn('closeUser','Review deletion',id,'outline'):''}</div>
+      ${btn('host','View workspace',u.organization_id)}`,true);
+  }catch(e){if(run===detailId&&who)modal('Account support',`<p role="alert">${esc(errorText(e))}</p>`)}
+}
+function collect(id){
+  const u=selectedUser;
+  edit('Send payment instructions',u.workspace,
+    `<label>Plan and price<select name="choice" required><option value="">Choose a plan</option>
+    ${u.prices.map((p,i)=>`<option value="${i}">${esc(title(p.plan))} · ${esc(p.billing_period)} · ${money(p.amount)}</option>`).join('')}</select></label>`,
+    'Send only the agreed amount to '+u.inbox+'. Access stays unchanged until settlement.',
+    v=>['users/'+safeId(id)+'/ncba',u.prices[Number(v.choice)]],false)
+}
+function matchPayment(p){
+  if(!p)return;
+  const info=detail([['Workspace',p.organization_name],['Plan',title(p.plan)+' · '+p.billing_period],['Expected',money(p.amount)],['Request',p.submitted_receipt_reference],['Requested',localTime(p.created_at)],['Status',title(p.status)]]);
+  if(p.status!=='pending')return modal('NCBA Till',info+detail([['Settled',localTime(p.transaction_date)],['Receipt',p.mpesa_receipt_number?'••••'+p.mpesa_receipt_number.slice(-4):'—']]));
+  edit('Match NCBA settlement',p.organization_name,info+`
+    <label>Decision<select name="decision" required><option value="">Choose</option><option value="settled">Credit settled · activate plan</option><option value="cancel">Cancel unpaid request</option></select></label>
+    <fieldset id="credit" disabled hidden>
+    <label>Original M-Pesa transaction ID<input name="txn" required pattern="[a-zA-Z0-9]{6,40}" autocomplete="off"></label>
+    <label>Credited KSh<input name="credit" type="number" min="0.01" step="0.01" required></label>
+    <label>Credited at · Nairobi<input name="at" type="datetime-local" required></label>
+    <label><input type="checkbox" name="verified" required> I matched the payer, destination Till, receipt, time and exact KES amount on the merchant statement.</label></fieldset>`,
+    'Verify the original transaction directly with NCBA. Do not use a batch ID. Cancelling cannot refund money.',
+    v=>['ncba/'+safeId(p.id)+'/review',v.decision==='cancel'?{decision:'cancel'}:{decision:'settled',transaction_id:v.txn,amount:v.credit,currency:'KES',settled_at:v.at+':00+03:00',statement_checked:!!v.verified}],false);
+  panel.querySelector('[name=decision]').onchange=e=>{
+    const box=panel.querySelector('#credit');box.disabled=box.hidden=e.target.value!=='settled'
+  }
+}
+function closeUser(id){
+  const u=selectedUser;
+  edit('Permanent closure',u.workspace,
+    '<label><input type="checkbox" name="reviewed" required> I verified the request, retention requirements and absence of holds.</label><label>Type DELETE EMPTY ACCOUNT<input name="confirm" required pattern="DELETE EMPTY ACCOUNT" autocomplete="off"></label>',
+    'Permanently delete this empty workspace and its sole account. This cannot be undone. Stop if ownership or records are disputed.',
+    v=>['users/'+safeId(id)+'/close',{request_id:u.closure,confirm:v.confirm,retention_checked:!!v.reviewed}],false)
 }
 function payment(p){
   edit('Review payment',p.organization_name,detail([['M-Pesa reference',p.submitted_receipt_reference],['Phone',p.phone_number],['Amount',money(p.amount)],['Plan',title(p.plan)],['Period',p.billing_period],['Date',when(p.created_at)]])+
@@ -360,9 +425,9 @@ async function submit(form){
       const fresh=await get('organizations/'+safeId(focusOrg.org.id)+'/billing');
       if(fresh.revision!==focusOrg.billing.revision)throw new PublicError('Billing changed. Reopen the workspace and review it before continuing.');
     }
-    await apiCall('/admin/'+path,{body,method});
+    const response=await apiCall('/admin/'+path,{body,method});
     if(epoch!==version)return;
-    writing=false;closePanel();notify('Change recorded.');await load();
+    writing=false;closePanel();notify(response?.message||'Change recorded.');await load();
   }catch(e){
     if(epoch!==version)return;
     err.textContent=errorText(e);
@@ -417,6 +482,11 @@ document.addEventListener('click',e=>{
     case 'retry':return load();
     case 'previous':offset=Math.max(0,offset-size);return load();
     case 'next':offset+=size;return load();
+    case 'support':return supportPanel(id);
+    case 'recover':return edit('Send reset email',selectedUser.name,'','Only continue for a request from this user. The code goes to their verified inbox. It never appears in Admin.',()=>['users/'+safeId(id)+'/recovery',{requested_by_user:true}],false);
+    case 'collect':return collect(id);
+    case 'bank':return matchPayment(rows.find(r=>r.id===id));
+    case 'closeUser':return closeUser(id);
     case 'host':return host(id);
     case 'change':return change(id);
     case 'payment':return payment(rows[id]);

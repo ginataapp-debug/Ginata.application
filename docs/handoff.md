@@ -389,3 +389,9 @@ Keep proposed plan upgrades in the [roadmap](ginata-product-roadmap.md) until th
 3. Keep frontend and backend PRs paired when a change spans both. Confirm the deployment order with the service owner. For independent work, use separate branches and link them in the handoff issue.
 
 > Continue Ginata from the branch and checkpoint in the handoff issue. Read the roadmap, reproduce the first unresolved item, check the current branch and deployed revision, then update the handoff with what passed and the next step.
+
+## NCBA Till and account support review
+
+Pair codex/ncba-console with xjijou/Ginata codex/ncba-admin. No deployment. Review docs/ncba-admin.md on the API branch. Users offers account support and plan pricing. Payments has pending and all NCBA filters. Verify settlement independently before activation. Host assisted closure uses --dart-define=ASSISTED_CLOSURE_ENABLED=true only after backend and privacy review.
+
+Run pytest from the API root with that root on PYTHONPATH, GINATA_REQUIRE_NCBA=1 and the path to this checkout's admin-app/tests/test_connected.py. Chrome with simulated mail, OAuth and a synthetic settlement passed. Both edited Dart files passed analysis. Device verification, bank onboarding, retention review and deployment remain pending.

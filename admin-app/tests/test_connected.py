@@ -32,7 +32,18 @@ def test_console(platform_env, tmp_path, monkeypatch):
         assert base64.urlsafe_b64encode(digest).decode().rstrip("=") == google["challenge"]
         return {"id":google_id, "email":"demo-admin@example.com"}
     monkeypatch.setattr(account,"google_user",verify)
-    client.app.include_router(admin.router, prefix="/api/v1")
+    from importlib.util import find_spec
+    collections = find_spec("backend.app.api.v1.owner_controls") is not None
+    if os.getenv("GINATA_REQUIRE_NCBA"):
+        assert collections, "Run from the NCBA backend checkout with its root on PYTHONPATH"
+    if collections:
+        from backend.app.api.v1 import owner_controls as control
+        client.app.include_router(control.router, prefix="/api/v1")
+        monkeypatch.setattr(control.settings, "NCBA_COLLECTIONS_ENABLED", True)
+        monkeypatch.setattr(control.settings, "NCBA_TILL", "123456")
+        monkeypatch.setattr(control.settings, "NCBA_MERCHANT_NAME", "Test Merchant")
+        monkeypatch.setattr(control,"send_email",lambda *a,**kw:True)
+        client.app.include_router(admin.router, prefix="/api/v1")
     user = signup(client, email="demo-admin@example.com").json()
     other = signup(client, email="other@example.com").json()
     org_id = other["organization_id"]
@@ -42,6 +53,7 @@ def test_console(platform_env, tmp_path, monkeypatch):
         operator.full_name = "Example Admin"
         operator.supabase_user_id = google_id
         operator.is_verified = True
+        db.get(HostUser, other["host"]["id"]).is_verified=True
         db.get(Organization, org_id).name = "Garden Lodge"
         db.add(SubscriptionPayment(organization_id=org_id, plan="premium", billing_period="monthly",
             amount=900, phone_number="+254700000000", status="pending", provider="mpesa_manual",
@@ -89,7 +101,7 @@ def test_console(platform_env, tmp_path, monkeypatch):
             **cors, "content-type": result.headers.get("content-type", "application/json")})
 
     with sync_playwright() as pw:
-        b = pw.chromium.launch()
+        b = pw.chromium.launch(channel=os.getenv("GINATA_CHROME") or None)
         p = b.new_page(viewport={"width":390,"height":844}, reduced_motion="reduce",service_workers="block")
         p.set_default_timeout(8500)
         p.route("**/*",handle)
@@ -209,6 +221,36 @@ def test_console(platform_env, tmp_path, monkeypatch):
         click('payment','main')
         p.select_option('[name=decision]','needs_info')
         apply()
+        if collections:
+            section('Users')
+            p.locator('tr:has-text("Garden Lodge") [data-cmd=support]').click()
+            p.wait_for_selector('dialog [data-cmd=collect]')
+            shot('support')
+            p.click('dialog [data-cmd=collect]')
+            p.select_option('[name=choice]',label=p.locator('[name=choice] option').nth(3).inner_text())
+            p.check('[name=confirmed]')
+            p.click('#edit button[type=submit]')
+            p.wait_for_selector('dialog',state='hidden')
+            section('Payments')
+            p.select_option('#filter','ncba_pending')
+            p.click('main [data-cmd=bank]')
+            p.select_option('[name=decision]','settled')
+            shot('match')
+            assert p.locator('#credit').is_visible()
+            from datetime import datetime, timedelta, timezone
+            with factory() as db:
+                payment = db.query(SubscriptionPayment).filter_by(provider='ncba_till').one()
+                assert payment.organization_id == org_id
+                amount, payment_id = str(payment.amount), payment.id
+            p.fill('[name=txn]', 'TESTNCBA10')
+            p.fill('[name=credit]', amount)
+            p.fill('[name=at]', datetime.now(timezone(timedelta(hours=3))).strftime('%Y-%m-%dT%H:%M'))
+            p.check('[name=verified]')
+            p.check('[name=confirmed]')
+            p.click('#edit button[type=submit]')
+            p.wait_for_selector('dialog',state='hidden')
+            with factory() as db:
+                assert db.get(SubscriptionPayment, payment_id).subscription_activated
         section('Reports')
         with p.expect_download() as download:
             click("csv","main")

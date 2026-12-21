@@ -117,3 +117,17 @@ input,select,textarea{font-size:16px}
   white-space: normal;
 }
 .app-return a.primary:focus-visible {outline: 3px solid #197864; outline-offset: 4px}
+
+.controlStrip{display:flex;align-items:center;gap:20px;flex-wrap:wrap;justify-content:space-between;padding:22px 24px;margin:0 0 18px;color:#f2fff9;background:radial-gradient(ellipse at 95% 135%,#276952,#083b32 72%);border-radius:22px}
+.controlStrip h2,.controlStrip strong{display:block;color:#fff;font-size:clamp(20px,3vw,26px);margin:4px 0;overflow-wrap:anywhere}
+.controlStrip p,.controlStrip small{color:#d2e9dc;margin:0}
+.controlStrip .barline{margin:0;display:flex;flex-wrap:wrap;gap:7px}
+.controlStrip button{min-height:44px;color:#123e34;background:white;border:1px solid #c9e5dc}
+.controlStrip button.primary{background:#b8f1d4;color:#08352e}
+.supportTile{padding:18px;margin:14px 0;background:#f0f6f3;border:1px solid #dce9e0;border-radius:18px}
+.supportTile h3{margin-top:0}
+.supportTile p{color:#39584e}
+#credit{border:0;padding:0;margin:0;min-width:0}
+#credit[hidden]{display:none}
+#credit input{min-width:0;max-width:100%}
+@media(max-width:600px){.controlStrip{padding:17px;gap:12px}.controlStrip .barline{width:100%}.controlStrip .barline button{flex:1 1 auto}.supportTile{padding:14px}}
