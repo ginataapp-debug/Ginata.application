@@ -256,6 +256,11 @@ class ApiService {
   static Future<Map<String, dynamic>> fetchGuest(String id) => _map('GET', '/guests/$id');
   static Future<Map<String, dynamic>> updateGuest(String id, Map<String, dynamic> data) => _map('PATCH', '/guests/$id', body: data);
   static Future<List<dynamic>> fetchExternalBlocks({String? start, String? end}) => _list('/properties/external-blocks', query: {'start': ?start, 'end': ?end});
+  static Future<Map<String, dynamic>> requestClosure(String password) =>
+      _map('POST', '/auth/account/closure-request',
+          body: {'confirm': 'REQUEST DELETION', 'password': password});
+  static Future<Map<String, dynamic>> withdrawClosure() =>
+      _map('POST', '/auth/account/closure-withdraw');
   static Future<Map<String, dynamic>> deleteAccount({String? password}) => _map('POST', '/auth/account/delete', body: {'confirm': 'DELETE', 'password': ?password});
   static Future<Map<String, dynamic>> logoutAllDevices() => _map('POST', '/auth/logout-all');
   static String mediaUrl(dynamic value) {

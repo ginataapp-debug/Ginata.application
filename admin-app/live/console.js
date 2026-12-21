@@ -75,7 +75,7 @@ function signOut(message=''){
   nativeAttempt=null;
   if(token)fetch(api+'/auth/logout',{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',
     keepalive:true,headers:{Authorization:'Bearer '+token}}).catch(()=>{});
-  version++;requestId++;token='';who=null;rows=[];lastData='';firstPending=null;
+  version++;requestId++;selectedUser=null;token='';who=null;rows=[];lastData='';firstPending=null;
   filter='';query='';offset=0;page='Overview';writing=reading=false;
   clearTimeout(idleTimer);clearTimeout(debounce);dismiss();closePanel();
   document.title='Sign in · Ginata Admin';
@@ -130,6 +130,7 @@ const endpoints={Hosts:'organizations',Users:'users',Properties:'properties',Sub
   Payments:'payments',Audit:'audit-logs',Plans:'plans',Settings:'settings'};
 const choices={Hosts:[['','All hosts'],['active','Active'],['suspended','Suspended'],['trial','Trials'],['ending','Ending in 3 days']],
  Subscriptions:[['','All subscriptions'],['trialing','Trial'],['active','Active'],['expired','Expired'],['cancelled','Cancelled']],
+ Users:[['','All users'],['closure','Closure requests']],
  Payments:[['','Review queue'],['all','All payments'],['successful','Successful'],['failed','Failed']],
  Reports:[['','All dates'],['30','Last 30 days'],['90','Last 90 days'],['365','Last year']]};
 const pageTitle=()=>label(page);
@@ -224,15 +225,78 @@ function revenue(r){
 function activity(items){
   return table(['Action','Operator','Date'],items.map(a=>[esc(title(a.action)),esc(a.actor_name),when(a.created_at)]));
 }
+// A vector landscape scales with the panel without a network request.
+function highlands(){
+  return `<svg class="highlands" viewBox="0 0 820 220" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="light"><stop stop-color="#145e56"/><stop offset=".72" stop-color="#8cc6ad"/><stop offset="1" stop-color="#fae6b5"/></linearGradient>
+      <linearGradient id="shade"><stop stop-color="#073b36"/><stop offset=".33" stop-color="#073b36" stop-opacity=".89"/><stop offset=".76" stop-color="#073b36" stop-opacity="0"/></linearGradient>
+      <g id="thorn" fill="#073e36">
+        <path d="M-6 0L-2-43 -16-62 -39-76 -15-66 -4-56 -9-78 0-54 14-73 6-54 37-73 4-45 5 0Z"/>
+        <path d="M-65-73Q-64-82-46-83Q-42-90-31-88Q-22-100-6-94Q7-101 22-93Q38-94 41-84Q60-84 60-76Q48-69 19-72Q9-69-2-71Q-21-70-32-74Q-51-69-65-73"/>
+      </g>
+    </defs>
+    <path fill="url(#light)" d="M0 0H820V220H0Z"/>
+    <circle cx="642" cy="79" r="42" fill="#ffdf9e"/>
+    <path fill="#fff5cf" opacity=".55" d="M478 51h106l-28-3-11-4-23 4Zm165 15h133l-39-5-11-5-16 4Z"/>
+    <path fill="none" stroke="#225b50" stroke-width="1.6" stroke-linecap="round" d="M528 31q6-2 9 4 2-6 9-6m15 7q5-1 7 3 1-5 6-5m-21-13q4-1 6 3 1-4 6-5"/>
+    <path fill="#74ab94" d="M0 124L324 86 402 96 494 55 524 73 540 71 618 106 704 88 820 63V220H0Z"/>
+    <path fill="#519683" d="M0 142L384 133Q484 85 576 102T820 77V220H0Z"/>
+    <path fill="#297968" d="M0 180Q240 76 473 131Q673 165 820 98V220H0Z"/>
+    <path fill="#a2c78a" d="M400 220Q530 107 820 124V220Z"/>
+    <path fill="#609a6f" d="M475 220Q600 134 820 133V220Z"/>
+    <path fill="#f6d598" d="M650 144Q735 151 629 173T614 220H567Q527 193 618 171T650 144"/>
+    <g transform="translate(612 112)">
+      <path fill="#fff2cd" d="M0 17L20 1 40 17H78V34H0Z"/>
+      <path fill="#e0ae71" d="M39 17H78V34H39Z"/>
+      <path fill="#184b43" d="M-6 18L20-4H65L85 18H38L20 3 3 18ZM15 34V19H25V34M47 21H55V30H47ZM61 21H69V30H61Z"/>
+      <path fill="#ca7448" d="M20-4H65L85 15H41Z"/>
+    </g>
+    <use href="#thorn" transform="translate(588 150) scale(.39)"/>
+    <use href="#thorn" transform="translate(767 178) scale(1.23)"/>
+    <path fill="#104f43" d="M0 168Q338 99 593 220H0ZM633 220Q733 154 820 157V220Z"/>
+    <path fill="#073b36" d="M0 165Q410 150 521 220H0ZM708 220Q765 181 820 177V220Z"/>
+    <path fill="url(#shade)" d="M0 0H820V220H0Z"/>
+  </svg>`;
+}
 function overview([d,r,rev,logs]){
-  const stats=[['Verified revenue',money(d.verified_revenue),'Payments','All successful payments'],['Hosts',fmt(d.total_organizations),'Hosts',fmt(d.active_organizations)+' active workspaces'],['Properties',fmt(d.total_properties),'Properties',fmt(d.active_properties)+' active homes'],['Subscriptions',fmt(d.total_subscriptions),'Subscriptions',fmt(d.active_trials)+' current trials']];
-  const queue=[['Payments','','Manual payments','Verify M-Pesa receipts',r.manual_payments_awaiting_review],['Hosts','ending','Trials ending soon','Within three days',r.trials_ending_in_3_days],['Hosts','suspended','Suspended hosts','Review account access',d.suspended_organizations]];
+  const stats=[
+    ['Hosts',d.total_organizations,fmt(d.active_organizations)+' active'],
+    ['Properties',d.total_properties,fmt(d.active_properties)+' active'],
+    ['Subscriptions',d.total_subscriptions,fmt(d.active_trials)+' on trial']
+  ];
+  const queue=[
+    ['Payments','','M-Pesa receipts','Check manual payments',r.manual_payments_awaiting_review],
+    ['Hosts','ending','Trials ending','Within three days',r.trials_ending_in_3_days],
+    ['Users','closure','Account closures','Review owner requests',r.closure_requests],
+    ['Hosts','suspended','Suspended hosts','Review access',d.suspended_organizations]
+  ];
+  queue.sort((a,b)=>Number(b[4]||0)-Number(a[4]||0));
   if(firstPending!==null && r.manual_payments_awaiting_review>firstPending)notify('New payment awaiting review');
   firstPending=r.manual_payments_awaiting_review;
-  return `<div class="stats">${stats.map(([k,v,to,n])=>action('go',`<span class="stathead"><span class="badge">${icon(to)}</span>${k}${icon('up',16)}</span><strong>${v}</strong><span class="note">${n}</span>`,'stat box',to)).join('')}</div>
-    <div class="pair">${revenue(rev)}<section class="queue box"><div class="boxhead"><h2>Needs attention</h2></div>
-    ${queue.map(([to,f,k,n,count])=>action('queue',`<span class="queueicon">${icon(to)}</span><span>${k}<small>${n}</small></span><strong>${fmt(count)}</strong>${icon('right',16)}`,'item',to+'|'+f)).join('')}
-    </section></div><section class="box"><div class="boxhead"><h2>Recent activity</h2>${go('Audit','View audit log')}</div>${activity(logs)}</section>`;
+  return `<section class="outlook">
+    <div class="vista">${highlands()}<div class="balance">
+      <h2>Verified revenue · all time</h2><strong>${money(d.verified_revenue)}</strong>
+      <p>${fmt(rev.payment_count)} successful payments</p>
+      <div>${go('Reports','View report '+icon('right',16),'seeReport')}${action('queue','All payments','seeLedger','Payments|all')}</div>
+    </div></div>
+    <div class="stats">${stats.map(([k,v,n])=>action('go',`<span class="metricIcon">${icon(k)}</span><span class="metricName">${k}</span><strong>${fmt(v)}</strong><small>${n}</small>`,'metric',k)).join('')}</div>
+  </section>
+  <div class="desk">
+    <section class="queue box"><div class="boxhead"><h2>Review queue</h2></div>
+    ${queue.map(([to,f,k,n,count])=>action('queue',`<span class="queueicon">${icon(to)}</span><span>${k}<small>${n}</small></span><strong>${fmt(count)}</strong>${icon('right',16)}`,'item'+(count?' pending':''),to+'|'+f)).join('')}
+    </section>
+    <div class="ledger">
+      <section class="box shortcuts"><h2>Quick actions</h2><div>
+      ${go('Users',icon('Users',18)+'Account support','shortcut')}
+      ${go('Subscriptions',icon('Subscriptions',18)+'Subscriptions','shortcut')}
+      ${action('queue',icon('Payments',18)+'Failed payments','shortcut','Payments|failed')}
+      ${go('Plans',icon('Plans',18)+'Manage plans','shortcut')}
+      </div></section>
+      <section class="box trail"><div class="boxhead"><h2>Recent activity</h2>${go('Audit','Audit log '+icon('right',15))}</div>
+      ${logs.map(a=>`<div class="event">${icon('Audit',17)}<div><b>${esc(title(a.action))}</b><small>${esc(a.actor_name)}</small></div><time>${esc(when(a.created_at))}</time></div>`).join('')||'<p class="pa">No activity recorded yet.</p>'}</section>
+    </div>
+  </div>`;
 }
 
 function render(data){
@@ -248,7 +312,7 @@ function render(data){
   const open=(r,i)=>btn('host','Open',r.organization_id||r.id,'link');
   const layouts={
     Hosts:[['Host','Plan','Homes','Access',''],(r,i)=>[identity(r.name,r.email,i),esc(title(r.subscription_plan)),fmt(r.property_count),status(r.is_active?'Active':'Suspended'),open(r)]],
-    Users:[['User','Workspace','Role','Access',''],(r,i)=>[identity(r.full_name||r.email,r.email,i),esc(r.organization_name),esc(title(r.role)),status(r.is_active?(r.is_verified?'Verified':'Unverified'):'Inactive'),open(r)]],
+    Users:[['User','Workspace','Role','Access',''],(r,i)=>[identity(r.full_name||'User',masked(r.email),i),esc(r.organization_name),esc(title(r.role)),status(r.is_active?(r.is_verified?'Verified':'Unverified'):'Inactive'),btn('support','Manage',r.id,'link')]],
     Properties:[['Property','Workspace','Guests','Nightly rate','Status',''],r=>[esc(r.name)+`<small>${esc(r.city)}</small>`,esc(r.organization_name),fmt(r.max_guests),esc(r.currency)+' '+fmt(r.default_nightly_rate),status(title(r.status)),open(r)]],
     Subscriptions:[['Host','Plan','Status','Ends',''],r=>[esc(r.organization_name),esc(title(r.plan)),status(title(r.status)),when(r.status==='trialing'?r.trial_ends_at:r.current_period_end),open(r)]],
     Payments:[['Workspace','Amount','Reference','Date','Status',''],(r,i)=>[esc(r.organization_name)+`<small>${esc(title(r.plan))}</small>`,money(r.amount),esc(r.mpesa_receipt_number||r.submitted_receipt_reference||'—'),when(r.created_at),status(title(r.status)),filter?open(r):btn('payment','Review',i,'link')]],
@@ -258,6 +322,7 @@ function render(data){
   };
   const [columns,cells]=layouts[page];
   return `<section class="box">${page==='Payments'&&!filter?'<p class="pa">Compare each receipt with the M-Pesa settlement record before approving access.</p>':''}
+    ${page==='Users'?'<div class="pa"><h2>Account support</h2><p>Use the registered inbox for recovery. Review closure requests within 14 days. Never ask for a code or password.</p></div>':''}
     ${page==='Settings'?'<p class="pa">These are platform settings. Credentials are managed separately in Render.</p>':''}
     ${table(columns,rows.map(cells))}
     ${pageable()?`<div class="foot">${offset?btn('previous','Previous'):'<span></span>'}<span id="matches">${rows.length?(offset+1)+'–'+(offset+rows.length):'0'} records</span>${data.length>size?btn('next','Next'):'<span></span>'}</div>`:''}
@@ -285,7 +350,7 @@ async function host(id){
       ${billing.can_cancel_now?btn('change','End paid access','cancel_now'):''}
       ${org.id===who.org?'':btn('change',org.is_active?'Suspend':'Reactivate',org.is_active?'suspend':'reactivate')}
       ${btn('orgcsv','Export CSV')}</div>
-      <h3>People · ${users.length}</h3>${users.map(u=>`<p>${esc(u.full_name)} · ${esc(title(u.role))}<small>${esc(u.email)} · ${u.is_active?'Active':'Inactive'}</small></p>`).join('')}
+      <h3>People · ${users.length}</h3>${users.map(u=>`<p>${esc(u.full_name)} · ${esc(title(u.role))}<small>${esc(masked(u.email))} · ${u.is_active?'Active':'Inactive'}</small>${btn('support','Manage account',u.id,'link')}</p>`).join('')}
       <h3>Homes · ${homes.length}</h3>${homes.map(h=>`<p>${esc(h.name)}<small>${esc(h.city)} · ${esc(title(h.status))} · ${esc(h.currency)} ${fmt(h.default_nightly_rate)}</small></p>`).join('')}
       <h3>Recent activity</h3>${logs.map(l=>`<p>${esc(title(l.action))}<small>${esc(l.actor_name)} · ${when(l.created_at)}</small></p>`).join('')||'No activity yet.'}`,true);
   }catch(e){if(who&&run===detailId)modal('Workspace',`<p role="alert">${esc(errorText(e))}</p>`)}
@@ -318,6 +383,36 @@ function change(kind){
     if(v.plan)body.plan=v.plan;
     return ['organizations/'+safeId(org.id)+(useBilling?'/billing':'/action'),body];
   });
+}
+const masked=email=>email?email.slice(0,1)+'•••@'+email.split('@').pop():'—';
+const localTime=t=>t?new Date(/[Z+]/.test(t)?t:t+'Z').toLocaleString('en-KE',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Nairobi'}):'—';
+let selectedUser;
+async function supportPanel(id){
+  const run=++detailId;
+  focusOrg=null;
+  modal('Account support','<p role="status">Checking access…</p>');
+  try{
+    const u=await get('users/'+safeId(id)+'/support');
+    if(run!==detailId||!who)return;
+    selectedUser=u;
+    const eligible=u.enabled&&u.closure&&Date.now()>=Date.parse(u.eligible_at+'Z')&&Date.now()<Date.parse(u.deadline+'Z');
+    modal('Account support',`<h3>${esc(u.name)}</h3>
+      ${detail([['Workspace',u.workspace],['Inbox',u.inbox],['Role',title(u.role)]])}
+      <div class="supportTile"><h3>Recover access</h3><p>Send a reset code to the verified address only. The user chooses their new password.</p>
+      ${u.allowed?btn('recover','Send reset email',id,'primary'):'Protected or inactive account'}</div>
+      ${u.allowed?`<div class="supportTile"><h3>Device security</h3><p>End this user's Ginata sessions on all devices. They can sign in again.</p>${btn('revoke','Sign out everywhere',id)}</div>`:''}
+      <div class="supportTile"><h3>Account closure</h3>
+      ${u.closure?detail([['Requested',localTime(u.requested)],['Earliest closure',localTime(u.eligible_at)],['Review by',localTime(u.deadline)]])+'<p>Nairobi time · verify ownership, retention obligations and unresolved disputes before proceeding.</p>':'<p>No pending owner request. Assisted closure requires a verified request from the owner.</p>'}
+      ${eligible&&u.allowed?btn('closeUser','Review deletion',id,'outline'):''}</div>
+      ${btn('host','View workspace',u.organization_id)}`,true);
+  }catch(e){if(run===detailId&&who)modal('Account support',`<p role="alert">${esc(errorText(e))}</p>`)}
+}
+function closeUser(id){
+  const u=selectedUser;
+  edit('Permanent closure',u.workspace,
+    '<label><input type="checkbox" name="reviewed" required> I verified the request, retention requirements and absence of holds.</label><label>Type DELETE EMPTY ACCOUNT<input name="confirm" required pattern="DELETE EMPTY ACCOUNT" autocomplete="off"></label>',
+    'Permanently delete this empty workspace and its sole account. This cannot be undone. Stop if ownership or records are disputed.',
+    v=>['users/'+safeId(id)+'/close',{request_id:u.closure,confirm:v.confirm,retention_checked:!!v.reviewed}],false)
 }
 function payment(p){
   edit('Review payment',p.organization_name,detail([['M-Pesa reference',p.submitted_receipt_reference],['Phone',p.phone_number],['Amount',money(p.amount)],['Plan',title(p.plan)],['Period',p.billing_period],['Date',when(p.created_at)]])+
@@ -360,9 +455,9 @@ async function submit(form){
       const fresh=await get('organizations/'+safeId(focusOrg.org.id)+'/billing');
       if(fresh.revision!==focusOrg.billing.revision)throw new PublicError('Billing changed. Reopen the workspace and review it before continuing.');
     }
-    await apiCall('/admin/'+path,{body,method});
+    const response=await apiCall('/admin/'+path,{body,method});
     if(epoch!==version)return;
-    writing=false;closePanel();notify('Change recorded.');await load();
+    writing=false;closePanel();notify(response?.message||'Change recorded.');await load();
   }catch(e){
     if(epoch!==version)return;
     err.textContent=errorText(e);
@@ -417,6 +512,13 @@ document.addEventListener('click',e=>{
     case 'retry':return load();
     case 'previous':offset=Math.max(0,offset-size);return load();
     case 'next':offset+=size;return load();
+    case 'support':return supportPanel(id);
+    case 'recover':return edit('Send reset email',selectedUser.name,'','Only continue for a request from this user. The code goes to their verified inbox. It never appears in Admin.',()=>['users/'+safeId(id)+'/recovery',{requested_by_user:true}],false);
+    case 'revoke':return edit('End Ginata sessions',selectedUser.name,
+      '<label>Reason<select name="reason" required><option value="">Choose a reason</option><option value="lost_device">Lost device</option><option value="suspected_compromise">Suspected compromise</option><option value="owner_request">Owner request</option></select></label>',
+      'This signs the user out of Ginata on all devices. Their password and Google account stay unchanged. The reason is recorded in the audit log.',
+      v=>['users/'+safeId(id)+'/sign-out',{reason:v.reason,confirmed:!!v.confirmed}],false);
+    case 'closeUser':return closeUser(id);
     case 'host':return host(id);
     case 'change':return change(id);
     case 'payment':return payment(rows[id]);

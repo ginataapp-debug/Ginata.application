@@ -32,7 +32,15 @@ def test_console(platform_env, tmp_path, monkeypatch):
         assert base64.urlsafe_b64encode(digest).decode().rstrip("=") == google["challenge"]
         return {"id":google_id, "email":"demo-admin@example.com"}
     monkeypatch.setattr(account,"google_user",verify)
-    client.app.include_router(admin.router, prefix="/api/v1")
+    from importlib.util import find_spec
+    support = find_spec("backend.app.api.v1.owner_controls") is not None
+    if os.getenv("GINATA_REQUIRE_SUPPORT"):
+        assert support, "Run from the account support backend checkout with its root on PYTHONPATH"
+    if support:
+        from backend.app.api.v1 import owner_controls as control
+        client.app.include_router(control.router, prefix="/api/v1")
+        monkeypatch.setattr(control,"send_email",lambda *a,**kw:True)
+        client.app.include_router(admin.router, prefix="/api/v1")
     user = signup(client, email="demo-admin@example.com").json()
     other = signup(client, email="other@example.com").json()
     org_id = other["organization_id"]
@@ -42,6 +50,7 @@ def test_console(platform_env, tmp_path, monkeypatch):
         operator.full_name = "Example Admin"
         operator.supabase_user_id = google_id
         operator.is_verified = True
+        db.get(HostUser, other["host"]["id"]).is_verified=True
         db.get(Organization, org_id).name = "Garden Lodge"
         db.add(SubscriptionPayment(organization_id=org_id, plan="premium", billing_period="monthly",
             amount=900, phone_number="+254700000000", status="pending", provider="mpesa_manual",
@@ -89,7 +98,7 @@ def test_console(platform_env, tmp_path, monkeypatch):
             **cors, "content-type": result.headers.get("content-type", "application/json")})
 
     with sync_playwright() as pw:
-        b = pw.chromium.launch()
+        b = pw.chromium.launch(channel=os.getenv("GINATA_CHROME") or None)
         p = b.new_page(viewport={"width":390,"height":844}, reduced_motion="reduce",service_workers="block")
         p.set_default_timeout(8500)
         p.route("**/*",handle)
@@ -174,7 +183,15 @@ def test_console(platform_env, tmp_path, monkeypatch):
         p.evaluate("a=>finishAndroidLogin(a[0],a[1])",[values['state'][0],values['code'][0]])
         p.wait_for_selector(".stats")
         assert p.evaluate("nativeAttempt===null && !sessionStorage.length")
+        p.mouse.move(0,0)
         shot("mobile")
+        p.click('.shortcut[data-id="Payments|failed"]')
+        p.wait_for_selector('#sync:has-text("Updated")')
+        assert p.input_value('#filter') == 'failed'
+        section('Overview')
+        p.click('.shortcut[data-id="Users"]')
+        p.wait_for_selector('#sync:has-text("Updated")')
+        assert p.evaluate("page") == "Users"
         for width in [320,360,390,412,600,700,701,820,960,1080,1081,1280,1440]:
             p.set_viewport_size(dict(width=width,height=844))
             for name in p.evaluate("sections"):
@@ -209,6 +226,20 @@ def test_console(platform_env, tmp_path, monkeypatch):
         click('payment','main')
         p.select_option('[name=decision]','needs_info')
         apply()
+        if support:
+            section('Users')
+            p.locator('tr:has-text("Garden Lodge") [data-cmd=support]').click()
+            p.wait_for_selector('dialog [data-cmd=revoke]')
+            shot('support')
+            p.click('dialog [data-cmd=revoke]')
+            p.select_option('[name=reason]', 'lost_device')
+            p.check('[name=confirmed]')
+            p.click('#edit button[type=submit]')
+            p.wait_for_selector('dialog', state='hidden')
+            from backend.app.models.models import AuditLog
+            with factory() as db:
+                event = db.query(AuditLog).filter_by(action='sessions_revoked').one()
+                assert event.entity_id == other['host']['id']
         section('Reports')
         with p.expect_download() as download:
             click("csv","main")

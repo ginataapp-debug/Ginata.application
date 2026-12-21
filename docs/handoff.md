@@ -389,3 +389,9 @@ Keep proposed plan upgrades in the [roadmap](ginata-product-roadmap.md) until th
 3. Keep frontend and backend PRs paired when a change spans both. Confirm the deployment order with the service owner. For independent work, use separate branches and link them in the handoff issue.
 
 > Continue Ginata from the branch and checkpoint in the handoff issue. Read the roadmap, reproduce the first unresolved item, check the current branch and deployed revision, then update the handoff with what passed and the next step.
+
+## Highlands Admin review
+
+Pair application draft #24 with xjijou/Ginata draft #13. Review docs/admin-support.md on the API branch. Overview has priority reviews, account support, plan and subscription shortcuts, reports and audit activity. Users → Manage includes verified inbox recovery and audited session revocation. Assisted closure is disabled by default. Use --dart-define=ASSISTED_CLOSURE_ENABLED=true only after backend and privacy approval.
+
+Run pytest from the API root with the API root on PYTHONPATH, GINATA_REQUIRE_SUPPORT=1 and the path to this checkout's admin-app/tests/test_connected.py. Chrome passed with simulated OAuth, local mail and SQLite at 13 viewport widths. Device verification, retention review and deployment remain pending. IntaSend is a separate onboarding task. No new payment provider was activated.

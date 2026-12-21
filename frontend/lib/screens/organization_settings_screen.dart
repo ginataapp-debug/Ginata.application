@@ -856,6 +856,18 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
                     icon: const Icon(Icons.delete_forever_outlined, size: 16),
                     label: const Text('Delete my account'),
                   ),
+                  if (const bool.fromEnvironment('ASSISTED_CLOSURE_ENABLED')) ...[
+                    const Divider(),
+                    const Text('Prefer a review before deletion?'),
+                    TextButton(
+                      onPressed: () => _reviewClosure(false),
+                      child: const Text('Request assisted closure'),
+                    ),
+                    TextButton(
+                      onPressed: () => _reviewClosure(true),
+                      child: const Text('Withdraw request'),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -998,6 +1010,60 @@ class _OrganizationSettingsScreenState extends State<OrganizationSettingsScreen>
       MaterialPageRoute(builder: (_) => const AppEntryPoint()),
       (route) => false,
     );
+  }
+
+  Future<void> _reviewClosure(bool withdraw) async {
+    var password = '';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        scrollable: true,
+        title: Text(withdraw ? 'Withdraw request?' : 'Request permanent deletion?'),
+        content: withdraw
+            ? const Text('Cancel your open request and keep your account.')
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'For empty, single-owner workspaces only. After 24 hours, '
+                    'support can permanently delete this account. You can '
+                    'withdraw before deletion. Sign in again if your session '
+                    'is over 10 minutes old.',
+                  ),
+                  TextField(
+                    obscureText: true,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    decoration: const InputDecoration(labelText: 'Current password'),
+                    onChanged: (value) => password = value,
+                  ),
+                ],
+              ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Back'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(withdraw ? 'Withdraw' : 'Request deletion'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    if (!withdraw && password.isEmpty) {
+      _notice('Enter your current password to request closure.', error: true);
+      return;
+    }
+    try {
+      final result = withdraw
+          ? await ApiService.withdrawClosure()
+          : await ApiService.requestClosure(password);
+      _notice(result['message']?.toString() ?? 'Request updated.');
+    } catch (error) {
+      _notice(error.toString(), error: true);
+    }
   }
 
   Future<void> _confirmDeleteAccount() async {
