@@ -9,7 +9,7 @@ $jar=Join-Path $env:ANDROID_HOME "platforms/android-36/android.jar"
 $build=Join-Path $PSScriptRoot "build"
 $stage=Join-Path $build ([Guid]::NewGuid().ToString("N"))
 New-Item -Path "$stage/classes","$stage/dex" -ItemType Directory -Force |Out-Null
-$final=Join-Path $build "Ginata-Admin-1.0.1.apk"
+$final=Join-Path $build "Ginata-Admin-1.0.2.apk"
 # Use the host application's launcher artwork, including every device density.
 $hostRes=Join-Path $PSScriptRoot "../../frontend/android/app/src/main/res"
 Copy-Item -LiteralPath "$PSScriptRoot/res" -Destination "$stage/res" -Recurse

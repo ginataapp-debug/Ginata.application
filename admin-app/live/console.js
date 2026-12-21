@@ -2,6 +2,22 @@
 
 const api = 'https://ginata-backend.onrender.com/api/v1';
 const size = 16;
+const looks = [
+  ['highlands','Highlands','Forest green and sunlit hills'],
+  ['sage','Sage Glass','Soft mint and frosted surfaces'],
+  ['boutique','Boutique Stays','Warm linen and deep plum'],
+  ['noir','Eclipse Noir','Charcoal and moonlight']
+];
+function applyAppearance(value){
+  document.documentElement.dataset.look=looks.some(([key])=>key===value)?value:'highlands';
+}
+try{applyAppearance(localStorage.getItem('ginata.admin.appearance'))}catch{applyAppearance('highlands')}
+const appearanceButton=()=>action('appearance',icon('Plans',20)+'<span class="sr">Appearance</span>','lookButton');
+function appearance(){
+  const current=document.documentElement.dataset.look;
+  modal('Appearance',`<p>Choose a theme for Admin on this device.</p><div class="looks">${looks.map(([key,name,description])=>
+    `<button type="button" data-cmd="look" data-id="${key}" aria-pressed="${key===current}"><span class="sample"></span><span>${name}<small>${description}</small></span>${key===current?'<span aria-hidden="true">✓</span>':''}</button>`).join('')}</div>`);
+}
 const brand = '<div class="brand"><img src="/assets/ginata-tree.webp" alt=""><div>Ginata<small>Administration</small></div></div>';
 let token = '', who, version = 0, requestId = 0, detailId = 0, writing = false;
 let page = 'Overview', filter = '', query = '', offset = 0, rows = [], focusOrg, draft, lastActive;
@@ -79,7 +95,7 @@ function signOut(message=''){
   filter='';query='';offset=0;page='Overview';writing=reading=false;
   clearTimeout(idleTimer);clearTimeout(debounce);dismiss();closePanel();
   document.title='Sign in · Ginata Admin';
-  main.innerHTML=`<main class="gate" id="main"><form method="post" id="login" class="box">${brand}
+  main.innerHTML=`<main class="gate" id="main"><form method="post" id="login" class="box"><div class="loginBrand">${brand}${appearanceButton()}</div>
     <h1>Welcome back</h1><p class="authIntro">Sign in to manage hosts, subscriptions and payments.</p>
     <label>Admin email<input name="email" type="email" autocomplete="username" required></label>
     <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
@@ -101,7 +117,7 @@ function active(){
 for(const name of ['pointerdown','keydown','wheel'])window.addEventListener(name,active,{passive:true});
 window.addEventListener('pagehide',()=>signOut());
 async function login(form){
-  const button=form.querySelector('button');
+  const button=form.querySelector('.primary');
   if(button.disabled)return;
   button.disabled=true;
   button.textContent='Checking access…';
@@ -151,7 +167,7 @@ function goTo(next,selection='',search=''){
     <header>${action('menu',icon('menu')+'<span>Ginata Admin</span><span class="sr"> Menu</span>','hamburger')}
       <span class="crumb">Ginata ${icon('right',14)} <b>${pageTitle()}</b></span><span class="headerSpace"></span>
       ${action('find',icon('search')+'<span class="searchText">Find a host</span><kbd>Ctrl K</kbd>','globalsearch')}
-      ${action('queue',icon('bell')+'<span class="sr">Payment reviews</span>','bell')}
+      ${appearanceButton()}${action('queue',icon('bell')+'<span class="sr">Payment reviews</span>','bell')}
       ${action('account','<span class="me">'+esc(initials(who.full_name || 'Admin'))+'</span><span class="sr">Account</span>','account')}
     </header>
     <main id="main"><div class="heading"><div><div class="eyebrow"><i></i><span id="sync" role="status">Loading data…</span></div>
@@ -501,7 +517,19 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('click',e=>{
   const el=e.target.closest('button[data-cmd]');
-  if(!el||!who||writing)return;
+  if(!el||writing)return;
+  if(el.dataset.cmd==='close')return closePanel();
+  if(el.dataset.cmd==='appearance')return appearance();
+  if(el.dataset.cmd==='look' && panel.open){
+    const value=el.dataset.id;
+    if(!looks.some(([key])=>key===value))return;
+    applyAppearance(value);
+    if(window.ginataNativeTheme)location.href='ginata-theme://select/'+value;
+    else try{localStorage.setItem('ginata.admin.appearance',value)}catch{}
+    closePanel();
+    return;
+  }
+  if(!who)return;
   const {cmd,id}=el.dataset;
   switch(cmd){
     case 'menu':return modal('Navigation','<nav>'+nav()+'</nav>',true);

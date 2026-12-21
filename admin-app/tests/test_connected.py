@@ -109,7 +109,7 @@ def test_console(platform_env, tmp_path, monkeypatch):
         def login(email):
             p.fill('[name=email]',email)
             p.fill('[name=password]',PASSWORD)
-            p.click('#login button')
+            p.click('#login .primary')
         def section(name):
             p.evaluate("name=>goTo(name)",name)
             p.wait_for_selector('#sync:has-text("Updated")')
@@ -123,6 +123,9 @@ def test_console(platform_env, tmp_path, monkeypatch):
 
         p.goto("https://ginata.co.ke/admin/")
         shot("login")
+        p.click("#login .lookButton")
+        p.click("dialog .close")
+        assert not p.locator("dialog").is_visible()
         login("other@example.com")
         p.wait_for_selector('#login .error:not(:empty)')
         assert not p.locator("aside").count()
@@ -185,6 +188,21 @@ def test_console(platform_env, tmp_path, monkeypatch):
         assert p.evaluate("nativeAttempt===null && !sessionStorage.length")
         p.mouse.move(0,0)
         shot("mobile")
+        for look in ("sage","boutique","noir","highlands"):
+            p.click("header .lookButton")
+            if look=="sage":
+                shot("selector")
+            p.click(f'.looks [data-id="{look}"]')
+            assert p.evaluate("document.documentElement.dataset.look")==look
+            assert p.evaluate("localStorage.getItem('ginata.admin.appearance')")==look
+            p.mouse.move(0,0)
+            shot(look)
+            for name in p.evaluate("sections"):
+                section(name)
+                assert p.evaluate("document.documentElement.scrollWidth <= innerWidth"),(name,look)
+                if name=="Hosts" and look=="noir":
+                    shot("hosts-noir")
+            section("Overview")
         p.click('.shortcut[data-id="Payments|failed"]')
         p.wait_for_selector('#sync:has-text("Updated")')
         assert p.input_value('#filter') == 'failed'
