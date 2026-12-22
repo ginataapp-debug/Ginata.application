@@ -1,3 +1,4 @@
+import '../theme/ginata_ui.dart' show GErrorState;
 import '../services/workspace_updates.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -529,13 +530,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
             ),
 
             if (_dashboardLoadFailed)
-              ListTile(
-                leading: const Icon(Icons.cloud_off_outlined),
-                title: const Text('Could not refresh the dashboard'),
-                trailing: TextButton(
-                  onPressed: _loadDashboardData,
-                  child: const Text('Retry'),
-                ),
+              GErrorState(
+                message: 'Could not refresh the dashboard. Check your connection.',
+                onRetry: _loadDashboardData,
               ),
             _trialBanner(),
 

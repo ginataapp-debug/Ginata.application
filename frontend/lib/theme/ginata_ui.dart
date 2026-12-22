@@ -421,22 +421,42 @@ class GErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final errorColor = GinataColors.alertTerracotta;
+    final colors = Theme.of(context).colorScheme;
+    final offline = RegExp(
+      r'socketexception|failed host lookup|network is unreachable|failed to fetch|no internet|clientexception|connection refused',
+      caseSensitive: false,
+    ).hasMatch(message);
     return Container(
-      padding: const EdgeInsets.all(GSpace.sm),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: GinataColors.errorContainer,
-        borderRadius: BorderRadius.circular(GSpace.radiusMd),
+        color: colors.surface,
+        border: Border.all(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(18),
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.error_outline, color: errorColor, size: 20),
-          const SizedBox(width: GSpace.xs),
-          Expanded(
-            child: Text(message, style: GText.body.copyWith(color: errorColor)),
+          Row(
+            children: [
+              Icon(offline ? Icons.cloud_off_rounded : Icons.info_outline,
+                  color: colors.onSurfaceVariant, size: 22),
+              const SizedBox(width: 10),
+              Expanded(child: Text(
+                offline ? 'Check your connection and try again.' : message,
+                style: TextStyle(color: colors.onSurface, height: 1.4),
+              )),
+            ],
           ),
-          if (onRetry != null)
-            TextButton(onPressed: onRetry, child: const Text('Retry')),
+          if (onRetry != null) ...[
+            const SizedBox(height: 10),
+            FilledButton.tonalIcon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Retry'),
+              style: FilledButton.styleFrom(minimumSize: const Size(108, 46)),
+            ),
+          ],
         ],
       ),
     );

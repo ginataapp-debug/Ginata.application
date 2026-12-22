@@ -1488,6 +1488,7 @@ class _PasswordResetDialogState extends State<PasswordResetDialog> {
 
     setState(() {
       _busy = true;
+      _notice = null;
       _error = null;
     });
     final response = await AuthService.requestPasswordReset(email);
@@ -1496,9 +1497,8 @@ class _PasswordResetDialogState extends State<PasswordResetDialog> {
       _busy = false;
       if (response['success'] == true) {
         _codeSent = true;
-        _notice =
-            response['message']?.toString() ??
-            'If the account is eligible, check your inbox for a reset code.';
+        _codeController.clear();
+        _notice = 'Check your inbox and spam folder. If the account is eligible, use the latest six-digit code within 30 minutes.';
       } else {
         _error =
             response['message']?.toString() ??
@@ -1523,6 +1523,7 @@ class _PasswordResetDialogState extends State<PasswordResetDialog> {
 
     setState(() {
       _busy = true;
+      _notice = null;
       _error = null;
     });
     final response = await AuthService.resetPassword(
@@ -1557,6 +1558,18 @@ class _PasswordResetDialogState extends State<PasswordResetDialog> {
           TextField(
             controller: _emailController,
             enabled: !_busy,
+            onChanged: (_) {
+              if (_codeSent) {
+                setState(() {
+                  _codeSent = false;
+                  _notice = null;
+                  _error = null;
+                  _codeController.clear();
+                  _passwordController.clear();
+                  _confirmController.clear();
+                });
+              }
+            },
             keyboardType: TextInputType.emailAddress,
             decoration: const InputDecoration(labelText: 'Account email'),
           ),
@@ -1615,7 +1628,7 @@ class _PasswordResetDialogState extends State<PasswordResetDialog> {
       ),
       TextButton(
         onPressed: _busy ? null : _requestCode,
-        child: Text(_codeSent ? 'Resend code' : 'Send code'),
+        child: Text(_busy && !_codeSent ? 'Sending…' : _codeSent ? 'Resend code' : 'Send code'),
       ),
       if (_codeSent)
         ElevatedButton(
