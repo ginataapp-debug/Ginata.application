@@ -1,5 +1,14 @@
 # Ginata development handoff
 
+## 22 December 2026 – Host email and offline recovery
+
+- Render ginata-backend deployed xjijou/Ginata PR 16 from main at 1ea381664f40529b1340d60168699f6e6c6c3a40. The public root returned operational and the Google Forms sync completed a cycle. Keep Brevo primary. Gmail authorization still requires renewal before switching back. The fallback only applies when Gmail is selected and fails definitively.
+- A new isolated production QA host received signup confirmation and password reset mail in the controlled Gmail inbox after deployment. No code was copied to logs or GitHub. Live code submission, sign-in after reset and session revocation still require the private QA prompt. The account remains unverified. Other mail categories including invitations, invoices, booking and billing were not triggered against real hosts. No financial operations were performed.
+- Cloudflare Pages deployed PR 27 at 389a9aefd1e12cbac225b45cc6a3578eed06d906 after the backend went live. Checked the production reset dialog and a simulated interrupted session in Chrome at 375 × 780. Flutter mounted without a page error. Previous local runs passed 61 backend, 24 PostgreSQL and 21 Flutter tests. All 17 JavaScript checks passed.
+- Private buckets contained 47 objects totalling 13,643,296 bytes. Local recovery tools passed 8 sample tests. A production archive has not been verified. Run the local Media26 shortcut on the recovery laptop. Never paste secrets or codes into chat, tickets or logs.
+- To repeat the private email check use the local Email26 shortcut. Use only messages addressed to the QA alias shown there. A second reset checks session invalidation. Credentials are generated per run and discarded.
+- Published signed universal Android 1.0.0 build 26 from 389a9ae. Verified the signing certificate, alignment, three architectures and public SHA-256 7342c038b6d82d1cd19c02bfc3f52c15e8784f9cfd6f9c6ca66d48726b9bdb82. The PHQ110 upgraded from 25 without uninstalling and opened to sign-in. No host account was accessed. Keep payments disabled until merchant authorization, callback validation and sandbox reconciliation are complete.
+
 ## 22 December 2026 — Recovery and reconnect
 
 The live API switched to Brevo after Gmail authorisation failed. A new reset message arrived in the verified test inbox. No live password change. The offline-retry branch removes the redundant health check, retries the session on resume, handles failed retries without logging out, and keeps retry controls below errors on small screens. Changing the password reset email clears stale entries and resent codes are cleared. The client uses the generic eligibility response.
