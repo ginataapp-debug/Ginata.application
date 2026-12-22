@@ -1,5 +1,11 @@
 # Ginata development handoff
 
+## 22 December 2026 — Recovery and reconnect
+
+The live API switched to Brevo after Gmail authorisation failed. A new reset message arrived in the verified test inbox. No live password change. The offline-retry branch removes the redundant health check, retries the session on resume, handles failed retries without logging out, and keeps retry controls below errors on small screens. Changing the password reset email clears stale entries and resent codes are cleared. The client uses the generic eligibility response.
+
+21 Flutter tests passed, including portrait and landscape with enlarged text. Dart analysis passed. This branch is independent of the admin privacy redesign. Review, build and publish separately. No production web or APK replacement in this branch.
+
 ## 20 December 2026 | 16:00 EAT launch checks
 
 - API 0dbc3c4 unchanged. Host and admin web pages opened. The web font fix in 4aaad15 passed on production with the external font server blocked. Test the current revision in a fresh browser after the staff change.
