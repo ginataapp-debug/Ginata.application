@@ -82,7 +82,7 @@ cat > "$OUTPUT_DIR/_headers" <<'EOF'
 /app/index.html
   Cache-Control: private, no-store, no-transform
 /app/main.dart.js
-  Cache-Control: private, no-store, no-transform
+  Cache-Control: private, no-cache, must-revalidate
 /app/flutter_bootstrap.js
   Cache-Control: private, no-store, no-transform
 /deployment.json
