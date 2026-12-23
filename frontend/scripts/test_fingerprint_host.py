@@ -45,3 +45,27 @@ class HostBundle(unittest.TestCase):
         with self.assertRaises(ValueError):
             fingerprint(self.root)
         self.assertNotIn("immutable", (self.root / "_headers").read_text())
+
+    def test_retry_preserves_single_preload_and_cache_rule(self):
+        name = fingerprint(self.root)
+        self.assertEqual(fingerprint(self.root), name)
+        self.assertEqual(self.html.read_text().count(name), 1)
+        self.assertEqual((self.root / "_headers").read_text().count(name), 1)
+
+    def test_stale_retry_does_not_publish_mismatched_bundle(self):
+        name = fingerprint(self.root)
+        self.source.write_bytes(b"replaced without rebuilding the loader")
+        with self.assertRaises(ValueError):
+            fingerprint(self.root)
+        self.assertEqual((self.app / name).read_bytes(), b"first")
+
+    def test_conflicting_rule_is_preserved_and_rejected(self):
+        name = fingerprint(self.root)
+        self.reset()
+        headers = self.root / "_headers"
+        original = f"/app/{name}\n  Cache-Control: no-store\n"
+        headers.write_text(original)
+        with self.assertRaises(ValueError):
+            fingerprint(self.root)
+        self.assertEqual(headers.read_text(), original)
+        self.assertNotIn(name, self.html.read_text())
