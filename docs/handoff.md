@@ -1,5 +1,12 @@
 # Ginata development handoff
 
+## 23 December 2026 – Web speed and recovery
+
+- PR 28 remains a draft. The 56e4e79 preview on 16ae0c7f.ginata-application.pages.dev served a verified 4,253,488-byte fingerprinted JS bundle with immutable caching. The original preview measurements hit production through the canonical redirect. Discard those. With the redirect skipped in the test harness, Chrome reached splash removal in 5.89s then 1.15s with zero repeat transfer for that bundle. This excludes navigation and does not measure authenticated dashboard latency. Recheck on the canonical URL after release.
+- Local cold/repeat seconds were 5.76/0.88 mobile and 1.79/0.78 desktop. Six Python and 21 Node tests passed. Two synthetic closed-tab notification events passed with the corrected icon fixture. Real push remains unverified.
+- Paperclip GIN-12 through GIN-17 reviewed. Backend subscription guard remains in xjijou/Ginata draft PR 17 with 21 tests passing. No production deployment.
+- Encrypted public schema restored in isolated PostgreSQL 17 with 53 tables, 513 rows, 167 constraints and 54 indexes. Excludes Auth and Storage. Private media inventory had 47 files. Eight fixture checks passed. Three current document references matched. Ten legacy names remain unresolved. Run the private vault export and isolated recovery with the owner credential before signing off.
+
 ## 22 December 2026 – Host email and offline recovery
 
 - Render ginata-backend deployed xjijou/Ginata PR 16 from main at 1ea381664f40529b1340d60168699f6e6c6c3a40. The public root returned operational and the Google Forms sync completed a cycle. Keep Brevo primary. Gmail authorization still requires renewal before switching back. The fallback only applies when Gmail is selected and fails definitively.

@@ -32,4 +32,3 @@ def fingerprint(root: Path) -> str:
 
 if __name__ == "__main__":
     print(fingerprint(Path(sys.argv[1])))
-

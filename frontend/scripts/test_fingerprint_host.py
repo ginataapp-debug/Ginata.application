@@ -45,4 +45,3 @@ class HostBundle(unittest.TestCase):
         with self.assertRaises(ValueError):
             fingerprint(self.root)
         self.assertNotIn("immutable", (self.root / "_headers").read_text())
-
