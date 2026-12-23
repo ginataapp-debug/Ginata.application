@@ -231,6 +231,15 @@ void main() {
     expect(patch?['currency'], 'KES');
     expect(patch!.containsKey('name'), isFalse);
     expect(patch!.containsKey('email'), isFalse);
+    await t.tap(find.text('Account'));
+    await t.pumpAndSettle();
+    final download = find.text('Download my account data');
+    for (var i = 0; i < 14 && download.hitTestable().evaluate().isEmpty; i++) {
+      await t.drag(find.byType(ListView).first, const Offset(0, -180));
+      await t.pumpAndSettle();
+    }
+    expect(download.hitTestable(), findsOneWidget);
+    expect(t.takeException(), isNull);
     await t.tap(find.text('Identity'));
     await t.pumpAndSettle();
     expect(find.text('Brand colour'), findsOneWidget);

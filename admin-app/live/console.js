@@ -64,9 +64,11 @@ function modal(name,body,drawer=false){
 }
 panel.oncancel=e=>{e.preventDefault();if(!writing)closePanel()};
 
-async function apiCall(path,{method='GET',body,blob=false}={}){
+async function apiCall(path,{method='GET',body,blob=false,code,purpose}={}){
   const epoch = version;
   const headers={Accept:blob?'text/csv':'application/json'};
+  if(code)headers['X-Admin-Code']=code;
+  if(purpose)headers['X-Admin-Purpose']=purpose;
   if(token)headers.Authorization='Bearer '+token;
   if(body)headers['Content-Type']='application/json';
   const response=await fetch(api+path,{method,headers,body:body?JSON.stringify(body):undefined,
@@ -76,6 +78,7 @@ async function apiCall(path,{method='GET',body,blob=false}={}){
     signOut('Your session ended. Sign in with a Super Admin account.');
     throw new PublicError('Access denied.');
   }
+  if(response.status===428 && path==='/admin/session')return {factorRequired:true};
   if(!response.ok){
     const data=await response.json().catch(()=>null);
     const reason=typeof data?.detail==='string'?data.detail.slice(0,260):null;
@@ -136,9 +139,33 @@ async function openConsole(session){
     if(!session.success || !session.token || session.verification_required)
       throw new PublicError('Complete email verification in the host app before signing in.');
     token=session.token;
-    const current=await get('session');
+    await verifyConsole(session.organization_id);
+}
+async function verifyConsole(org,code){
+    const current=await apiCall('/admin/session',{code});
+    if(current.factorRequired){
+      main.innerHTML=`<main class="gate"><form id="factor" method="post" class="box">
+        <div class="loginBrand">${brand}</div><h1>Verify your sign-in</h1>
+        <label>Authenticator code<input name="code" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}" maxlength="6"></label>
+        <p role="alert" class="error"></p><button class="primary">Verify</button>
+        <button type="button" id="cancelFactor" class="outline">Cancel</button></form></main>`;
+      const form=$('#factor');
+      $('#cancelFactor').onclick=()=>signOut();
+      form.elements.code.focus();
+      form.onsubmit=async e=>{
+        e.preventDefault();
+        const button=form.querySelector('.primary');
+        if(button.disabled)return;
+        button.disabled=true;
+        const value=form.elements.code.value;
+        form.elements.code.value='';
+        try{await verifyConsole(org,value)}
+        catch(err){form.querySelector('.error').textContent=errorText(err);button.disabled=false}
+      };
+      return;
+    }
     if(current.is_super_admin!==true || current.admin_role!=='super_admin')throw new PublicError('Super Admin access required.');
-    who={...current,org:session.organization_id};
+    who={...current,org};
     active();goTo('Overview');
 }
 
@@ -403,12 +430,24 @@ function change(kind){
 const masked=email=>email?email.slice(0,1)+'•••@'+email.split('@').pop():'—';
 const localTime=t=>t?new Date(/[Z+]/.test(t)?t:t+'Z').toLocaleString('en-KE',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Nairobi'}):'—';
 let selectedUser;
-async function supportPanel(id){
+function askPurpose(next){
+  modal('Reason for access',`<p>This choice is recorded in the admin audit log.</p>
+    <label>Reason<select id="accessPurpose"><option value="">Select a reason</option>
+    <option value="owner_request">Host requested help</option>
+    <option value="billing_review">Billing review</option>
+    <option value="security_review">Security review</option>
+    <option value="privacy_request">Privacy request</option></select></label>
+    <button id="allowAccess" class="primary" disabled>Continue</button>`);
+  const choice=$('#accessPurpose'),button=$('#allowAccess');
+  choice.onchange=()=>button.disabled=!choice.value;
+  button.onclick=()=>{const value=choice.value;if(value){closePanel();next(value)}};
+}
+async function supportPanel(id,purpose){
   const run=++detailId;
   focusOrg=null;
   modal('Account support','<p role="status">Checking access…</p>');
   try{
-    const u=await get('users/'+safeId(id)+'/support');
+    const u=await apiCall('/admin/users/'+safeId(id)+'/support',{purpose});
     if(run!==detailId||!who)return;
     selectedUser=u;
     const eligible=u.enabled&&u.closure&&Date.now()>=Date.parse(u.eligible_at+'Z')&&Date.now()<Date.parse(u.deadline+'Z');
@@ -482,11 +521,11 @@ async function submit(form){
     if(!(e instanceof PublicError))form.querySelector('[type=submit]').disabled=true;
   }finally{if(epoch===version)writing=false}
 }
-async function download(org){
+async function download(org,purpose){
   if(!who||writing)return;
   const path=org?'organizations/'+safeId(org.id)+'/export':'revenue/export?'+period();
   try{
-    const blob=await apiCall('/admin/'+path,{blob:true});
+    const blob=await apiCall('/admin/'+path,{blob:true,purpose});
     if(!blob.type.startsWith('text/csv'))throw new PublicError('Export was unavailable.');
     const a=document.createElement('a');
     a.href=URL.createObjectURL(blob);
@@ -540,7 +579,7 @@ document.addEventListener('click',e=>{
     case 'retry':return load();
     case 'previous':offset=Math.max(0,offset-size);return load();
     case 'next':offset+=size;return load();
-    case 'support':return supportPanel(id);
+    case 'support':return askPurpose(reason=>supportPanel(id,reason));
     case 'recover':return edit('Send reset email',selectedUser.name,'','Only continue for a request from this user. The code goes to their verified inbox. It never appears in Admin.',()=>['users/'+safeId(id)+'/recovery',{requested_by_user:true}],false);
     case 'revoke':return edit('End Ginata sessions',selectedUser.name,
       '<label>Reason<select name="reason" required><option value="">Choose a reason</option><option value="lost_device">Lost device</option><option value="suspected_compromise">Suspected compromise</option><option value="owner_request">Owner request</option></select></label>',
@@ -552,8 +591,8 @@ document.addEventListener('click',e=>{
     case 'payment':return payment(rows[id]);
     case 'plan':return plan(rows[id]);
     case 'setting':return setting(rows[id]);
-    case 'csv':return download();
-    case 'orgcsv':return download(focusOrg.org);
+    case 'csv':return askPurpose(reason=>download(null,reason));
+    case 'orgcsv':{const org=focusOrg.org;return askPurpose(reason=>download(org,reason))}
     case 'logout':return signOut();
     case 'account':return modal('Your account',`<p>${esc(who.email)}</p><p>Super Admin · Signs out after 15 minutes of inactivity.</p><div class="buttons">${btn('logout','Sign out','','primary')}</div>`);
   }

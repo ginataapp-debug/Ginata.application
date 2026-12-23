@@ -87,11 +87,11 @@ def test_console(platform_env, tmp_path, monkeypatch):
             return
         cors = {"access-control-allow-origin": "https://ginata.co.ke",
                 "access-control-allow-methods": "GET, POST, PUT, OPTIONS",
-                "access-control-allow-headers": "authorization, content-type"}
+                "access-control-allow-headers": "authorization, content-type, x-admin-purpose, x-admin-code"}
         if req.method == "OPTIONS":
             route.fulfill(status=204, headers=cors)
             return
-        headers = {k:v for k,v in req.headers.items() if k in ("authorization", "content-type")}
+        headers = {k:v for k,v in req.headers.items() if k in ("authorization", "content-type", "x-admin-purpose", "x-admin-code")}
         result = client.request(req.method, url.path + "?" + url.query, headers=headers, content=req.post_data_buffer)
         hits.append((req.method, url.path, result.status_code))
         route.fulfill(status=result.status_code, body=result.content, headers={
@@ -143,9 +143,19 @@ def test_console(platform_env, tmp_path, monkeypatch):
         p.fill('[name=confirm]',PASSWORD+"new")
         p.click('#recover .primary')
         p.wait_for_selector('#login')
+        import secrets, time
+        from backend.app.api.admin_access import TOTP, SHA1
+        key = secrets.token_bytes(20)
+        monkeypatch.setattr(account.settings, "GINATA_SUPER_ADMIN_EMAIL", "demo-admin@example.com")
+        monkeypatch.setenv("GINATA_ADMIN_TOTP_SECRET", base64.b32encode(key).decode())
         p.fill('[name=password]',PASSWORD+"new")
         p.click('#login .primary')
+        p.wait_for_selector("#factor")
+        assert not p.locator('aside').count()
+        p.fill('#factor [name=code]', TOTP(key, 6, SHA1(), 30).generate(int(time.time())).decode())
+        p.click('#factor .primary')
         p.wait_for_selector(".stats")
+        monkeypatch.delenv("GINATA_ADMIN_TOTP_SECRET")
         p.evaluate("signOut()")
         p.click('#google')
         p.wait_for_selector(".stats")
@@ -247,6 +257,8 @@ def test_console(platform_env, tmp_path, monkeypatch):
         if support:
             section('Users')
             p.locator('tr:has-text("Garden Lodge") [data-cmd=support]').click()
+            p.select_option('#accessPurpose','owner_request')
+            p.click('#allowAccess')
             p.wait_for_selector('dialog [data-cmd=revoke]')
             shot('support')
             p.click('dialog [data-cmd=revoke]')
@@ -261,6 +273,8 @@ def test_console(platform_env, tmp_path, monkeypatch):
         section('Reports')
         with p.expect_download() as download:
             click("csv","main")
+            p.select_option('#accessPurpose','billing_review')
+            p.click('#allowAccess')
         assert b"Ginata Subscription Revenue" in download.value.path().read_bytes()
         section("Audit")
         assert p.locator('tbody tr').count()>0
