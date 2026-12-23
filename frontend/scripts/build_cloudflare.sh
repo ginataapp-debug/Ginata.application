@@ -106,6 +106,7 @@ flutter build web \
 mkdir -p "${OUTPUT_DIR}/app"
 cp -R "${REPO_ROOT}/frontend/build/web/." "${OUTPUT_DIR}/app/"
 python3 scripts/bundle_web_fonts.py "$OUTPUT_DIR/app/assets"
+python3 scripts/fingerprint_host.py "$OUTPUT_DIR"
 
 # Fail the Pages build if the marketing theme or nested app is missing.
 test -s "$OUTPUT_DIR/palette.css"
