@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { serve } from "./listing-edge.mjs";
 
-test("cache only listing markup and photos, always fetch date queries", async () => {
+test("cache listing markup but always recheck photos and date queries", async () => {
   const responses = new Map();
   globalThis.caches = {
     default: {
@@ -46,9 +46,12 @@ test("cache only listing markup and photos, always fetch date queries", async ()
     "https://ginata-backend.onrender.com/api/listing?guests=2",
   ]);
   const photo = "https://ginata.example/stay-media/image.webp";
-  await read(photo, "/api/media/image.webp", true);
-  assert.equal((await read(photo, "/api/media/image.webp", true)).headers.get("X-Ginata-Cache"), "HIT");
-  assert.equal(responses.get(photo).headers.get("Cache-Control"), "public, max-age=300");
+  assert.equal((await read(photo, "/api/media/image.webp", true)).status, 200);
+  assert.equal(responses.has(photo), false);
+  responses.set(photo, new Response("previously published"));
+  const revoked = await read(photo, "/api/media/missing", true);
+  assert.equal(revoked.status, 404);
+  assert.equal(revoked.headers.get("X-Ginata-Cache"), "BYPASS");
   assert.equal((await read(listing + "/missing", "/api/missing")).status, 404);
   assert.equal(responses.has(listing + "/missing"), false);
 });

@@ -12,7 +12,9 @@ export async function serve(context, originPath, photo = false) {
     }
   }
   const key = new Request(incoming.origin + incoming.pathname);
-  if (!availability) {
+  // A photo can be revoked while a cached listing still links to it.
+  const cacheable = !availability && !photo;
+  if (cacheable) {
     const hit = await caches.default.match(key);
     if (hit) return browserResponse(hit, "HIT");
   }
@@ -30,14 +32,13 @@ export async function serve(context, originPath, photo = false) {
     });
   }
 
-  const type = response.headers.get("Content-Type") || "";
-  const optedIn = photo ? type.startsWith("image/") : response.headers.get("X-Ginata-Edge-Cache") === "listing";
-  if (!availability && response.ok && optedIn && !response.headers.has("Set-Cookie")) {
+  const optedIn = response.headers.get("X-Ginata-Edge-Cache") === "listing";
+  if (cacheable && response.ok && optedIn && !response.headers.has("Set-Cookie")) {
     const copy = new Response(response.clone().body, response);
-    copy.headers.set("Cache-Control", `public, max-age=${photo ? 300 : 60}`);
+    copy.headers.set("Cache-Control", "public, max-age=60");
     waitUntil(caches.default.put(key, copy).catch(console.error));
   }
-  return browserResponse(response, availability ? "BYPASS" : "MISS");
+  return browserResponse(response, cacheable ? "MISS" : "BYPASS");
 }
 
 function browserResponse(response, status) {
