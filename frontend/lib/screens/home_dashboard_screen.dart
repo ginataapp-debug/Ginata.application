@@ -8,6 +8,7 @@ import '../theme/theme_controller.dart';
 import '../widgets/profile_avatar_button.dart';
 import 'property_utils.dart';
 import '../widgets/lagoon_overview.dart';
+import '../widgets/holiday_countdown.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../services/notification_center.dart';
@@ -458,6 +459,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
           children: [
+            const HolidayCountdown(),
             if (lagoon)
               LagoonOverview(
                 host: _hostName, today: today, online: _isOnline,

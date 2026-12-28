@@ -21,6 +21,7 @@ import 'widgets/browser_alerts_stub.dart'
     if (dart.library.js_interop) 'widgets/browser_alerts_web.dart';
 import 'screens/direct_booking.dart';
 import 'widgets/ginata_nav_shell.dart';
+import 'widgets/holiday_splash.dart';
 import 'screens/staff_management_screen.dart';
 import 'screens/admin_dashboard_screen.dart';
 import 'screens/admin_login_screen.dart';
@@ -88,7 +89,9 @@ class GinataApp extends StatelessWidget {
           return [
             MaterialPageRoute<void>(
               settings: RouteSettings(name: adminRoute ? '/admin' : '/'),
-              builder: (_) => AppEntryPoint(adminRoute: adminRoute),
+              builder: (_) => adminRoute
+                  ? const AppEntryPoint(adminRoute: true)
+                  : const HolidaySplash(child: AppEntryPoint()),
             ),
           ];
         },

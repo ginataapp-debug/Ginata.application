@@ -1,0 +1,112 @@
+#new-year-clock {
+  container-type: inline-size;
+  max-width: 460px;
+  margin-block: 24px;
+  color: #fff6dd;
+  text-align: center;
+}
+/* Reserve dial space before the deferred clock script runs. */
+#new-year-clock:empty::before { content:""; display:block; height:calc(22cqi + 58px) }
+#new-year-clock[data-state="celebrating"] > :not(.ny-finale) { display: none }
+.ny-title {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  color: #ffda93;
+  font: 600 14px/1.4 "DM Sans", sans-serif;
+  letter-spacing: .05em;
+}
+.ny-title::before, .ny-title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, transparent, #ffda9388);
+}
+.ny-title::after { transform: rotate(180deg) }
+.ny-dials {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4%;
+  margin-top: 14px;
+}
+.ny-dial {
+  display: grid;
+  place-items: center;
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(150deg, #41685d88, #06252199);
+  box-shadow: inset 0 0 0 1px #ffda9344;
+}
+.ny-dial::before, .ny-dial::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: conic-gradient(#c38b43, #fff3bb var(--turn), transparent var(--turn));
+  mask-image: radial-gradient(closest-side, transparent calc(100% - 2px), black calc(100% - 1px));
+}
+.ny-dial::after {
+  inset: 6%;
+  background: repeating-conic-gradient(#ffdf9c99 0 1.5deg, transparent 1.5deg 10deg);
+  mask-image: radial-gradient(closest-side, transparent 89%, black 90%);
+}
+.ny-value {
+  overflow: hidden;
+  display: grid;
+  font: 600 36px/1.15 "DM Sans", sans-serif;
+  font-size: 8.8cqi;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.03em;
+}
+.ny-value span { grid-area:1 / 1; display:block; text-align:center }
+.ny-value .outgoing { display:none }
+.ny-dial {
+  background:linear-gradient(145deg,#38685c99,#032622ed);
+  box-shadow:inset 0 2px 4px #f6ffe733, inset 0 -4px 14px #001e1955,0 8px 18px #001c1938;
+}
+.ny-dial::before { transition: --turn .6s ease }
+@property --turn { syntax:"<angle>"; inherits:true; initial-value:0deg }
+.ny-dial { transition:--turn .5s ease-out }
+.ny-unit:last-child .ny-value {color:#ffda93}
+.ny-unit:last-child .ny-dial {border:1px solid #ffd59073}
+@media(prefers-reduced-motion:reduce){.ny-dial,.ny-dial::before{transition:none}}
+.holiday-paused .ny-dial,.holiday-paused .ny-dial::before{transition:none}
+.ny-label {
+  display: block;
+  margin-top: 6px;
+  font-size: clamp(11px, 3.4cqi, 14px);
+  color: #ffedc8;
+}
+.ny-year {
+  font: 400 80px/1.15 "DM Serif Display", Georgia, serif;
+  font-size: 23cqi;
+  letter-spacing: .04em;
+  color: #ffdf94;
+  text-shadow: 0 0 .4em #ffbf4155;
+}
+.ny-year::before, .ny-year::after {
+  content: "✦";
+  display: inline-block;
+  margin: 0 .6em;
+  font-size: .3em;
+  vertical-align: middle;
+}
+@media (max-width: 1000px) {
+  #new-year-clock { margin-inline: auto }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.holiday-paused) .ny-value .incoming { animation: ny-turn .42s cubic-bezier(.22,.8,.22,1) }
+  html:not(.holiday-paused) .ny-value .outgoing { display:block;animation: ny-out .42s cubic-bezier(.22,.8,.22,1) both }
+  html:not(.holiday-paused) .ny-year { animation: ny-arrive .9s ease-out }
+}
+@keyframes ny-turn {
+  from { transform: translateY(-100%) rotateX(35deg) }
+}
+@keyframes ny-out {
+  to { transform:translateY(100%) rotateX(-35deg) }
+}
+@keyframes ny-arrive {
+  from { opacity: 0; transform: scale(.75) }
+  60% { transform: scale(1.06); text-shadow: 0 0 .4em #ffc445 }
+}

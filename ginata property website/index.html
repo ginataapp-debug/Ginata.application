@@ -90,6 +90,12 @@
   <link rel="preload" href="assets/dm-sans-regular.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <script src="script.js" defer></script>
+  <link rel="stylesheet" href="assets/holidays.css">
+  <link rel="stylesheet" href="assets/countdown.css">
+  <link rel="stylesheet" href="assets/holiday-sky.css">
+  <script src="assets/holidays.js"></script>
+  <script defer src="assets/holiday-sky.js"></script>
+  <script defer src="assets/countdown.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -130,6 +136,25 @@
   </header>
 
   <main id="main">
+    <section class="festive" aria-labelledby="holiday-title">
+      <div class="holiday-sky" aria-hidden="true"></div>
+      <button class="motion-switch" type="button" aria-label="Pause animations" title="Pause animations">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+          <path d="M5 4h5v16H5zm9 0h5v16h-5z"/>
+        </svg>
+      </button>
+      <div class="container">
+        <div class="festive-copy">
+          <h1 id="holiday-title">Merry Christmas<br><em>&amp; Happy New Year!</em></h1>
+          <p>Manage bookings, guest balances and receipts for your holiday stays in Kenya.</p>
+          <div id="new-year-clock"></div>
+          <div class="hero-actions">
+            <a class="button" href="app/?mode=signup">Create your host account <svg class="icon"><use href="#i-arrow"/></svg></a>
+            <a class="button" href="download.html">Download for Android <svg class="icon"><use href="#i-download"/></svg></a>
+          </div>
+        </div>
+      </div>
+    </section>
     <section class="hero container">
       <div class="hero-copy">
         <p class="eyebrow"><span class="status-dot"></span> YOUR SPACE TO HOST BETTER</p>
