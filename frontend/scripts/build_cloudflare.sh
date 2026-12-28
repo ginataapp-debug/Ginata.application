@@ -82,7 +82,7 @@ cat > "$OUTPUT_DIR/_headers" <<'EOF'
 /app/index.html
   Cache-Control: private, no-store, no-transform
 /app/main.dart.js
-  Cache-Control: private, no-store, no-transform
+  Cache-Control: private, no-cache, must-revalidate
 /app/flutter_bootstrap.js
   Cache-Control: private, no-store, no-transform
 /deployment.json
@@ -106,6 +106,7 @@ flutter build web \
 mkdir -p "${OUTPUT_DIR}/app"
 cp -R "${REPO_ROOT}/frontend/build/web/." "${OUTPUT_DIR}/app/"
 python3 scripts/bundle_web_fonts.py "$OUTPUT_DIR/app/assets"
+python3 scripts/fingerprint_host.py "$OUTPUT_DIR"
 
 # Fail the Pages build if the marketing theme or nested app is missing.
 test -s "$OUTPUT_DIR/palette.css"

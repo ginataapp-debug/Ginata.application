@@ -74,6 +74,9 @@ if __name__ == "__main__":
             (root/"index.html").write_text('<script src="ginata-alerts.js"></script>')
             for script in ("ginata-alerts.js","ginata-push.js"):
                 (root/script).write_bytes((Path(__file__).resolve().parents[1]/"web"/script).read_bytes())
+            icon = root / "assets/assets/images/brand_mark.png"
+            icon.parent.mkdir(parents=True)
+            icon.write_bytes((Path(__file__).resolve().parents[1] / "assets/images/brand_mark.png").read_bytes())
             with ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,directory=d)) as server:
                 Thread(target=server.serve_forever,daemon=True).start()
                 try:
