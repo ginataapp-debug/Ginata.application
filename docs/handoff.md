@@ -1,5 +1,13 @@
 # Ginata development handoff
 
+## 29 December 2026 – Recovery and staging mail
+
+- Restored the new encrypted application snapshot from 18:27 UTC into a disposable PostgreSQL instance. Compared 554 rows across 53 public tables, rebuilt 167 constraints and 54 indexes, then removed the local test database. The harness enables RLS on restored tables. It does not recreate or verify production policies, grants, Auth, storage objects or full disaster recovery.
+- Private media inventory unchanged at 48 objects. The owner deferred credential entry. No private file recovery is claimed.
+- Confirmed the Brevo sender is active. Saved provider and sender on ginata-staging-api with deployment disabled. The owner deferred the dedicated API key. Add BREVO_API_KEY in Render and deploy staging. Check any IP restrictions and arrange staging web access for the test recipient. Anonymous /app/ returned 401.
+- 28 local tests passed across test_email_delivery.py, test_auth.py and test_staff_workspace.py with 616 warnings. New mocked Brevo cases check the actual invitation endpoint, delivery status, HTML and text links, acceptance and revocation after provider rejection or throttling.
+- Pending live staging checks after configuration: disposable signup and verification, password reset and sign-in, Premium viewer invitation delivery and acceptance, permission boundaries and removal. Do not use production credentials or send real hosts test mail.
+
 ## 29 December 2026 – Build 27 published
 
 - [Universal APK and checksum](https://github.com/ginataapp-debug/Ginata.application/releases/tag/android-v1.0.0-build.27) from fc402cb. Signature matches build 26. Verified alignment and ARMv7, ARM64 and x86_64 libraries. Downloaded the public artifact and verified SHA-256 960cb6f87fc6b27727c9ff49515f4da41e2980231e5033a3b3fdc7d5cbf29492. Android 13 emulator upgraded the installed production package from 6 to 27, cold launched, then opened sign-in by pulling the star.

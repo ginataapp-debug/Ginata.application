@@ -329,3 +329,43 @@ def test_expired_invitation_can_be_replaced_safely(team_env, monkeypatch):
     for link, status in zip(sent, (400, 201)):
         body = {**payload, "password": PASSWORD, "invite_token": parse_qs(urlsplit(link).query)["invite"][0]}
         assert client.post("/api/v1/auth/signup", json=body).status_code == status
+
+@pytest.mark.parametrize("provider_status", [201, 401, 429])
+def test_brevo_staff_invite_delivery_and_revocation(team_env, monkeypatch, provider_status):
+    import httpx
+    from backend.app.core.config import settings
+    from backend.app.services import email_service
+
+    client, owner = team_env
+    monkeypatch.setattr(settings, "EMAIL_PROVIDER", "brevo")
+    monkeypatch.setattr(settings, "BREVO_API_KEY", "fixture-only")
+    monkeypatch.setattr(settings, "BREVO_FROM_EMAIL", "sender@example.com")
+    monkeypatch.setattr(settings, "APP_URL", "https://staging.example.com/")
+    sent = []
+
+    def deliver(url, **kwargs):
+        assert url == "https://api.brevo.com/v3/smtp/email"
+        sent.append(kwargs["json"])
+        return httpx.Response(provider_status, json={})
+
+    monkeypatch.setattr(email_service.httpx, "post", deliver)
+    email = "invitee@example.com"
+    endpoint = "/api/v1/organization/staff"
+    response = client.post(endpoint + "/invite", headers=owner, json={
+        "full_name": "New viewer", "email": email, "role": "viewer",
+    })
+    assert response.status_code == 201
+    invitation = response.json()
+    assert invitation["email_sent"] is (provider_status == 201)
+    link = invitation["invite_url"]
+    assert link.startswith("https://staging.example.com/app/?invite=")
+    assert len(sent) == 1
+    assert sent[0]["to"] == [{"email": email}]
+    assert link in sent[0]["textContent"] and link in sent[0]["htmlContent"]
+    if provider_status != 201:
+        revoked = client.delete(endpoint + "/invites/" + invitation["id"], headers=owner)
+        assert revoked.status_code == 200
+    join = {"email": email, "password": PASSWORD, "full_name": "New viewer",
+            "invite_token": parse_qs(urlsplit(link).query)["invite"][0]}
+    result = client.post("/api/v1/auth/signup", json=join)
+    assert result.status_code == (201 if provider_status == 201 else 400)
