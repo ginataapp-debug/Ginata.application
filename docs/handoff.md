@@ -1,5 +1,14 @@
 # Ginata development handoff
 
+## 29 December 2026 – Host agenda and holiday QA
+
+- Public site deployed from main at e9ea218 and 8ab9a28. Confirmed ginata.co.ke serves the updated script, lodge video and contrast CSS. Tested the flip clock, date rollover, snow, smoke, tap and rotate behaviour with local fixtures and mobile browser profiles. Pixel Chrome and WebKit checks passed. Native iPhone work paused.
+- Branch codex/host-agenda-holiday-qa at f24ab7b contains the Flutter updates. The dashboard uses the visible workspace refresh to recompute Nairobi arrivals and departures, sorted by outstanding work and time. The schedule can expand past three rows. No automated messages, payments or changes to reservations.
+- Ran 237 Flutter tests with STOREFRONT_SHARING=true. All passed. Changed-file analysis clean. The Android 13 x86_64 emulator installed and launched a separately packaged debug-signed QA build. Checked the earlier seasonal build through to sign-in by pulling the star. Signed-in device acceptance, official signing, native release and production hosting of the new APK remain pending.
+- Backend suite against disposable local databases passed 226 tests and skipped 24 PostgreSQL cases, then all 24 passed separately on a fresh loopback PostgreSQL 17 cluster. Stopped that test server. No production database or provider settings changed. Dependency warnings need a separate review.
+- Run python scripts/check_host_workflows.py --report /path/to/host-checks.json from the repository with backend dependencies, Flutter packages, Node and Chrome installed. Use --only for backend, frontend, metadata or holiday. Set GINATA_TEST_POSTGRES_URL only for a disposable local ginata_test database. The script records a review result on skipped cases. No scheduled job was enabled.
+- Release checks remaining include verification of private media restore, owner Google sign-in, live invitation and email delivery. Keep payments and iPhone work deferred. Verify the actual release signing identity before replacing a live download.
+
 ## 22 December 2026 – Host email and offline recovery
 
 - Render ginata-backend deployed xjijou/Ginata PR 16 from main at 1ea381664f40529b1340d60168699f6e6c6c3a40. The public root returned operational and the Google Forms sync completed a cycle. Keep Brevo primary. Gmail authorization still requires renewal before switching back. The fallback only applies when Gmail is selected and fails definitively.
@@ -8,6 +17,15 @@
 - Private buckets contained 47 objects totalling 13,643,296 bytes. Local recovery tools passed 8 sample tests. A production archive has not been verified. Run the local Media26 shortcut on the recovery laptop. Never paste secrets or codes into chat, tickets or logs.
 - To repeat the private email check use the local Email26 shortcut. Use only messages addressed to the QA alias shown there. A second reset checks session invalidation. Credentials are generated per run and discarded.
 - Published signed universal Android 1.0.0 build 26 from 389a9ae. Verified the signing certificate, alignment, three architectures and public SHA-256 7342c038b6d82d1cd19c02bfc3f52c15e8784f9cfd6f9c6ca66d48726b9bdb82. The PHQ110 upgraded from 25 without uninstalling and opened to sign-in. No host account was accessed. Keep payments disabled until merchant authorization, callback validation and sandbox reconciliation are complete.
+
+## 29 December 2026 – Host agenda and holiday QA
+
+- Public site deployed from main at e9ea218 and 8ab9a28. Confirmed ginata.co.ke serves the updated script, lodge video and contrast CSS. Tested the flip clock, date rollover, snow, smoke, tap and rotate behaviour with local fixtures and mobile browser profiles. Pixel Chrome and WebKit checks passed. Native iPhone work paused.
+- Branch codex/host-agenda-holiday-qa at f24ab7b contains the Flutter updates. The dashboard uses the visible workspace refresh to recompute Nairobi arrivals and departures, sorted by outstanding work and time. The schedule can expand past three rows. No automated messages, payments or changes to reservations.
+- Ran 237 Flutter tests with STOREFRONT_SHARING=true. All passed. Changed-file analysis clean. The Android 13 x86_64 emulator installed and launched a separately packaged debug-signed QA build. Checked the earlier seasonal build through to sign-in by pulling the star. Signed-in device acceptance, official signing, native release and production hosting of the new APK remain pending.
+- Backend suite against disposable local databases passed 226 tests and skipped 24 PostgreSQL cases, then all 24 passed separately on a fresh loopback PostgreSQL 17 cluster. Stopped that test server. No production database or provider settings changed. Dependency warnings need a separate review.
+- Run python scripts/check_host_workflows.py --report /path/to/host-checks.json from the repository with backend dependencies, Flutter packages, Node and Chrome installed. Use --only for backend, frontend, metadata or holiday. Set GINATA_TEST_POSTGRES_URL only for a disposable local ginata_test database. The script records a review result on skipped cases. No scheduled job was enabled.
+- Release checks remaining include verification of private media restore, owner Google sign-in, live invitation and email delivery. Keep payments and iPhone work deferred. Verify the actual release signing identity before replacing a live download.
 
 ## 22 December 2026 — Recovery and reconnect
 
