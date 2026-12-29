@@ -286,3 +286,16 @@ if ('IntersectionObserver' in window && !reducedMotion.matches) {
   }, { threshold: 0.08 });
   document.querySelectorAll('.reveal').forEach(element => observer.observe(element));
 }
+
+// A local example. This never creates a booking or initiates a payment.
+const stayExample = document.querySelector('.stay-example');
+if (stayExample) {
+  const formatKES = amount => 'KES ' + amount.toLocaleString('en-KE');
+  const refreshExample = () => {
+    const paid = Number(stayExample.querySelector('input:checked').value);
+    stayExample.querySelector('#example-paid').textContent = formatKES(paid);
+    stayExample.querySelector('#example-balance').textContent = formatKES(10000 - paid);
+  };
+  stayExample.addEventListener('change', refreshExample);
+  window.addEventListener('pageshow', refreshExample);
+}

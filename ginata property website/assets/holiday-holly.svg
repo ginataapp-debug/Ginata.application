@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 68" fill="none">
+ <defs>
+  <linearGradient id="needle" x2=".8" y2="1">
+   <stop stop-color="#84cfa6"/><stop offset="1" stop-color="#1c7761"/>
+  </linearGradient>
+  <linearGradient id="berry" x2=".7" y2=".9">
+   <stop stop-color="#ff805f"/><stop offset=".6" stop-color="#d6323b"/><stop offset="1" stop-color="#971c34"/>
+  </linearGradient>
+  <g id="side">
+   <path d="M1 42H88M29 42l11 -4 -4 4 4 4z" stroke="#bd904b"/>
+   <path d="M106 52Q84 43 52 20m40 23L75 15m4 18L55 31m20-3L67 9m-2 17L45 24m45 19L65 41" stroke="#b69c62" stroke-width="2" stroke-linecap="round"/>
+   <path d="M105 48Q99 27 98 13m2 24L88 21m14 17l4 -10" stroke="#cba859" stroke-width="2" stroke-linecap="round"/>
+   <path d="M107 51Q101 32 91 30Q87 39 71 27Q77 42 59 46Q76 48 76 58Q88 50 96 59Z" fill="url(#needle)" stroke="#bfa767"/>
+   <path d="M106 50L68 46m16 1l-5 -8m12 9l-8 5" stroke="#f4d997"/>
+   <path d="M34 12l1.7 7 5 2 -5 1.5 -1.7 8 -1.7 -8 -5 -1.5 5 -2zM84 3l1 4 3 1 -3 1 -1 4 -1 -4 -3 -1 3 -1z" fill="#e6b65e"/>
+  </g>
+  <g id="fruit"><circle r="8" fill="url(#berry)" stroke="#ffd6a4"/><circle cx="-2.5" cy="-3" r="1.6" fill="#ffddbd"/></g>
+ </defs>
+ <use href="#side"/><use href="#side" transform="translate(220) scale(-1 1)"/>
+ <use href="#fruit" x="102" y="45"/><use href="#fruit" x="118" y="45"/><use href="#fruit" x="110" y="55"/>
+</svg>

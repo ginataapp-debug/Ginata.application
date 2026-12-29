@@ -815,3 +815,37 @@ dialog h2{font-size:30px}
   background:linear-gradient(to bottom,var(--cream),transparent);
   pointer-events:none;
 }
+
+/* The host guide remains available outside the holiday season. */
+.host-guide {
+  display:grid;grid-template-columns:1.12fr 1fr;align-items:center;
+  gap:clamp(36px,6vw,94px);padding-block:clamp(46px,7vw,110px);
+  border-bottom:1px solid var(--line)
+}
+.guide-copy h2{margin:12px 0 22px;color:var(--green)}
+.guide-copy p:not(.eyebrow){font-size:17px;line-height:1.65;margin-bottom:16px}
+.guide-copy .text-link{margin-top:10px}
+.stay-example {
+  padding:clamp(20px,3.2vw,44px);border-radius:22px;color:#fff9e9;
+  background:radial-gradient(ellipse at top right,#20594b,#07332f 70%);
+  box-shadow:0 12px 34px #042e2317,inset 0 0 0 1px #d5bd8650;
+}
+.stay-example .example-kicker{letter-spacing:.15em;font-size:12px;font-weight:700;color:#ffda92}
+.stay-example h3{font:400 clamp(27px,2.4vw,36px)/1.2 var(--serif);margin:12px 0 6px;color:#fff9e9}
+.stay-example fieldset{border:0;padding:0;margin:26px 0;min-width:0}
+.stay-example legend{margin:0 0 9px;padding:0;font-weight:600}
+.stay-stages{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.stay-stages label{
+  display:grid;position:relative;place-items:center;text-align:center;min-height:46px;
+  padding:5px 2px;font-size:clamp(12px,1.1vw,15px);font-weight:700;
+  border-radius:9px;border:1px solid #ecf7e596
+}
+.stay-stages input{opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.stay-stages label:has(:checked){background:#ffda92;border-color:#ffda92;color:#07332f}
+.stay-stages label:focus-within{outline:2px solid white;outline-offset:2px}
+.stay-example dl{display:grid;grid-template-columns:1fr auto;gap:10px 5px;margin:0;font-variant-numeric:tabular-nums}
+.stay-example dd{text-align:right;margin:0;font-weight:700}
+.stay-example dl :nth-last-child(-n+2){padding-top:14px;border-top:1px dashed #fff7;color:#ffdc99;font-weight:700;font-size:clamp(15px,1.4vw,19px)}
+.stay-example .stay-note{font-size:13px;color:#d0e7de;margin-top:18px}
+@media(max-width:860px){.host-guide{grid-template-columns:1fr;max-width:620px}.guide-copy p:not(.eyebrow){font-size:16px}}
+@media(forced-colors:active){.stay-stages label:has(:checked){outline:3px solid Highlight}}

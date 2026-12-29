@@ -129,7 +129,7 @@
       <a class="mobile-signin" href="app/">Sign in</a>
       <button class="menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav"><span></span><span></span></button>
       <nav class="site-nav" id="site-nav" aria-label="Main navigation">
-        <a href="#features">Why Ginata</a><a href="#workspace">The experience</a><a href="#how-it-works">How it works</a><a href="#pricing">Pricing</a><a href="#faq">FAQs</a>
+        <a href="#about">About Ginata</a><a href="#workspace">App preview</a><a href="#how-it-works">How it works</a><a href="#pricing">Pricing</a><a href="#faq">FAQs</a>
         <div class="nav-actions"><a class="button button-small button-outline" href="app/">Sign in</a><a class="button button-small button-dark" href="download.html">Download app <svg class="icon"><use href="#i-download"/></svg></a></div>
       </nav>
     </div>
@@ -146,7 +146,7 @@
       <div class="container">
         <div class="festive-copy">
           <h1 id="holiday-title">Merry Christmas<br><em>&amp; Happy New Year!</em></h1>
-          <p>Manage bookings, guest balances and receipts for your holiday stays in Kenya.</p>
+          <p>Ginata helps short-stay hosts in Kenya see which nights are free, who’s arriving and how much each guest still owes.</p>
           <div id="new-year-clock"></div>
           <div class="hero-actions">
             <a class="button" href="app/?mode=signup">Create your host account <svg class="icon"><use href="#i-arrow"/></svg></a>
@@ -159,8 +159,8 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="status-dot"></span> YOUR SPACE TO HOST BETTER</p>
         <h1>Great stays.<br> <em>Calmer days.</em></h1>
-        <p class="hero-description">You bring the hospitality.<br>  We bring everything else together.</p>
-        <p class="hero-detail">Manage short stays in Kenya. Share a booking link, track guest balances and send receipts from your phone or laptop.</p>
+        <p class="hero-description">Ginata is a booking and payment tracker for short-stay hosts.</p>
+        <p class="hero-detail">See which nights are free, who’s checking in and how much each guest still owes. Send receipts from your phone or laptop.</p>
         <div class="hero-actions"><a class="button button-dark" href="app/?mode=signup">Create your host account <svg class="icon"><use href="#i-arrow"/></svg></a><a class="button button-outline" href="download.html">Download mobile app <svg class="icon"><use href="#i-download"/></svg></a></div>
         <p class="hero-signin">Already hosting with Ginata? <a class="contact-link" href="app/">Sign in</a></p>
         <div class="hero-footnote"><svg class="icon"><use href="#i-phone"/></svg><svg class="icon"><use href="#i-monitor"/></svg><span>Made for Android &amp; web.<br> <strong>Made for the way you host.</strong></span></div>
@@ -176,6 +176,35 @@
 
     <section class="property-types container" aria-label="Who Ginata is for"><p>FOR THE SPACES<br> YOU CARE ABOUT</p><span><svg class="icon"><use href="#i-key"/></svg> Short stays</span><span><svg class="icon"><use href="#i-home"/></svg> Holiday homes</span><span><svg class="icon"><use href="#i-building"/></svg> Serviced apartments</span><span><svg class="icon"><use href="#i-grid"/></svg> Growing portfolios</span></section>
 
+    <section id="about" class="container host-guide" aria-labelledby="about-title">
+      <div class="guide-copy">
+        <p class="eyebrow">ABOUT GINATA</p>
+        <h2 id="about-title">What does Ginata do?</h2>
+        <p>Ginata is an app for people who rent out apartments, cottages or holiday homes by the night. It keeps your bookings, guest details and payment records together.</p>
+        <p>Say someone asks on WhatsApp if your apartment is free this weekend. Check your calendar in Ginata. If they book, add their dates and nightly rate. You can also enter bookings you get through Airbnb.</p>
+        <p><strong>Guests pay you directly.</strong> Enter the amount you received, add the M-PESA reference if you have one and see what’s left to pay. You can then send a receipt.</p>
+        <a class="text-link" href="#workspace">See the app in action <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      </div>
+      <article class="stay-example" aria-labelledby="stay-title">
+        <p class="example-kicker">SAMPLE BOOKING</p>
+        <h3 id="stay-title">A weekend in Naivasha</h3>
+        <p>2 nights × KES 5,000 per night</p>
+        <fieldset>
+          <legend>Try changing the payment</legend>
+          <div class="stay-stages">
+            <label><input type="radio" name="sample-paid" value="0">Unpaid</label>
+            <label><input type="radio" name="sample-paid" value="3000" checked>Deposit</label>
+            <label><input type="radio" name="sample-paid" value="10000">Paid in full</label>
+          </div>
+        </fieldset>
+        <dl aria-live="polite" aria-atomic="true">
+          <dt>Stay total</dt><dd>KES 10,000</dd>
+          <dt>Paid to you</dt><dd id="example-paid">KES 3,000</dd>
+          <dt>Guest still owes</dt><dd id="example-balance">KES 7,000</dd>
+        </dl>
+        <p class="stay-note">This example only changes the numbers on this page.</p>
+      </article>
+    </section>
     <section class="account-section container" id="account" aria-labelledby="account-title">
       <div class="section-heading centered reveal"><p class="eyebrow">YOUR WORKSPACE IS READY</p><h2 id="account-title">Sign in. Sign up.<br> <em>Or take Ginata with you.</em></h2><p>Use Ginata right here in your browser, or download the mobile app.<br> One host account works on both.</p></div>
       <div class="account-grid">
@@ -246,9 +275,9 @@
       </div>
     </section>
 
-    <section class="host-section section" id="for-hosts"><div class="container host-layout"><div class="host-image reveal"><img src="assets/interior.webp" alt="A welcoming sunlit lounge with soft seating and natural textures" width="1200" height="800" loading="lazy"><div class="image-note"><svg class="icon"><use href="#i-leaf"/></svg><span>A place for your guests.<br> <strong>A little space for you.</strong></span></div></div><div class="host-copy reveal"><p class="eyebrow">HOSTING IS PERSONAL. WE GET IT.</p><h2>Built around real life.<br> <em>Not the other<br> way around.</em></h2><p>One apartment or a growing collection of stays. A booking on the phone or a guest at your door. Ginata makes room for the way your business actually works.</p><ul class="check-list"><li><svg class="icon"><use href="#i-check"/></svg><span><strong>Local details, thoughtfully considered.</strong><br> KES amounts, M-Pesa references and direct bookings.</span></li><li><svg class="icon"><use href="#i-check"/></svg><span><strong>Your workspace, wherever you settle in.</strong><br> Account-based access across supported devices.</span></li><li><svg class="icon"><use href="#i-check"/></svg><span><strong>Start with one space. Keep growing.</strong><br> A clear home for your property portfolio.</span></li></ul><a class="text-link" href="#how-it-works">Make yourself at home <svg class="icon"><use href="#i-arrow"/></svg></a></div></div></section>
+    <section class="host-section section" id="for-hosts"><div class="container host-layout"><div class="host-image reveal"><img src="assets/interior.webp" alt="A welcoming sunlit lounge with soft seating and natural textures" width="1200" height="800" loading="lazy"><div class="image-note"><svg class="icon"><use href="#i-leaf"/></svg><span>A place for your guests.<br> <strong>A little space for you.</strong></span></div></div><div class="host-copy reveal"><p class="eyebrow">HOSTING IS PERSONAL. WE GET IT.</p><h2>Built around real life.<br> <em>Not the other<br> way around.</em></h2><p>One apartment or a growing collection of stays. A booking on the phone or a guest at your door. Ginata makes room for the way your business actually works.</p><ul class="check-list"><li><svg class="icon"><use href="#i-check"/></svg><span><strong>Local details, thoughtfully considered.</strong><br> KES amounts, M-Pesa references and direct bookings.</span></li><li><svg class="icon"><use href="#i-check"/></svg><span><strong>Your workspace, wherever you settle in.</strong><br> Account-based access across supported devices.</span></li><li><svg class="icon"><use href="#i-check"/></svg><span><strong>Start with one space. Keep growing.</strong><br> A clear home for your property portfolio.</span></li></ul><a class="text-link" href="#how-it-works">See how to get started <svg class="icon"><use href="#i-arrow"/></svg></a></div></div></section>
 
-    <section class="steps-section section container" id="how-it-works"><div class="section-heading centered reveal"><p class="eyebrow">A FRESH START, NOT A BIG PROJECT</p><h2>Settle in.<br> <em>You're in good company.</em></h2><p>A simpler hosting routine starts with a few little steps.</p></div><ol class="steps"><li class="reveal"><div class="step-top"><span>01</span><svg class="icon"><use href="#i-key"/></svg></div><h3>Create your host account.</h3><p>Make a home for your business with your own sign-in and host profile.</p></li><li class="reveal"><div class="step-top"><span>02</span><svg class="icon"><use href="#i-home"/></svg></div><h3>Bring your spaces together.</h3><p>Add your properties, set your rates and record your upcoming bookings.</p></li><li class="reveal"><div class="step-top"><span>03</span><svg class="icon"><use href="#i-leaf"/></svg></div><h3>Find your everyday flow.</h3><p>Check your tracker, welcome your guests and stay on top of the numbers.</p></li></ol></section>
+    <section class="steps-section section container" id="how-it-works"><div class="section-heading centered reveal"><p class="eyebrow">HOW TO GET STARTED</p><h2>Add your first booking</h2><p>Have your nightly rate and your guest’s dates handy.</p></div><ol class="steps"><li class="reveal"><div class="step-top"><span>01</span><svg class="icon"><use href="#i-key"/></svg></div><h3>Create your host account.</h3><p>Make a home for your business with your own sign-in and host profile.</p></li><li class="reveal"><div class="step-top"><span>02</span><svg class="icon"><use href="#i-home"/></svg></div><h3>Bring your spaces together.</h3><p>Add your properties, set your rates and record your upcoming bookings.</p></li><li class="reveal"><div class="step-top"><span>03</span><svg class="icon"><use href="#i-leaf"/></svg></div><h3>Record the deposit.</h3><p>Enter what the guest paid you. Check their balance when they arrive and send a receipt.</p></li></ol></section>
 
     <section class="pricing-section section" id="pricing">
       <div class="container">
@@ -317,7 +346,9 @@
     </section>
 
     <section class="faq-section section" id="faq"><div class="container faq-layout"><div class="section-heading reveal"><p class="eyebrow">GOOD QUESTIONS. CLEAR ANSWERS.</p><h2>A few things<br> <em>you might wonder.</em></h2><p>Getting to know your new<br> hosting companion.</p><span class="faq-decoration" aria-hidden="true">?</span></div><div class="faq-list reveal">
-      <details open><summary>Who is Ginata made for?<span aria-hidden="true"></span></summary><p>Ginata is built for hosts managing short stays, holiday homes and serviced apartments. Whether you manage one property or several, it brings everyday reservations, guest details, payments and property expenses into one workspace.</p></details>
+      <details open><summary>Will Ginata find guests for me?<span aria-hidden="true"></span></summary><p>You bring your own guests. You can share your booking link with them or enter stays you arrange by phone, WhatsApp or Airbnb. Ginata helps you manage those bookings.</p></details>
+      <details><summary>Whose money does Ginata receive?<span aria-hidden="true"></span></summary><p>Your guests pay you. Ginata does not collect rent or deposits for you. You only pay Ginata if you choose a paid subscription.</p></details>
+      <details><summary>Who is Ginata made for?<span aria-hidden="true"></span></summary><p>Ginata is built for hosts managing short stays, holiday homes and serviced apartments. Whether you manage one property or several, it brings everyday reservations, guest details, payments and property expenses into one workspace.</p></details>
       <details><summary>Can I manage direct and Airbnb bookings?<span aria-hidden="true"></span></summary><p>Yes. You can record bookings from different sources, including direct, phone and Airbnb stays. Ginata supports iCal calendar import and export for supported channels. iCal shares availability dates; it is not an instant, full reservation or messaging integration.</p></details>
       <details><summary>Does Ginata process M-Pesa payments?<span aria-hidden="true"></span></summary><p>Guests pay you directly. You can record a payment, add its reference and track the balance in Ginata. Confirm the payment with your bank or M-Pesa before marking it paid. In-app M-Pesa subscription payments are not yet available.</p></details>
       <details><summary>Can I download my invoices and receipts?<span aria-hidden="true"></span></summary><p>Yes. You can create invoices and receipts, choose document layouts, preview PDFs with zoom controls and download them to your device. Your documents include the relevant host, guest, payment and booking details.</p></details>
@@ -329,7 +360,7 @@
     <section class="closing-section container"><div class="closing-card reveal"><div class="closing-copy"><p class="eyebrow">MAKE ROOM FOR WHAT MATTERS</p><h2>Less managing.<br> <em>More welcoming.</em></h2><p>Your next chapter in hosting starts with a calmer day.</p><div class="closing-actions"><a class="button button-cream" href="app/?mode=signup">Create your host account <svg class="icon"><use href="#i-arrow"/></svg></a><a href="download.html">Download mobile app <span aria-hidden="true">↗</span></a></div></div><svg class="botanical" viewBox="0 0 360 440" fill="none" aria-hidden="true"><path d="M167 446c-15-95-10-184 31-294M158 378C61 371 25 307 31 232c83 6 131 63 127 146Zm3-52c87-7 149-75 141-155-85 2-135 71-141 155Zm24-119C107 185 88 113 103 53c69 19 110 88 82 154Zm23-61C262 119 281 61 260 9c-63 25-78 80-52 137Z" stroke="currentColor" stroke-width="1.5"/><path d="M41 252c54 37 92 74 117 126m127-186c-52 44-91 90-124 134M111 72c25 51 54 92 74 135m70-177c-15 42-31 72-47 116" stroke="currentColor" stroke-width="1"/></svg></div></section>
   </main>
 
-  <footer class="site-footer container"><div class="footer-top"><div><a class="brand" href="#" aria-label="Ginata home"><img src="assets/ginata-tree.webp" alt="" width="37" height="42"><span>Ginata<small>PROPERTY MANAGEMENT</small></span></a><p>Thoughtfully made for hosts.<br> And the spaces they care about.</p><p class="footer-contact">Contact us: <a class="contact-link" href="mailto:ginata.app@gmail.com">ginata.app@gmail.com</a></p></div><div class="footer-links"><div><h3>Explore</h3><a href="#features">Why Ginata</a><a href="#workspace">The experience</a><a href="#how-it-works">Getting started</a><a href="#pricing">Plans &amp; pricing</a></div><div><h3>Your account</h3><a href="app/">Sign in</a><a href="app/?mode=signup">Create an account</a><a href="download.html">Download mobile app</a></div><div><h3>A little more</h3><a href="#faq">Common questions</a><a href="mailto:ginata.app@gmail.com">Email us</a><a href="privacy.html">Privacy policy</a><a href="account-deletion.html">Delete your account</a><button type="button" id="privacy-button">Website privacy</button></div></div><span class="footer-signoff">A little more<br> <em>peace of mind.</em><svg class="icon"><use href="#i-leaf"/></svg></span></div><div class="footer-bottom"><span>© <span id="year">2026</span> Ginata Property Management.</span><span>Made with intention. Built for hospitality.</span><a href="#main">Back to top ↑</a></div></footer>
+  <footer class="site-footer container"><div class="footer-top"><div><a class="brand" href="#" aria-label="Ginata home"><img src="assets/ginata-tree.webp" alt="" width="37" height="42"><span>Ginata<small>PROPERTY MANAGEMENT</small></span></a><p>Bookings, guest balances and receipts for short-stay hosts in Kenya.</p><p class="footer-contact">Contact us: <a class="contact-link" href="mailto:ginata.app@gmail.com">ginata.app@gmail.com</a></p></div><div class="footer-links"><div><h3>Explore</h3><a href="#about">About Ginata</a><a href="#workspace">App preview</a><a href="#how-it-works">Getting started</a><a href="#pricing">Plans &amp; pricing</a></div><div><h3>Your account</h3><a href="app/">Sign in</a><a href="app/?mode=signup">Create an account</a><a href="download.html">Download mobile app</a></div><div><h3>A little more</h3><a href="#faq">Common questions</a><a href="mailto:ginata.app@gmail.com">Email us</a><a href="privacy.html">Privacy policy</a><a href="account-deletion.html">Delete your account</a><button type="button" id="privacy-button">Website privacy</button></div></div><span class="footer-signoff">A little more<br> <em>peace of mind.</em><svg class="icon"><use href="#i-leaf"/></svg></span></div><div class="footer-bottom"><span>© <span id="year">2026</span> Ginata Property Management.</span><span>Made with intention. Built for hospitality.</span><a href="#main">Back to top ↑</a></div></footer>
 
   <dialog class="privacy-dialog" id="privacy-dialog" aria-labelledby="privacy-title"><button class="dialog-close icon-button" type="button" data-close-dialog aria-label="Close privacy information"><svg class="icon"><use href="#i-close"/></svg></button><p class="eyebrow">A NOTE ON THIS WEBSITE</p><h2 id="privacy-title">Your visit.<br> <em>Simply explained.</em></h2><p>This promotional website does not include analytics, advertising trackers or a mailing-list form. Sign-in and account creation happen inside the Ginata web app, which connects securely to the Ginata service. Images and fonts are served locally. Your hosting provider may keep standard request logs.</p><p>The interactive workspace uses fictional sample data. Changes you make in the preview stay in the current page and are not sent to a server. The copy button writes the message you choose to your clipboard.</p><p>This is website information, not a privacy policy for the Ginata app. The app connects to its hosted service when you sign in. Questions: <a class="contact-link" href="mailto:ginata.app@gmail.com">ginata.app@gmail.com</a>.</p><p class="image-credit">Property photography sourced from Unsplash. Images illustrate the hosting experience and are not Ginata-owned rental listings.</p></dialog>
   <noscript><div class="noscript-note">JavaScript is off. You can still explore the site and FAQs. <a href="app/">Sign in</a> · <a href="download.html">Download the mobile app</a>.</div></noscript>

@@ -1,0 +1,138 @@
+/* A folded invitation with a sprig of holly. Only the seasonal pages use these tokens. */
+:root.holiday {
+  --pine-ink: #07332f;
+  --foil: #ffda92;
+  --parchment: #fff9e9;
+  --cranberry: #9c2938;
+  --festive-accent: var(--cranberry);
+  --gold-edge: #c59b55;
+  --gilding: linear-gradient(108deg,#efbd6a,#ffedb9 50%,#ffd384);
+}
+:root.holiday[data-appearance="eclipse"] { --festive-accent:var(--foil) }
+
+/* Navigation rail */
+:root.holiday .site-header {
+  --line: #d8c0857d;
+  background:var(--pine-ink);
+  border-bottom:1px solid #ffd68b40;
+}
+.holiday .site-header .nav-container { align-items:center }
+.holiday .site-header .site-nav > a:not(.button)::after { background:var(--gilding); height:2px }
+.holiday .site-header :is(.site-nav>a,.mobile-signin):hover { color:var(--foil) }
+:root.holiday .site-header .button-dark,
+:root.holiday .site-header .button-outline:hover {
+  background:var(--gilding);
+  color:var(--pine-ink);
+  border-color:var(--foil);
+}
+:root.holiday .site-header .button-dark:hover { background:var(--parchment) }
+.holiday .site-header :focus-visible,
+.holiday .download-card :focus-visible { outline:3px solid white; outline-offset:4px }
+.holiday .download-nav .button { min-height:44px }
+.holiday .site-header .site-nav.open {
+  border-bottom:2px solid var(--foil);
+  box-shadow:0 24px 42px #041e1ba6;
+}
+.holiday .site-header .site-nav.open>a { border-bottom:1px solid #ffda921e }
+.holiday .site-header .menu-toggle[aria-expanded="true"] { background:#ffda921f }
+.holiday .site-header .menu-toggle span { background:var(--foil) }
+.holiday .property-types { border-bottom:3px double #b68c4b8f }
+:root.holiday .property-types .icon { color:var(--festive-accent) }
+
+/* Letterhead crest and gilt keylines */
+.holiday :is(.account-section,.pricing-section) .section-heading::before,
+.holiday .download-card::before {
+  display:block;
+  content:"";
+  background:url("holiday-holly.svg") center / contain no-repeat;
+  width:min(174px,75%);
+  aspect-ratio:220 / 68;
+  margin:0 auto 18px;
+}
+.holiday .account-section { padding-top:clamp(32px,4vw,70px) }
+.holiday :is(.account-section,.pricing-section) .section-heading .eyebrow { margin-bottom:12px }
+.holiday :is(.account-section,.features-section,.pricing-section) article:not(.feature-green,.price-card-featured) {
+  border-color:color-mix(in srgb,var(--gold-edge) 38%,var(--line));
+}
+:root.holiday main :is(.account-card.feature-green,.feature-card.feature-green,.price-card-featured,.download-card) {
+  background:linear-gradient(134deg,#125146 0%,#07332f 58%,#052b29);
+  border:1px solid var(--gold-edge);
+  color:var(--parchment);
+  box-shadow:inset 0 0 0 5px #07332f,inset 0 0 0 6px #efcd8570,0 16px 42px -16px #032c294d;
+}
+:root.holiday main :is(.price-card-featured,.feature-green) :is(h3,.price-amount,.price-tag,.price-amount small,.price-amount span) { color:var(--foil) }
+:root.holiday main :is(.feature-green,.price-card-featured) :is(p,.feature-bottom,.price-list li) { color:#edf5e8 }
+:root.holiday main :is(.feature-green,.price-card-featured,.closing-card) .button-cream,
+:root.holiday main .price-card-featured .price-cta,
+:root.holiday main .download-card #apk-download {
+  background:var(--gilding);
+  border-color:var(--foil);
+  color:var(--pine-ink);
+}
+:root.holiday main :is(.feature-green,.price-card-featured,.closing-card) .button-cream:hover,
+:root.holiday main .price-card-featured .price-cta:hover,
+:root.holiday main .download-card #apk-download:hover { background:#fff6db }
+:root.holiday main .feature-icon {
+  color:var(--festive-accent);
+  background:transparent;
+  border:1px solid var(--gold-edge);
+  border-radius:50% 50% 8px 8px;
+  width:46px;
+  height:50px;
+}
+:root.holiday main .feature-green .feature-icon { color:var(--foil) }
+.holiday .feature-number,.holiday .feature-bottom .icon { display:none }
+.holiday .feature-card:hover { transform:none }
+.holiday .feature-card .feature-bottom { font-size:11px }
+.holiday .host-image>img { outline:1px solid var(--foil); outline-offset:-9px }
+:root.holiday .steps .step-top>span,
+:root.holiday .faq-list summary>span,
+:root.holiday .host-section .host-copy h2 em { color:var(--festive-accent) }
+.holiday .steps .step-top { border-color:var(--gold-edge) }
+:root.holiday .pricing-grid .price-badge { background:var(--cranberry);color:white;font-size:10px;border:1px solid #ffd281 }
+.holiday .pricing-grid :is(.price-note,.price-list li) { font-size:14px }
+.holiday .faq-list details[open] summary { color:var(--festive-accent) }
+.holiday .faq-list summary { font-size:clamp(16px,1.4vw,19px) }
+.holiday .faq-list details { border-color:#ac8a4f66 }
+:root.holiday .closing-card { outline:1px solid #ffda9285;outline-offset:-9px }
+.holiday .closing-copy > p { color:var(--parchment) }
+.holiday .site-footer .footer-bottom,.holiday .simple-footer { border-top:3px double #ac8a4f80;font-size:13px }
+.holiday .footer-links :is(a,button):hover,.holiday .simple-footer a:hover { color:var(--festive-accent);text-decoration:underline }
+
+/* Download invitation */
+.holiday .download-hero { grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,80px) }
+.holiday .download-page .lead,.holiday .install-steps { font-size:16px; line-height:1.65 }
+.holiday .install-steps { padding-left:24px }
+.holiday .install-steps li { margin-bottom:12px; padding-left:6px }
+.holiday .install-steps li::marker { font-weight:700; color:var(--festive-accent) }
+.holiday .install-steps + .download-notice { border-inline-start:3px solid var(--gold-edge); margin-top:24px }
+.holiday .download-page .download-notice { font-size:14px;line-height:1.65;overflow-wrap:anywhere }
+.holiday .download-card { padding:clamp(24px,3vw,42px);min-width:0 }
+.holiday .download-card::before { margin-bottom:24px }
+.holiday .download-card .download-option { border-color:#f5d28d66 }
+.holiday .download-card .download-option h3 { font:400 clamp(23px,2.2vw,30px)/1.2 var(--serif);color:var(--parchment) }
+.holiday .download-card .download-option p { color:#e5f1e9;font-size:15px;line-height:1.55 }
+:root.holiday .download-card .download-option>.icon { color:var(--foil);width:24px;height:24px }
+.holiday .download-card .download-option .text-link,
+.holiday .download-card .download-option .button { font-size:14px;min-height:44px }
+.holiday .download-card .download-option .text-link { color:var(--foil);text-decoration:underline;text-underline-offset:5px }
+.holiday .download-card .download-option .text-link:hover { color:#fff }
+:root.holiday .download-card .download-notice { background:#001f1c77;color:#e5f1e9;border-radius:8px }
+:root.holiday .download-card .download-notice .contact-link { color:var(--foil) }
+@media(max-width:850px) {
+  .holiday .download-hero { grid-template-columns:minmax(0,1fr) }
+  .holiday .download-page { max-width:640px }
+}
+@media(max-width:550px) {
+  .holiday .download-card .download-option { display:block }
+  .holiday .download-card .download-option>.icon { margin-bottom:12px }
+  .holiday .download-card .download-option .button { width:100%;padding:12px 8px;white-space:normal }
+  .holiday .download-nav .button { padding:10px;font-size:12px }
+  .holiday .download-nav { gap:6px }
+  .holiday .download-page { padding-top:36px }
+  .holiday .install-steps { font-size:15px;margin-top:20px }
+}
+@media(forced-colors:active) {
+  :root.holiday .site-header .brand>span { color:CanvasText }
+  .holiday .site-header .brand img { filter:none }
+}

@@ -7,7 +7,7 @@
   const preload = document.createElement('link');
   preload.rel = 'preload';
   preload.as = 'image';
-  preload.href = 'assets/holiday-lodge.svg';
+  preload.href = 'assets/christmas-lodge.webp';
   if (document.querySelector('link[href="assets/holiday-sky.css"]')) document.head.append(preload);
   try {
     root.classList.toggle('holiday-paused', localStorage.getItem('ginata.holidayPaused') === 'yes');
