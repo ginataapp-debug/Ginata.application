@@ -1,5 +1,11 @@
 # Ginata development handoff
 
+## 29 December 2026 – Sitemap and Brevo follow-up
+
+- Owner reported submitting the sitemap. Live checks passed for all four sitemap entries, robots, public HTML, beacon placement, privacy disclosure, web version and the Android build 27 download digest. Indexing status remains unverified.
+- Backend [draft PR 18](https://github.com/xjijou/Ginata/pull/18) keeps provider settings out of account errors. 103 tests passed locally. Production remains at f0f30d3. First probe exceeded 30 seconds, then the service recovered.
+- Brevo rendered both onboarding messages without sending. Anonymous previews contained no unsubscribe destination and the test inbox was not in Contacts. Keep the workflow inactive. The staging service still lacks a dedicated Brevo API key. See the free tools guide for next steps. Private media recovery remains deferred.
+
 ## 29 December 2026 – Zero-budget launch tools
 
 - See [setup and verification](free-launch-tools.md). Cloudflare Web Analytics is already enabled. Main commit 3bac2d7 corrects the existing privacy disclosure only. Do not publish the old Search Console file without confirming ownership. After owner setup, Cloudflare and Google Public DNS both returned one Google verification TXT record for ginata.co.ke. Keep it in place. The four-page sitemap and robots.txt passed the live checks. Search Console ownership and submission status require the owner dashboard.
