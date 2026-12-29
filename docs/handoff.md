@@ -1,5 +1,13 @@
 # Ginata development handoff
 
+## 29 December 2026 – Build 27 published
+
+- [Universal APK and checksum](https://github.com/ginataapp-debug/Ginata.application/releases/tag/android-v1.0.0-build.27) from fc402cb. Signature matches build 26. Verified alignment and ARMv7, ARM64 and x86_64 libraries. Downloaded the public artifact and verified SHA-256 960cb6f87fc6b27727c9ff49515f4da41e2980231e5033a3b3fdc7d5cbf29492. Android 13 emulator upgraded the installed production package from 6 to 27, cold launched, then opened sign-in by pulling the star.
+- Main e407b4f updated the download. Site metadata passed. Verified the public download page points to 27, /app/version.json reports 27, and the home, admin and app pages returned 200. Page checks do not establish authenticated admin access. Backend reported operational at f0f30d3. No production migration, subscription change or backend deployment. iPhone remains paused.
+- Premium staging login on Android succeeded. Upgraded the separate staging app from 4 to 27 without clearing data. Skip returned to the signed-in workspace and loaded revenue, recent stays and five active properties. Viewer invitation creation returned 201 with email_sent false. Gmail received no invitation. Revoked the link and confirmed revoked status in staging. Isolated STARTTLS test passed invitation acceptance, cleaner alerts, checkout, checklist, Ready, private replies and access denials. Used a temporary certificate generated with Python cryptography because the local OpenSSL executable failed to start.
+- Production password reset message reached the test Gmail inbox. No password was changed. Pending tests include verification and reset code consumption and delivery of a staff invitation. Configure dedicated staging Brevo credentials and a verified sender on ginata-staging-api, ensure the recipient can access staging behind its access gate, then retest through acceptance.
+- Restored the 23 December database snapshot locally (53 tables, 513 rows). Private media inventory was 48 objects and 15,000,302 bytes. Eight sample recovery checks passed. No current private media archive verified. On the recovery machine use LaunchBackup29.ps1 and CheckRecovery.ps1 in the protected MediaVault folder. Confirm counts before running. Complete a fresh database restore rehearsal as well. Keep all keys and passphrases local.
+
 ## 29 December 2026 – Host agenda and holiday QA
 
 - Public site deployed from main at e9ea218 and 8ab9a28. Confirmed ginata.co.ke serves the updated script, lodge video and contrast CSS. Tested the flip clock, date rollover, snow, smoke, tap and rotate behaviour with local fixtures and mobile browser profiles. Pixel Chrome and WebKit checks passed. Native iPhone work paused.
