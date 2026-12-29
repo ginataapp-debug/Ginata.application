@@ -1,3 +1,5 @@
+import '../services/host_agenda.dart';
+import '../widgets/holiday_snow.dart';
 import '../theme/ginata_ui.dart' show GErrorState;
 import '../services/workspace_updates.dart';
 import 'package:flutter/material.dart';
@@ -260,7 +262,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
     final netProfit = double.tryParse(
         _financialSummary['net_operating_profit']?.toString() ?? '0') ?? 0.0;
 
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = hostToday();
     final start = _dateOnly(_financialSummary['start_date']);
     final end = _dateOnly(_financialSummary['end_date']);
     final period = start == null || end == null ? 'Last 30 days' :
@@ -286,14 +288,12 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
         : ((occupiedStays / _propertyCount) * 100).clamp(0, 100).round();
 
     final appearance = ThemeController.instance.appearance;
-    final movements = scheduledStays.where((stay) {
-      return _isSameDay(_dateOnly(stay['check_in_date']), today) ||
-          _isSameDay(_dateOnly(stay['check_out_date']), today);
-    }).toList();
+    final events = hostAgenda(scheduledStays, today);
+    final movements = events.map((event) => event.stay).toList();
     final todaysStays = movements.take(3).toList();
     final lagoon = GinataFinish.of(context).lagoon;
 
-    final recent = _reservations.where((r) => !todaysStays.contains(r)).take(3).toList();
+    final recent = _reservations.where((r) => !movements.contains(r)).take(3).toList();
     final agenda = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -313,7 +313,12 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
         ),
         if (todaysStays.isEmpty)
           Text(_isLoading ? 'Loading stays…' : 'No arrivals or departures today.'),
-        ...todaysStays.map((stay) => _buildScheduleCard(stay)),
+        ...events.take(3).map((event) => _buildScheduleCard(event.stay, event: event)),
+        if (events.length > 3)
+          ExpansionTile(
+            title: Text('Show ${events.length - 3} more today'),
+            children: events.skip(3).map((event) => _buildScheduleCard(event.stay, event: event)).toList(),
+          ),
       ],
     );
     final revenueCard = Container(
@@ -389,6 +394,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
       ),
     );
 
+    final festive = GinataFinish.of(context).festive;
     final page = Scaffold(
       backgroundColor: lagoon ? Colors.transparent : null,
       appBar: AppBar(
@@ -397,7 +403,13 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
         titleSpacing: 16,
         title: Row(
           children: [
-            Image.asset(
+            if (festive)
+              const DecoratedBox(
+                decoration: BoxDecoration(color: Color(0xff79223d), shape: BoxShape.circle),
+                child: Padding(padding: EdgeInsets.all(8),
+                  child: Icon(Icons.forest_rounded, color: Color(0xffffdb91), size: 21)),
+              )
+            else Image.asset(
               'assets/images/brand_mark.png',
               height: 32,
               errorBuilder: (context, error, stackTrace) => Icon(
@@ -489,8 +501,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
                         child: Text(
                           '${_getGreeting()}, $_hostName',
                           style: TextStyle(
-                            fontSize: 19, fontWeight: FontWeight.w700,
-                            fontFamily: appearance == GinataAppearance.boutique ? 'Ginata Serif' : null,
+                            fontSize: festive ? 23 : 19, fontWeight: festive ? FontWeight.w400 : FontWeight.w700,
+                            fontFamily: festive || appearance == GinataAppearance.boutique ? 'Ginata Serif' : null,
                             color: GinataColors.primaryOf(context),
                           ),
                         ),
@@ -847,7 +859,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
   }
 
   Widget _actionCard(IconData icon, String label, VoidCallback onTap) {
-    return Material(
+    return HolidaySnow(child: Material(
       color: GinataColors.surfaceOf(context),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
@@ -884,10 +896,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
           ),
         ),
       ),
-    );
+    ));
   }
 
-  Widget _buildScheduleCard(dynamic res) {
+  Widget _buildScheduleCard(dynamic res, {HostMovement? event}) {
     final guest = res['primary_guest'] ?? {};
     final guestName = '${guest['first_name'] ?? ''} ${guest['last_name'] ?? ''}'.trim();
     final prop = res['property'] ?? {};
@@ -922,6 +934,14 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> with VisibleW
       ),
       child: Column(
         children: [
+          if (event != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(event.label, style: Theme.of(context).textTheme.labelLarge),
+              ),
+            ),
           Row(
             children: [
               CircleAvatar(

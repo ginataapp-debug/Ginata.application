@@ -1,7 +1,10 @@
+import '../widgets/holiday_snow.dart';
 import 'dart:async';
+import 'dart:ui' as ui;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../theme/holiday_window.dart';
 
 const _gold = Color(0xffffdb91);
 const _cream = Color(0xfffff9ee);
@@ -18,12 +21,13 @@ class HolidayCountdown extends StatefulWidget {
 
 class _HolidayCountdownState extends State<HolidayCountdown>
     with WidgetsBindingObserver {
-  static final _opening = DateTime.utc(2026, 11, 30, 21);
+  static final _opening = HolidayWindow.opening;
   static final _midnight = DateTime.utc(2026, 12, 31, 21);
-  static final _closing = DateTime.utc(2027, 1, 7, 21);
+  static final _closing = HolidayWindow.closing;
   Timer? _timer;
   late DateTime _now;
   bool _gift = false;
+
   bool _active = true;
 
   @override
@@ -53,8 +57,9 @@ class _HolidayCountdownState extends State<HolidayCountdown>
     _now = widget.now();
     if (!_active ||
         !TickerMode.valuesOf(context).enabled ||
-        !_now.isBefore(_closing))
+        !_now.isBefore(_closing)) {
       return;
+    }
     final next = _now.isBefore(_opening)
         ? _opening
         : _now.isBefore(_midnight)
@@ -88,12 +93,14 @@ class _HolidayCountdownState extends State<HolidayCountdown>
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: ClipRRect(
+      child: HolidaySnow(child: ClipRRect(
         borderRadius: BorderRadius.circular(22),
         child: DecoratedBox(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xff08342f), Color(0xff155e52)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xff031e26), Color(0xff09403c), Color(0xff0d5448)],
             ),
           ),
           child: Stack(
@@ -154,69 +161,59 @@ class _HolidayCountdownState extends State<HolidayCountdown>
                               excludeSemantics: true,
                               label:
                                   '${values[0]} days, ${values[1]} hours, ${values[2]} minutes and ${values[3]} seconds until 2027 in Kenya',
-                              child: Row(
+                              child: Stack(
+                                clipBehavior: Clip.none,
                                 children: [
-                                  for (final (i, value) in values.indexed)
-                                    Expanded(
-                                      child: Container(
-                                        margin: const EdgeInsets.only(right: 4),
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 5,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0x18ffffff),
-                                          borderRadius: BorderRadius.circular(
-                                            10,
-                                          ),
-                                        ),
-                                        child: Column(
-                                          children: [
-                                            ClipRect(
-                                              child: FittedBox(
-                                                child: AnimatedSwitcher(
-                                                  duration: reduceMotion
-                                                      ? Duration.zero
-                                                      : const Duration(
-                                                          milliseconds: 360,
-                                                        ),
-                                                  transitionBuilder:
-                                                      (child, animation) =>
-                                                          _rollingDigit(
-                                                            child,
-                                                            animation,
-                                                          ),
+                                  Row(
+                                    children: [
+                                      for (final (i, value) in values.indexed)
+                                        Expanded(
+                                          child: Padding(
+                                            padding: const EdgeInsets.only(
+                                              right: 5,
+                                            ),
+                                            child: Column(
+                                              children: [
+                                                _SplitFlap(
+                                                  value: value,
+                                                  gold: i == 3,
+                                                  reduceMotion: reduceMotion,
+                                                ),
+                                                const SizedBox(height: 4),
+                                                FittedBox(
                                                   child: Text(
-                                                    value.toString().padLeft(
-                                                      2,
-                                                      '0',
-                                                    ),
-                                                    key: ValueKey(value),
+                                                    units[i],
                                                     style: const TextStyle(
-                                                      color: _gold,
+                                                      color: _cream,
                                                       fontFamily: 'Ginata Sans',
-                                                      fontSize: 23,
-                                                      height: 1.1,
                                                       fontWeight:
-                                                          FontWeight.bold,
-                                                      fontFeatures: [
-                                                        FontFeature.tabularFigures(),
-                                                      ],
+                                                          FontWeight.w600,
+                                                      fontSize: 11,
                                                     ),
                                                   ),
                                                 ),
-                                              ),
+                                              ],
                                             ),
-                                            FittedBox(
-                                              child: Text(
-                                                units[i],
-                                                style: const TextStyle(
-                                                  color: _cream,
-                                                  fontFamily: 'Ginata Sans',
-                                                  fontSize: 11,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  if (!reduceMotion)
+                                    Positioned(
+                                      top: -7,
+                                      left: 0,
+                                      right: 5,
+                                      height: 14,
+                                      child: IgnorePointer(
+                                        child: TweenAnimationBuilder<double>(
+                                          key: ValueKey(_gift),
+                                          duration: const Duration(
+                                            milliseconds: 3800,
+                                          ),
+                                          tween: Tween(begin: 0, end: 1),
+                                          builder: (_, t, _) => CustomPaint(
+                                            painter: _GoldTrail(t),
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -270,25 +267,194 @@ class _HolidayCountdownState extends State<HolidayCountdown>
           ),
         ),
       ),
-    );
+    ));
   }
 }
 
-Widget _rollingDigit(Widget child, Animation<double> animation) =>
-    AnimatedBuilder(
-      animation: animation,
-      child: child,
-      builder: (_, digit) {
-        final t = animation.value;
-        final offset = animation.status == AnimationStatus.reverse
-            ? -Curves.easeOutCubic.transform(1 - t)
-            : 1 - Curves.easeOutCubic.transform(t);
-        return FractionalTranslation(
-          translation: Offset(0, offset),
-          child: digit,
-        );
-      },
+class _SplitFlap extends StatefulWidget {
+  const _SplitFlap({
+    required this.value,
+    required this.gold,
+    required this.reduceMotion,
+  });
+  final int value;
+  final bool gold;
+  final bool reduceMotion;
+
+  @override
+  State<_SplitFlap> createState() => _SplitFlapState();
+}
+
+class _SplitFlapState extends State<_SplitFlap> {
+  int? _previous;
+
+  @override
+  void didUpdateWidget(_SplitFlap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.reduceMotion) {
+      _previous = null;
+    } else if (oldWidget.value != widget.value) {
+      _previous = oldWidget.value;
+    }
+  }
+
+  Widget _face(int value) => DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: widget.gold
+            ? const [Color(0xffffecb9), Color(0xffffcc78)]
+            : const [Color(0xff21554b), Color(0xff062823)],
+      ),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+      child: FittedBox(
+        fit: BoxFit.contain,
+        child: Text(
+          value.toString().padLeft(2, '0'),
+          style: TextStyle(
+            color: widget.gold
+                ? const Color(0xff08342f)
+                : const Color(0xffffecc1),
+            fontFamily: 'Ginata Sans',
+            fontSize: 28,
+            height: 1.1,
+            fontWeight: FontWeight.bold,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _half(int value, bool top) =>
+      ClipRect(clipper: _HalfClipper(top), child: _face(value));
+
+  Widget _turn(double t) {
+    final old = _previous;
+    if (old == null || t >= 1) return _face(widget.value);
+    // The old upper flap swings down, exposing the new number on its reverse.
+    final front = t < .5;
+    final angle = (front ? -t : 1 - t) * math.pi;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _half(widget.value, true),
+        _half(old, false),
+        Transform(
+          alignment: Alignment.center,
+          transform: Matrix4.identity()
+            ..setEntry(3, 2, -.003)
+            ..rotateX(angle),
+          child: _half(front ? old : widget.value, front),
+        ),
+      ],
     );
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: AspectRatio(
+      aspectRatio: 1.1,
+      child: Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: widget.gold ? _gold : const Color(0x6690beaa),
+          ),
+          color: const Color(0xff062823),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x44011a18),
+              blurRadius: 5,
+              offset: Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (_previous == null)
+              _face(widget.value)
+            else
+              TweenAnimationBuilder<double>(
+                key: ValueKey(widget.value),
+                tween: Tween(begin: 0, end: 1),
+                duration: const Duration(milliseconds: 360),
+                curve: Curves.easeInOutCubic,
+                builder: (_, t, _) => _turn(t),
+              ),
+            const Center(
+              child: SizedBox(
+                height: 1,
+                width: double.infinity,
+                child: ColoredBox(color: Color(0x77031916)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _HalfClipper extends CustomClipper<Rect> {
+  const _HalfClipper(this.top);
+  final bool top;
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTWH(0, top ? 0 : size.height / 2, size.width, size.height / 2);
+  @override
+  bool shouldReclip(_HalfClipper oldClipper) => top != oldClipper.top;
+}
+
+class _GoldTrail extends CustomPainter {
+  const _GoldTrail(this.phase);
+  final double phase;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = Curves.easeInOut.transform(phase);
+    if (phase == 0 || phase == 1) return;
+    final opacity = math.sin(phase * math.pi);
+    final end = Offset(size.width * t, size.height / 2);
+    final start = end.translate(-size.width * .24, 0);
+    final paint = Paint()
+      ..shader = ui.Gradient.linear(start, end, [
+        Colors.transparent,
+        _gold.withValues(alpha: opacity),
+      ]);
+    canvas.drawLine(
+      Offset(math.max(0, start.dx), start.dy),
+      end,
+      paint..strokeWidth = 1.2,
+    );
+    paint
+      ..shader = null
+      ..color = _gold.withValues(alpha: opacity * .8)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+    canvas.drawCircle(end, 5, paint);
+    paint
+      ..maskFilter = null
+      ..color = _cream.withValues(alpha: opacity);
+    canvas.translate(end.dx, end.dy);
+    canvas.rotate(phase * math.pi);
+    canvas.drawPath(
+      Path()
+        ..moveTo(0, -7)
+        ..quadraticBezierTo(1, -1, 5, 0)
+        ..quadraticBezierTo(1, 1, 0, 7)
+        ..quadraticBezierTo(-1, 1, -5, 0)
+        ..quadraticBezierTo(-1, -1, 0, -7),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GoldTrail old) => old.phase != phase;
+}
 
 class _FestiveSky extends CustomPainter {
   const _FestiveSky(this.phase, this.gift);
@@ -311,7 +477,7 @@ class _FestiveSky extends CustomPainter {
     canvas.translate(size.width * .864, size.height / 2);
     canvas.scale(scale);
     canvas.translate(0, 2 * math.sin(turn * 2));
-    const red = Color(0xffda3842);
+    const red = Color(0xffbd2445);
     const cocoa = Color(0xff402122);
     void dot(double x, double y, double r, Color c) {
       canvas.drawCircle(Offset(x, y), r, paint..color = c);

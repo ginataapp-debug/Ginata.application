@@ -1,3 +1,4 @@
+import '../widgets/holiday_snow.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -646,13 +647,9 @@ class _LoginScreenState extends State<LoginScreen>
                     Text(
                       _inviteToken != null
                           ? 'Join your Ginata team'
-                          : isWide
-                          ? (_authMode == 0
-                                ? 'Welcome back'
-                                : 'Make room for better hosting')
-                          : (_authMode == 0
-                                ? 'Your properties, in good hands.'
-                                : 'A better home for your hosting.'),
+                          : _authMode == 0
+                          ? 'Welcome back'
+                          : 'Set up your host account',
                       textAlign: isWide ? TextAlign.start : TextAlign.center,
                       style: TextStyle(
                         color: GinataColors.primaryOf(context),
@@ -666,13 +663,9 @@ class _LoginScreenState extends State<LoginScreen>
                     Text(
                       _inviteToken != null
                           ? 'Use the email address your invitation was sent to.'
-                          : isWide
-                          ? (_authMode == 0
-                                ? 'Your stays are in good hands. Sign in to pick up where you left off.'
-                                : 'Create your host account and bring every stay into one considered workspace.')
-                          : (_authMode == 0
-                                ? 'Sign in to your calm, connected host workspace.'
-                                : 'One thoughtful workspace for every stay.'),
+                          : _authMode == 0
+                          ? 'Ginata helps short-stay hosts manage bookings, check availability and track guest balances.'
+                          : 'Add your properties and enter bookings to see which nights are free. Record deposits as guests pay you.',
                       textAlign: isWide ? TextAlign.start : TextAlign.center,
                       style: TextStyle(
                         color: GinataColors.textSecondaryOf(context),
@@ -812,7 +805,7 @@ class _LoginScreenState extends State<LoginScreen>
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                Icons.shield_outlined,
+                Icons.info_outline,
                 size: 14,
                 color: GinataColors.primaryOf(context),
               ),
@@ -948,7 +941,7 @@ class _LoginScreenState extends State<LoginScreen>
                     ),
                     const SizedBox(height: 26),
                     Text(
-                      'A more\nthoughtful stay\nstarts here.',
+                      'Your short stays,\nat a glance.',
                       style: TextStyle(
                         color: Color(0xFF003329),
                         fontSize: 36,
@@ -959,7 +952,7 @@ class _LoginScreenState extends State<LoginScreen>
                     ),
                     const SizedBox(height: 18),
                     Text(
-                      'Bring your properties, guests, and the little details of great hosting into one beautifully clear place.',
+                      'Add a property, enter your bookings and check your calendar before you confirm the next stay.',
                       style: TextStyle(
                         color: Color(0xFF174538),
                         fontSize: 15,
@@ -987,7 +980,7 @@ class _LoginScreenState extends State<LoginScreen>
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Every stay, in rhythm',
+                                  'Guests pay you directly',
                                   style: TextStyle(
                                     color: GinataColors.textPrimary,
                                     fontSize: 13,
@@ -996,7 +989,7 @@ class _LoginScreenState extends State<LoginScreen>
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  'Bookings, guest details, and finances together.',
+                                  'Record each payment in Ginata to track the balance.',
                                   style: TextStyle(
                                     color: GinataColors.textSecondary,
                                     fontSize: 13,
@@ -1317,7 +1310,7 @@ class _LoginScreenState extends State<LoginScreen>
             // Submit Button
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 52),
-              child: ElevatedButton(
+              child: HolidaySnow(child: ElevatedButton(
                 onPressed: _isLoading ? null : _handleSubmit,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: GinataColors.primaryOf(context),
@@ -1348,7 +1341,7 @@ class _LoginScreenState extends State<LoginScreen>
                         ),
                       ),
               ),
-            ),
+            )),
             if (_inviteToken != null)
               TextButton(
                 onPressed: _isLoading
@@ -1405,16 +1398,14 @@ class _LoginScreenState extends State<LoginScreen>
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Icon(
-          Icons.shield_outlined,
+          Icons.info_outline,
           size: 14,
           color: GinataColors.textSecondaryOf(context),
         ),
         const SizedBox(width: 6),
         Flexible(
           child: Text(
-            _authMode == 0
-                ? 'Secure token session · Verified against the cloud'
-                : 'Password protected with PBKDF2-SHA256 hashing',
+            'Guests pay you directly. Ginata only charges you for a paid subscription.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12,

@@ -174,6 +174,11 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('0%'), findsOneWidget);
+      // On compact devices the seasonal header can put the summary offscreen.
+      await tester.scrollUntilVisible(
+        find.textContaining('0 active stays'), 140,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.textContaining('0 active stays'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('Checked out'),

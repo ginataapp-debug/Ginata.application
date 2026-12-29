@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'theme/ginata_theme.dart';
+import 'theme/holiday_window.dart';
 import 'theme/theme_controller.dart';
 import 'services/auth_service.dart';
 import 'services/oauth_callback_url.dart'
@@ -65,13 +66,13 @@ class GinataApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: ThemeController.instance,
-      builder: (context, _) => MaterialApp(
+      builder: (context, _) => HolidayWindow(builder: (festive) => MaterialApp(
         title: 'Ginata',
         builder: (_, child) => WorkspaceUpdates(child: child!),
         debugShowCheckedModeBanner: false,
         themeAnimationDuration: View.of(context).platformDispatcher.accessibilityFeatures.disableAnimations ? Duration.zero : const Duration(milliseconds: 260),
         themeAnimationCurve: Curves.easeOutCubic,
-        theme: buildGinataTheme(ThemeController.instance.appearance),
+        theme: buildGinataTheme(ThemeController.instance.appearance, festive),
         routes: {
           '/': (_) => const AppEntryPoint(),
           '/admin': (_) => const AppEntryPoint(adminRoute: true),
@@ -95,7 +96,7 @@ class GinataApp extends StatelessWidget {
             ),
           ];
         },
-      ),
+      )),
     );
   }
 }

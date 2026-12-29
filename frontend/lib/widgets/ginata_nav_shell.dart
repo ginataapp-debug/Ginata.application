@@ -196,7 +196,9 @@ class NavSidebar extends StatelessWidget {
             child: Row(
               children: [
                 Icon(
-                  Icons.villa,
+                  GinataFinish.of(context).festive
+                      ? Icons.forest_rounded
+                      : Icons.villa,
                   color: GinataColors.primaryOf(context),
                   size: 28,
                 ),
@@ -208,6 +210,9 @@ class NavSidebar extends StatelessWidget {
                     child: Text(
                       'Ginata',
                       style: TextStyle(
+                        fontFamily: GinataFinish.of(context).festive
+                            ? 'Ginata Serif'
+                            : null,
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                         letterSpacing: 1.2,
@@ -359,7 +364,18 @@ class NavMobileBar extends StatelessWidget {
     );
     final moreSelected = currentIndex < 0;
 
-    final scheme = Theme.of(context).colorScheme;
+    final festive = GinataFinish.of(context).festive;
+    final base = Theme.of(context).colorScheme;
+    final scheme = festive
+        ? base.copyWith(
+            surface: const Color(0xff08362d),
+            primary: const Color(0xffffdb91),
+            onPrimary: const Color(0xff042c2a),
+            onSurface: const Color(0xfffff5de),
+            onSurfaceVariant: const Color(0xfff5eddc),
+            outlineVariant: const Color(0xffd6b77b),
+          )
+        : base;
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 300);
@@ -390,11 +406,16 @@ class NavMobileBar extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 450),
           child: Material(
-            color: GinataFinish.of(context).panel(scheme.surface),
+            color: GinataFinish.of(context).festive
+                ? scheme.surface
+                : GinataFinish.of(context).panel(scheme.surface),
             elevation: 5,
             shadowColor: scheme.primary.withValues(alpha: .32),
             shape: RoundedRectangleBorder(
-              side: BorderSide(color: scheme.outlineVariant),
+              side: BorderSide(
+                color: scheme.outlineVariant,
+                width: festive ? 1.2 : 1,
+              ),
               borderRadius: BorderRadius.circular(
                 GinataFinish.of(context).radius(compact ? 26 : 32),
               ),
@@ -405,6 +426,9 @@ class NavMobileBar extends StatelessWidget {
                 labelTextStyle: WidgetStateProperty.resolveWith(
                   (states) => TextStyle(
                     color: scheme.onSurface,
+                    fontFamily: GinataFinish.of(context).festive
+                        ? 'Ginata Sans'
+                        : null,
                     fontSize: narrow ? 10 : 11,
                     fontWeight: states.contains(WidgetState.selected)
                         ? FontWeight.w700
@@ -448,19 +472,60 @@ class NavMobileBar extends StatelessWidget {
                         curve: Curves.easeOutBack,
                         child: AnimatedContainer(
                           duration: duration,
-                          width: 36,
-                          height: 30,
+                          width: festive ? (narrow ? 38 : 43) : 36,
+                          height: festive ? 34 : 30,
                           decoration: BoxDecoration(
-                            color: selected == i
+                            color: selected == i && !festive
                                 ? scheme.primary
                                 : Colors.transparent,
+                            gradient: selected == i && festive
+                                ? const LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      Color(0xffffedbd),
+                                      Color(0xffe5b85e),
+                                    ],
+                                  )
+                                : null,
                             borderRadius: BorderRadius.circular(
-                              GinataFinish.of(context).radius(14),
+                              GinataFinish.of(
+                                context,
+                              ).radius(festive ? 17 : 14),
                             ),
+                            border: selected == i && festive
+                                ? Border.all(color: const Color(0xffffedc0))
+                                : null,
+                            boxShadow: selected == i && festive
+                                ? const [
+                                    BoxShadow(
+                                      color: Color(0x44ffcd83),
+                                      blurRadius: 8,
+                                      offset: Offset(0, 2),
+                                    ),
+                                  ]
+                                : null,
                           ),
-                          child: Icon(
-                            selected == i ? items[i].iconActive : items[i].icon,
-                            size: 22,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              Icon(
+                                selected == i
+                                    ? items[i].iconActive
+                                    : items[i].icon,
+                                size: 22,
+                              ),
+                              if (festive && selected == i)
+                                const Positioned(
+                                  top: 2,
+                                  right: 3,
+                                  child: Icon(
+                                    Icons.auto_awesome,
+                                    size: 9,
+                                    color: Color(0xffad2840),
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                       ),

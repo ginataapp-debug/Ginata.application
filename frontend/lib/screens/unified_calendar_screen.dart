@@ -1,3 +1,4 @@
+import '../services/host_agenda.dart';
 import '../services/workspace_updates.dart';
 import '../services/bookable_homes.dart';
 import 'calendar_hold.dart';
@@ -38,7 +39,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen>
   String _selectedChannel = 'all';
   String _selectedPropertyId = 'all';
   String _selectedStatus = 'all';
-  DateTime _anchorDate = DateTime.now();
+  DateTime _anchorDate = hostToday();
 
   // Interactive Date Range Selection
   DateTime? _rangeCheckIn;
@@ -49,7 +50,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen>
   @override
   void initState() {
     super.initState();
-    _selectedDate = DateTime.now();
+    _selectedDate = hostToday();
     _loadCalendar();
   }
 
@@ -396,7 +397,7 @@ class _UnifiedCalendarScreenState extends State<UnifiedCalendarScreen>
     );
   }
 
-  DateTime get _today => DateUtils.dateOnly(DateTime.now());
+  DateTime get _today => hostToday();
   DateTime get _first =>
       DateUtils.dateOnly(_rangeCheckIn ?? _selectedDate ?? _anchorDate);
   DateTime get _until => _rangeCheckOut ?? DateUtils.addDaysToDate(_first, 1);

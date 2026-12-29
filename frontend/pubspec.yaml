@@ -82,6 +82,7 @@ flutter:
     - assets/images/tree_top.png
     - assets/images/tree_trunk.png
     - assets/images/wordmark.png
+    - assets/images/holiday_lodge.webp
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

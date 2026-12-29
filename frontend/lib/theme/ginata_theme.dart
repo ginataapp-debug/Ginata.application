@@ -199,7 +199,8 @@ class GinataFormatters {
 
 /// Appearance details that are shared by Material and hand-built components.
 class GinataFinish extends ThemeExtension<GinataFinish> {
-  const GinataFinish(this.appearance);
+  const GinataFinish(this.appearance, {this.festive = false});
+  final bool festive;
   final GinataAppearance appearance;
 
   static GinataFinish of(BuildContext context) =>
@@ -210,8 +211,11 @@ class GinataFinish extends ThemeExtension<GinataFinish> {
   bool get glass => appearance == GinataAppearance.sage;
   bool get boutique => appearance == GinataAppearance.boutique;
   bool get lagoon => appearance == GinataAppearance.lagoon;
-  String? get headingFont =>
-      lagoon ? 'Ginata Sans' : boutique ? 'Ginata Serif' : null;
+  String? get headingFont => lagoon
+      ? 'Ginata Sans'
+      : boutique || festive
+      ? 'Ginata Serif'
+      : null;
 
   double radius(double original) => eclipse
       ? original * .78
@@ -226,31 +230,37 @@ class GinataFinish extends ThemeExtension<GinataFinish> {
   Color panel(Color surface) =>
       glass ? surface.withValues(alpha: .81) : surface;
 
-  Gradient get banner => switch (appearance) {
-    GinataAppearance.eclipse => const LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [Color(0xff3a3b40), Color(0xff202125), Color(0xff101113)],
-    ),
-    GinataAppearance.classic => GinataColors.revenueGradient,
-    GinataAppearance.lagoon => const LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [Color(0xff003e42), Color(0xff006465)],
-    ),
-    GinataAppearance.sage => const LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [Color(0xFF003936), Color(0xFF006357)],
-    ),
-    GinataAppearance.boutique => const LinearGradient(
-      colors: [Color(0xFF401E30), Color(0xFF703148)],
-    ),
-  };
+  Gradient get banner => festive
+      ? const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xff42172c), Color(0xff7e2340)],
+        )
+      : switch (appearance) {
+          GinataAppearance.eclipse => const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xff3a3b40), Color(0xff202125), Color(0xff101113)],
+          ),
+          GinataAppearance.classic => GinataColors.revenueGradient,
+          GinataAppearance.lagoon => const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xff003e42), Color(0xff006465)],
+          ),
+          GinataAppearance.sage => const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF003936), Color(0xFF006357)],
+          ),
+          GinataAppearance.boutique => const LinearGradient(
+            colors: [Color(0xFF401E30), Color(0xFF703148)],
+          ),
+        };
 
   @override
   GinataFinish copyWith({GinataAppearance? appearance}) =>
-      GinataFinish(appearance ?? this.appearance);
+      GinataFinish(appearance ?? this.appearance, festive: festive);
 
   @override
   GinataFinish lerp(GinataFinish? other, double t) =>
@@ -259,6 +269,7 @@ class GinataFinish extends ThemeExtension<GinataFinish> {
 
 ThemeData buildGinataTheme([
   GinataAppearance appearance = GinataAppearance.classic,
+  bool festive = false,
 ]) {
   final (
     canvas,
@@ -283,6 +294,18 @@ ThemeData buildGinataTheme([
       const Color(0xfff3f3f5),
       const Color(0xff91929a),
       const Color(0xff494a50),
+    ),
+    GinataAppearance.classic when festive => (
+      const Color(0xfff3eee4),
+      const Color(0xfffffcf5),
+      const Color(0xfff7f1e6),
+      const Color(0xffe6ece4),
+      const Color(0xffdae5dc),
+      const Color(0xff073e35),
+      const Color(0xff802640),
+      const Color(0xff16352e),
+      const Color(0xff797261),
+      const Color(0xffd9c9aa),
     ),
     GinataAppearance.classic => (
       GinataColors.background,
@@ -333,7 +356,7 @@ ThemeData buildGinataTheme([
       const Color(0xFFD7BBA8),
     ),
   };
-  final finish = GinataFinish(appearance);
+  final finish = GinataFinish(appearance, festive: festive);
   final textSecondary = appearance == GinataAppearance.classic
       ? GinataColors.textSecondary
       : secondary;
@@ -346,10 +369,14 @@ ThemeData buildGinataTheme([
   final base = dark
       ? ThemeData.dark(useMaterial3: true)
       : ThemeData.light(useMaterial3: true);
-  final type = appearance == GinataAppearance.classic
+  final type = appearance == GinataAppearance.classic && !festive
       ? base.textTheme
       : base.textTheme.apply(
-          fontFamily: finish.lagoon ? finish.headingFont : null,
+          fontFamily: festive
+              ? 'Ginata Sans'
+              : finish.lagoon
+              ? finish.headingFont
+              : null,
           bodyColor: text,
           displayColor: text,
         );

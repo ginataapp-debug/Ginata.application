@@ -150,7 +150,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('A more\nthoughtful stay\nstarts here.'), findsOneWidget);
+    expect(find.text('Your short stays,\nat a glance.'), findsOneWidget);
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(find.text('Sign In to Host Portal'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -333,36 +333,37 @@ void main() {
     },
   );
 
-  testWidgets(
-    'app opens straight to host login (web splash handles pre-load)',
-    (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      const channel = MethodChannel(
-        'plugins.it_nomads.com/flutter_secure_storage',
-      );
-      const appLinksChannel = MethodChannel('com.llfbandit.app_links/messages');
+  testWidgets('app opens host login after any seasonal intro', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    const channel = MethodChannel(
+      'plugins.it_nomads.com/flutter_secure_storage',
+    );
+    const appLinksChannel = MethodChannel('com.llfbandit.app_links/messages');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'read') return null;
+          return null;
+        });
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(appLinksChannel, (call) async => null);
+    addTearDown(() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async {
-            if (call.method == 'read') return null;
-            return null;
-          });
+          .setMockMethodCallHandler(channel, null);
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(appLinksChannel, (call) async => null);
-      addTearDown(() {
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(channel, null);
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(appLinksChannel, null);
-      });
+          .setMockMethodCallHandler(appLinksChannel, null);
+    });
 
-      await tester.pumpWidget(const GinataApp());
-      expect(find.text('Ginata'), findsNothing);
-      await tester.pump(const Duration(milliseconds: 1200));
-      await tester.pumpAndSettle();
-      expect(find.text('Sign In to Host Portal'), findsOneWidget);
-      expect(find.text('Skip'), findsNothing);
-    },
-  );
+    await tester.pumpWidget(const GinataApp());
+    expect(find.byType(SplashScreen), findsNothing);
+    await tester.pump(const Duration(milliseconds: 1200));
+    if (find.text('Skip').evaluate().isNotEmpty) {
+      await tester.tap(find.text('Skip'));
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Sign In to Host Portal'), findsOneWidget);
+    expect(find.text('Skip'), findsNothing);
+  });
 
   testWidgets('admin deep link can return to host sign-in', (tester) async {
     tester.platformDispatcher.defaultRouteNameTestValue = '/admin';

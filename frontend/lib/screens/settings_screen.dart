@@ -308,40 +308,53 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 color: theme.dividerColor.withValues(alpha: 0.4),
               ),
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Image.asset(
-                  'assets/images/brand_mark.png',
-                  height: 30,
-                  errorBuilder: (_, _, _) =>
-                      Icon(Icons.villa, color: GinataColors.primaryOf(context)),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Ginata Property Management',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                          color: theme.colorScheme.onSurface,
-                        ),
+                Row(children: [
+                  Icon(Icons.villa_rounded, color: theme.colorScheme.primary),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text('What is Ginata?',
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontFamily: 'Ginata Serif',
+                        color: theme.colorScheme.primary,
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Version 1.0.1 (3) · Secure host workspace',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: theme.colorScheme.onSurface.withValues(
-                            alpha: 0.6,
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
+                ]),
+                const SizedBox(height: 10),
+                const Text(
+                  'Ginata helps you manage short stays. Add your properties and enter each booking to see which nights are available.',
                 ),
+                const SizedBox(height: 14),
+                Text('How payments work', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 4),
+                const Text(
+                  'Guests pay you directly. Record each deposit or payment in Ginata to see what the guest still owes.',
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Example booking', style: theme.textTheme.labelLarge),
+                    const SizedBox(height: 6),
+                    const Text('2 nights at KES 5,000 each = KES 10,000'),
+                    const Text('Deposit paid to you · KES 3,000'),
+                    const Divider(height: 20),
+                    Text('Balance due · KES 7,000', style: theme.textTheme.titleMedium?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.bold,
+                    )),
+                  ]),
+                ),
+                const SizedBox(height: 14),
+                const Text('Ginata only charges you a subscription fee if you choose a paid plan.'),
               ],
             ),
           ),
@@ -354,7 +367,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             onPressed: _confirmSignOut,
             icon: const Icon(Icons.logout, size: 18),
-            label: const Text('Sign Out'),
+            label: const Text('Sign Out', style: TextStyle(fontFamily: 'Ginata Sans')),
           ),
         ],
       ),
