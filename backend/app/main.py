@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect as inspect_database
 from backend.app.models import booking as booking_models
 from backend.app.core.config import settings
+from backend.app.services.error_monitor import configure as configure_error_monitor
 from backend.app.core.database import engine, Base, SessionLocal
 from backend.app.models.models import (
     Organization, Property, PropertyUnit, Guest, Reservation,
@@ -53,6 +54,8 @@ app = FastAPI(
     version="1.0.0",
     description="Ginata Property Management Backend - Source of Truth for Confirmed Bookings, Invoices, and Guest Information"
 )
+
+configure_error_monitor(app)
 
 # Enable CORS for the production Flutter Web app and local development.
 app.add_middleware(
