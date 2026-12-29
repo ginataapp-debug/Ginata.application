@@ -175,7 +175,7 @@
 /* Evergreen navigation: a clear, premium header with a roomy small-screen menu. */
 .holiday .site-header,.holiday .site-header.scrolled{
   height:72px;background:linear-gradient(115deg,#07372f 0%,#062c28 70%,#093d32 100%);
-  border-bottom:1px solid #ebc77e42;box-shadow:0 7px 26px #001d1950;
+  border-bottom:0;box-shadow:none;
   backdrop-filter:blur(18px);color:#fff5e0;
 }
 .holiday .site-header .nav-container{gap:clamp(16px,2vw,30px)}
@@ -243,7 +243,7 @@
 /* Quiet evergreen glass, with a compact section indicator and full-width touch rows. */
 .holiday .site-header,.holiday .site-header.scrolled{
  background:linear-gradient(102deg,#07392ff5,#052923f7 72%,#0b3b31f5);
- border:0;box-shadow:0 10px 30px #00191530;backdrop-filter:blur(22px) saturate(135%)
+ border:0;box-shadow:none;backdrop-filter:blur(22px) saturate(135%)
 }
 .holiday .site-header .site-nav>a[aria-current="location"]{background:#ffe1a217;color:#ffe29b;box-shadow:inset 0 0 0 1px #ffda9038}
 .site-nav .holiday-link-icon{display:none}
@@ -282,3 +282,10 @@
  .holiday .site-header .site-nav.open{animation:unfold-menu .23s ease-out;transform-origin:90% 0}
  @keyframes unfold-menu{from{opacity:0;transform:translateY(-6px) scale(.98)}}
 }
+
+/* Solid base colours keep the seasonal text legible before gradients paint. */
+:root.holiday .site-header,:root.holiday .site-header.scrolled,
+:root.holiday :is(.festive,.stay-example,.feature-green,.price-card-featured,.download-card,.closing-card,.ny-flap){background-color:#093c34}
+:root.holiday .ny-unit:last-child .ny-flap,
+:root.holiday .site-header .button-dark,
+:root.holiday .button-cream{background-color:#ffe3a1}

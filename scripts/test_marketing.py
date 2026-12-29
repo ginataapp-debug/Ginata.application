@@ -45,7 +45,10 @@ with sync_playwright() as pw:
   p.evaluate('document.fonts.ready')
   assert p.evaluate('''()=>[...document.querySelectorAll('a[href^="#"]')].every(a=>!a.hash||document.getElementById(a.hash.slice(1)))''')
   assert not p.locator('a[href*="preview=clouds"]').count()
-  assert p.get_by_role('radio').count()==5
+  assert p.locator('#site-appearance').get_by_role('radio').count()==5
+  for value,balance in [('0','10,000'),('10000','0'),('3000','7,000')]:
+   p.locator(f'input[name="sample-paid"][value="{value}"]').check()
+   assert p.locator('#example-balance').inner_text()=='KES '+balance
   issues={}
   for tab in ['overview','calendar','finances','messages']:
    p.locator('#tab-'+tab).click()
