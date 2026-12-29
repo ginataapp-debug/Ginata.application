@@ -16,6 +16,7 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
+from urllib.parse import urlsplit
 from typing import Any, Dict, Optional, Tuple
 
 import httpx
@@ -53,22 +54,29 @@ def _now() -> datetime:
 
 
 def _base_url() -> str:
-    return SANDBOX_BASE_URL if settings.DARAJA_ENVIRONMENT == "sandbox" else PRODUCTION_BASE_URL
+    if settings.DARAJA_ENVIRONMENT == "sandbox":
+        return SANDBOX_BASE_URL
+    if settings.DARAJA_ENVIRONMENT == "production":
+        return PRODUCTION_BASE_URL
+    raise HTTPException(status_code=503, detail="M-Pesa environment is not configured.")
 
 
 def daraja_configured() -> bool:
-    return bool(
-        settings.DARAJA_CONSUMER_KEY
-        and settings.DARAJA_CONSUMER_SECRET
-        and settings.DARAJA_SHORTCODE
-        and settings.DARAJA_PASSKEY
-    )
-
-
-def _callback_url() -> str:
-    if settings.DARAJA_CALLBACK_URL:
-        return settings.DARAJA_CALLBACK_URL
-    return f"{settings.PUBLIC_API_BASE_URL}/api/v1/daraja/callback"
+    if settings.DARAJA_ENVIRONMENT not in {"sandbox", "production"}:
+        return False
+    if settings.DARAJA_TRANSACTION_TYPE not in {"CustomerPayBillOnline", "CustomerBuyGoodsOnline"}:
+        return False
+    required = (settings.DARAJA_CONSUMER_KEY, settings.DARAJA_CONSUMER_SECRET,
+                settings.DARAJA_SHORTCODE, settings.DARAJA_PASSKEY,
+                settings.DARAJA_CALLBACK_SECRET, settings.DARAJA_CALLBACK_URL)
+    if not all(value.strip() for value in required):
+        return False
+    try:
+        url = urlsplit(settings.DARAJA_CALLBACK_URL)
+        return bool(url.scheme == "https" and url.hostname and not url.username
+                    and not url.password and not url.fragment and url.port in (None, 443))
+    except ValueError:
+        return False
 
 
 def normalize_phone_number(value: str) -> str:
@@ -188,6 +196,11 @@ async def initiate_stk_push(
     authoritative_amount = resolve_plan_amount(db, plan_id, period)
     phone = normalize_phone_number(phone_number)
 
+    if not daraja_configured():
+        raise HTTPException(status_code=503, detail="M-Pesa payments are not configured. Contact Ginata support.")
+    if authoritative_amount != authoritative_amount.to_integral_value():
+        raise HTTPException(status_code=422, detail="M-Pesa payments require a whole KES amount.")
+
     payment = SubscriptionPayment(
         organization_id=organization_id,
         host_id=host_id,
@@ -205,19 +218,8 @@ async def initiate_stk_push(
     db.add(payment)
     db.flush()
 
-    if not daraja_configured():
-        payment.status = "failed"
-        payment.failure_reason = "M-Pesa Daraja credentials are not configured."
-        db.commit()
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="M-Pesa payments are not configured. Contact Ginata support.",
-        )
-
     timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
-    transaction_type = settings.DARAJA_TRANSACTION_TYPE or "CustomerPayBillOnline"
-    if transaction_type not in ("CustomerPayBillOnline", "CustomerBuyGoodsOnline"):
-        transaction_type = "CustomerPayBillOnline"
+    transaction_type = settings.DARAJA_TRANSACTION_TYPE
 
     stk_request = {
         "BusinessShortCode": settings.DARAJA_SHORTCODE,
@@ -228,7 +230,7 @@ async def initiate_stk_push(
         "PartyA": phone,
         "PartyB": settings.DARAJA_SHORTCODE,
         "PhoneNumber": phone,
-        "CallBackURL": _callback_url(),
+        "CallBackURL": settings.DARAJA_CALLBACK_URL,
         "AccountReference": f"GINATA-{organization_id[:18]}",
         "TransactionDesc": f"Ginata {plan_id.title()} {period} subscription",
     }
