@@ -1,5 +1,12 @@
 # Ginata development handoff
 
+## 29 December 2026 – Zero-budget launch tools
+
+- See [setup and verification](free-launch-tools.md). Cloudflare Web Analytics is already enabled. Main commit 3bac2d7 corrects the existing privacy disclosure only. Do not publish the old Search Console file without confirming ownership. The apex TXT lookup found no Google verification value.
+- Brevo Ginata Free workflow 1 is inactive. Confirmed manual entry with no re-entry, welcome email, two-day delay and calendar tip. Templates 1 and 2 were confirmed inactive. No sends or imports. The dedicated staging API key remains missing and the owner deferred private media recovery.
+- GA4 opt-in on marketing pages and minimal backend Sentry counters are prepared only on the review branch. No live account, DSN, measurement ID or extra deployment is configured for either. The Sentry changes require review in the Render source repository. No Android release change.
+- Passed 30 local tests with the optional SDK installed (617 warnings), including authentication, staff, mail and fault filtering. Public metadata and isolated JavaScript consent tests passed. Check actual in-product dashboards separately once connected.
+
 ## 29 December 2026 – Recovery and staging mail
 
 - Restored the new encrypted application snapshot from 18:27 UTC into a disposable PostgreSQL instance. Compared 554 rows across 53 public tables, rebuilt 167 constraints and 54 indexes, then removed the local test database. The harness enables RLS on restored tables. It does not recreate or verify production policies, grants, Auth, storage objects or full disaster recovery.
